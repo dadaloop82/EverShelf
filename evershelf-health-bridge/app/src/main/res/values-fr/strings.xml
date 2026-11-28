@@ -179,7 +179,7 @@
     <string name="control_wifi_only_hint">Garde-fou supplémentaire pour les connexions mesurées. C\'est toujours le test du serveur ci-dessus qui décide d\'envoyer ou non.</string>
     <string name="control_notifications">Notification persistante</string>
     <string name="control_keepalive">Garder le bridge actif</string>
-    <string name="control_keepalive_hint">Une notification silencieuse empêche Android de tuer la sync en arrière-plan.</string>
+    <string name="control_keepalive_hint">Garde l\'app éveillée pendant que vous l\'utilisez — la sync planifiée continue seule.</string>
     <string name="control_battery">Optimisation de batterie</string>
     <string name="control_battery_ok">Sans restriction ✓</string>
     <string name="control_battery_needed">Touche pour désactiver l\'optimisation</string>

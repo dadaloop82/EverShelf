@@ -179,7 +179,7 @@
     <string name="control_wifi_only_hint">Zusätzlicher Schutz für getaktete Verbindungen. Der Servertest oben entscheidet immer, ob etwas hochgeladen wird.</string>
     <string name="control_notifications">Dauerhafte Benachrichtigung</string>
     <string name="control_keepalive">Bridge aktiv halten</string>
-    <string name="control_keepalive_hint">Eine stille Benachrichtigung hindert Android daran, den Hintergrund-Sync zu beenden.</string>
+    <string name="control_keepalive_hint">Hält die App wach, solange du sie nutzt — der geplante Sync läuft von selbst weiter.</string>
     <string name="control_battery">Akku-Optimierung</string>
     <string name="control_battery_ok">Uneingeschränkt ✓</string>
     <string name="control_battery_needed">Tippen, um die Optimierung zu deaktivieren</string>

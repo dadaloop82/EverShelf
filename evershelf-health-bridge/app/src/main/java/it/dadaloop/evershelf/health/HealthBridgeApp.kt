@@ -4,6 +4,10 @@ import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** Process-wide wiring: crash capture, the periodic pass, and "the network came back". */
 class HealthBridgeApp : Application() {
@@ -13,6 +17,11 @@ class HealthBridgeApp : Application() {
         ErrorReporter.init(this)
         Logs.info(this, "app", "start version=${AppInfo.versionName} (${AppInfo.versionCode})")
         SyncEngine.schedulePeriodic(this)
+        // …and PROVE the schedule is really there: a periodic work that ended in FAILED is
+        // never repeated by WorkManager, and a schedule that died is the reported «non pubblica
+        // mai i dati a meno che non lo aggiorno io». Off the main thread: the check asks
+        // WorkManager for the real state of the unique work.
+        CoroutineScope(Dispatchers.IO + SupervisorJob()).launch { SyncEngine.ensurePeriodic(this@HealthBridgeApp) }
         registerNetworkWatcher()
     }
 

@@ -10,7 +10,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
@@ -36,9 +38,41 @@ object SyncEngine {
     private const val WORK_ONCE = "evershelf_health_once"
     private const val MAX_UPLOADS_PER_PASS = 31
 
-    suspend fun syncNow(ctx: Context, trigger: String = "manual"): SyncOutcome =
+    /**
+     * How many recent days a pass may read back when the diary does not have them.
+     *
+     * A pass that never ran — the process was killed, the phone was off, Android spent the
+     * keep-alive budget — leaves a HOLE: the day was never read, so it was never queued, so it
+     * can never be uploaded. The household saw four days missing this way. Bounded on purpose:
+     * a day Health Connect cannot answer stays absent, and the cost is one query per hole.
+     */
+    private const val CATCHUP_DAYS = 3
+
+    /**
+     * One pass. NEVER throws: a thrown pass is a FAILED run, and a failed periodic work is
+     * never repeated — which is one of the two ways the automatic sync died (the other was the
+     * Android 15 `dataSync` timeout killing the process mid-pass).
+     */
+    suspend fun syncNow(ctx: Context, trigger: String = "manual"): SyncOutcome {
+        val app = ctx.applicationContext
+        return try {
+            syncPass(app, trigger)
+        } catch (t: Throwable) {
+            val pending = runCatching { HealthDb(app).pendingCount() }.getOrDefault(0)
+            runCatching { Logs.error(app, "sync", t) }
+            runCatching { HealthDb(app).logSync(trigger, false, "pass crashed: ${t.javaClass.simpleName}: ${t.message}") }
+            ErrorReporter.report(
+                app,
+                "sync_failed",
+                "Sync pass crashed: ${t.javaClass.simpleName}: ${t.message}",
+                mapOf("trigger" to trigger),
+            )
+            SyncOutcome(false, false, 0, pending, t.javaClass.simpleName ?: "error")
+        }
+    }
+
+    private suspend fun syncPass(app: Context, trigger: String): SyncOutcome =
         withContext(Dispatchers.IO) {
-            val app = ctx.applicationContext
             if (!Prefs.isConfigured(app)) {
                 Logs.warn(app, "sync", "not paired — nothing to do")
                 return@withContext SyncOutcome(false, false, 0, 0, "not_configured")
@@ -60,6 +94,10 @@ object SyncEngine {
                 readError = e.message
                 Logs.error(app, "sync", e)
             }
+
+            // 1b) The holes a dead process left: the last few days the diary never got are
+            // read NOW and queued, so they travel with this pass instead of being lost.
+            catchUpMissingDays(app)
 
             // 2) The optional Wi-Fi guard.
             if (Prefs.wifiOnly(app) && !ServerReachability.onWifi(app)) {
@@ -182,6 +220,37 @@ object SyncEngine {
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
             WORK_PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request
         )
+        Logs.info(ctx, "sync", "periodic pass scheduled every $minutes min")
+    }
+
+    /**
+     * The periodic pass must not die with the process that ran it.
+     *
+     * WorkManager marks a run FAILED when it ends badly (the Android 15 `dataSync` timeout killed
+     * this very process at 05:21 on 2026-11-28, mid-pass), and **a FAILED periodic work is never
+     * run again**: the automatic upload stopped for eleven hours until somebody pressed
+     * «Sincronizza», which is exactly the report «non pubblica mai i dati a meno che non lo
+     * aggiorno io». `enqueueUniquePeriodicWork(UPDATE)` alone does not bring a finished work
+     * back, so every start looks at what WorkManager really has and re-enqueues when nobody is
+     * waiting. An EMPTY list means «the enqueue has not landed yet» and is not a failure.
+     */
+    suspend fun ensurePeriodic(ctx: Context) {
+        if (!Prefs.autoSync(ctx) || !Prefs.isConfigured(ctx)) return
+        val wm = WorkManager.getInstance(ctx)
+        val infos = runCatching {
+            // The Flow variant of the query: it needs no Guava on the classpath, and the
+            // timeout keeps a slow database from holding the start of the app.
+            withTimeoutOrNull(4_000) { wm.getWorkInfosForUniqueWorkFlow(WORK_PERIODIC).first() }
+        }.getOrNull() ?: return
+        if (infos.isEmpty()) return
+        if (infos.any { !it.state.isFinished }) return
+        Logs.warn(ctx, "sync", "periodic work is ${infos.joinToString { it.state.name }} — scheduling it again")
+        ErrorReporter.report(
+            ctx,
+            "sync_schedule_revived",
+            "The periodic sync was not enqueued (${infos.joinToString { it.state.name }}) and has been scheduled again",
+        )
+        schedulePeriodic(ctx)
     }
 
     /** One pass soon (network came back, notification action, app opened). */
@@ -192,6 +261,29 @@ object SyncEngine {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .build()
         WorkManager.getInstance(ctx).enqueueUniqueWork(WORK_ONCE, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /**
+     * Days the diary does not have yet, read back from Health Connect and QUEUED.
+     *
+     * Only the recent holes ([CATCHUP_DAYS]) and only the ones that really are missing: a day
+     * that is already stored is never re-read (its metrics would be merged again for nothing).
+     */
+    private suspend fun catchUpMissingDays(app: Context) {
+        val db = HealthDb(app)
+        val today = LocalDate.now()
+        for (i in 1..CATCHUP_DAYS) {
+            val date = today.minusDays(i.toLong())
+            if (db.getDay(date.toString()) != null) continue
+            try {
+                val payload = HealthConnectReader.readDay(app, date)
+                if (!hasAnyMetric(payload)) continue
+                db.upsertDay(date.toString(), payload, pending = true)
+                Logs.info(app, "sync", "catch-up: $date read and queued")
+            } catch (e: Throwable) {
+                Logs.warn(app, "sync", "catch-up $date failed: ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
     }
 
     private fun hasAnyMetric(payload: JSONObject): Boolean {
@@ -209,6 +301,8 @@ class HealthSyncWorker(appContext: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result {
         val app = applicationContext
         if (!Prefs.autoSync(app) || !Prefs.isConfigured(app)) return Result.success()
+        // `syncNow()` answers instead of throwing, so this worker can never return `failure`:
+        // on a periodic work that is the end of the schedule, not a hiccup.
         val outcome = SyncEngine.syncNow(app, "worker")
         return when {
             outcome.ok -> Result.success()

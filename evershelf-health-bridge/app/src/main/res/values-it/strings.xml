@@ -179,7 +179,7 @@
     <string name="control_wifi_only_hint">Protezione in più per le reti a consumo. È sempre la prova del server qui sopra a decidere se caricare qualcosa.</string>
     <string name="control_notifications">Notifica persistente</string>
     <string name="control_keepalive">Mantieni attivo il bridge</string>
-    <string name="control_keepalive_hint">Una notifica silenziosa impedisce ad Android di uccidere la sync in background.</string>
+    <string name="control_keepalive_hint">Tiene l\'app sveglia mentre la usi: la sync programmata va avanti da sola.</string>
     <string name="control_battery">Ottimizzazione batteria</string>
     <string name="control_battery_ok">Senza restrizioni ✓</string>
     <string name="control_battery_needed">Tocca per disattivare l\'ottimizzazione</string>

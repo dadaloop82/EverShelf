@@ -59,6 +59,18 @@ runtime/binary files — if a task truly needs one, ask first.
   (`values/` + `values-it|de|fr|es|zh`, 244 strings each). Its keep-alive
   foreground service is started **only from a visible screen** — Android 15 refuses a
   `dataSync` FGS from `BOOT_COMPLETED`, which is what made the old APK "close by itself".
+  **And it may not live for ever**: a `dataSync` FGS has a **six-hour budget per 24 h**, and
+  when it is spent Android throws `ForegroundServiceDidNotStopInTimeException` into the app and
+  kills the process — mid-pass, taking the scheduled sync with it (the field install uploaded
+  every 30 min until 05:21 and then stopped for eleven hours until somebody pressed
+  «Sincronizza»). The service stops itself after three hours, implements `onTimeout()` and
+  returns `START_NOT_STICKY`; the schedule belongs to WorkManager. **A periodic work that ends
+  badly is never repeated**, so `SyncEngine.syncNow()` answers instead of throwing (the worker
+  can never return `failure`), `HealthSyncWorker` always answers `success`/`retry`, and
+  `SyncEngine.ensurePeriodic()` reads the real state of the unique work on every start and
+  re-enqueues it when it is finished (`sync_schedule_revived`). A pass also re-reads the last
+  three days the diary never got (`CATCHUP_DAYS`) and queues them, so a hole left by a dead
+  process is published by the next pass.
 - **A demo answers by DATA, and never asks.** `DEMO_MODE=true`, `?demo=1` or a `/demo`
   mount (`api/lib/demo.php`) serve `data/demo/evershelf-demo-<lang>.db`, seeded from
   `api/lib/demo_seed.json` and rebuilt once a day; `data/evershelf.db` is never opened.
