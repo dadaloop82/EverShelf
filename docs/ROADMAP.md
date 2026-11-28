@@ -50,6 +50,8 @@ far), `feature` / `enhancement` / `bug` / `i18n` / `docs`.
 | Actionable push — ✓ Usato / 🔥 Buttato straight from the notification | [#122](https://github.com/dadaloop82/EverShelf/issues/122) | 2.2.0 (`notification_action`, `api/lib/push_actions.php`) |
 | Monthly PDF report — snapshot, consumption, waste and recorded spend | [#103](https://github.com/dadaloop82/EverShelf/issues/103) | 2.2.0 (`export_monthly_report`) |
 | Health Bridge 2.0 — five tabs (Today / Diary / Charts / Control / Info), the full Health Connect biometric set, a local queue that uploads **only when EverShelf answers**, LAN-first OTA, crash + sync reports into the GitHub pipeline | — | 2.2.9 (APK 2.0.0, `evershelf-health-bridge/`) |
+| Barcode verify/update from the product sheet — «is this the right code?», and the device remembers the new one | — | 2.2.24 (`_barcodeVerifyStart`, `product_barcode_set`) |
+| A recipe moved from the chat to the ricette keeps the chat's own ingredient list; the chat has no «Usa» strip | — | 2.2.24 (`recipeParseChatIngredients`, `verbatim`) |
 
 ## 🔜 Next (agreed, waiting for hands)
 

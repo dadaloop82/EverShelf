@@ -504,6 +504,23 @@
     "group_aria": "Raggruppa la lista",
     "frozen_badge": "❄️ congelato"
   },
+  "barcode": {
+    "verify_label": "Barcode",
+    "verify_none": "Nessun barcode salvato",
+    "verify_btn": "Verifica",
+    "verify_btn_title": "Scansiona il codice della confezione: dico se è quello giusto e lo aggiorno se non lo è",
+    "verify_scan_title": "Verifica barcode",
+    "verify_scan_lead": "Verifico il codice di {name}",
+    "verify_scan_stored": "Salvato: {code}",
+    "verify_scan_none": "Nessun codice salvato: quello che leggi lo salvo io.",
+    "verify_manual_placeholder": "Scrivi il codice",
+    "verify_manual_btn": "Conferma",
+    "verify_ok": "✓ Il barcode è corretto",
+    "verify_updated": "✓ Barcode aggiornato: {old} → {new}",
+    "verify_saved": "✓ Barcode salvato: {code}",
+    "verify_taken": "Il codice {code} è già di «{name}»: non l'ho cambiato",
+    "verify_error": "Non sono riuscito ad aggiornare il barcode"
+  },
   "scan": {
     "title": "Scansiona",
     "mode_shopping": "📷 Scansione continua",
@@ -963,6 +980,8 @@
     "missing_chip_many": "🛒 Mancano {n} ingredienti",
     "missing_chip_none": "🛒 Nessun ingrediente in dispensa",
     "missing_scrubbed": "La dispensa non aveva: {list}",
+    "missing_not_linked": "La dispensa non ha: {list}",
+    "ing_not_in_pantry": "non in dispensa",
     "missing_popover_title": "Manca dalla dispensa",
     "missing_already_listed": "Già in lista",
     "missing_all_listed": "È già tutto in lista",

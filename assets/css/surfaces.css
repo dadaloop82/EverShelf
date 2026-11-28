@@ -2670,6 +2670,68 @@ html:not(.is-kiosk):not(.is-touch-tablet) .inventory-item .inv-row-content .inv-
     max-width: 100%;
 }
 
+/* The article's barcode in the product sheet: the code it has, and the ONE door that proves it
+   (scan the pack → «è questo», or it is replaced). The verdict of the check sits under the code. */
+.item-detail-barcode {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border: 1px solid var(--surface-border);
+    border-radius: 12px;
+    background: var(--surface-bg);
+}
+.item-detail-barcode-info { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.item-detail-barcode-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.item-detail-barcode-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-main);
+    overflow-wrap: anywhere;
+}
+.item-detail-barcode-code.is-empty {
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+.item-detail-barcode-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid var(--surface-border);
+    border-radius: 9999px;
+    background: #F1F5F9;
+    color: #334155;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.item-detail-barcode-btn:active { background: color-mix(in srgb, var(--surface-border) 70%, transparent); }
+[data-theme="dark"] .item-detail-barcode-btn { background: #1E293B; color: #CBD5E1; }
+.item-detail-barcode-notice { font-size: 0.8rem; font-weight: 700; line-height: 1.3; }
+.item-detail-barcode-notice.is-ok { color: #047857; }
+.item-detail-barcode-notice.is-warn { color: #B45309; }
+.item-detail-barcode-notice.is-error { color: #B91C1C; }
+[data-theme="dark"] .item-detail-barcode-notice.is-ok { color: #34D399; }
+[data-theme="dark"] .item-detail-barcode-notice.is-warn { color: #FBBF24; }
+[data-theme="dark"] .item-detail-barcode-notice.is-error { color: #F87171; }
+@media (max-width: 420px) {
+    .item-detail-barcode { flex-wrap: wrap; }
+    .item-detail-barcode-btn { flex: 1 1 100%; justify-content: center; }
+}
+
 /* Legacy "DETTAGLI" accordion — product sheet no longer emits it. */
 .item-detail-more { display: none !important; }
 
@@ -4766,6 +4828,42 @@ button.scan-med-name-hit:focus-visible {
 }
 .scan-med-cross[hidden] { display: none; }
 .scan-med-cross-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Barcode verify (product sheet → «Verifica»): ONE article, ONE code, ONE answer.
+   The card states what the article has stored; the field is the door of a device with no
+   camera, and the ordinary scanner's actions are not part of this job. */
+.scan-barcode-verify {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--brand-primary) 35%, var(--surface-border));
+    background: var(--brand-surface);
+    font-size: 0.84rem;
+    line-height: 1.35;
+    color: var(--text-main);
+}
+.scan-barcode-verify[hidden] { display: none; }
+.scan-barcode-verify-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.scan-barcode-verify-title { font-weight: 700; }
+.scan-barcode-verify-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+.scan-barcode-verify-row { display: flex; align-items: center; gap: 8px; }
+.scan-barcode-verify-input { flex: 1 1 auto; min-width: 0; }
+.scan-barcode-verify-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#page-scan.is-barcode-verify .scan-action-bar,
+#page-scan.is-barcode-verify .scan-quick-rail,
+#page-scan.is-barcode-verify .scan-spesa-chip,
+#page-scan.is-barcode-verify .scan-spesa-quick-btn,
+#page-scan.is-barcode-verify .scan-med-cross,
+#page-scan.is-barcode-verify .spesa-mode-banner { display: none !important; }
 
 
 .med-box-list {

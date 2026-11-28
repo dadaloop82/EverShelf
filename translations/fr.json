@@ -504,6 +504,23 @@
     "group_aria": "Regrouper la liste",
     "frozen_badge": "❄️ congelé"
   },
+  "barcode": {
+    "verify_label": "Code-barres",
+    "verify_none": "Aucun code-barres enregistré",
+    "verify_btn": "Vérifier",
+    "verify_btn_title": "Scanne le code de l'emballage : je dis s'il est correct et je le mets à jour sinon",
+    "verify_scan_title": "Vérifier le code-barres",
+    "verify_scan_lead": "Je vérifie le code de {name}",
+    "verify_scan_stored": "Enregistré : {code}",
+    "verify_scan_none": "Aucun code enregistré : ce que tu lis, je l'enregistre.",
+    "verify_manual_placeholder": "Saisis le code",
+    "verify_manual_btn": "Confirmer",
+    "verify_ok": "✓ Le code-barres est correct",
+    "verify_updated": "✓ Code-barres mis à jour : {old} → {new}",
+    "verify_saved": "✓ Code-barres enregistré : {code}",
+    "verify_taken": "Le code {code} appartient déjà à « {name} » : je ne l'ai pas modifié",
+    "verify_error": "Je n'ai pas pu mettre à jour le code-barres"
+  },
   "scan": {
     "title": "Scanner",
     "mode_shopping": "📷 Scan continu",
@@ -963,6 +980,8 @@
     "missing_chip_many": "🛒 {n} ingrédients manquent",
     "missing_chip_none": "🛒 Aucun ingrédient dans le garde-manger",
     "missing_scrubbed": "Pas dans le garde-manger : {list}",
+    "missing_not_linked": "Pas dans le garde-manger : {list}",
+    "ing_not_in_pantry": "pas au garde-manger",
     "missing_popover_title": "Manque dans le garde-manger",
     "missing_already_listed": "Déjà sur la liste",
     "missing_all_listed": "Tout est déjà sur la liste",

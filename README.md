@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.23-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.24-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,23 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Last five releases</b></summary>
+
+**v2.2.24 — the product sheet proves its barcode, and a chat recipe keeps its own ingredients.**
+Two reports, one release. A pantry row points at an article through `products.barcode`, and a code
+written once by an import or a wrong catalogue match kept every later scan of that box pointing at
+the wrong product with nothing to prove it: the sheet now states the stored code beside «📷
+Verifica», the scanner reopens on that article alone and the read is compared with the stored one
+using the same GTIN variants the server tries — same code says «✓ Il barcode è corretto» and
+writes nothing, a different one writes that one field and says «✓ Barcode aggiornato», a code
+another article owns is refused and named. The device remembers the new code immediately (the next
+scan opens this article), the typed field covers devices without a camera, and a medicine keeps its
+own rule (its number is the AIC the catalogue verified). And moving a recipe from the chat to the
+ricette no longer re-interprets it: the reply's «Ingredienti» section is parsed deterministically
+(bullets, `Nome: 200 g`, `200 g di nome`, `2 uova`, `½`, `1/2`, `80-90 g`, `q.b.`, group headings,
+six languages) and that list replaces the model's, which only shapes title, servings, times and
+steps; the pantry pass may link it but never rename, delete or clamp it, the sheet prints the rows
+the shelves cannot link («non in dispensa»), and the two lists are logged. The «Usa» strip under a
+chat reply is gone for good: the one door is «📥 Trasferisci alle ricette».
 
 **v2.2.23 — the Android bridge stops dying at 05:21 (Health Bridge 2.0.3).** The gateway stopped
 publishing on its own although automatic sync was on: an upload every 30 minutes until 05:21,
