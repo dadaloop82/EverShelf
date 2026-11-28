@@ -186,7 +186,7 @@
     <string name="control_wifi_only_hint">Extra guard for metered connections. The server test above always decides whether anything is uploaded.</string>
     <string name="control_notifications">Persistent notification</string>
     <string name="control_keepalive">Keep the bridge alive</string>
-    <string name="control_keepalive_hint">A silent notification keeps Android from killing the background sync.</string>
+    <string name="control_keepalive_hint">Keeps the app awake while you use it — the scheduled sync runs on its own.</string>
     <string name="control_battery">Battery optimization</string>
     <string name="control_battery_ok">Unrestricted ✓</string>
     <string name="control_battery_needed">Tap to disable optimization</string>

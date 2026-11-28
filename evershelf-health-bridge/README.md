@@ -4,7 +4,7 @@ Android companion app that reads **Health Connect** on the phone and syncs daily
 activity + biometrics into EverShelf for **Fuel Mode** recipes, the diary and the charts.
 
 > Package `it.dadaloop.evershelf.health` · minSdk 28 (Android 9) · targetSdk 35
-> Version **2.0.2** (versionCode 22) · **six languages**, the same as EverShelf
+> Version **2.0.3** (versionCode 23) · **six languages**, the same as EverShelf
 > (it / en / de / fr / es / zh)
 > Signing: CI refuses to publish a build without the `HEALTH_KEYSTORE_*` secrets, so an
 > OTA update always carries the same signature as the installed app.
@@ -159,6 +159,37 @@ Three real defects, all fixed here:
    the stale binding) and a reader that returned an almost empty payload on the first
    failing metric. The host declares every `configChanges`, and each metric read is
    isolated.
+
+## Why the automatic sync stopped (2.0.3)
+
+The household reported that the bridge «never publishes the data unless I sync by hand»,
+with automatic sync on. The server log showed the opposite at first — an upload every 30
+minutes — and then nothing for eleven hours, preceded by one line in the health river:
+
+```
+crash: android.app.RemoteServiceException$ForegroundServiceDidNotStopInTimeException:
+A foreground service of type dataSync did not stop within its timeout:
+  ComponentInfo{…/KeepAliveService}
+```
+
+Two defects, both fixed here:
+
+1. **A `dataSync` foreground service may live six hours per 24 h, not for ever.** Android 15
+   warns with `Service.onTimeout()` and then kills the app if the service is still running —
+   and this process was in the middle of a scheduled pass, which died with it. The keep-alive
+   now stops itself after three hours, handles `onTimeout()`, and returns
+   `START_NOT_STICKY`; the background pass never depended on it (WorkManager owns the
+   schedule: `SyncEngine.schedulePeriodic()`).
+2. **A periodic work that ends badly is never repeated.** WorkManager marks the run FAILED and
+   the chain is gone — the only cure left was opening the app and pressing «Sync now».
+   `SyncEngine.syncNow()` now answers instead of throwing, so the worker can never return
+   `failure`, and on every start `SyncEngine.ensurePeriodic()` reads the real state of the
+   unique work and re-enqueues it when nobody is waiting (`sync_schedule_revived` in the local
+   log and in the server's `report_error`).
+
+A pass also **reads back the recent days it never had** (up to three, `CATCHUP_DAYS`) and
+queues them, so a hole left by a dead process or a powered-off phone is published by the next
+pass instead of staying missing for ever.
 
 ## Build
 

@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.22-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.23-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,17 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Last five releases</b></summary>
+
+**v2.2.23 — the Android bridge stops dying at 05:21 (Health Bridge 2.0.3).** The gateway stopped
+publishing on its own although automatic sync was on: an upload every 30 minutes until 05:21,
+then nothing for eleven hours — because Android 15 gives a `dataSync` foreground service six
+hours per 24 h and kills the app when the budget is spent
+(`ForegroundServiceDidNotStopInTimeException`), taking the running pass with it. The keep-alive
+now stops itself after three hours, handles the platform timeout and never asks to be restarted,
+`SyncEngine.syncNow()` answers instead of throwing (a periodic work marked FAILED is never
+repeated), `ensurePeriodic()` re-enqueues a schedule that died, and every pass re-reads the last
+three days the diary never got and queues them. App **2.0.3** (`versionCode 23`), installs in
+place.
 
 **v2.2.22 — the scan proposes the pack that is OPEN, and asks when it cannot tell.** An article
 held in two places opened the sheet on whichever row the list returned first — usually the

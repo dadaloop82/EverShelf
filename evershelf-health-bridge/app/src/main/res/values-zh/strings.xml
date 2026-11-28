@@ -179,7 +179,7 @@
     <string name="control_wifi_only_hint">为计量网络增加的额外保护。是否上传始终由上面的服务器测试决定。</string>
     <string name="control_notifications">常驻通知</string>
     <string name="control_keepalive">保持桥接运行</string>
-    <string name="control_keepalive_hint">静默通知可防止 Android 终止后台同步。</string>
+    <string name="control_keepalive_hint">使用时让应用保持唤醒——定时同步会自动继续。</string>
     <string name="control_battery">电池优化</string>
     <string name="control_battery_ok">无限制 ✓</string>
     <string name="control_battery_needed">点击关闭优化</string>
