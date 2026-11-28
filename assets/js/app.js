@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261128b'; // bump when translations change
+const _I18N_VERSION = '20261128e'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -4592,6 +4592,12 @@ let currentInventory = [];
 let _allInventoryCache = [];
 /** Persisted inventory list search — survives Use/Edit navigation. */
 let _inventorySearchQuery = '';
+// The product sheet's «Verifica barcode» job (one article, one code). Declared HERE with the
+// other state because `showPage()` reads it on EVERY navigation — a `let` written next to the
+// functions that own it, below the first boot call, would be a temporal dead zone.
+let _barcodeVerifyTarget = null;
+let _barcodeVerifyBusy = false;
+let _barcodeVerifyNotice = null;
 
 function _rememberInventorySearchFromInput() {
     const el = document.getElementById('inventory-search');
@@ -10023,6 +10029,9 @@ function showPage(pageId, param = null, options = {}) {
             updateSpesaBanner();
             updateScanQuickRail();
             _applySpesaScanUI();
+            // The product sheet's «Verifica barcode» puts this page in one-article mode: the
+            // notice, the title and the camera's furniture all follow `_barcodeVerifyTarget`.
+            _syncBarcodeVerifyUi();
             // The page says it when there is no camera (and drops the AI door with it): the
             // stream is what is off, never the page.
             _syncScanNoCameraChrome();
@@ -10071,6 +10080,14 @@ function showPage(pageId, param = null, options = {}) {
     // Stop scanner when leaving scan page
     if (pageId !== 'scan' && pageId !== 'ai') {
         stopScanner();
+    }
+
+    // A verification belongs to the scan page: leaving it (← Indietro, the nav bar) ENDS the
+    // one-article job instead of leaving the scanner in that mode for the next visit.
+    if (pageId !== 'scan' && _barcodeVerifyTarget) {
+        _barcodeVerifyTarget = null;
+        _barcodeVerifyBusy = false;
+        _syncBarcodeVerifyUi();
     }
 
     // Leaving the action choice screen cancels a rising-scale navigate countdown
@@ -18170,12 +18187,15 @@ function showItemDetail(inventoryId, productId, presetQty) {
                 </div>
             </div>` : ''}
             ${_itemDetailOtherPlacesHtml(item)}
+            ${_itemDetailBarcodeHtml(item)}
             <div class="item-detail-support${supportRowClass}">
                 ${supportHtml}
             </div>
         </div>
     `;
     _showModalOverlay();
+    // A verdict was painted in the block above: the next sheet is about another moment.
+    _barcodeVerifyNotice = null;
     _itemDetailSyncActionLabels();
     _itemDetailSyncScaleUi({ preferPop: false });
 }
@@ -19588,8 +19608,20 @@ function _setScanModeInner(mode) {
     if (page) page.classList.toggle('is-medical-scan', medical);
     const title = document.getElementById('scan-title');
     if (title) {
-        title.setAttribute('data-i18n', medical ? 'medical.scan_title' : 'scan.title');
-        title.textContent = medical ? t('medical.scan_title') : t('scan.title');
+        // A verification reads ONE code: the title says the job, and `data-i18n` is dropped
+        // while it lasts so a language change cannot repaint it as the ordinary scanner.
+        // Literal `t()` calls on purpose: a key built from a variable is invisible to
+        // `scripts/i18n-audit.py`, and a key the audit cannot see is a key that can go missing.
+        if (_barcodeVerifyTarget) {
+            title.removeAttribute('data-i18n');
+            title.textContent = t('barcode.verify_scan_title');
+        } else if (medical) {
+            title.setAttribute('data-i18n', 'medical.scan_title');
+            title.textContent = t('medical.scan_title');
+        } else {
+            title.setAttribute('data-i18n', 'scan.title');
+            title.textContent = t('scan.title');
+        }
     }
     // The scanner only exists where the country schema says what to read: otherwise the panel
     // keeps the camera and the hand entry, and a dialog explains why.
@@ -22334,7 +22366,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261128b';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261128e';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22344,7 +22376,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261128b';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261128e';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -25417,14 +25449,7 @@ async function _finishBarcodeResolved(barcode) {
             showToast(t('shopping.scan_mismatch_cancelled'), 'info');
             _setScanStatus(t('scan.status_scanning'), '', '');
             // Drop cached resolve so a fresh scan isn't stuck on the wrong product
-            const key = _barcodeCacheKey(barcode || currentProduct.barcode);
-            if (key) {
-                _barcodeSessionCache.delete(key);
-                try {
-                    const map = JSON.parse(localStorage.getItem(_BARCODE_PERSIST_KEY) || '{}');
-                    if (map[key]) { delete map[key]; localStorage.setItem(_BARCODE_PERSIST_KEY, JSON.stringify(map)); }
-                } catch (_) {}
-            }
+            _barcodeForgetCode(barcode || currentProduct.barcode);
             currentProduct = null;
             resumeScanner();
             return;
@@ -25538,6 +25563,317 @@ function _barcodeRememberProduct(barcode, product) {
     _barcodePersistSet(key, payload);
 }
 
+// ===== BARCODE VERIFY — «questo codice è quello dell'articolo?» =====
+/**
+ * The job behind the product sheet's «Verifica» (state at the top of the file: `showPage()` reads
+ * it on every navigation). ONE article, ONE code, ONE answer.
+ *
+ * A pantry row points at an ARTICLE through `products.barcode`, and a code written once by an
+ * import or by a wrong catalogue match keeps every later scan of that box pointing at the wrong
+ * product. The sheet therefore shows the code and this door: the scanner reopens on that article
+ * alone and the read is compared with the stored one using the same variants the server tries
+ * (`barcodeLookupCandidates()`: UPC-A 12 ↔ EAN-13 with a leading 0, GTIN-14, EAN-8 zero-padded).
+ *   • same code      → «Il barcode è corretto», nothing is written;
+ *   • different code → `product_barcode_set` writes that ONE field, and this device remembers it,
+ *                      so the next scan of the pack resolves to THIS article;
+ *   • a code another article owns → the server refuses (`barcode_already_used`) and the sheet
+ *                      says whose code it is, instead of merging two articles behind a tap.
+ * A medicine has no door: its number is the AIC the catalogue verified, never a hand-typed EAN.
+ */
+
+/**
+ * Every digit form one GTIN can be written in — a mirror of the server's
+ * `barcodeLookupCandidates()`, so «verificato» cannot mean two different things on the two sides.
+ */
+function _barcodeCandidates(code) {
+    const c = _barcodeCacheKey(code);
+    if (!c) return [];
+    const out = [c];
+    if (c.length === 12) out.push('0' + c);                       // UPC-A → EAN-13
+    if (c.length === 13 && c[0] === '0') out.push(c.slice(1));    // EAN-13 → UPC-A
+    if (c.length === 14 && c[0] === '0') {                        // GTIN-14 → EAN-13 / UPC-A
+        const ean13 = c.slice(1);
+        out.push(ean13);
+        if (ean13[0] === '0') out.push(ean13.slice(1));
+    }
+    if (c.length === 8) out.push(c.padStart(13, '0'));            // EAN-8 stored zero-padded
+    if (c.length === 13 && c.startsWith('00000')) out.push(c.slice(5));
+    return Array.from(new Set(out));
+}
+
+/** Do these two reads name the same pack? */
+function _barcodeSameCode(a, b) {
+    const key = _barcodeCacheKey(b);
+    if (!key) return false;
+    return _barcodeCandidates(a).includes(key);
+}
+
+/**
+ * Forget what this device believes about one code.
+ *
+ * The resolve table (`_barcodeSessionCache` + `_barcodePersistGet/Set`) exists so a known code
+ * answers without a round trip — and it is exactly what would keep pointing at the OLD article
+ * after its barcode changed, or at this article through a code that was wrong.
+ */
+function _barcodeForgetCode(barcode) {
+    const key = _barcodeCacheKey(barcode);
+    if (!key) return;
+    _barcodeSessionCache.delete(key);
+    try {
+        const map = JSON.parse(localStorage.getItem(_BARCODE_PERSIST_KEY) || '{}');
+        if (map[key]) {
+            delete map[key];
+            localStorage.setItem(_BARCODE_PERSIST_KEY, JSON.stringify(map));
+        }
+    } catch (_) { /* quota / private mode */ }
+}
+
+/** Start the check from the product sheet: one article, one code, one answer. */
+function _barcodeVerifyStart(inventoryId) {
+    const item = _findInventoryItem(inventoryId);
+    if (!item || !item.product_id || _isMedicalRow(item) || _demoMode) return;
+    closeModal();
+    _barcodeVerifyTarget = {
+        inventoryId: Number(item.id),
+        productId: Number(item.product_id),
+        name: item.name || '',
+        brand: item.brand || '',
+        // The comparison speaks digits (the same key the resolve table uses); the notice prints
+        // the code exactly as the article stores it.
+        barcode: _barcodeCacheKey(item.barcode),
+        barcodeText: String(item.barcode || '').trim(),
+        fromPage: _currentPageId || 'inventory',
+    };
+    _barcodeVerifyBusy = false;
+    _barcodeVerifyNotice = null;
+    try { stopScanner(); } catch (_) { /* already stopped */ }
+    scanLog(`Barcode verify: product ${_barcodeVerifyTarget.productId} «${_barcodeVerifyTarget.name}» (stored ${_barcodeVerifyTarget.barcode || 'none'})`);
+    showPage('scan');
+}
+
+/**
+ * Paint the one-article mode: the notice with the article and the code it has, the page title,
+ * and the camera's furniture (the ordinary action bar belongs to the ordinary scanner).
+ */
+function _syncBarcodeVerifyUi() {
+    const target = _barcodeVerifyTarget;
+    const box = document.getElementById('scan-barcode-verify');
+    const titleEl = document.getElementById('scan-barcode-verify-title');
+    const codeEl = document.getElementById('scan-barcode-verify-code');
+    if (titleEl) {
+        titleEl.textContent = target ? t('barcode.verify_scan_lead', { name: target.name }) : '';
+    }
+    if (codeEl) {
+        const stored = target ? (target.barcodeText || target.barcode || '') : '';
+        codeEl.textContent = target
+            ? (stored
+                ? t('barcode.verify_scan_stored', { code: stored })
+                : t('barcode.verify_scan_none'))
+            : '';
+    }
+    if (box) {
+        box.hidden = !target;
+        const input = document.getElementById('scan-barcode-verify-input');
+        if (input) input.value = '';
+    }
+    const title = document.getElementById('scan-title');
+    if (title) {
+        // Literal `t()` calls: a key built from a variable is invisible to
+        // `scripts/i18n-audit.py` (see `_setScanModeInner`).
+        if (target) {
+            title.removeAttribute('data-i18n');
+            title.textContent = t('barcode.verify_scan_title');
+        } else if (_scanMode === 'medicine') {
+            title.setAttribute('data-i18n', 'medical.scan_title');
+            title.textContent = t('medical.scan_title');
+        } else {
+            title.setAttribute('data-i18n', 'scan.title');
+            title.textContent = t('scan.title');
+        }
+    }
+    const page = document.getElementById('page-scan');
+    if (page) page.classList.toggle('is-barcode-verify', !!target);
+}
+
+/** The typed code (a device with no camera, or a creased label). */
+function _barcodeVerifyTyped() {
+    if (!_barcodeVerifyTarget) return;
+    const input = document.getElementById('scan-barcode-verify-input');
+    const raw = String(input?.value || '').replace(/\D/g, '');
+    if (!/^\d{4,14}$/.test(raw)) {
+        showToast(t('error.barcode_format'), 'error');
+        return;
+    }
+    if (input) input.value = '';
+    _barcodeVerifyHandle(raw);
+}
+
+/** A read (or a typed code) → same code, a new code, or a code that belongs to someone else. */
+async function _barcodeVerifyHandle(barcode) {
+    const target = _barcodeVerifyTarget;
+    if (!target || _barcodeVerifyBusy) return;
+    const code = _barcodeCacheKey(barcode);
+    if (!code) {
+        showToast(t('error.barcode_format'), 'error');
+        return;
+    }
+    _barcodeVerifyBusy = true;
+    try { stopScanner(); } catch (_) { /* already stopped */ }
+    _setScanHudState('lookup');
+    _setScanStatus(t('scan.status_lookup'), 'retry', '');
+    if (navigator.vibrate) navigator.vibrate(100);
+    if (target.barcode && _barcodeSameCode(target.barcode, code)) {
+        _barcodeVerifyFinish({ kind: 'ok', code: target.barcode });
+        return;
+    }
+    try {
+        const res = await api('product_barcode_set', {}, 'POST', { id: target.productId, barcode: code });
+        // A no-op answer (`ignored`, the demo) changed nothing: never claim an update that the
+        // server did not make.
+        if (res && (res.ignored || res.demo_mode)) {
+            _barcodeVerifyFinish({ kind: 'error', code, message: t('barcode.verify_error') });
+            return;
+        }
+        if (res && res.success) {
+            const stored = _barcodeCacheKey(res.barcode || code);
+            const previous = target.barcode || '';
+            _barcodeApplyNewCode(target, previous, stored);
+            _barcodeVerifyFinish({ kind: 'updated', code: stored, previous });
+            return;
+        }
+        if (res && String(res.error_key || '') === 'audit.assign_taken') {
+            _barcodeVerifyFinish({ kind: 'taken', code, owner: String(res.existing_name || '') });
+            return;
+        }
+        _barcodeVerifyFinish({ kind: 'error', code, message: _apiErrorText(res) || t('barcode.verify_error') });
+    } catch (err) {
+        _barcodeVerifyFinish({ kind: 'error', code, message: t('error.connection') });
+    }
+}
+
+/**
+ * Teach this device the code the household just confirmed.
+ *
+ * `products.barcode` is what the server stores now, but the panes in this browser read
+ * `currentInventory` / `_allInventoryCache` and every scan reads the session + persisted resolve
+ * map — all three would keep the old code until a reload. «E che si ricordi poi i barcode» is
+ * exactly these lines: the old code is forgotten (it was wrong), the new one resolves HERE, and
+ * the product the sheet reopens on carries it.
+ */
+function _barcodeApplyNewCode(target, previous, code) {
+    const digits = _barcodeCacheKey(code);
+    if (!target || !digits) return;
+    if (previous && previous !== digits) _barcodeForgetCode(previous);
+    const patch = (row) => {
+        if (row && String(row.product_id) === String(target.productId)) row.barcode = digits;
+    };
+    if (Array.isArray(currentInventory)) currentInventory.forEach(patch);
+    if (Array.isArray(_allInventoryCache)) _allInventoryCache.forEach(patch);
+    if (currentProduct && String(currentProduct.id) === String(target.productId)) {
+        currentProduct.barcode = digits;
+    }
+    target.barcode = digits;
+    // The device's own resolve table: keep everything the pantry already knows about the article
+    // (category, picture, unit, pack) instead of handing the next scan a bare stub.
+    const known = (Array.isArray(_allInventoryCache) ? _allInventoryCache : [])
+        .find(r => r && String(r.product_id) === String(target.productId));
+    _barcodeRememberProduct(digits, {
+        id: Number(target.productId),
+        barcode: digits,
+        name: target.name,
+        brand: target.brand || '',
+        category: (known && known.category) || '',
+        image_url: (known && known.image_url) || '',
+        unit: (known && known.unit) || 'pz',
+        default_quantity: (known && known.default_quantity) || 1,
+        package_unit: (known && known.package_unit) || '',
+    });
+}
+
+/** Back to the article: the sheet says the verdict, and the camera is off again. */
+function _barcodeVerifyFinish(outcome) {
+    const target = _barcodeVerifyTarget;
+    _barcodeVerifyBusy = false;
+    if (!target) {
+        // The household left the scan page while the request was in flight: the write (if any)
+        // already landed and the app-wide sync shows it, but nothing may pull them back into a
+        // sheet they walked away from.
+        _syncBarcodeVerifyUi();
+        return;
+    }
+    _barcodeVerifyTarget = null;
+    _barcodeVerifyNotice = { ...outcome, name: target.name, productId: target.productId, at: Date.now() };
+    _syncBarcodeVerifyUi();
+    scanLog(`Barcode verify: ${outcome.kind} ${outcome.code || ''} for product ${target.productId}`);
+    if (target.fromPage && target.fromPage !== 'scan') showPage(target.fromPage);
+    showItemDetail(target.inventoryId, target.productId);
+}
+
+/** «Annulla»: no question, no write — back to the sheet the household came from. */
+function _barcodeVerifyCancel() {
+    const target = _barcodeVerifyTarget;
+    _barcodeVerifyTarget = null;
+    _barcodeVerifyBusy = false;
+    _barcodeVerifyNotice = null;
+    _syncBarcodeVerifyUi();
+    if (!target) return;
+    scanLog(`Barcode verify: cancelled for product ${target.productId}`);
+    if (target.fromPage && target.fromPage !== 'scan') showPage(target.fromPage);
+    showItemDetail(target.inventoryId, target.productId);
+}
+
+/** The verdict of the last check, printed once under the code it is about. */
+function _itemDetailBarcodeNoticeHtml(item) {
+    const n = _barcodeVerifyNotice;
+    if (!n || String(n.productId) !== String(item.product_id)) return '';
+    let text = '';
+    let cls = 'is-error';
+    if (n.kind === 'ok') {
+        text = t('barcode.verify_ok');
+        cls = 'is-ok';
+    } else if (n.kind === 'updated') {
+        text = n.previous
+            ? t('barcode.verify_updated', { old: n.previous, new: n.code })
+            : t('barcode.verify_saved', { code: n.code });
+        cls = 'is-ok';
+    } else if (n.kind === 'taken') {
+        text = t('barcode.verify_taken', { code: n.code, name: n.owner || '?' });
+        cls = 'is-warn';
+    } else {
+        text = n.message || t('barcode.verify_error');
+    }
+    return `<span class="item-detail-barcode-notice ${cls}">${escapeHtml(text)}</span>`;
+}
+
+/**
+ * The article's barcode, and the door that proves it.
+ *
+ * A wrong code is invisible until the next scan opens another product, so the sheet states the
+ * code it has (or that it has none, which is the case of a hand-added article) beside the button
+ * that reads the pack. A medicine is left out: its number is the AIC the catalogue verified.
+ */
+function _itemDetailBarcodeHtml(item) {
+    // The demo refuses every write, and this block exists to WRITE a code: a door that cannot
+    // open is not shown (the showcase stays honest).
+    if (!item || !item.product_id || _isMedicalRow(item) || _demoMode) return '';
+    // Printed as the article stores it (a hand-typed code may carry anything); the comparison is
+    // the digit key (`_barcodeCacheKey`).
+    const raw = String(item.barcode || '').trim();
+    const hint = t('barcode.verify_btn_title');
+    return `<div class="item-detail-barcode">
+            <div class="item-detail-barcode-info">
+                <span class="item-detail-barcode-label">${escapeHtml(t('barcode.verify_label'))}</span>
+                <span class="item-detail-barcode-code${raw ? '' : ' is-empty'}">${escapeHtml(raw || t('barcode.verify_none'))}</span>
+                ${_itemDetailBarcodeNoticeHtml(item)}
+            </div>
+            <button type="button" class="item-detail-barcode-btn"
+                    title="${escapeAttr(hint)}" aria-label="${escapeAttr(hint)}"
+                    onclick="_barcodeVerifyStart(${Number(item.id)})">
+                <span aria-hidden="true">📷</span><span>${escapeHtml(t('barcode.verify_btn'))}</span>
+            </button>
+        </div>`;
+}
+
 async function _resolveBarcodeLookup(barcode) {
     const key = _barcodeCacheKey(barcode);
     // GS1 in-store range (EAN-13 starting with `2`): the shop's own numbering, with no
@@ -25589,6 +25925,13 @@ async function _handleBarcodeResolve(result, barcode) {
 
 async function onBarcodeDetected(barcode) {
     if (_spesaScanUiBlocked()) return;
+    // «Verifica barcode» owns the next read: the product sheet asked whether THIS code is the
+    // one stored on the article, so nothing below may resolve a catalogue, open a sheet or add
+    // stock. The answer is the sheet itself (`_barcodeVerifyHandle`).
+    if (_barcodeVerifyTarget) {
+        await _barcodeVerifyHandle(barcode);
+        return;
+    }
     // An AI identification is a decision the household made, and it takes a second: a barcode
     // crossing the frame meanwhile must not cancel it. It did — this function opened its own
     // product sheet and `_resetAiFallbackForNewScan()` bumped `_aiVisualGen`, so the answer
@@ -37861,20 +38204,22 @@ function _normalizeRecipeIngQtyNumber(ing) {
     if (unit === 'pz') {
         useQty = _recipeResolvePieceQty(useQty, recipeVal, recipeUnit, stockPieces);
         ing.qty_number = Math.round(useQty * 1000) / 1000;
-        ing.qty = _recipeFormatPieceQtyLabel(useQty);
+        // `verbatim` rows keep the text the recipe wrote (`ing.qty`); only the amount the «Usa»
+        // sheet works with is converted.
+        if (!ing.verbatim) ing.qty = _recipeFormatPieceQtyLabel(useQty);
         return useQty;
     }
 
     if (isConfSub && recipeVal > 0 && recipeUnit === pkgUnit) {
         useQty = recipeVal;
         ing.qty_number = Math.round(useQty * 1000) / 1000;
-        ing.qty = Math.round(useQty) + ' ' + pkgUnit;
+        if (!ing.verbatim) ing.qty = Math.round(useQty) + ' ' + pkgUnit;
     } else if (isConfSub && useQty > 0 && useQty <= (parseFloat(ing.inventory_qty_total ?? ing.inventory_qty) || 0)) {
         // Legacy: qty_number stored as conf count — convert to sub-units only if not matching recipe string
         if (!(recipeVal > 0 && recipeUnit === pkgUnit)) {
             useQty = Math.round(useQty * pkgSize);
             ing.qty_number = useQty;
-            ing.qty = useQty + ' ' + pkgUnit;
+            if (!ing.verbatim) ing.qty = useQty + ' ' + pkgUnit;
         }
     }
     return useQty;
@@ -38002,14 +38347,16 @@ function _computeRecipeIngStockHint(ing, totalStockQty) {
         useDisp = stockDisp;
         remainDisp = 0;
         ing.use_all_suggested = true;
-        if (isConfSub) {
-            ing.qty_number = Math.round(useDisp * 10) / 10;
-            ing.qty = Math.round(useDisp) + ' ' + pkgUnit;
-        } else {
-            ing.qty_number = Math.round(totalStockQty * 1000) / 1000;
-            ing.qty = unit === 'pz'
-                ? _recipeFormatPieceQtyLabel(totalStockQty)
-                : Math.round(totalStockQty) + ' ' + unit;
+        if (!ing.verbatim) {
+            if (isConfSub) {
+                ing.qty_number = Math.round(useDisp * 10) / 10;
+                ing.qty = Math.round(useDisp) + ' ' + pkgUnit;
+            } else {
+                ing.qty_number = Math.round(totalStockQty * 1000) / 1000;
+                ing.qty = unit === 'pz'
+                    ? _recipeFormatPieceQtyLabel(totalStockQty)
+                    : Math.round(totalStockQty) + ' ' + unit;
+            }
         }
     } else {
         delete ing.use_all_suggested;
@@ -38104,7 +38451,10 @@ async function enrichRecipeIngredientsStock(recipe) {
                 if (best && bestScore >= 80) {
                     ing.product_id = best.pid;
                     ing.from_pantry = true;
-                    ing.name = best.meta.name;
+                    // The NAME belongs to the recipe: a chat transfer says «Zucchine» while the
+                    // pantry row is «Zucchine grigliate surgelate». Linking is a service, renaming
+                    // is a lie — and it is what made a transferred recipe read «sbagliata».
+                    if (!ing.verbatim) ing.name = best.meta.name;
                     rows = best.meta.rows;
                     const pick0 = rows[0];
                     if (pick0) {
@@ -38144,7 +38494,11 @@ async function enrichRecipeIngredientsStock(recipe) {
                 if (pick.location) ing.location = pick.location;
             }
             _computeRecipeIngStockHint(ing, totalStock);
-            _recipeClampQtyForServings(ing, Math.max(1, parseInt(recipe.persons, 10) || 1));
+            // A row taken verbatim from a chat recipe keeps the amount the text wrote: the
+            // per-serving cap is a guard for AI-generated numbers, not for the household's own.
+            if (!ing.verbatim) {
+                _recipeClampQtyForServings(ing, Math.max(1, parseInt(recipe.persons, 10) || 1));
+            }
         }
     } catch (e) {
         console.warn('enrichRecipeIngredientsStock:', e);
@@ -39525,6 +39879,11 @@ async function renderRecipe(r) {
     // Ingredients
     const missingIngs = (r.ingredients || []).filter(ing => ing && ing.stock_missing);
     const pantryIngs = (r.ingredients || []).filter(ing => ing && ing.from_pantry && ing.product_id);
+    // A chat transfer keeps the reply's OWN list (`keep_unlinked`): an ingredient the pantry
+    // cannot link has no checkbox and no «Usa», but it MUST be printed and named — hiding it is
+    // what made a transferred recipe read complete while the text named it.
+    const unlinkedIngs = (r.ingredients || []).filter(ing => ing && !(ing.from_pantry && ing.product_id));
+    const unlinkedMissing = unlinkedIngs.filter(ing => !_recipeIsFreeStaple(String(ing.name || '')));
     // The rows the pantry filter had to DELETE (`shopping_suggestions`): they are not in
     // `r.ingredients` any more, so the list below cannot show them — and the recipe used to
     // read as complete while its main ingredient had simply vanished.
@@ -39546,6 +39905,10 @@ async function renderRecipe(r) {
         const names = scrubbedRows.map(it => it.name).filter(Boolean);
         html += `<div class="recipe-expiry-note recipe-scrubbed-note" role="status">`
             + `⚠️ ${escapeHtml(t('recipes.missing_scrubbed', { list: names.join(', ') }))}</div>`;
+    } else if (unlinkedMissing.length) {
+        const names = unlinkedMissing.map(ing => ing.name).filter(Boolean);
+        html += `<div class="recipe-expiry-note recipe-scrubbed-note" role="status">`
+            + `⚠️ ${escapeHtml(t('recipes.missing_not_linked', { list: names.join(', ') }))}</div>`;
     }
     html += `<h3>${t('recipes.ingredients_title')}</h3><ul class="recipe-ingredients">`;
     (r.ingredients || []).forEach((ing, idx) => {
@@ -39596,8 +39959,18 @@ async function renderRecipe(r) {
                 html += `<button class="btn-use-ingredient" onclick="useRecipeIngredient(${idx}, ${ing.product_id}, '${locJs}', ${qtyNum}, this, '${(ing.qty || '').replace(/'/g, "&apos;")}')" title="${t('cooking.ingredient_deduct_title')}">${t('cooking.ingredient_use_btn')}</button>`;
             }
             html += `</li>`;
+            return;
         }
-        // Non-pantry ingredients are stripped server-side; nothing to render here.
+        // An ingredient the pantry cannot link (a chat recipe's own list, or a staple the reply
+        // named): printed as a plain row — nothing to tick, no «Usa» — because deleting it from
+        // the screen is exactly what made the transferred recipe «mancare» di ingredienti.
+        html += `<li class="recipe-ingredient recipe-ing-unlinked" id="recipe-ing-${idx}" data-ing-idx="${idx}">`
+            + `<span class="recipe-ing-text">`
+            + `<strong class="recipe-ing-name">${escapeHtml(ing.name || '')}</strong>`
+            + (ing.qty ? `: <span class="recipe-ing-qty">${escapeHtml(ing.qty)}</span>` : '')
+            + `</span>`
+            + `<span class="btn-use-ingredient btn-missing">${escapeHtml(t('recipes.ing_not_in_pantry'))}</span>`
+            + `</li>`;
     });
     html += '</ul>';
 
@@ -43376,12 +43749,10 @@ async function _startRecipeGeneration(source) {
 
 // ===== GEMINI CHAT =====
 let chatHistory = [];
-let chatInventoryContext = null;
 let _chatSavedCount = 0; // track how many messages already saved to DB
 
 function initChat() {
-    // Inventory first so restored replies can attach "Usa" buttons to named products.
-    loadChatContext().then(() => api('chat_list')).then(res => {
+    api('chat_list').then(res => {
         if (res && res.success && res.messages && res.messages.length > 0) {
             chatHistory = res.messages.map(m => ({ role: m.role, text: m.text }));
             _chatSavedCount = chatHistory.length;
@@ -43394,13 +43765,6 @@ function initChat() {
     if (!_chatPharmacyMode) _chatPharmacyMedicines = null;
     // Do not autofocus the chat input — on Android the soft keyboard covers half the screen.
     _blurActiveTextInput();
-}
-
-async function loadChatContext() {
-    try {
-        const data = await api('inventory_list');
-        chatInventoryContext = data.inventory || [];
-    } catch(e) { chatInventoryContext = []; }
 }
 
 function sendChatSuggestion(text) {
@@ -43625,152 +43989,6 @@ function appendChatBubble(role, html, isRaw = false) {
     return bubble;
 }
 
-/**
- * Inventory rows SHELFY can offer a one-tap "Usa" for (pantry + cabinet).
- * Prefer the chat snapshot; fall back to the live list.
- */
-function _chatInventoryForMatching() {
-    const rows = (Array.isArray(chatInventoryContext) && chatInventoryContext.length)
-        ? chatInventoryContext
-        : (_allInventoryCache || currentInventory || []);
-    return (rows || []).filter((i) => {
-        if (!i) return false;
-        if (typeof isInventoryDepleted === 'function' && isInventoryDepleted(i)) return false;
-        return parseFloat(i.quantity) > 0;
-    });
-}
-
-/** Match needles for one inventory row (longest first — commercial name before full label). */
-function _chatProductNeedles(item) {
-    const out = [];
-    const push = (raw) => {
-        const s = String(raw || '').trim();
-        if (s.length < 4) return;
-        if (!out.some((x) => x.toLowerCase() === s.toLowerCase())) out.push(s);
-    };
-    if (_isMedicalRow(item)) {
-        push(_medCommercialName(item));
-        const ing = String(item.med_ingredient || '').trim();
-        // Active ingredient only when distinctive (avoids matching "gel"/"acqua").
-        if (ing.length >= 6) push(ing);
-    }
-    push(item.name);
-    push(item.display_name);
-    // Leading token of the title ("Tachipirina 1000 mg…" → "Tachipirina").
-    const head = String(item.name || '').trim().split(/\s+/)[0] || '';
-    if (head.length >= 5 && !/^\d/.test(head)) push(head);
-    return out.sort((a, b) => b.length - a.length);
-}
-
-/**
- * Products from the household inventory that the reply actually names.
- * Longest needle wins; one button per product_id.
- */
-function _chatMatchProductsInText(text) {
-    const hay = String(text || '');
-    if (!hay) return [];
-    const hayLower = hay.toLowerCase();
-    const byPid = new Map();
-    const candidates = [];
-    for (const item of _chatInventoryForMatching()) {
-        const pid = Number(item.product_id || item.id || 0);
-        if (!pid) continue;
-        for (const needle of _chatProductNeedles(item)) {
-            candidates.push({ item, pid, needle, nlen: needle.length });
-        }
-    }
-    candidates.sort((a, b) => b.nlen - a.nlen);
-    for (const c of candidates) {
-        if (byPid.has(c.pid)) continue;
-        const n = c.needle.toLowerCase();
-        let from = 0;
-        let hit = false;
-        while (from <= hayLower.length - n.length) {
-            const idx = hayLower.indexOf(n, from);
-            if (idx < 0) break;
-            const before = idx === 0 ? '' : hayLower[idx - 1];
-            const after = hayLower[idx + n.length] || '';
-            // Letter/digit on either side → embedded in a longer word (skip).
-            const boundaryOk = !/[a-zà-öø-ÿ0-9]/i.test(before) && !/[a-zà-öø-ÿ0-9]/i.test(after);
-            if (boundaryOk) { hit = true; break; }
-            from = idx + 1;
-        }
-        if (hit) byPid.set(c.pid, c.item);
-    }
-    return Array.from(byPid.values());
-}
-
-/** The word a recipe uses to title its ingredient list, in the six languages we ship. */
-const _CHAT_ING_HEAD = /(ingredienti|ingredients|zutaten|ingr[ée]dients|ingredientes|配料|食材)/i;
-
-/**
- * Is this line a LABEL (a heading, or a bold label alone on its line) — `### Ingredienti:`,
- * `**Ingredienti:**`, `**Come si fa:**` — and not a bullet with content (`* **Latte:** 150 ml`)?
- */
-function _chatIsLabel(line) {
-    const s = String(line || '').trim();
-    if (!s) return false;
-    if (/^#{1,6}\s/.test(s)) return true;
-    if (/^\*\*[^*]{1,80}\*\*:?\s*$/.test(s)) return true;
-    if (/^\*[^*]{1,80}\*:?\s*$/.test(s)) return true;
-    return false;
-}
-
-/**
- * The ingredient SECTIONS of a reply — the only place a «Usa» button may come from.
- *
- * A recipe proposal normally opens with prose («i prodotti freschi che scadono prima sono: yogurt,
- * farina, kiwi, zucchine…») and then lists what the dish really uses. Matching the whole answer put
- * a «Usa» button on every pantry product the introduction happened to NAME, so the buttons offered
- * ingredients no recipe mentions — the report «perché i bottoni “usa” sono di ingredienti che non
- * vengono nemmeno citati nella ricetta?». One block per «Ingredienti» label (a reply may propose
- * two options), each one ending at the next label.
- */
-function _chatIngredientBlocks(text) {
-    const lines = String(text || '').split('\n');
-    const blocks = [];
-    for (let i = 0; i < lines.length; i++) {
-        if (!_CHAT_ING_HEAD.test(lines[i]) || !_chatIsLabel(lines[i])) continue;
-        const buf = [];
-        for (let j = i + 1; j < lines.length; j++) {
-            const cur = lines[j];
-            if (/^\s*-{3,}\s*$/.test(cur)) break;   // a horizontal rule ends the section
-            if (_chatIsLabel(cur)) break;           // the next section (or the next option)
-            buf.push(cur);
-        }
-        const block = buf.join('\n').trim();
-        if (block) blocks.push(block);
-    }
-    return blocks;
-}
-
-/** Action strip: one emerald "Usa" per product the RECIPE names in its ingredients. */
-function _chatUseActionsHtml(text) {
-    // The scope is the ingredient list; with no such section (a plain answer: «hai il latte in
-    // frigo, usalo») the whole reply is the scope, as before.
-    const blocks = _chatIngredientBlocks(text);
-    const scope = blocks.length ? blocks.join('\n') : String(text || '');
-    const matches = _chatMatchProductsInText(scope);
-    if (!matches.length) return '';
-    const useLbl = t('btn.use') || 'Usa';
-    return `<div class="chat-use-actions" role="group" aria-label="${escapeAttr(useLbl)}">`
-        + matches.map((item) => {
-            const pid = Number(item.product_id || item.id || 0);
-            // Same pattern as inventory row "Usa": slug-safe location, no quotes in the handler.
-            const loc = String(item.location || 'dispensa').replace(/[^a-zA-Z0-9_\-]/g, '') || 'dispensa';
-            const label = _isMedicalRow(item)
-                ? (_medCommercialName(item) || item.name || '')
-                : (item.name || '');
-            const short = label.length > 28 ? (label.slice(0, 26) + '…') : label;
-            return `<button type="button" class="chat-use-btn"`
-                + ` onclick="event.stopPropagation();quickUse(${pid}, '${loc}')">`
-                + `✓ ${escapeHtml(useLbl)}`
-                + (short ? ` <span class="chat-use-name">${escapeHtml(short)}</span>` : '')
-                + `</button>`;
-        }).join('')
-        + `</div>`;
-}
-
 function formatChatReply(text) {
     // Convert markdown-like formatting
     let html = escapeHtml(text);
@@ -43787,8 +44005,6 @@ function formatChatReply(text) {
     html = html.replace(/\n/g, '<br>');
     // Clean up consecutive ul tags
     html = html.replace(/<\/ul>\s*<br>\s*<ul>/g, '');
-    // Named pantry / cabinet products → one-tap Usa (opens the product sheet).
-    html += _chatUseActionsHtml(text);
     return html;
 }
 

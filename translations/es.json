@@ -504,6 +504,23 @@
     "group_aria": "Agrupar la lista",
     "frozen_badge": "❄️ congelado"
   },
+  "barcode": {
+    "verify_label": "Código de barras",
+    "verify_none": "Ningún código de barras guardado",
+    "verify_btn": "Verificar",
+    "verify_btn_title": "Escanea el código del envase: te digo si es el correcto y lo actualizo si no lo es",
+    "verify_scan_title": "Verificar código de barras",
+    "verify_scan_lead": "Estoy verificando el código de {name}",
+    "verify_scan_stored": "Guardado: {code}",
+    "verify_scan_none": "Ningún código guardado: lo que leas, lo guardo.",
+    "verify_manual_placeholder": "Escribe el código",
+    "verify_manual_btn": "Confirmar",
+    "verify_ok": "✓ El código de barras es correcto",
+    "verify_updated": "✓ Código de barras actualizado: {old} → {new}",
+    "verify_saved": "✓ Código de barras guardado: {code}",
+    "verify_taken": "El código {code} ya es de «{name}»: no lo he cambiado",
+    "verify_error": "No he podido actualizar el código de barras"
+  },
   "scan": {
     "title": "Escáner",
     "mode_shopping": "📷 Escaneo continuo",
@@ -963,6 +980,8 @@
     "missing_chip_many": "🛒 Faltan {n} ingredientes",
     "missing_chip_none": "🛒 Ningún ingrediente en la despensa",
     "missing_scrubbed": "No había en la despensa: {list}",
+    "missing_not_linked": "No está en la despensa: {list}",
+    "ing_not_in_pantry": "no está en la despensa",
     "missing_popover_title": "Falta en la despensa",
     "missing_already_listed": "Ya en la lista",
     "missing_all_listed": "Ya está todo en la lista",

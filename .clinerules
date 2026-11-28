@@ -390,6 +390,19 @@ runtime/binary files — if a task truly needs one, ask first.
 - **The stocktake answers once per LOT, never per article.** 17 groups of the same article exist in a real pantry (Amido ×3, Limone ×3, il tonno, i dadi…) and each pack has its own quantity and date, so it is its own question: «✓ C'è», «Salta», «Finito» and «Andato a male» all apply to the row the card shows (`entry.siblings` stays empty; a destructive answer writes one row). Stamping the siblings made one answer cover every batch («se segno finito un lotto e ci sono altri lotti mi segna finiti anche quelli», «confermo un lotto e mi conferma tutti quelli dello stesso tipo»): the other lots keep their stock and get their own card, and «Salta» is the one tap that leaves a lot alone. Never queue one write per pack (`inventory_use` empties one row per call); `_auditUndo()` reverts whatever the answer wrote; another SHELF stays another question.
 - **A card of a row already answered says so, and is not a question.** A barcode read twice, a pack line of «Anche in» (`_auditOpenPack`) or a name picked again (`_auditSearchPick`) opens the card of a row that IS in the ledger; it used to look identical to an open one — emerald «Confermo …» and all — and pressing it counted nothing and closed the sheet, which the household reads as "the app ignored my tap". `_auditRender()` now paints `_auditAnsweredHtml(kind, at)` (mint line: the ANSWER KIND + the hour from `entry.at`) and gives the card two doors only: «↩ Cambia risposta» → `_auditReopen(id)` (reverts that answer through `_auditRevertEntry()` — shared with `_auditUndo()`, so queued/sent writes, siblings, ledger and tally are undone the same way — then puts the question back) and «Avanti →» → `_auditNext()` (the step a real answer takes, counting nothing). «Salta» and «Indietro» are hidden there: they would duplicate the forward door or undo a DIFFERENT row. `_auditOtherPacksHtml()` marks the answered packs with a mint ✓, because «Amido di mais ×3» opens three cards.
 - **A barcode points at an ARTICLE, not at a package.** A product standing in several packs must never show only the one on screen: the product sheet's «Anche in» block (`_itemDetailOtherPlacesHtml`) reads the WHOLE pantry (`_allInventoryCache`, never the place the list is filtered to), one line per ROW with place, stock and expiry, the line itself opens that pack's sheet (`_itemDetailSwitchPack`) and the ✏️ edits that row; the head adds the total across the packs (`_itemDetailTotalPacksHtml`). The stocktake card lists them too (`_auditOtherPacksHtml` → `_auditOpenPack`, mode `pack`) and `_auditFinish` returns to the run instead of closing it. «6 pz» on a shelf that also holds a 30-pack is half the answer (report: i dadi di brodo).
+- **A barcode is provable from the sheet, and the answer is remembered.** The product sheet states
+  `products.barcode` beside a neutral «📷 Verifica» (`_itemDetailBarcodeHtml` →
+  `_barcodeVerifyStart`): the scanner reopens on that ONE article (`#page-scan.is-barcode-verify`,
+  a notice with the name and the stored code, the ordinary action bar hidden) and
+  `onBarcodeDetected()` hands the read to `_barcodeVerifyHandle()`. The comparison uses the same
+  GTIN variants as the server (`_barcodeCandidates()` ↔ `barcodeLookupCandidates()`): same code →
+  «✓ Il barcode è corretto» and no write; different → `product_barcode_set` (that one field, never
+  `product_save`) and this device remembers it (`_barcodeApplyNewCode`: pantry caches patched, the
+  OLD code forgotten, the new one in the resolve table) so the next scan of that pack opens this
+  article; a code another article owns is refused (`barcode_already_used`) and named instead of
+  merging two articles. Leaving the scan page ends the job (`showPage`), and an answer arriving
+  afterwards never reopens the sheet. A medicine has no door — its number is the AIC the catalogue
+  verified — and the demo hides it, because the demo refuses writes.
   **A scan opens the OPENED pack first, and asks when it cannot tell.** A barcode scanned on an
   article held in two rooms used to open the sheet on the row the list returned first — often the
   sealed bag in the pantry while the opened one sat in the fridge — and «✓ Usa» could land on a
@@ -715,7 +728,26 @@ runtime/binary files — if a task truly needs one, ask first.
   → «Sto elaborando…» with the ring turned into a spinner the instant the sentence closes
   (silence deadline 1,4 s, so the screen is never still for seconds), and the `[Esegui]`
   field lives behind a neutral «Preferisco scrivere» link, never in the voice view.
-- **In the chat the «Usa» buttons belong to the RECIPE, not to the prose.** `formatChatReply()` appends `_chatUseActionsHtml(text)`, and it must read only the reply's ingredient sections (`_chatIngredientBlocks()`: every `### Ingredienti:` / `**Ingredienti:**` label up to the next label, in the six languages) — matching the whole answer put a «Usa» on every product the INTRODUCTION named («i prodotti che scadono prima: yoghurt, farina, kiwi, zucchine…»), so a recipe ended up offering ingredients it never uses. With no ingredient section (a plain answer) the whole text stays the scope.
+- **The chat has no «Usa» buttons, and a recipe transferred from it keeps ITS OWN ingredients.**
+  The strip was removed on request («togli "usa" dalla chat toglilo proprio»): a reply is READ, not
+  operated. `formatChatReply()` only formats markup and the one door a recipe reply keeps is
+  «📥 Trasferisci alle ricette» (`chatTransferToRecipes`). The transfer used to hand the whole reply
+  to the model and ask it to rebuild the recipe, so the ingredient list was a SECOND interpretation
+  of text that already had one — products the reply never named (the prompt asked for "that exact
+  pantry name", so «zucchine» became «Zucchine grigliate surgelate»), lines dropped, quantities
+  clamped to the stock. `recipeParseChatIngredients()` (api/index.php) now reads the «Ingredienti»
+  section deterministically (bullets/numbering/bold, `Nome: 200 g`, `200 g di nome`, `2 uova`, `½`,
+  `1/2`, `80-90 g`, `q.b.`, group headings skipped, six languages, the inline `Ingredienti: a, b, c`)
+  and that list REPLACES the model's, which only shapes title/servings/times/steps around it.
+  `recipePostProcessGenerated(..., ['keep_unlinked' => true, 'preserve_names' => true,
+  'clamp_qty' => false])` links it to the shelves without renaming, deleting or shrinking anything,
+  and `recipeChatRestoreQtyText()` puts the chat's own wording back (`qty_number` stays in the
+  pantry unit, which is what «Usa» needs). Every row is marked `verbatim`, and the BROWSER honours
+  it too: `enrichRecipeIngredientsStock()` links without renaming and never applies the per-serving
+  cap, `_normalizeRecipeIngQtyNumber()` / `_computeRecipeIngStockHint()` leave `qty` alone, and
+  `renderRecipe()` PRINTS an unlinked row (plain, «non in dispensa») — hiding it was the other half
+  of «mancano». `chat_to_recipe_ok` logs `from_text` / `from_ai` / `kept`, so «gli ingredienti sono
+  sbagliati» can be checked instead of guessed.
 - **Two versions in the header, one rule for space.** `.header-version` stays a **bare semver**
   (`reportError()` reads it as the app version); the kiosk APK version lives in
   `#header-kiosk-version` ("kiosk 1.7.26"), from `_kioskBridge.getAppVersion()`. `_paintKioskVersion()`

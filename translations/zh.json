@@ -504,6 +504,23 @@
     "group_aria": "列表分组",
     "frozen_badge": "❄️ 已冷冻"
   },
+  "barcode": {
+    "verify_label": "条形码",
+    "verify_none": "未保存条形码",
+    "verify_btn": "验证",
+    "verify_btn_title": "扫描包装上的条码：告诉你是否正确，不正确就更新",
+    "verify_scan_title": "验证条形码",
+    "verify_scan_lead": "正在验证 {name} 的条码",
+    "verify_scan_stored": "已保存：{code}",
+    "verify_scan_none": "没有已保存的条码：读到什么我就保存什么。",
+    "verify_manual_placeholder": "输入条码",
+    "verify_manual_btn": "确认",
+    "verify_ok": "✓ 条形码正确",
+    "verify_updated": "✓ 条形码已更新：{old} → {new}",
+    "verify_saved": "✓ 条形码已保存：{code}",
+    "verify_taken": "条码 {code} 已属于「{name}」：我没有修改",
+    "verify_error": "无法更新条形码"
+  },
   "scan": {
     "title": "扫描",
     "mode_shopping": "📷 连续扫描",
@@ -963,6 +980,8 @@
     "missing_chip_many": "🛒 缺 {n} 种食材",
     "missing_chip_none": "🛒 库存中已无食材",
     "missing_scrubbed": "储藏室中没有：{list}",
+    "missing_not_linked": "储藏室里没有：{list}",
+    "ing_not_in_pantry": "不在储藏室",
     "missing_popover_title": "库存缺少",
     "missing_already_listed": "已在清单中",
     "missing_all_listed": "全部已在清单中",

@@ -504,6 +504,23 @@
     "group_aria": "Liste gruppieren",
     "frozen_badge": "❄️ eingefroren"
   },
+  "barcode": {
+    "verify_label": "Barcode",
+    "verify_none": "Kein Barcode gespeichert",
+    "verify_btn": "Prüfen",
+    "verify_btn_title": "Scanne den Code auf der Packung: ich sage, ob er stimmt, und aktualisiere ihn sonst",
+    "verify_scan_title": "Barcode prüfen",
+    "verify_scan_lead": "Ich prüfe den Code von {name}",
+    "verify_scan_stored": "Gespeichert: {code}",
+    "verify_scan_none": "Kein Code gespeichert: was du liest, speichere ich.",
+    "verify_manual_placeholder": "Code eingeben",
+    "verify_manual_btn": "Bestätigen",
+    "verify_ok": "✓ Der Barcode stimmt",
+    "verify_updated": "✓ Barcode aktualisiert: {old} → {new}",
+    "verify_saved": "✓ Barcode gespeichert: {code}",
+    "verify_taken": "Der Code {code} gehört bereits zu «{name}»: ich habe ihn nicht geändert",
+    "verify_error": "Ich konnte den Barcode nicht aktualisieren"
+  },
   "scan": {
     "title": "Scannen",
     "mode_shopping": "📷 Dauerhaftes Scannen",
@@ -963,6 +980,8 @@
     "missing_chip_many": "🛒 {n} Zutaten fehlen",
     "missing_chip_none": "🛒 Keine Zutaten mehr im Vorrat",
     "missing_scrubbed": "Nicht in der Speisekammer: {list}",
+    "missing_not_linked": "Nicht im Vorrat: {list}",
+    "ing_not_in_pantry": "nicht im Vorrat",
     "missing_popover_title": "Fehlt im Vorrat",
     "missing_already_listed": "Schon auf der Liste",
     "missing_all_listed": "Alles ist schon auf der Liste",

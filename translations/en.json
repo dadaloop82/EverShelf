@@ -504,6 +504,23 @@
     "group_aria": "Group the list",
     "frozen_badge": "❄️ frozen"
   },
+  "barcode": {
+    "verify_label": "Barcode",
+    "verify_none": "No barcode stored",
+    "verify_btn": "Verify",
+    "verify_btn_title": "Scan the code on the pack: I say whether it is the right one and update it if not",
+    "verify_scan_title": "Verify barcode",
+    "verify_scan_lead": "Checking the code of {name}",
+    "verify_scan_stored": "Stored: {code}",
+    "verify_scan_none": "No code stored: whatever you read, I save.",
+    "verify_manual_placeholder": "Type the code",
+    "verify_manual_btn": "Confirm",
+    "verify_ok": "✓ The barcode is correct",
+    "verify_updated": "✓ Barcode updated: {old} → {new}",
+    "verify_saved": "✓ Barcode saved: {code}",
+    "verify_taken": "Code {code} already belongs to «{name}»: I did not change it",
+    "verify_error": "I could not update the barcode"
+  },
   "scan": {
     "title": "Scan",
     "mode_shopping": "📷 Continuous scan",
@@ -963,6 +980,8 @@
     "missing_chip_many": "🛒 {n} ingredients missing",
     "missing_chip_none": "🛒 No ingredients left in the pantry",
     "missing_scrubbed": "The pantry did not have: {list}",
+    "missing_not_linked": "The pantry does not have: {list}",
+    "ing_not_in_pantry": "not in pantry",
     "missing_popover_title": "Missing from the pantry",
     "missing_already_listed": "Already on the list",
     "missing_all_listed": "Everything is already on the list",

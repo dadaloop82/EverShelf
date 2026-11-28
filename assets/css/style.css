@@ -11379,47 +11379,6 @@ body.cooking-mode-active .app-header {
     cursor: default;
 }
 
-/* Products named in a SHELFY reply → one-tap Usa (opens the item sheet). */
-.chat-use-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid color-mix(in srgb, var(--surface-border, #e2e8f0) 80%, transparent);
-}
-.chat-use-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 7px 14px;
-    border-radius: 999px;
-    border: none;
-    background: var(--brand-primary, #10b981);
-    color: #fff;
-    font: inherit;
-    font-size: 0.82rem;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 1px 0 rgba(15, 23, 42, 0.08);
-}
-.chat-use-btn:hover,
-.chat-use-btn:focus-visible {
-    filter: brightness(1.05);
-    outline: none;
-}
-.chat-use-btn:active {
-    transform: scale(0.98);
-}
-.chat-use-name {
-    font-weight: 600;
-    opacity: 0.95;
-}
-[data-theme="dark"] .chat-use-actions {
-    border-top-color: rgba(148, 163, 184, 0.25);
-}
-
 /* ====== Recipe Archive ====== */
 .recipe-archive {
     display: flex;
