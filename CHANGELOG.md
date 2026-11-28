@@ -5,6 +5,42 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.23] - 2026-11-28
+
+### The Android bridge stops dying at 05:21 (Health Bridge 2.0.3)
+
+Report: «il gateway di EverShelf per Android non pubblica mai i dati a EverShelf a meno che
+non lo aggiorno io, nonostante abbia messo la sincronizzazione automatica». The field evidence
+was in the server log: an upload **every 30 minutes** from 01:51 to 05:21, then nothing for
+eleven hours — and one line in the health river that explains both:
+
+```
+crash: android.app.RemoteServiceException$ForegroundServiceDidNotStopInTimeException:
+A foreground service of type dataSync did not stop within its timeout:
+  ComponentInfo{…/KeepAliveService}
+```
+
+- **A `dataSync` foreground service may live six hours per 24 h, not for ever.** Android 15
+  warns through `Service.onTimeout()` and then kills the app if the service is still running —
+  and that process was in the middle of a scheduled pass, so the pass died with it.
+  `KeepAliveService` now stops itself after three hours, implements `onTimeout(startId,
+  fgsType)` so the platform never has to throw, and returns `START_NOT_STICKY` instead of
+  `START_STICKY` (a system kill no longer triggers a restart that would spend an exhausted
+  budget again). The background pass never depended on it.
+- **A periodic work that ends badly is never repeated.** WorkManager marks the run FAILED and
+  the chain is gone, so the only cure left was opening the app and pressing «Sincronizza».
+  `SyncEngine.syncNow()` now answers instead of throwing (a crash is logged, reported as
+  `sync_failed` and becomes a `retry`), `HealthSyncWorker` can therefore only return
+  `success`/`retry`, and `SyncEngine.ensurePeriodic()` reads the **real state** of the unique
+  periodic work on every start and re-enqueues it when nobody is waiting
+  (`sync_schedule_revived`, also sent as a report).
+- **A hole left by a dead process is filled, not lost.** A pass now re-reads the last three
+  days the diary never got (`CATCHUP_DAYS`) and queues them, so a day the phone never read
+  (four were missing on the field install) is published by the next pass instead of never.
+- The Control panel's hint says what the keep-alive really does (six locales), and the bridge
+  README documents the failure end to end. App version **2.0.3** (`versionCode 23`), so the OTA
+  installs in place over 2.0.2.
+
 ## [2.2.22] - 2026-11-28
 
 ### The scan proposes the pack that is OPEN, and asks when it cannot tell
