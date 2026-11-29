@@ -323,6 +323,18 @@ runtime/binary files — if a task truly needs one, ask first.
   the family's own scale, one whole pack (or half a package for g/ml), fresh and above the
   trace threshold — and clear the row on that evidence, logging
   `shopping_finished_row_cleared`. A prediction never removes it; a shelf does.
+- **«Spesa stimata» is the price of a TRIP, not of the plan.** The list's quantity is a QUANTITY
+  horizon (`plan_days`, 30 days on the field pantry), and the € estimate priced it as-is — three
+  retail packs or 200 g/day × 7 per line — so an 83-row list read **«ca. €344»** on the screensaver
+  with 1,4 kg of coffee, 1 kg of cheese and five jars of jam inside one figure. `shoppingCapPriceQty()`
+  (`api/lib/shopping_guards.php`) is the ONE cap the figure obeys: **one pack per line** (the
+  product's own size when the pantry row says it, else 500 g / 1 l), one `conf`, a bag of `pz` (6) —
+  and `_capPricePayloadQty()` (app.js) must mirror those exact numbers, or the Spesa page, the
+  dashboard and the screensaver disagree. Measured on the field list: €201,77 → €161,13.
+  **A stored figure dies with the list it was made on**: `_loadCanonicalTotalFromSession()` restores
+  `_canonicalShoppingTotal` from `sessionStorage` only as a paint shortcut and drops it when the
+  stored row count no longer matches the list in memory (or it is older than 30 minutes with no list
+  loaded), because a stale «ca. €344» painted over a 60-row list is a lie the household cannot check.
 - **A finished row is on the list, but «Urgente» is a HABIT, not a single purchase.**
   `shoppingRecalibrateUrgency()` calms the scale (red only for an *essential* at zero) so
   low-stock predictions do not read 75 × ⚡ — but it must **skip a row whose reasons carry

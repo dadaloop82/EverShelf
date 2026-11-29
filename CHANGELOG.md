@@ -5,6 +5,29 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.26] - 2026-11-29
+
+### «Spesa stimata» is the price of a TRIP, not of the whole plan
+
+Reported: «344€ nella lista della spesa (dice lo screensaver) — mi pare molto esagerato e
+sbagliato!». The list's quantity is a QUANTITY horizon (`plan_days` — 30 days on the field pantry),
+and the € estimate priced it as-is: `shoppingCapPriceQty()` allowed three retail packs or 200 g/day
+× 7 per line, so an 83-row list summed **€344,23** with 1,4 kg of coffee (six packs), 1 kg of
+cheese, 1 kg of Trentingrana and five jars of lemon marmalade inside a single figure — the price of
+a month's restock displayed as the price of the shopping list.
+
+- **One pack per line.** `shoppingCapPriceQty()` (api/lib/shopping_guards.php) is the trip rule now:
+  one retail pack of the product — its own size when the pantry row says it (the 1 kg bag of coffee
+  is ONE bag), else 500 g / 1 l — one `conf`, a bag of `pz` (6 pieces). The browser mirrors the same
+  numbers in `_capPricePayloadQty()`, so the Spesa page, the dashboard and the screensaver can never
+  disagree on the figure.
+- **Measured on the field list** (60 rows, 49 priced lines): **€201,77 → €161,13**. The per-line
+  badges follow the same cap («Olio» keeps charging one bottle, because that is what you carry home).
+- **A stored figure dies with the list it was made on.** `_loadCanonicalTotalFromSession()` restores
+  the last total as a paint shortcut and now refuses a label whose row count differs from the list in
+  memory (or is older than 30 minutes when the list is not loaded): the «€344» was the total of an
+  older 83-row list painted over a 60-row one, and nothing cleared it.
+
 ## [2.2.25] - 2026-11-29
 
 ### The camera steps out of the way when a scanned product opens its sheet

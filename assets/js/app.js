@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261129a'; // bump when translations change
+const _I18N_VERSION = '20261129b'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -22366,7 +22366,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261129a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261129b';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22376,7 +22376,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261129a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261129b';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -32392,26 +32392,28 @@ function _purchaseHorizonDays(smartData, planDays) {
     return { days: plan, shelfDays: shelf, capped: false };
 }
 
-/** Mirror api/lib/shopping_guards.php — cap qty sent to price API (one trip). */
+/**
+ * Mirror of `shoppingCapPriceQty()` (api/lib/shopping_guards.php) — the quantity a € estimate may
+ * buy for ONE line: one pack of the product (its own size when the pantry row says it), one
+ * `conf`, a bag of `pz`.
+ *
+ * The plan horizon is a QUANTITY, not a trip: pricing the whole plan filled «Spesa stimata» with
+ * 1,4 kg of coffee, 1 kg of cheese and three jars of jam per row («ca. €344» on the screensaver).
+ * `planDays` stays in the signature for the callers and is deliberately unused.
+ */
 function _capPricePayloadQty(qty, unit, defQty, pkgUnit, planDays = 7) {
     const u = String(unit || 'conf').toLowerCase();
     const pu = String(pkgUnit || '').toLowerCase();
-    const maxPkgs = 3;
-    if (qty <= 0) return { quantity: 1, unit: u || 'conf' };
+    if (!(qty > 0)) return { quantity: 1, unit: u || 'conf' };
     if (u === 'g' || u === 'ml') {
         const pack = (defQty >= 20 && (!pu || pu === u)) ? defQty : (u === 'ml' ? 1000 : 500);
-        const maxByPack = pack * maxPkgs;
-        const perDay = u === 'ml' ? 500 : 200;
-        const maxByPlan = perDay * Math.min(Math.max(1, planDays), 7);
-        return { quantity: Math.min(qty, maxByPack, maxByPlan), unit: u };
+        return { quantity: Math.min(qty, pack), unit: u };
     }
     if (u === 'conf') {
-        const maxConf = Math.max(maxPkgs, Math.min(24, Math.ceil(Math.max(1, planDays) * 2)));
-        return { quantity: Math.min(qty, maxConf), unit: u };
+        return { quantity: Math.min(qty, 1), unit: u };
     }
     if (u === 'pz') {
-        const maxPz = Math.max(maxPkgs, Math.min(12, Math.ceil(Math.max(1, planDays) * 1.5)));
-        return { quantity: Math.min(qty, maxPz), unit: u };
+        return { quantity: Math.min(qty, 6), unit: u };
     }
     return { quantity: qty, unit: u };
 }
@@ -32962,18 +32964,36 @@ function dataTotalLabelOrFormat(totalLabel, total, currency) {
     return _formatShoppingTotalLabel(total, currency);
 }
 
+/** A restored total is a paint shortcut, never the truth: it dies with the list it was made on. */
+const _PRICE_TOTAL_SESSION_TTL_MS = 30 * 60 * 1000;
+
 function _loadCanonicalTotalFromSession() {
     if (_canonicalShoppingTotal) return;
     try {
         const label = sessionStorage.getItem('_pricetotal');
         const ts = parseInt(sessionStorage.getItem('_pricetotal_ts') || '0', 10);
+        const storedItems = parseInt(sessionStorage.getItem('_pricetotal_items') || '0', 10);
         if (!label || !ts) return;
+        // A figure belongs to the LIST it was computed on. The household edits that list from a
+        // phone and a wall tablet, so a stored label whose row count no longer matches is a stale
+        // number — the screensaver's «ca. €344» was the total of an older 83-row list shown over
+        // a 60-row one. The fresh fetch paints the real figure a moment later.
+        if (storedItems > 0 && shoppingItems.length > 0 && storedItems !== shoppingItems.length) {
+            _clearCanonicalShoppingTotal();
+            return;
+        }
+        // No list in memory yet (Home / screensaver): a label older than half an hour is not a
+        // shortcut any more, it is a guess.
+        if (storedItems > 0 && shoppingItems.length === 0 && (Date.now() - ts) > _PRICE_TOTAL_SESSION_TTL_MS) {
+            _clearCanonicalShoppingTotal();
+            return;
+        }
         const num = parseFloat(label.replace(/[^\d.,]/g, '').replace(',', '.'));
         _canonicalShoppingTotal = {
             total: isNaN(num) ? 0 : num,
             label,
             ts,
-            itemCount: parseInt(sessionStorage.getItem('_pricetotal_items') || '0', 10),
+            itemCount: storedItems,
             currency: getSettings().price_currency || 'EUR',
             pricedCount: 0,
         };
