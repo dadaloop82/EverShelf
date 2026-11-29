@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.24-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.25-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,14 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Last five releases</b></summary>
+
+**v2.2.25 — the camera closes when a scanned product opens its sheet.** Scanning the barcode of an
+article the pantry already holds opened the product sheet so the household could use it, but the
+scan page stayed underneath with a stopped, black viewport peeking above it («il popup della
+fotocamera sotto si deve chiudere»). The sheet now steps the scanner page aside first
+(`_scanStepAside()`: back to the Home or the pantry you came from, the `scan` entry dropped from
+the history), so closing the sheet lands on a real page; a shopping trip keeps its continuous
+camera untouched.
 
 **v2.2.24 — the product sheet proves its barcode, and a chat recipe keeps its own ingredients.**
 Two reports, one release. A pantry row points at an article through `products.barcode`, and a code
