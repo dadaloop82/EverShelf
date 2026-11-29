@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.27-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.28-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,14 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Last five releases</b></summary>
+
+**v2.2.28 — security: the MCP server's dependencies are patched.** GitHub reported 11 open
+Dependabot alerts (1 high, 9 moderate, 1 low), all in `mcp-server/` — the only npm tree in the
+repository. The `overrides` now pin the patched floors (`hono ≥ 4.13.16`, `@hono/node-server ≥
+2.1.6`, `qs ≥ 6.16.1`, `ip-address ≥ 10.7.4`, `body-parser ≥ 2.4.0`), the lockfile resolves to
+4.13.23 / 2.1.11 / 6.17.1 / 10.7.7 / 2.4.0, and `npm audit` there answers **0**. The bump is
+smoke-tested on the path it touches (a real MCP `initialize` handshake and `/health` over the
+hono-based transport).
 
 **v2.2.27 — the AI asks for the barcode, and the scanner stops repeating itself.** Asked
 for: «quando faccio l'identificazione di un prodotto tramite AI chiedimi se il prodotto ha un codice a
