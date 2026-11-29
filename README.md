@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.26-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.27-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,21 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Last five releases</b></summary>
+
+**v2.2.27 — the AI asks for the barcode, and the scanner stops repeating itself.** Asked
+for: «quando faccio l'identificazione di un prodotto tramite AI chiedimi se il prodotto ha un codice a
+barre… così poi te lo ricordi e lo associ a quel prodotto». An AI identification reads the pack, not
+its code, so the article arrived with no barcode at all: the card that shows the identified product
+now asks the question with «📷 Sì, scansionalo» / «No, senza codice», the read comes back into the
+card, and the code is written on the article the moment it exists (`product_barcode_set`, one field,
+refused when another article owns it) — so the very next scan of that pack opens it. And reported:
+«una scansione che mi dice che il prodotto potrebbe essere un medicinale (ma non è) — non mi
+riconosce più i prodotti normali, uscire e rientrare non va bene»: the cross-hint returned with the
+decode loop dead, and the read that reached it had already stopped that loop. It now resumes the
+scanner and disappears on the first food barcode. And a code no catalogue knows is ONE answer now:
+it was re-confirmed on every frame, so the phone buzzed «Prodotto non trovato» many times a second —
+the decoder stands still for 3 seconds (then looks again by itself) and the toast carries
+«🔄 Riprova».
 
 **v2.2.26 — «Spesa stimata» is the price of a trip, not of the whole plan.** The list's quantity is
 a quantity horizon (30 days), and the € estimate priced it as-is: up to three packs or 1,4 kg per

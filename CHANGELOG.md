@@ -5,6 +5,68 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.27] - 2026-11-29
+
+### The AI asks for the barcode, a medicine notice no longer stops the scanner, and «non trovato» is one answer
+
+Asked for: «quando faccio l'identificazione di un prodotto tramite AI chiedimi se il prodotto ha un
+codice a barre, se dico di sì allora mi devi far scansionare il codice a barre così poi te lo ricordi
+e lo associ a quel prodotto».
+
+- **An AI identification reads the pack, not its code.** The article therefore arrived with no
+  barcode at all, and the next scan of the SAME pack asked the AI again (or found nothing). The card
+  that shows the identified product now carries the question — «Questo prodotto ha un codice a
+  barre?» with a neutral «📷 Sì, scansionalo» / «No, senza codice» (`_aiBarcodeAskHtml`,
+  `_aiBarcodeAskStart`): one quiet card, because the emerald button below still owns "add this
+  product". The answer is remembered for the card (`No` keeps it quiet, `Rimuovi` asks again), and
+  the demo hides it — the demo refuses every write.
+- **«Sì» arms the camera on ONE code.** The card steps aside (the draft and the candidate list stay:
+  the read IS its answer) and the scan page shows the one-code box it already had for «Verifica
+  barcode» — `_syncBarcodeVerifyUi()` now paints both jobs. The read comes back into the card with
+  the code printed on it (`_aiBarcodeAccept`), and the type-it door works for a device without a
+  camera. Annulla returns to the card with the question still open.
+- **The code is written on the article the moment it exists** — `_aiBarcodeAttach()`, called by
+  `_openAiSavedProduct()` and by `_selectAiProductCandidate()`, so it covers both "add this AI name"
+  and "use that similar product". It writes ONE field through `product_barcode_set` and nothing
+  else: `product_save` is the catalogue's merge point, and a code sent through it would rename/merge
+  two articles behind a tap. An article that already states a DIFFERENT code keeps it (proving a
+  code is «Verifica barcode»'s job, where the old code is on screen), a code another article owns is
+  refused and named (`audit.assign_taken`), and the device teaches its own resolve table
+  (`_barcodeApplyNewCode`), so the very next scan of that pack opens this article.
+
+Reported: «quando faccio una scansione che mi dice che il prodotto potrebbe essere un medicinale (ma
+non è) non mi riconosce più i prodotti normali, uscire e rientrare non va bene».
+
+- **The notice stopped the scanner.** The food panel's cross-hint («Questo è un codice farmaco:
+  aprilo dalla dispensa dei farmaci») returned without resuming the decode loop, and the read that
+  reached it had already stopped the loop that confirmed it: after ONE such notice nothing was read
+  again — a normal pack included — until the scan page was left and re-entered. The branch now calls
+  `resumeScanner()`: the notice is information, not a mode.
+- **And it was raised on ordinary packs.** The branch asked the country schema whether the read was
+  PACKAGING — and Italy's Laetus rule (`^[0-9A-Z]{4,8}$`) matches every **EAN-8**, the small pack's
+  own barcode, so a tube of tomato paste was announced as a drug. The food panel now asks only for a
+  real DRUG number (`_medNationalCode`: the printed AIC), never for a packaging shape, and a code a
+  pantry row already holds is a PRODUCT (`_localRowForBarcode`) that resolves like any other. The
+  notice disappears as soon as a food barcode is read.
+
+Reported: «quando non trova un prodotto con il codice a barre mi continua a vibrare e dire che non
+trova di continuo, così non va bene: metti una pausa di almeno 3 secondi o un bottone riprova».
+
+- **One answer, then a pause.** A code no catalogue knows was re-confirmed on every frame: the phone
+  vibrated and the toast said «Prodotto non trovato» many times a second while the pack stayed in
+  front of the lens. `_scanReportNotFound()` stamps the code and holds the decoder still for
+  `SCAN_NOT_FOUND_COOLDOWN_MS` (3 s) through ONE timer (`_scheduleScanResume()`), never by restarting
+  the loop on the same frame — a fresh loop reads it again in a few milliseconds, which is the same
+  buzz storm in another shape. A read that arrives inside the window is dropped in silence.
+- **The answer carries «🔄 Riprova».** The toast is `showActionToast(…, t('btn.retry'), …)` for 6 s:
+  it clears the stamp and looks the code up again at once — the door for a network that just came
+  back or a product added on the phone. At the end of the window the camera looks again by itself
+  (the same pack gets one more attempt, or the next product), and a sheet, the AI card, the one-code
+  box or a shopping modal keeps it off.
+- **One lookup at a time.** A second confirmation while one is in flight — two engines on the same
+  frame, or «Riprova» pressed while the loop starts again — is dropped (`_scanLookupBusy`): two
+  answers would open the product sheet twice.
+
 ## [2.2.26] - 2026-11-29
 
 ### «Spesa stimata» is the price of a TRIP, not of the whole plan

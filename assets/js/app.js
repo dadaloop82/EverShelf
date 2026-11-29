@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261129b'; // bump when translations change
+const _I18N_VERSION = '20261129c'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -4598,6 +4598,25 @@ let _inventorySearchQuery = '';
 let _barcodeVerifyTarget = null;
 let _barcodeVerifyBusy = false;
 let _barcodeVerifyNotice = null;
+// The barcode the AI card asked for («questo prodotto ha un codice a barre?»): ONE per
+// identification. `open` = the scan page is reading that code, `code` = what it read, `declined`
+// = the household said the pack has none, `taken` = the name of an article this device already
+// knows by that code. It is written on the article by `product_barcode_set` once the article
+// EXISTS (the AI card is the one that creates it), never through `product_save`.
+let _aiBarcode = null;
+// «Prodotto non trovato» is an ANSWER, not a loop: the pack stays in front of the lens, so the same
+// code is confirmed again a few hundred milliseconds later and the household got a vibration plus
+// the same sentence over and over («mi continua a vibrare e dire che non trova»). One answer is
+// remembered per code for this window, the decoder stands still for it, and the toast offers
+// «🔄 Riprova» for the impatient. Declared HERE with the other state because `showPage()` resets
+// them on every entry to the scan page — a `let` below the first boot call would be a TDZ.
+const SCAN_NOT_FOUND_COOLDOWN_MS = 3000;
+let _scanNotFoundEcho = { code: '', at: 0 };
+let _scanResumeTimer = 0;
+// ONE ordinary lookup at a time: two engines can confirm the same frame (Native + ZBar), and the
+// «🔄 Riprova» button can ask while the loop is starting again — two answers would open the product
+// sheet twice (and `_scanStepAside()` with it).
+let _scanLookupBusy = false;
 
 function _rememberInventorySearchFromInput() {
     const el = document.getElementById('inventory-search');
@@ -5416,6 +5435,8 @@ function _clearAiMatchPanel() {
     _aiInventoryCandidates = [];
     _aiFinishedCandidates = [];
     _aiCatalogCandidates = [];
+    // The code belongs to THIS identification: dropping the card drops the question.
+    _aiBarcode = null;
     _updateScanAiButton();
 }
 
@@ -5424,6 +5445,194 @@ function _dismissAiMatchPanel() {
     _clearAiMatchPanel();
     if (_currentPageId === 'scan' && scannerStream) resumeScanner();
     else if (_currentPageId === 'scan') initScanner();
+}
+
+// ===== THE AI CARD'S BARCODE QUESTION =====
+/**
+ * «Questo prodotto ha un codice a barre?» — asked with every AI identification.
+ *
+ * An AI identification reads the pack, not its code, so the article arrives with no barcode at
+ * all and the next scan of the SAME pack opens nothing (or asks the AI again). The household is
+ * therefore asked once, while the pack is still in their hands: «📷 Sì» arms the scanner, the
+ * read is HELD here, and `_aiBarcodeAttach()` writes it on the article the moment the card
+ * creates or picks it — `product_barcode_set`, one field, and this device remembers the code so
+ * the next read resolves to this article.
+ */
+function _aiBarcodeWaiting() {
+    return !!(_aiBarcode && _aiBarcode.open && _aiDetectedProductDraft);
+}
+
+/** The card steps aside for the camera; the draft and the candidates stay (the read is its answer). */
+function _aiMatchPanelPause() {
+    const result = document.getElementById('scan-result');
+    if (result) {
+        result.style.display = 'none';
+        result.innerHTML = '';
+    }
+    const page = document.getElementById('page-scan');
+    if (page) page.classList.remove('scan-match-open');
+}
+
+/** «📷 Sì» — close the card, arm the camera on ONE code. */
+function _aiBarcodeAskStart() {
+    if (!_aiDetectedProductDraft) return;
+    if (!_aiBarcode) _aiBarcode = {};
+    _aiBarcode.open = true;
+    _aiBarcode.declined = false;
+    _aiBarcode.code = '';
+    _aiBarcode.taken = '';
+    _aiMatchPanelPause();
+    _syncBarcodeVerifyUi();
+    scanLog(`AI identify: waiting for the barcode of «${_aiDetectedProductDraft.name}»`);
+    // A device with no camera still answers here: the box carries the typed code.
+    if (_cameraUsable()) {
+        resumeScanner();
+        // AFTER the resume: it paints the ordinary «scansione in corso» line over this one.
+        _setScanStatus(t('barcode.assign_scan_status'), '', '');
+    }
+}
+
+/** «No»: the pack has no code, and the card stops asking. */
+function _aiBarcodeDecline() {
+    if (!_aiDetectedProductDraft) return;
+    _aiBarcode = { ...(_aiBarcode || {}), code: '', taken: '', open: false, declined: true };
+    _showAiMatchChoices(_aiDetectedProductDraft);
+}
+
+/** «Rimuovi» / «Aggiungi il codice»: forget what was collected and ask again. */
+function _aiBarcodeForget() {
+    if (!_aiDetectedProductDraft) return;
+    _aiBarcode = { code: '', taken: '', open: false, declined: false };
+    _showAiMatchChoices(_aiDetectedProductDraft);
+}
+
+/** «Annulla» in the code box: back to the card, the question still open. */
+function _aiBarcodeCancelScan() {
+    if (!_aiDetectedProductDraft) return;
+    if (_aiBarcode) _aiBarcode.open = false;
+    _syncBarcodeVerifyUi();
+    _setScanStatus('', '', '');
+    _showAiMatchChoices(_aiDetectedProductDraft);
+}
+
+/** A read (or a typed code) answers the card: the code is HELD until the article exists. */
+async function _aiBarcodeAccept(raw) {
+    const draft = _aiDetectedProductDraft;
+    const code = _barcodeCacheKey(raw);
+    if (!code) {
+        showToast(t('error.barcode_format'), 'error');
+        return;
+    }
+    if (!draft || !_aiBarcode || !_aiBarcode.open) return;
+    _aiBarcode.open = false;
+    _aiBarcode.code = code;
+    _aiBarcode.declined = false;
+    // A code this device already knows by ANOTHER name: the server refuses it (`assign_taken`),
+    // so the card says it BEFORE the household finishes the add instead of a toast afterwards.
+    // The resolve table nests a local hit (`{source:'local', product:{…}}`).
+    const known = _barcodePersistGet(code);
+    const knownName = String(known?.name || known?.product?.name || '').trim();
+    _aiBarcode.taken = (knownName && _normalizeAiMatchName(knownName) !== _normalizeAiMatchName(draft.name))
+        ? knownName : '';
+    if (navigator.vibrate) navigator.vibrate(100);
+    scanLog(`AI identify: code ${code} held for «${draft.name}»`);
+    try { pauseScanner(); } catch (_) { /* already paused */ }
+    _setScanHudState('idle');
+    showToast(t('barcode.assign_scanned', { code }), 'success');
+    _syncBarcodeVerifyUi();
+    _showAiMatchChoices(draft);
+}
+
+/** The question, or the answer it already has, inside the AI card. */
+function _aiBarcodeAskHtml() {
+    // The demo refuses every write, and this block exists to WRITE a code: a door that cannot
+    // open is not drawn (same rule as the product sheet's «Verifica barcode»).
+    if (_demoMode) return '';
+    const state = _aiBarcode || {};
+    const code = String(state.code || '');
+    if (code) {
+        const owner = String(state.taken || '');
+        const note = owner ? t('barcode.assign_known', { name: owner }) : t('scan.ai_barcode_linked');
+        return `
+            <div class="scan-ai-barcode is-done">
+                <span class="scan-ai-barcode-icon" aria-hidden="true">🏷️</span>
+                <span class="scan-ai-barcode-text">
+                    <span class="scan-ai-barcode-code">${escapeHtml(code)}</span>
+                    <span class="scan-ai-barcode-note${owner ? ' is-warn' : ''}">${escapeHtml(note)}</span>
+                </span>
+                <button type="button" class="btn btn-outline btn-small scan-ai-barcode-btn" onclick="_aiBarcodeForget()">${escapeHtml(t('scan.ai_barcode_remove'))}</button>
+            </div>`;
+    }
+    if (state.declined) {
+        return `
+            <div class="scan-ai-barcode is-declined">
+                <span class="scan-ai-barcode-icon" aria-hidden="true">🏷️</span>
+                <span class="scan-ai-barcode-text">
+                    <span class="scan-ai-barcode-q">${escapeHtml(t('scan.ai_barcode_declined'))}</span>
+                </span>
+                <button type="button" class="btn btn-outline btn-small scan-ai-barcode-btn" onclick="_aiBarcodeForget()">${escapeHtml(t('scan.ai_barcode_add'))}</button>
+            </div>`;
+    }
+    return `
+        <div class="scan-ai-barcode is-ask">
+            <span class="scan-ai-barcode-icon" aria-hidden="true">🏷️</span>
+            <span class="scan-ai-barcode-text">
+                <span class="scan-ai-barcode-q">${escapeHtml(t('scan.ai_barcode_ask'))}</span>
+                <span class="scan-ai-barcode-hint">${escapeHtml(t('scan.ai_barcode_hint'))}</span>
+            </span>
+            <span class="scan-ai-barcode-actions">
+                <button type="button" class="btn btn-outline btn-small" onclick="_aiBarcodeAskStart()">${escapeHtml(t('scan.ai_barcode_yes'))}</button>
+                <button type="button" class="btn btn-outline btn-small" onclick="_aiBarcodeDecline()">${escapeHtml(t('scan.ai_barcode_no'))}</button>
+            </span>
+        </div>`;
+}
+
+/**
+ * Write the code the AI card collected on the article that now exists.
+ *
+ * ONE field, through `product_barcode_set`: `product_save` is the catalogue's merge point, and a
+ * code sent through it would rename/merge two articles behind a tap. An article that already
+ * states a DIFFERENT code keeps it (proving a code is «Verifica barcode»'s job, where the old one
+ * is on screen), and a code another article owns is refused by the server and named.
+ */
+async function _aiBarcodeAttach(productId, product) {
+    const code = String(_aiBarcode?.code || '');
+    if (!code || !productId) return false;
+    const name = String(product?.name || _aiDetectedProductDraft?.name || '').trim();
+    const target = { productId: Number(productId), name, brand: String(product?.brand || '') };
+    const current = _barcodeCacheKey(product?.barcode);
+    if (current && _barcodeSameCode(current, code)) {
+        // The article already has this code: only this device has to learn it.
+        _barcodeApplyNewCode(target, '', current);
+        return true;
+    }
+    if (current) {
+        showToast(t('barcode.assign_kept', { name, code: String(product.barcode || current) }), 'info');
+        return false;
+    }
+    try {
+        const res = await api('product_barcode_set', {}, 'POST', { id: target.productId, barcode: code });
+        // A no-op answer (`ignored`, the demo) changed nothing: never claim an association the
+        // server did not make.
+        if (res && (res.ignored || res.demo_mode)) return false;
+        if (res && res.success) {
+            const stored = _barcodeCacheKey(res.barcode || code);
+            if (product) product.barcode = stored;
+            _barcodeApplyNewCode(target, '', stored);
+            scanLog(`AI identify: code ${stored} associated with product ${target.productId}`);
+            return true;
+        }
+        if (String(res?.error_key || '') === 'audit.assign_taken'
+            || String(res?.error || '') === 'barcode_already_used') {
+            showToast(t('barcode.verify_taken', { code, name: String(res?.existing_name || '') || '?' }), 'warning');
+            return false;
+        }
+        showToast(_apiErrorText(res) || t('barcode.assign_failed'), 'error');
+        return false;
+    } catch (_) {
+        showToast(t('error.connection'), 'error');
+        return false;
+    }
 }
 function _renderAiCandidateThumb(item) {
     const catIcon = CATEGORY_ICONS[mapToLocalCategory(item.category, item.name)] || '📦';
@@ -5503,6 +5712,8 @@ function _showAiMatchChoices(aiProduct) {
                     </div>
                 </div>
             </div>
+
+            ${_aiBarcodeAskHtml()}
 
             <button class="btn btn-success btn-large scan-ai-add-btn" type="button" onclick="_confirmAiDetectedProduct()">
                 ✅ ${escapeHtml(addLabel)}
@@ -5757,6 +5968,10 @@ async function _openAiSavedProduct(saveResult, draft, { showMergedToast = false 
         const pesoMatch = currentProduct.notes.match(/Peso:\s*([^·]+)/);
         if (pesoMatch) currentProduct.weight_info = pesoMatch[1].trim();
     }
+    // The code the AI card asked for goes on the article that now EXISTS — one field, and a code
+    // another article owns is refused instead of merged (`_aiBarcodeAttach`). It must happen
+    // before `_clearAiMatchPanel()`, which drops the question and its answer.
+    await _aiBarcodeAttach(productId, currentProduct);
     addToScanRecents(currentProduct);
     _clearAiMatchPanel();
     showLoading(false);
@@ -5846,6 +6061,9 @@ async function _selectAiProductCandidate(kind, idx) {
             if (pesoMatch) currentProduct.weight_info = pesoMatch[1].trim();
         }
         currentProduct._confCount = 0;
+        // The household picked THIS article: the code the AI card collected belongs on it (and an
+        // article that already states another code keeps it — `_aiBarcodeAttach` says so).
+        await _aiBarcodeAttach(p.id, currentProduct);
         const hasStock = kind === 'stock' ? await _productHasLiveStock(p.id) : false;
         addToScanRecents(currentProduct);
         _clearAiMatchPanel();
@@ -10019,6 +10237,11 @@ function showPage(pageId, param = null, options = {}) {
             _warmScanCaches();
             _dismissFamilySiblingPrompt();
             _resetAiFallbackForNewScan();
+            // A deliberate entry is a fresh session: the «not found» pause of the previous one and
+            // its «Riprova» door died with the page.
+            _scanNotFoundEcho = { code: '', at: 0 };
+            clearTimeout(_scanResumeTimer);
+            _scanResumeTimer = 0;
             // The panel follows the PLACE the pantry is showing: the medicine cabinet opens the
             // medicine scanner, any other place the food one (two panels, never mixed).
             _setScanMode(_scanModeForLocation(currentLocation));
@@ -10089,6 +10312,10 @@ function showPage(pageId, param = null, options = {}) {
         _barcodeVerifyBusy = false;
         _syncBarcodeVerifyUi();
     }
+    // An AI identification belongs to the camera it read: walking away ends it, so no half-painted
+    // sheet is left on the page and the AI door is open again on the next visit (the card and the
+    // code question with it: `_clearAiMatchPanel()` drops both).
+    if (pageId !== 'scan' && (_aiDetectedProductDraft || _aiBarcode)) _clearAiMatchPanel();
 
     // Leaving the action choice screen cancels a rising-scale navigate countdown
     // (unless we are navigating because of that countdown).
@@ -22366,7 +22593,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261129b';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261129c';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22376,7 +22603,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261129b';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261129c';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -25679,16 +25906,23 @@ function _barcodeVerifyStart(inventoryId) {
 }
 
 /**
- * Paint the one-article mode: the notice with the article and the code it has, the page title,
- * and the camera's furniture (the ordinary action bar belongs to the ordinary scanner).
+ * Paint the one-code mode: the notice with the article and the code it has, the page title,
+ * and the camera's furniture (the ordinary action bar belongs to this job).
+ *
+ * It serves TWO jobs with one card: the product sheet's «Verifica barcode» (`_barcodeVerifyTarget`)
+ * and the code question of an AI identification (`_aiBarcodeWaiting()`), because both mean "this
+ * page is reading one code and nothing else".
  */
 function _syncBarcodeVerifyUi() {
     const target = _barcodeVerifyTarget;
+    const aiAsk = !target && _aiBarcodeWaiting();
     const box = document.getElementById('scan-barcode-verify');
     const titleEl = document.getElementById('scan-barcode-verify-title');
     const codeEl = document.getElementById('scan-barcode-verify-code');
     if (titleEl) {
-        titleEl.textContent = target ? t('barcode.verify_scan_lead', { name: target.name }) : '';
+        titleEl.textContent = target
+            ? t('barcode.verify_scan_lead', { name: target.name })
+            : (aiAsk ? t('barcode.assign_scan_lead', { name: _aiDetectedProductDraft?.name || '' }) : '');
     }
     if (codeEl) {
         const stored = target ? (target.barcodeText || target.barcode || '') : '';
@@ -25696,10 +25930,10 @@ function _syncBarcodeVerifyUi() {
             ? (stored
                 ? t('barcode.verify_scan_stored', { code: stored })
                 : t('barcode.verify_scan_none'))
-            : '';
+            : (aiAsk ? t('barcode.assign_scan_none') : '');
     }
     if (box) {
-        box.hidden = !target;
+        box.hidden = !target && !aiAsk;
         const input = document.getElementById('scan-barcode-verify-input');
         if (input) input.value = '';
     }
@@ -25710,6 +25944,9 @@ function _syncBarcodeVerifyUi() {
         if (target) {
             title.removeAttribute('data-i18n');
             title.textContent = t('barcode.verify_scan_title');
+        } else if (aiAsk) {
+            title.removeAttribute('data-i18n');
+            title.textContent = t('barcode.assign_scan_title');
         } else if (_scanMode === 'medicine') {
             title.setAttribute('data-i18n', 'medical.scan_title');
             title.textContent = t('medical.scan_title');
@@ -25719,12 +25956,13 @@ function _syncBarcodeVerifyUi() {
         }
     }
     const page = document.getElementById('page-scan');
-    if (page) page.classList.toggle('is-barcode-verify', !!target);
+    if (page) page.classList.toggle('is-barcode-verify', !!(target || aiAsk));
 }
 
 /** The typed code (a device with no camera, or a creased label). */
 function _barcodeVerifyTyped() {
-    if (!_barcodeVerifyTarget) return;
+    const aiAsk = _aiBarcodeWaiting();
+    if (!_barcodeVerifyTarget && !aiAsk) return;
     const input = document.getElementById('scan-barcode-verify-input');
     const raw = String(input?.value || '').replace(/\D/g, '');
     if (!/^\d{4,14}$/.test(raw)) {
@@ -25732,7 +25970,8 @@ function _barcodeVerifyTyped() {
         return;
     }
     if (input) input.value = '';
-    _barcodeVerifyHandle(raw);
+    if (aiAsk) _aiBarcodeAccept(raw);
+    else _barcodeVerifyHandle(raw);
 }
 
 /** A read (or a typed code) → same code, a new code, or a code that belongs to someone else. */
@@ -25838,6 +26077,11 @@ function _barcodeVerifyFinish(outcome) {
 
 /** «Annulla»: no question, no write — back to the sheet the household came from. */
 function _barcodeVerifyCancel() {
+    // The AI card's code read has its own «back»: the card that asked the question.
+    if (!_barcodeVerifyTarget && _aiBarcodeWaiting()) {
+        _aiBarcodeCancelScan();
+        return;
+    }
     const target = _barcodeVerifyTarget;
     _barcodeVerifyTarget = null;
     _barcodeVerifyBusy = false;
@@ -25950,6 +26194,55 @@ async function _handleBarcodeResolve(result, barcode) {
     return false;
 }
 
+/**
+ * Is the answer for this code already known, a moment ago?
+ *
+ * The scanner keeps the pack in frame, so a code that was just looked up and NOT found is
+ * confirmed again within a few hundred milliseconds — a vibration and the same sentence every
+ * time. `_scanReportNotFound()` stamps the answer for `SCAN_NOT_FOUND_COOLDOWN_MS` (3 s), and
+ * «🔄 Riprova» on the toast clears the stamp for a deliberate second attempt.
+ */
+function _scanNotFoundCooling(code) {
+    const key = _barcodeCacheKey(code);
+    if (!key || key !== _scanNotFoundEcho.code) return false;
+    return (Date.now() - _scanNotFoundEcho.at) < SCAN_NOT_FOUND_COOLDOWN_MS;
+}
+
+/**
+ * Start the decoder again after a pause, ONCE, without spinning.
+ *
+ * Restarting the loop the instant a not-found read lands would re-confirm the same pack in a few
+ * milliseconds (a fresh loop sees the first frame) — the buzz storm in another shape. One timer
+ * stands still for the window, then the camera looks again: at the same pack (a second, deliberate
+ * attempt) or at the next one.
+ */
+function _scheduleScanResume(delay) {
+    if (_scanResumeTimer) return;
+    _scanResumeTimer = setTimeout(() => {
+        _scanResumeTimer = 0;
+        if (_currentPageId !== 'scan' || !scannerStream) return;
+        // Never restart a camera that was deliberately stopped: a sheet, the AI card, the
+        // one-code box, the medicine form or an AI turn in flight own the page.
+        if (_barcodeVerifyTarget || _aiBarcodeWaiting() || _aiDetectedProductDraft) return;
+        if (_numOcrRunning || _aiBarcodeVisualRunning || _spesaScanUiBlocked()) return;
+        resumeScanner();
+    }, Math.max(0, Number(delay) || 0));
+}
+
+/** Say it once, stand still for a moment, and keep the two honest doors: try again, or write it in. */
+function _scanReportNotFound(code, message) {
+    const key = _barcodeCacheKey(code);
+    _scanNotFoundEcho = { code: key, at: Date.now() };
+    scanLog(`Not found: ${key} — decoder paused for ${Math.round(SCAN_NOT_FOUND_COOLDOWN_MS / 1000)}s`);
+    _scheduleScanResume(SCAN_NOT_FOUND_COOLDOWN_MS);
+    showActionToast(message || t('error.not_found_manual'), t('btn.retry'), () => {
+        _scanNotFoundEcho = { code: '', at: 0 };
+        clearTimeout(_scanResumeTimer);
+        _scanResumeTimer = 0;
+        onBarcodeDetected(key);
+    }, 6000);
+}
+
 async function onBarcodeDetected(barcode) {
     if (_spesaScanUiBlocked()) return;
     // «Verifica barcode» owns the next read: the product sheet asked whether THIS code is the
@@ -25959,6 +26252,13 @@ async function onBarcodeDetected(barcode) {
         await _barcodeVerifyHandle(barcode);
         return;
     }
+    // The AI card asked whether the pack has a barcode: THIS read is the answer, so it never
+    // resolves a catalogue, opens a sheet or adds stock — it is held and written on the article
+    // the card is about (`_aiBarcodeAccept`).
+    if (_aiBarcodeWaiting()) {
+        await _aiBarcodeAccept(barcode);
+        return;
+    }
     // An AI identification is a decision the household made, and it takes a second: a barcode
     // crossing the frame meanwhile must not cancel it. It did — this function opened its own
     // product sheet and `_resetAiFallbackForNewScan()` bumped `_aiVisualGen`, so the answer
@@ -25966,6 +26266,13 @@ async function onBarcodeDetected(barcode) {
     // scanner resumes by itself when the AI turn is over.
     if (_numOcrRunning || _aiBarcodeVisualRunning) {
         scanLog(`Barcode ${barcode} ignored: an AI identification is in flight`);
+        return;
+    }
+    // The same pack is still there and its answer is already known: no vibration, no toast, no
+    // second lookup. The decoder stays still (one timer brings it back) instead of re-confirming
+    // the same frame thirty times a second.
+    if (_scanNotFoundCooling(barcode)) {
+        _scheduleScanResume(SCAN_NOT_FOUND_COOLDOWN_MS - (Date.now() - _scanNotFoundEcho.at));
         return;
     }
     _dismissFamilySiblingPrompt();
@@ -26035,16 +26342,28 @@ async function onBarcodeDetected(barcode) {
         }
     }
 
-    // FOOD panel: a drug code or a packaging code belongs to the medicine panel. Show the way
-    // in, and never query a catalogue with a code that is not a product barcode.
-    if (_medOn() && (_medNationalCode(rawCode) || _medCodeIgnored(rawCode))) {
+    // FOOD panel, a DRUG number (the printed national code): it belongs to the medicine panel.
+    // Say so, and KEEP SCANNING — the notice is information, not a mode. This branch used to
+    // return with the decode loop dead (the read that reached it had already stopped the loop that
+    // confirmed it), so after ONE notice nothing was read again until the scan page was left and
+    // re-entered («non mi riconosce più i prodotti normali»).
+    // A code a pantry row already holds is a PRODUCT, not a drug: it resolves like any other.
+    if (_medOn() && !_localRowForBarcode(rawCode) && _medNationalCode(rawCode)) {
         _setScanHudState('idle');
         _setScanStatus(t('scan.status_scanning'), '', '');
         _medShowCrossHint();
+        resumeScanner();
         return;
     }
+    // A food barcode was read: the «this is a medicine» notice has done its job.
+    if (_medOn()) _medHideCrossHint();
 
     // Prefer in-viewport lookup HUD over full-screen spinner (keeps stream visible)
+    if (_scanLookupBusy) {
+        scanLog(`Barcode ${barcode} ignored: a lookup is already in flight`);
+        return;
+    }
+    _scanLookupBusy = true;
     _setScanHudState('lookup');
     _setScanStatus(t('scan.status_lookup'), 'retry', '');
     if (!fastPath && !_barcodeSessionCache.has(_barcodeCacheKey(barcode))) {
@@ -26062,16 +26381,19 @@ async function onBarcodeDetected(barcode) {
             return;
         }
 
-        showToast(t('error.not_found_manual'), 'error');
+        // ONE answer, with «🔄 Riprova»: the toast used to be re-shown (and the phone re-vibrated)
+        // on every confirmation while the pack stayed in frame. It also pauses the decoder — see
+        // `_scanReportNotFound()` — so the camera must NOT be resumed right here.
+        _scanReportNotFound(code);
         _setScanHudState('idle');
         _setScanStatus(t('scan.status_scanning'), '', '');
-        resumeScanner();
     } catch (err) {
         showLoading(false);
         console.error('Barcode lookup error:', err);
-        showToast(t('error.search'), 'error');
+        _scanReportNotFound(barcode, t('error.search'));
         _setScanHudState('idle');
-        resumeScanner();
+    } finally {
+        _scanLookupBusy = false;
     }
 }
 

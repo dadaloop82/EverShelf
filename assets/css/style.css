@@ -3949,6 +3949,55 @@ dark gradient at the bottom). The stream now holds only the barcode box, and the
     color: var(--text-muted);
     margin-top: 2px;
 }
+/* The AI card's barcode question («questo prodotto ha un codice a barre?»).
+   It is a quiet card on purpose: the green button below is the answer to "which product is
+   this", so the two answers here stay neutral. `is-ask` carries the question, `is-done` the code
+   that was read, `is-declined` a pack that has none. */
+.scan-ai-barcode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px dashed var(--border);
+    background: var(--bg-main);
+    font-size: 0.88rem;
+    line-height: 1.35;
+    color: var(--text);
+}
+.scan-ai-barcode.is-done,
+.scan-ai-barcode.is-declined {
+    border-style: solid;
+}
+.scan-ai-barcode-icon {
+    flex-shrink: 0;
+    font-size: 1.2rem;
+    line-height: 1;
+}
+.scan-ai-barcode-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 12rem;
+}
+.scan-ai-barcode-q { font-weight: 700; }
+.scan-ai-barcode-hint,
+.scan-ai-barcode-note { color: var(--text-muted); }
+.scan-ai-barcode-note.is-warn { color: #B45309; font-weight: 700; }
+[data-theme="dark"] .scan-ai-barcode-note.is-warn { color: #FBBF24; }
+.scan-ai-barcode-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+.scan-ai-barcode-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.scan-ai-barcode-btn { flex-shrink: 0; }
 .scan-ai-action-hint {
     margin: -6px 0 0;
     font-size: 0.92rem;
