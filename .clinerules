@@ -415,6 +415,36 @@ runtime/binary files — if a task truly needs one, ask first.
   merging two articles. Leaving the scan page ends the job (`showPage`), and an answer arriving
   afterwards never reopens the sheet. A medicine has no door — its number is the AIC the catalogue
   verified — and the demo hides it, because the demo refuses writes.
+  **And an AI identification ASKS for the code**: the card that shows what the model recognised
+  carries one quiet question («Questo prodotto ha un codice a barre?», `_aiBarcodeAskHtml`) because
+  an AI reading knows the pack, not its number — the article used to arrive with no barcode at all.
+  «📷 Sì, scansionalo» parks the card (`_aiMatchPanelPause()` keeps the draft and the candidates:
+  the read IS the answer) and arms the SAME one-code box (`_syncBarcodeVerifyUi()` paints
+  `_barcodeVerifyTarget` and `_aiBarcodeWaiting()` alike), the read returns into the card
+  (`_aiBarcodeAccept`), and `_aiBarcodeAttach()` writes it on the article the moment it EXISTS —
+  called by `_openAiSavedProduct()` and `_selectAiProductCandidate()`, always through
+  `product_barcode_set` (never `product_save`, the merge point), refusing a code another article
+  owns, keeping a DIFFERENT code the article already states (that is «Verifica barcode»'s job) and
+  teaching this device's resolve table, so the next scan of that pack opens it. `No` keeps the card
+  quiet, the typed code is the door of a device without a camera, and leaving the scan page ends the
+  identification.
+  **A notice never kills the decode loop**: `onBarcodeDetected()` either navigates or calls
+  `resumeScanner()`, because the read that reaches it has ALREADY stopped the loop that confirmed
+  it. The food panel's medicine cross-hint («Questo è un codice farmaco…») returned with the loop
+  dead, so after ONE such notice nothing was read again — a normal pack included — until the page
+  was left and re-entered («non mi riconosce più i prodotti normali»); and it asked the schema
+  whether the read was PACKAGING, where Italy's Laetus rule (`^[0-9A-Z]{4,8}$`) matches every
+  **EAN-8**, so a small pack's own barcode was announced as a drug. It resumes the scanner, asks
+  only for a real DRUG number (`_medNationalCode`), checks `_localRowForBarcode()` first (a held
+  code is a PRODUCT) and hides itself on the first food barcode.
+  **«Prodotto non trovato» is ONE answer**: a code no catalogue knows stays in frame, so it was
+  re-confirmed on every frame — a vibration and the same toast many times a second («mi continua a
+  vibrare e dire che non trova»). `_scanReportNotFound()` stamps it (`SCAN_NOT_FOUND_COOLDOWN_MS`
+  3 s), `_scheduleScanResume()` brings the decoder back ONCE through a timer (never by restarting
+  the loop on the same frame, which reads it again in milliseconds), a read inside the window is
+  dropped in silence, and the toast carries **🔄 Riprova** (`t('btn.retry')`, 6 s) which clears the
+  stamp and asks again at once. The timer never restarts a camera a sheet, the AI card, the
+  one-code box or a shopping modal owns (`_spesaScanUiBlocked()` included).
   **And the camera never stays under a sheet**: `_finishBarcodeResolved()` calls `_scanStepAside()`
   before it paints the product sheet (or the «Quale confezione?» chooser) — the `scan` entries are
   dropped from `_pageHistory` and the page that opened the scanner comes back, so the household
