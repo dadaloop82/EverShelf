@@ -253,6 +253,10 @@ find api -name '*.php' -exec php -l {} \;
 node -c assets/js/app.js && node -c sw.js
 for f in mcp-server/src/*.js; do node --check "$f"; done
 
+# The only npm tree in the repository: 0 known vulnerabilities, and the lockfile still installs.
+# The patched floors live in mcp-server/package.json → overrides (see SECURITY.md).
+(cd mcp-server && npm audit --audit-level=low && npm ci --dry-run --no-audit --no-fund)
+
 # Android dependency check (build-only, debug APK, no secrets, nothing published).
 # It runs on pull requests touching either Android project; dispatch it by hand to
 # test a dependency bump on a branch before it reaches main:

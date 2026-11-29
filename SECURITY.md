@@ -155,6 +155,14 @@ Out-of-scope issues:
   comments/order.
 - Cache files are written with `LOCK_EX` so a web request and the cron cannot
   interleave and leave truncated JSON behind.
+- **The dependency surface is small on purpose, and what exists is pinned.** The webapp has no
+  Composer tree and no npm runtime dependencies (the browser code is plain JS, the vendor bundles
+  are committed), so the only npm tree in the repository is `mcp-server/`. Its `overrides` pin the
+  patched floors of the transitive set it cannot choose itself — `hono`, `@hono/node-server`, `qs`,
+  `ip-address`, `body-parser`, `fast-uri` — and `npm audit` inside it answers **0
+  vulnerabilities**. Dependabot watches `mcp-server` (npm, weekly), the Docker base image and both
+  Gradle projects; Trivy scans the built image on every push that touches it. v2.2.28 exists because
+  that watch worked: 11 open alerts (1 high + 9 moderate + 1 low) were patched in one release.
 
 ## Repository & release secrets
 

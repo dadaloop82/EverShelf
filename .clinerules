@@ -929,6 +929,8 @@ runtime/binary files — if a task truly needs one, ask first.
 find api -name '*.php' -exec php -l {} \;
 node -c assets/js/app.js && node -c sw.js
 for f in mcp-server/src/*.js; do node --check "$f"; done
+# the only npm tree: 0 known vulnerabilities, lockfile still installable (floors in overrides)
+(cd mcp-server && npm audit --audit-level=low && npm ci --dry-run --no-audit --no-fund)
 
 # upgrade safety (before merging into main): old DB → new code, row by row
 php scripts/check-upgrade-migration.php

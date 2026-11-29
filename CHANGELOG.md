@@ -5,6 +5,32 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.28] - 2026-11-29
+
+### Security: the MCP server's dependency tree is patched (11 Dependabot alerts → 0)
+
+GitHub reported **11 open Dependabot alerts** on the default branch — 1 high, 9 moderate, 1 low —
+and every one of them lives in `mcp-server/package-lock.json`: the MCP companion is the only npm
+tree in this repository (the webapp has no Composer and no npm runtime dependencies).
+
+- **The floors are raised, not only the lockfile.** `mcp-server/package.json` → `overrides` now pin
+  the patched versions: `hono >= 4.13.16` (4 alerts — `csrf()` and `text/ping`, `validator('form')`
+  skipping checks on multipart, `mount()` forwarding a path past its own middleware, RegExpRouter
+  wildcards, the `css` helper escaping), `@hono/node-server >= 2.1.6` (3 — an unhandled `ECONNRESET`
+  on a WebSocket upgrade killing the process, a backslash parsed as a path separator,
+  `serveStatic` decoding the path twice), `qs >= 6.16.1` (comma-format `stringify` DoS),
+  `ip-address >= 10.7.4` (quadratic zone-identifier match) and the HIGH one,
+  `body-parser >= 2.4.0` (DoS via trailing bytes after a compressed body). `fast-uri` keeps its pin.
+- **Measured, not assumed**: `npm install` in `mcp-server/` resolved hono **4.13.23**,
+  @hono/node-server **2.1.11**, qs **6.17.1**, ip-address **10.7.7**, body-parser **2.4.0**, and
+  `npm audit` there now answers **0 vulnerabilities** (was 1 high + 9 moderate + 1 low).
+- **Smoke-tested on the code path the bumps touch**: `node --check` on every
+  `mcp-server/src/*.js`, a real `POST /mcp` `initialize` handshake (which runs through hono and
+  @hono/node-server) and `GET /health` against `npm run start:http`.
+- **SECURITY.md** now says where that tree is pinned and what watches it (Dependabot on
+  `mcp-server`, the Docker base image and both Gradle projects; Trivy on the built image), so the
+  next regression has a place to be answered instead of re-discovered.
+
 ## [2.2.27] - 2026-11-29
 
 ### The AI asks for the barcode, a medicine notice no longer stops the scanner, and «non trovato» is one answer
