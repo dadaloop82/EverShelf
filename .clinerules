@@ -403,6 +403,11 @@ runtime/binary files — if a task truly needs one, ask first.
   merging two articles. Leaving the scan page ends the job (`showPage`), and an answer arriving
   afterwards never reopens the sheet. A medicine has no door — its number is the AIC the catalogue
   verified — and the demo hides it, because the demo refuses writes.
+  **And the camera never stays under a sheet**: `_finishBarcodeResolved()` calls `_scanStepAside()`
+  before it paints the product sheet (or the «Quale confezione?» chooser) — the `scan` entries are
+  dropped from `_pageHistory` and the page that opened the scanner comes back, so the household
+  never sees a stopped, black viewport above the sheet («il popup della fotocamera sotto si deve
+  chiudere»). A spesa / shopping trip (`fastPath`) keeps its camera: there the camera IS the page.
   **A scan opens the OPENED pack first, and asks when it cannot tell.** A barcode scanned on an
   article held in two rooms used to open the sheet on the row the list returned first — often the
   sealed bag in the pantry while the opened one sat in the fridge — and «✓ Usa» could land on a

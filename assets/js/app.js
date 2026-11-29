@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261128e'; // bump when translations change
+const _I18N_VERSION = '20261129a'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -22366,7 +22366,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261128e';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261129a';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22376,7 +22376,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261128e';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261129a';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -25441,6 +25441,29 @@ function _showScanPackChoice(product, rows) {
     });
 }
 
+/**
+ * The camera must not sit under a sheet.
+ *
+ * A barcode of an article the pantry already holds opens the product sheet so the household can
+ * USE it — and the scan page stayed underneath with a stopped, black viewport. Reported: «quando
+ * uso un prodotto che ho scansionato con la fotocamera … il popup della fotocamera sotto si deve
+ * chiudere». The sheet is the page now: we step back to the page that opened the scanner (Home or
+ * the pantry) with the `scan` entry dropped from the history, so closing the sheet lands on a real
+ * page and never on a camera with no stream. In continuous mode (spesa / shopping trip) nothing
+ * moves: there the camera IS the page and the trip goes on.
+ */
+function _scanStepAside() {
+    if (_currentPageId !== 'scan') return false;
+    // Drop every trailing `scan` entry: a re-enter of the scanner must not become the place we
+    // step back TO (that would restart the camera under the sheet).
+    while (_pageHistory.length && _pageHistory[_pageHistory.length - 1].pageId === 'scan') {
+        _pageHistory.pop();
+    }
+    const prev = _pageHistory[_pageHistory.length - 1] || { pageId: 'inventory', param: null };
+    showPage(prev.pageId || 'inventory', prev.param ?? null, { skipHistory: true });
+    return true;
+}
+
 async function _finishBarcodeResolved(barcode) {
     showLoading(false);
     if (_shoppingBoughtFlow && _spesaScanTarget && currentProduct) {
@@ -25482,10 +25505,14 @@ async function _finishBarcodeResolved(barcode) {
             } catch (_) { /* the old behaviour: the action page */ }
         }
         if (rows.length > 1 && _scanPackNeedsChoice(rows)) {
+            _scanStepAside();   // the camera must not sit under the chooser either
             _showScanPackChoice(currentProduct, rows);
             return;
         }
         if (rows.length) {
+            // The sheet is the page now: the scan page steps back (see `_scanStepAside`), or the
+            // household sees a dead camera under the product they are using.
+            _scanStepAside();
             showItemDetail(Number(rows[0].id), Number(rows[0].product_id));
             return;
         }

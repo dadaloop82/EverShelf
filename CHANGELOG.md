@@ -5,6 +5,29 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.25] - 2026-11-29
+
+### The camera steps out of the way when a scanned product opens its sheet
+
+Reported: «Quando uso un prodotto che ho scansionato con la fotocamera, che si è aperta la scheda
+del prodotto per poterlo usare, il popup della fotocamera sotto si deve chiudere!!». After a
+barcode of an article the pantry already holds, `_finishBarcodeResolved()` stopped the stream and
+opened the product sheet — but the **scan page stayed underneath**, with the stopped, black
+viewport (`.scanner-off`) peeking above the sheet.
+
+- **`_scanStepAside()`** (app.js) drops the `scan` entries from `_pageHistory` and goes back to
+  the page that opened the scanner (Home, the pantry — whichever it was) BEFORE the sheet (or the
+  «Quale confezione?» chooser) is painted. The camera page is gone, so closing the sheet lands on
+  a real page and never on a camera with no stream; an empty history falls back to the pantry.
+- **Continuous mode is untouched**: in a spesa session / shopping trip (`fastPath`) the camera IS
+  the page and the trip goes on — only the one-scan-one-action path steps aside.
+- The "not in the pantry" path already moved to the action page (`showProductAction()`), so
+  nothing changes there.
+
+Measured on the field flow (headless, fake camera): after scanning «Brodo Il Dado Classico» the
+active page is the Home, the stream is stopped and the product sheet is the only thing on screen;
+before, the black viewport sat above the sheet.
+
 ## [2.2.24] - 2026-11-28
 
 ### The product sheet can prove the barcode it stores — and remembers the answer
