@@ -12,6 +12,23 @@ const SHOPPING_GUARD_MAX_LINE_EUR = 25.0;
 /** Max retail packs priced per line (one supermarket trip). */
 const SHOPPING_GUARD_MAX_PRICE_PACKS = 3;
 
+/**
+ * Packs of ONE line the € estimate may buy — the trip, not the plan.
+ *
+ * The list's quantity is a QUANTITY horizon (30 days on a field pantry), so pricing it as-is
+ * summed a full restock into one figure: «ca. €344» on the screensaver for 83 rows, with 1,4 kg
+ * of coffee, 1 kg of cheese and three jars of jam per line. The household buys ONE pack of a
+ * thing on Saturday, and that is what «Spesa stimata» has to mean.
+ */
+const SHOPPING_GUARD_TRIP_PACKS = 1;
+
+/** A trip buys one of these when the pantry row never said how big the pack is (g / ml). */
+const SHOPPING_GUARD_TRIP_UNKNOWN_G = 500.0;
+const SHOPPING_GUARD_TRIP_UNKNOWN_ML = 1000.0;
+
+/** Loose produce is sold by the piece: a bag, never the month's worth (11 apples → 6). */
+const SHOPPING_GUARD_TRIP_PIECES = 6;
+
 /** Absolute max conf packs suggested on the list (never "24 jars of passata"). */
 const SHOPPING_GUARD_MAX_CONF_PACKS = 6;
 
@@ -291,15 +308,34 @@ function shoppingCapSuggestedQty(
 /**
  * Cap qty used for € price estimation (one trip, not full restock).
  *
+ * This is the ONE rule the list total follows — the server (`_resolveShoppingPriceItem`,
+ * `_computeAllShoppingPrices`) and the browser (`_capPricePayloadQty`) both call it, so the
+ * figure on the Spesa page, on the dashboard and on the screensaver can never disagree.
+ *
  * @return array{quantity: float, unit: string}
  */
 function shoppingCapPriceQty(float $qty, string $unit, float $defQty, string $pkgUnit): array
 {
-    $capped = shoppingCapSuggestedQty($qty, $unit, $defQty, $pkgUnit, 7);
-    return [
-        'quantity' => (float) ($capped['quantity'] ?? max(1, $qty)),
-        'unit'     => $capped['unit'],
-    ];
+    if ($qty <= 0) {
+        return ['quantity' => max(1.0, $qty), 'unit' => $unit];
+    }
+    $u = strtolower(trim($unit));
+    $pu = strtolower(trim($pkgUnit));
+    if ($u === 'g' || $u === 'ml') {
+        // The pack the household actually picks up: the product's own size when the pantry row
+        // says it (defQty 1000 g of coffee = one bag), else a normal retail pack.
+        $pack = ($defQty >= 20.0 && ($pu === '' || $pu === $u))
+            ? $defQty
+            : ($u === 'ml' ? SHOPPING_GUARD_TRIP_UNKNOWN_ML : SHOPPING_GUARD_TRIP_UNKNOWN_G);
+        return ['quantity' => min($qty, $pack), 'unit' => $u];
+    }
+    if ($u === 'conf') {
+        return ['quantity' => min($qty, (float)SHOPPING_GUARD_TRIP_PACKS), 'unit' => $u];
+    }
+    if ($u === 'pz') {
+        return ['quantity' => min($qty, (float)SHOPPING_GUARD_TRIP_PIECES), 'unit' => $u];
+    }
+    return ['quantity' => $qty, 'unit' => $unit];
 }
 
 /** Cap a single line € total; log when clamped. */

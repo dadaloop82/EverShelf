@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.25-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.26-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,15 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Last five releases</b></summary>
+
+**v2.2.26 — «Spesa stimata» is the price of a trip, not of the whole plan.** The list's quantity is
+a quantity horizon (30 days), and the € estimate priced it as-is: up to three packs or 1,4 kg per
+line, so an 83-row list summed €344 with 1 kg of cheese, 1 kg of Trentingrana and six packs of
+coffee — the cost of a month's restock shown as the price of the shopping list. Each line is now
+priced at ONE pack (its own size when the pantry row says it, else 500 g / 1 l; one `conf`; a bag of
+pieces): on the field list €201,77 → €161,13. And a total stored in the session dies as soon as the
+list it was made on changes (or after 30 minutes with no list loaded), so an old figure can never sit
+on the screensaver again.
 
 **v2.2.25 — the camera closes when a scanned product opens its sheet.** Scanning the barcode of an
 article the pantry already holds opened the product sheet so the household could use it, but the
