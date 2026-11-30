@@ -5,6 +5,40 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.30] - 2026-11-30
+
+### «Oggi a tavola» — the bridge reads what you ate, and opening it re-reads today
+
+Asked for: «tu sai esattamente quante kcal assumo ogni giorno per mangiare, vero? Prendi in
+considerazione questo dato per le ricette successive vero? Puoi riportarle anche nell'app
+evershelf bridge? Poi ho fatto caso che quando apro l'app i dati sono aggiornati…».
+
+Half of that answer never left the server. The phone measures what is **burned**
+(`health_daily.burned_kcal` / `active_kcal`); what is **eaten** lives in `health_meals` — a recipe
+logged once per title/day when one of its ingredients is used (`maybeAutoLogRecipeMeal`), every
+pantry use estimated from Open Food Facts or the category average
+(`healthEstimateProductMacros`) — and the daily target is Mifflin–St Jeor × activity, or
+`daily_kcal_override`, with the goal's −10 % / +8 % (`computeMealBudget`). Recipes **do** obey it,
+but only with Fuel Mode on (`fuel` option → ±15 % kcal + mandatory `fuel_why` in the prompt). The
+bridge showed only burned kcal against a **local** 700 kcal goal: it had never read anything from
+the server, because its token only opened `health_ingest`.
+
+- **`GET health_bridge_summary`** (`api/index.php`, `X-Health-Token`, listed in
+  `evershelfHealthIngestActions()`): answers the same day the recipe generator obeys — `tdee`,
+  `eaten_today` (kcal / protein / carbs / fat / count), `remaining_kcal`,
+  `remaining_protein_g`, `meals_covered`, `has_fresh_data` and `enabled`. A server without
+  `HEALTH_ENABLED` answers `enabled: false` and the phone hides the card instead of printing
+  «0 kcal eaten» over a household that never opted in. Nothing else is disclosed — no pantry, no
+  profile details, no token list.
+- **«Oggi a tavola» on Today** (Health Bridge **2.1.0**, `versionCode` 24): eaten / daily goal /
+  left in the six locales, with a note for «no meals logged» and for a budget estimated from the
+  profile because today's activity is not fresh. A failed answer keeps the last one on screen.
+- **Opening the app re-reads today at once.** `SyncEngine.readTodayLocal()` is the read half of a
+  pass — one Health Connect query, no upload — and `DashboardFragment` repaints Today when it
+  answers, so the screen no longer shows the previous pass's numbers while the pass the open
+  queued is still running. The upload stays where it was: on the pass, and a deferral is still a
+  successful one.
+
 ## [2.2.29] - 2026-11-30
 
 ### «e altri N…» opens the rows it counts

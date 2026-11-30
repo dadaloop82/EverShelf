@@ -12,14 +12,15 @@ meals sized to your goal and today's burn, using only pantry stock.
 | **Fuel Mode** | Recipe option that budgets kcal/protein from profile + today's activity |
 | **Silent intake** | Pantry "use" and cooked recipes contribute estimated intake — no separate meal diary |
 | **Remaining-day budget** | Fuel Mode subtracts today's logged intake and splits the leftover across meals still ahead |
+| **«Oggi a tavola» (bridge)** | The Today card that READS the household's day: eaten / goal / left from `health_bridge_summary` — the budget is computed on the server, never guessed by the phone |
 
-## The app (2.0)
+## The app (2.1)
 
 The bridge was rebuilt around five tabs:
 
 | Tab | Contents |
 |---|---|
-| **Today** | Goal rings (steps / burned kcal), sleep + stages, exercise, water, distance, floors, heart rate, resting HR, HRV, SpO₂, breathing rate, weight, body fat, blood pressure, glucose, temperature, basal metabolism. Bridge status: paired, server online/offline, last sync, queued days, one-tap sync. |
+| **Today** | Goal rings (steps / burned kcal), sleep + stages, exercise, water, distance, floors, heart rate, resting HR, HRV, SpO₂, breathing rate, weight, body fat, blood pressure, glucose, temperature, basal metabolism. **«Oggi a tavola»**: what EverShelf logged today — eaten / daily goal / left, read from the server (hidden while the server has Fuel Mode off). Bridge status: paired, server online/offline, last sync, queued days, one-tap sync. |
 | **Diary** | Every stored day with a **sent / queued / local** chip, its own note and the full metric list; a single day can be sent on its own. |
 | **Charts** | 17 metrics over 7 / 30 / 90 days (Canvas line chart, min/avg/max, two series for blood pressure). |
 | **Control** | Pairing, live server test, automatic sync + pace, Wi-Fi-only guard, keep-alive notification, battery optimisation, Health Connect permissions, queue, history import, local reset, log viewer. |
@@ -50,6 +51,14 @@ reaches it), so every upload pass is:
 
 A returned connection schedules a pass (`NetworkCallback`), a reboot schedules WorkManager.
 The optional **Wi-Fi-only** switch is an extra guard; the server test is still what decides.
+
+Opening the app reads today from the phone **at once** (`SyncEngine.readTodayLocal`: one Health
+Connect query, no network) and repaints Today when it answers, so the screen no longer shows the
+previous pass's numbers while the pass the open queued is still running; the upload stays on the
+pass. The one thing the bridge **reads** from the server is the food side of the day:
+`health_bridge_summary` (X-Health-Token) answers eaten / goal / left, computed there by the same
+`computeMealBudget()` the recipe generator obeys — a failed or unreachable answer keeps the last
+one on screen and never prints a zero it cannot prove.
 
 ### Updates (OTA)
 
@@ -103,6 +112,7 @@ Details: [`evershelf-health-bridge/README.md`](https://github.com/dadaloop82/Eve
 | `health_status` | API token | Profile + today's daily row + bridge state |
 | `health_profile_save` | API token | Save biological profile / enable flag |
 | `health_ingest` | `X-Health-Token` | Bridge posts daily metrics (merges per date; unknown fields stay in `raw_json`) |
+| `health_bridge_summary` | `X-Health-Token` | What the bridge READS for Today's «Oggi a tavola» card: daily budget (`tdee`), `eaten_today`, `remaining_kcal`, meals covered, `enabled` |
 | `health_bridge_token_create` | API token | Issue pairing token + QR payload |
 | `health_bridge_qr` | API token | Render the pairing QR locally (`api/lib/qr.php`) |
 | `health_bridge_hello` | public | Discovery + reachability probe (no token, no DB) |

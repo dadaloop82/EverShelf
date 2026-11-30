@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.29-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.30-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,20 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Last five releases</b></summary>
+
+**v2.2.30 — «Oggi a tavola»: the bridge finally knows what you ate.** Asked for: «tu sai
+esattamente quante kcal assumo ogni giorno? … puoi riportarle anche nell'app evershelf bridge?».
+Half of that number never left the server: the phone measures what is BURNED, while what is eaten
+lives in `health_meals` (a recipe logged once per title/day when one of its ingredients is used,
+every pantry use estimated from Open Food Facts or the category average), the daily target is
+Mifflin–St Jeor × activity or your own override, and a Fuel Mode recipe already obeys that budget
+(±15% kcal, mandatory `fuel_why`). The bridge showed only burned kcal against a LOCAL 700 kcal
+goal, because it had never read anything from the server: `GET health_bridge_summary`
+(X-Health-Token) now answers `tdee` / `eaten_today` / `remaining_kcal` / meals covered, Today draws
+«Oggi a tavola» with eaten, goal and left in all six locales, and the card hides itself while the
+server has Fuel Mode off instead of printing «0 kcal». Opening the app also re-reads today at once
+(one Health Connect query, no upload) and repaints, so the screen never shows the previous pass's
+numbers — the upload stays on the pass. Health Bridge **2.1.0** (`versionCode 24`).
 
 **v2.2.29 — «e altri N…» opens the rows it counts.** Asked for: «nella prima schermata scrivi "e
 altri x.." — se premo lì dovrebbe darmi gli altri x». It could not: the note was a `<div>` with no

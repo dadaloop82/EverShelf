@@ -26,6 +26,12 @@ class DashboardFragment : Fragment() {
     private var _binding: FragmentDashboardBinding? = null
     private val binding get() = _binding!!
 
+    /** The last server answer about today's food, kept so a failed refresh never blanks it. */
+    private var _intake: JSONObject? = null
+    private var _intakeAt = 0L
+    private var _intakeLoading = false
+    private var _todayReadRunning = false
+
     private val permissionLauncher = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
     ) { granted ->
@@ -50,6 +56,7 @@ class DashboardFragment : Fragment() {
             lifecycleScope.launch {
                 SyncEngine.syncNow(requireContext(), "pull")
                 refresh()
+                pullIntake(force = true)
                 binding.swDashboard.isRefreshing = false
             }
         }
@@ -67,6 +74,7 @@ class DashboardFragment : Fragment() {
                 }
                 Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show()
                 refresh()
+                pullIntake(force = true)
             }
         }
         binding.btnGrant.setOnClickListener { requestPermissions() }
@@ -74,7 +82,78 @@ class DashboardFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        if (_binding != null) refresh()
+        if (_binding == null) return
+        refresh()
+        // Opening the app queues a pass, but this screen used to repaint only what the LAST
+        // pass had stored — so the numbers on Today were the previous pass's. Read today from
+        // the phone right now (no network) and repaint when it lands; the upload stays on the
+        // pass. Then ask the server what EverShelf knows about today's food.
+        reReadToday()
+        pullIntake()
+    }
+
+    /** The read half of a pass, on open: one Health Connect query, nothing sent. */
+    private fun reReadToday() {
+        if (_todayReadRunning || !Prefs.isConfigured(requireContext())) return
+        val ctx = requireContext()
+        _todayReadRunning = true
+        lifecycleScope.launch {
+            runCatching { SyncEngine.readTodayLocal(ctx) }
+            _todayReadRunning = false
+            if (_binding != null) refresh()
+        }
+    }
+
+    /**
+     * «Oggi a tavola»: eaten / goal / left, READ from the server.
+     *
+     * A failed answer keeps the last one on screen — the card never prints a zero it cannot
+     * prove, and it stays hidden while the server says Fuel Mode is off (`enabled: false`).
+     * One answer per minute unless a sync just happened: coming back to this tab is not a
+     * reason to ask again.
+     */
+    private fun pullIntake(force: Boolean = false) {
+        val ctx = requireContext()
+        if (!Prefs.isConfigured(ctx)) {
+            binding.cardIntake.visibility = View.GONE
+            return
+        }
+        if (_intakeLoading) return
+        if (!force && _intake != null && System.currentTimeMillis() - _intakeAt < 60_000) return
+        _intakeLoading = true
+        lifecycleScope.launch {
+            val res = runCatching { EverShelfClient.summary(Prefs.url(ctx), Prefs.token(ctx)) }.getOrNull()
+            _intakeLoading = false
+            if (_binding == null) return@launch
+            if (res != null) {
+                _intake = res
+                _intakeAt = System.currentTimeMillis()
+            }
+            renderIntake(_intake)
+        }
+    }
+
+    private fun renderIntake(json: JSONObject?) {
+        if (json == null || !json.optBoolean("success", false) || !json.optBoolean("enabled", false)) {
+            binding.cardIntake.visibility = View.GONE
+            return
+        }
+        val eaten = json.optJSONObject("eaten_today")
+        val eatenKcal = Math.round(eaten?.optDouble("kcal", 0.0) ?: 0.0)
+        val eatenProtein = Math.round(eaten?.optDouble("protein_g", 0.0) ?: 0.0)
+        val meals = eaten?.optInt("count", 0) ?: 0
+        val goal = json.optInt("tdee", 0)
+        val left = if (json.has("remaining_kcal") && !json.isNull("remaining_kcal")) json.optInt("remaining_kcal", 0) else null
+
+        binding.cardIntake.visibility = View.VISIBLE
+        binding.intakeEaten.text = getString(R.string.dash_intake_value, eatenKcal)
+        binding.intakeGoal.text = if (goal > 0) getString(R.string.dash_intake_value, goal) else "—"
+        binding.intakeLeft.text = left?.let { getString(R.string.dash_intake_value, it) } ?: "—"
+        binding.intakeNote.text = when {
+            meals <= 0 -> getString(R.string.dash_intake_empty)
+            !json.optBoolean("has_fresh_data", false) -> getString(R.string.dash_intake_stale)
+            else -> getString(R.string.dash_intake_meals, meals, eatenProtein)
+        }
     }
 
     private fun requestPermissions() {

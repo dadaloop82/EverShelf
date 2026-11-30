@@ -109,6 +109,16 @@
     <string name="dash_more_metrics">Altri parametri</string>
     <string name="dash_local_note">Anche la riga di oggi è salvata sul telefono: un giorno senza rete non si perde.</string>
 
+    <!-- Oggi a tavola: LETTO dal server (cosa ha registrato EverShelf rispetto al budget) -->
+    <string name="dash_intake_title">Oggi a tavola</string>
+    <string name="dash_intake_eaten">Mangiato</string>
+    <string name="dash_intake_goal">Obiettivo</string>
+    <string name="dash_intake_left">Rimanenti</string>
+    <string name="dash_intake_value">%1$d kcal</string>
+    <string name="dash_intake_meals">%1$d pasti · %2$d g proteine</string>
+    <string name="dash_intake_empty">Nessun pasto registrato oggi da EverShelf</string>
+    <string name="dash_intake_stale">Dati attività non aggiornati — obiettivo stimato dal profilo</string>
+
     <string name="diary_title">Diario</string>
     <string name="diary_hint">Ogni giorno visto dal bridge, con ciò che è stato inviato e ciò che è ancora in coda sul telefono.</string>
     <string name="diary_empty">Nessun giorno salvato. Apri Oggi e sincronizza una volta.</string>

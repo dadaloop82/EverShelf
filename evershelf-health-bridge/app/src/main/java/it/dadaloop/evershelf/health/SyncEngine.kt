@@ -182,6 +182,30 @@ object SyncEngine {
     }
 
     /**
+     * Reads TODAY from the phone into the local diary, without uploading anything.
+     *
+     * The Today screen repainted only what the LAST pass had stored, so opening the app
+     * showed the numbers of the previous pass — the one the open itself had just queued was
+     * still running behind the UI (or waiting for WorkManager). This is the read half of a
+     * pass: one Health Connect query, no network, and the screen repaints when it answers.
+     * The upload stays where it was, on the pass.
+     */
+    suspend fun readTodayLocal(ctx: Context): Boolean = withContext(Dispatchers.IO) {
+        val app = ctx.applicationContext
+        if (!Prefs.isConfigured(app)) return@withContext false
+        try {
+            val payload = HealthConnectReader.readToday(app)
+            if (!hasAnyMetric(payload)) return@withContext false
+            HealthDb(app).upsertDay(LocalDate.now().toString(), payload, pending = true)
+            Logs.info(app, "sync", "today re-read on open (${payload.length()} fields)")
+            true
+        } catch (e: Throwable) {
+            Logs.warn(app, "sync", "today re-read failed: ${e.javaClass.simpleName}: ${e.message}")
+            false
+        }
+    }
+
+    /**
      * Reads the last [days] days already on this phone into the diary, so charts are useful on
      * the first run. Whatever the server is doing, this only writes to the phone.
      */

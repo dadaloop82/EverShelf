@@ -109,6 +109,16 @@
     <string name="dash_more_metrics">更多指标</string>
     <string name="dash_local_note">今天的数据也保存在手机上，没有网络的日子不会丢失。</string>
 
+    <!-- 今日餐桌：从服务器读取（EverShelf 记录 vs 每日预算） -->
+    <string name="dash_intake_title">今日餐桌</string>
+    <string name="dash_intake_eaten">已摄入</string>
+    <string name="dash_intake_goal">目标</string>
+    <string name="dash_intake_left">剩余</string>
+    <string name="dash_intake_value">%1$d 千卡</string>
+    <string name="dash_intake_meals">%1$d 餐 · %2$d 克蛋白质</string>
+    <string name="dash_intake_empty">EverShelf 今天还没有记录用餐</string>
+    <string name="dash_intake_stale">没有最新活动数据——目标按个人资料估算</string>
+
     <string name="diary_title">日记</string>
     <string name="diary_hint">桥接见过的每一天，包括已发送的内容和仍在手机队列中的内容。</string>
     <string name="diary_empty">还没有保存任何日子。打开「今天」同步一次。</string>

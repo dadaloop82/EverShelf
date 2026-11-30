@@ -301,9 +301,17 @@ function evershelfActionNeedsAuth(string $action, string $method): bool {
     return true;
 }
 
-/** Health Bridge phone gateway may auth health_ingest with X-Health-Token. */
+/**
+ * Actions a paired Health Bridge may call with its own X-Health-Token.
+ *
+ * `health_ingest` pushes a day; `health_bridge_summary` READS what EverShelf knows about
+ * today (daily budget, what was eaten, what is left), because that figure lives on the
+ * server — it comes from the household profile, the goal and the meals EverShelf logged —
+ * and a phone cannot derive it. Both are the bridge's own door: a token minted by
+ * `health_bridge_token_create` and revocable from Settings, never the webapp's API token.
+ */
 function evershelfHealthIngestActions(): array {
-    return ['health_ingest'];
+    return ['health_ingest', 'health_bridge_summary'];
 }
 
 function evershelfProvidedHealthToken(): string {
@@ -326,7 +334,7 @@ function evershelfRequireApiAuth(string $action, string $method): void {
     // NOTE: no same-origin bypass for setup actions — `mealie_install` /
     // `mealie_configure` run docker and rewrite .env, and the headers used to
     // detect "same-origin" are attacker-controlled.
-    // Optional Health Bridge token (phone gateway) for ingest only
+    // Optional Health Bridge token (phone gateway) for its own push + read actions
     if (in_array($action, evershelfHealthIngestActions(), true)) {
         $ht = evershelfProvidedHealthToken();
         if ($ht !== '' && function_exists('healthBridgeTokenValid') && healthBridgeTokenValid(getDB(), $ht)) {

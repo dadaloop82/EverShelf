@@ -139,6 +139,31 @@ object EverShelfClient {
         }
 
     /**
+     * `GET health_bridge_summary` — what EverShelf itself knows about today's food.
+     *
+     * The bridge only ever PUSHED until now, so Today could show what the phone measured
+     * and nothing about eating: the daily budget is computed on the server (profile ×
+     * activity, goal, meals EverShelf logged), it is not a number this phone can derive.
+     * Authenticated with the bridge's own X-Health-Token — never the webapp's API token.
+     */
+    suspend fun summary(baseUrl: String, token: String): JSONObject? = withContext(Dispatchers.IO) {
+        for (root in baseCandidates(baseUrl)) {
+            try {
+                val conn = open("${root}api/index.php?action=health_bridge_summary", "GET", 8000).apply {
+                    setRequestProperty("X-Health-Token", token)
+                    setRequestProperty("X-EverShelf-Request", "1")
+                }
+                if (conn.responseCode !in 200..299) continue
+                val json = runCatching { JSONObject(readBody(conn)) }.getOrNull() ?: continue
+                if (json.optBoolean("success", false)) return@withContext json.put("_resolved_base", root)
+            } catch (_: Exception) {
+                // try the next scheme
+            }
+        }
+        null
+    }
+
+    /**
      * `POST report_error` — the same door the kiosk uses. The backend writes the local log
      * and (when it is configured with a GitHub token) opens or comments on an issue.
      *

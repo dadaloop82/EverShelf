@@ -109,6 +109,16 @@
     <string name="dash_more_metrics">Weitere Werte</string>
     <string name="dash_local_note">Auch die heutige Zeile liegt am Telefon: Ein Tag ohne Netz geht nicht verloren.</string>
 
+    <!-- Heute am Tisch: vom Server GELESEN (was EverShelf erfasst hat vs. Tagesbudget) -->
+    <string name="dash_intake_title">Heute am Tisch</string>
+    <string name="dash_intake_eaten">Gegessen</string>
+    <string name="dash_intake_goal">Ziel</string>
+    <string name="dash_intake_left">Übrig</string>
+    <string name="dash_intake_value">%1$d kcal</string>
+    <string name="dash_intake_meals">%1$d Mahlzeiten · %2$d g Protein</string>
+    <string name="dash_intake_empty">Heute von EverShelf keine Mahlzeit erfasst</string>
+    <string name="dash_intake_stale">Keine frischen Aktivitätsdaten — Ziel aus dem Profil geschätzt</string>
+
     <string name="diary_title">Tagebuch</string>
     <string name="diary_hint">Jeder Tag, den die Bridge gesehen hat — mit dem, was gesendet wurde, und dem, was noch in der Warteschlange liegt.</string>
     <string name="diary_empty">Noch kein Tag gespeichert. Öffne Heute und synchronisiere einmal.</string>
