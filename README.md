@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.28-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.29-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,16 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Last five releases</b></summary>
+
+**v2.2.29 — «e altri N…» opens the rows it counts.** Asked for: «nella prima schermata scrivi "e
+altri x.." — se premo lì dovrebbe darmi gli altri x». It could not: the note was a `<div>` with no
+handler, so the line that says there are more rows was the one line that could not show them — the
+rows were already on the client, waiting in the block's own budget. The note is a real `<button>`
+now (keyboard and screen reader reach it, 36 px tap target, drawn as the quiet underlined line it
+always was) and a tap appends every row it names, re-binds them like the others and removes the
+note; the stock-hub tab's badge and the «Scaduti» subtitle follow the list. One delegated listener
+per list, so it survives every repaint. Verified in headless Chromium with the real functions
+extracted into a harness (14 checks) plus a CSS measurement.
 
 **v2.2.28 — security: the MCP server's dependencies are patched.** GitHub reported 11 open
 Dependabot alerts (1 high, 9 moderate, 1 low), all in `mcp-server/` — the only npm tree in the

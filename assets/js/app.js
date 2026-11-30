@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261129d'; // bump when translations change
+const _I18N_VERSION = '20261130a'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -11278,9 +11278,19 @@ function _dashboardAlertCap(items, max = DASHBOARD_ALERT_MAX) {
     return { shown, extra: Math.max(0, all.length - shown.length) };
 }
 
-/** The "e altri N…" note of a dashboard block (one place, so the count cannot disagree). */
+/**
+ * The "e altri N…" note of a dashboard block (one place, so the count cannot disagree).
+ *
+ * It is a BUTTON and not a footnote: it states that more rows exist, so pressing it must reveal
+ * them. It used to be a `<div>` with no handler at all, so a tap on «e altri 12…» did nothing —
+ * report: «nella prima schermata scrivi "e altri x.." — se premo lì dovrebbe darmi gli altri x».
+ * The rows it opens are the ones `_paintAlertList()` kept in `_esPending`, i.e. exactly the number
+ * printed in the label.
+ */
 function _alertMoreNoteHtml(n) {
-    return n > 0 ? `<div class="alert-more-note">${escapeHtml(t('dashboard.more_items').replace('{n}', n))}</div>` : '';
+    return n > 0
+        ? `<button type="button" class="alert-more-note">${escapeHtml(t('dashboard.more_items').replace('{n}', n))}</button>`
+        : '';
 }
 
 /**
@@ -11300,7 +11310,48 @@ function _paintAlertList(list, shown, rest, renderRow, bind) {
     list._esPending = pending;
     list._esRenderRow = renderRow;
     list._esBind = bind || null;
+    // One delegated listener per LIST, not per paint: `innerHTML` replaces the rows (and the
+    // note) on every refresh, while a listener on the container survives all of them.
+    if (!list._esMoreBound) {
+        list._esMoreBound = true;
+        list.addEventListener('click', (ev) => {
+            const note = ev.target && ev.target.closest ? ev.target.closest('.alert-more-note') : null;
+            if (!note || !list.contains(note)) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            _expandAlertList(list);
+        });
+    }
     if (bind) bind(list);
+}
+
+/**
+ * Reveal every row a dashboard block is still holding, in place of the note that counted them.
+ *
+ * «e altri 12…» names a number, so a tap has to give those rows: they are the ones the block kept
+ * in `_esPending` (the screen budget of `_growAlertList()` is a first paint, never a limit the
+ * household cannot cross). The rows are appended with the block's own renderer, re-bound (tap and
+ * hold open their sheet like any other row) and the note is removed, because what it counted is
+ * now on screen. A stock-hub tab counts what is on screen, so its badge is repainted with it.
+ */
+function _expandAlertList(list) {
+    if (!list) return 0;
+    const pending = Array.isArray(list._esPending) ? list._esPending.splice(0) : [];
+    const note = list.querySelector('.alert-more-note');
+    if (pending.length && typeof list._esRenderRow === 'function') {
+        const html = pending.map(list._esRenderRow).join('');
+        if (note) note.insertAdjacentHTML('beforebegin', html);
+        else list.insertAdjacentHTML('beforeend', html);
+    }
+    if (note) note.remove();
+    if (pending.length && list._esBind) list._esBind(list);   // rebinding tears the old one down
+    if (pending.length) {
+        try {
+            if (list.closest('#stock-hub')) _syncStockHub();
+            else if (list.closest('#urgency-hub')) _syncUrgencyHub();
+        } catch (e) { /* block not ready */ }
+    }
+    return pending.length;
 }
 
 /** Append rows to a painted block while a whole row still fits above the nav pill. */
@@ -22593,7 +22644,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261129d';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261130a';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22603,7 +22654,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261129d';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261130a';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });

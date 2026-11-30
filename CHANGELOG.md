@@ -5,6 +5,39 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.29] - 2026-11-30
+
+### «e altri N…» opens the rows it counts
+
+Asked for: «nella prima schermata scrivi "e altri x.." — se premo lì dovrebbe darmi gli altri x».
+It did not: the note was a `<div>` with no handler at all, so the one line that says *there are
+more rows* was the one line that could not show them. The rows were already on the client — the
+Home blocks keep what does not fit above the floating nav in `_esPending` — but the only way to
+see them was to rotate the screen and hope the height budget grew.
+
+- **The note is a button, and a tap reveals every row it names.** `_alertMoreNoteHtml()` emits a
+  real `<button class="alert-more-note">` (keyboard and screen reader reach it) and
+  `_expandAlertList()` appends the held rows with the block's own renderer, re-binds them (tap and
+  hold open their sheet like any other row) and removes the note, because what it counted is now
+  on screen. The count in the label and the rows it opens are the same list, so they cannot
+  disagree.
+- **One delegated listener per list, not per paint.** `list.innerHTML` is replaced on every
+  refresh, so the handler lives on the container (`_esMoreBound`): it survives every repaint and
+  every `_growAlertList()` pass.
+- **The block's counter follows.** A stock-hub tab counts the rows on screen, so expanding an
+  «In scadenza» / «Aperti» / «Dimenticati» list repaints its badge (`_syncStockHub()`); the
+  «Scaduti» block refreshes its own subtitle (`_syncUrgencyHub()`) instead.
+- **Drawn as the quiet line it always was**, in the `.btn-link-small` grammar: transparent, no
+  border, underlined, muted, emerald on hover/focus — with a 36 px tap target, because it is now a
+  control. Verified in headless Chromium: 36.00 px tall, full block width, `cursor: pointer`,
+  `text-decoration: underline`, centred.
+
+Measured with the real `app.js` functions extracted into a harness (14 checks): the note is a
+`<button>` printing the true count («e altri 3…»), the first paint shows only the slice, a single
+tap leaves 5 of 5 rows on screen, `_esPending` is empty afterwards, the revealed rows are bound,
+the hub badge is refreshed, and a row click is never swallowed by the note handler.
+`node -c assets/js/app.js` clean.
+
 ## [2.2.28] - 2026-11-29
 
 ### Security: the MCP server's dependency tree is patched (11 Dependabot alerts → 0)
