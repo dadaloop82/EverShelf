@@ -70,6 +70,18 @@ The APK is installed only after a ZIP + package name + **higher versionCode** + 
 certificate** check, through `PackageInstaller` (`INSTALL_REASON_USER`) with a result receiver
 that logs `STATUS_*`.
 
+The release is built by `.github/workflows/build-health-bridge.yml` on a push to `main` that
+touches `evershelf-health-bridge/**`. A merge into `main` performed by CI can be ignored by the
+event system (a token-owned push does not always start a workflow), so publish it explicitly:
+
+```bash
+gh workflow run build-health-bridge.yml --ref main
+```
+
+It bumps nothing itself: `versionCode`/`versionName` live in `app/build.gradle.kts` and the
+workflow refuses a build that is not greater than `releases/health-bridge-version.json`, then
+commits the APK + that file back to `main` for the LAN OTA.
+
 ### Diagnostics
 
 The bridge reports through the public `report_error` action with `source=health_bridge`, so
