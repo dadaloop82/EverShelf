@@ -11024,11 +11024,35 @@ body.cooking-mode-active .app-header {
     color: var(--text-light);
 }
 
+/* «e altri N…» is a door, not a footnote: it counts the rows the block is still holding, so it
+   must open them. It is a real <button> (keyboard and screen reader reach it) drawn as the quiet
+   line it always was — centred, underlined, emerald on hover/focus — with a 36 px tap target. */
 .alert-more-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 36px;
+    margin: 0;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    font-family: inherit;
     font-size: 0.8rem;
+    line-height: 1.4;
     color: var(--text-light);
     text-align: center;
+    text-decoration: underline;
+    text-underline-offset: 2px;
     padding: 6px 0 2px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.alert-more-note:hover,
+.alert-more-note:focus-visible {
+    color: var(--brand-primary);
+    text-decoration-color: currentColor;
 }
 
 .review-hint {

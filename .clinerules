@@ -203,7 +203,11 @@ runtime/binary files — if a task truly needs one, ask first.
   expired` and the exact date in the tooltip — and ONE for the actions, `_rowMenuButtons(item)`
   (it also accepts the `inventory_id` shape of the forgotten endpoint). A list's own extra fact
   goes in the TEXT line via `_alertItemMeta(item, extra, { qtyText, extraTitle })`, never as a
-  fourth chip: «Aperti» shows `🕓 18gg` there, «Dimenticati» its unused age.
+  fourth chip: «Aperti» shows `🕓 18gg` there, «Dimenticati» its unused age. **And «e altri N…» is a
+  door, never a footnote**: the block holds what does not fit above the nav in `_esPending`, and the
+  note is a real `<button class="alert-more-note">` that `_expandAlertList()` turns into those very
+  rows (re-bound, tap/hold work) and then removes — a `<div>` with no handler was the report «scrivi
+  "e altri x.." — se premo lì dovrebbe darmi gli altri x».
 - **Each banner reason wears its own soft tint.** The notice strip at the top was neutral for every
   kind, so an open yoghurt, a loss check and a prediction were the same card with different words.
   Every reason sets ONE variable (`--banner-hue`) on the banner class — `banner-opened` +
