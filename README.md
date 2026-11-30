@@ -225,7 +225,7 @@ the gate this release was developed against.
 ## 📰 What's new
 
 <details open>
-<summary><b>Last five releases</b></summary>
+<summary><b>Recent releases</b></summary>
 
 **v2.2.30 — «Oggi a tavola»: the bridge finally knows what you ate.** Asked for: «tu sai
 esattamente quante kcal assumo ogni giorno? … puoi riportarle anche nell'app evershelf bridge?».
