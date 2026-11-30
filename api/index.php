@@ -1234,6 +1234,11 @@ try {
         case 'health_ingest':
             healthIngestAction($db);
             break;
+        // What the paired phone may READ: the daily budget lives here (profile + goal +
+        // meals EverShelf logged), so Today can show eaten / goal / left without guessing.
+        case 'health_bridge_summary':
+            healthBridgeSummaryAction($db);
+            break;
         case 'health_profile_save':
             healthProfileSaveAction($db);
             break;
@@ -15341,6 +15346,43 @@ function recipeEnrichIngredientsFromPantry(PDO $db, array &$ingredients, array $
 // ===== HEALTH / FUEL MODE API =====
 function healthStatusAction(PDO $db): void {
     echo json_encode(healthStatusPayload($db));
+}
+
+/**
+ * `GET health_bridge_summary` — the read half of the Health Bridge's door.
+ *
+ * The bridge could only PUSH until now, so the phone showed what it measured and nothing
+ * about food: the daily budget is not a phone number. It is computed here from the
+ * household profile (Mifflin–St Jeor × activity), the goal and the meals EverShelf logged
+ * today — the same `computeMealBudget()` the recipe generator obeys — and this action hands
+ * it over without disclosing anything else (no pantry, no token list, no profile details).
+ *
+ * A server with `HEALTH_ENABLED=false` answers `enabled: false`: the bridge then hides the
+ * card instead of printing «0 kcal eaten» next to a household that simply never opted in.
+ */
+function healthBridgeSummaryAction(PDO $db): void {
+    $enabled = env('HEALTH_ENABLED', 'false') === 'true';
+    $budget = computeMealBudget($db, 'pranzo', []);
+    $eaten = $budget['eaten_today'] ?? ['kcal' => 0, 'protein_g' => 0, 'carbs_g' => 0, 'fat_g' => 0, 'count' => 0];
+    EverLog::debug('health_bridge_summary', [
+        'event' => 'health_bridge_summary',
+        'date' => $budget['date'] ?? '?',
+        'eaten_kcal' => $eaten['kcal'] ?? 0,
+        'meals' => $eaten['count'] ?? 0,
+    ]);
+    echo json_encode([
+        'success' => true,
+        'enabled' => $enabled,
+        'today' => $budget['date'] ?? healthTodayDate(),
+        'goal' => $budget['goal'] ?? null,
+        'tdee' => (int)($budget['tdee'] ?? 0),
+        'eaten_today' => $eaten,
+        'remaining_kcal' => $budget['remaining_kcal'] ?? null,
+        'remaining_protein_g' => $budget['remaining_protein_g'] ?? null,
+        'meals_covered' => $budget['meals_covered'] ?? [],
+        'eaten_items' => $budget['eaten_items'] ?? [],
+        'has_fresh_data' => !empty($budget['has_fresh_data']),
+    ], JSON_UNESCAPED_UNICODE);
 }
 
 function healthIngestAction(PDO $db): void {

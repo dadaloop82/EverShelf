@@ -4,7 +4,7 @@ Android companion app that reads **Health Connect** on the phone and syncs daily
 activity + biometrics into EverShelf for **Fuel Mode** recipes, the diary and the charts.
 
 > Package `it.dadaloop.evershelf.health` · minSdk 28 (Android 9) · targetSdk 35
-> Version **2.0.3** (versionCode 23) · **six languages**, the same as EverShelf
+> Version **2.1.0** (versionCode 24) · **six languages**, the same as EverShelf
 > (it / en / de / fr / es / zh)
 > Signing: CI refuses to publish a build without the `HEALTH_KEYSTORE_*` secrets, so an
 > OTA update always carries the same signature as the installed app.
@@ -15,7 +15,7 @@ The app ships **the same six locales as EverShelf** — Italiano, English, Deuts
 Español, 中文 — in `res/values/` + `values-it|de|fr|es|zh/`. The first-run wizard asks the
 language (it can be changed there at any time) and every date, number and month name is
 formatted with that locale. A string that is missing falls back to English, never to a raw
-key; the six files are kept at full parity (244 strings each).
+key; the six files are kept at full parity (260 strings each).
 
 ## Updates install IN PLACE — no uninstall, no reinstall
 
@@ -25,7 +25,7 @@ diary, the queue and the pairing. That needs three things, and all three are gua
 | Requirement | How |
 |---|---|
 | Same app identity | `applicationId = it.dadaloop.evershelf.health` is never renamed |
-| Same signing key | CI signs with `HEALTH_KEYSTORE_BASE64`; the certificate is **SHA-256 `36d84a43…cb25`** for every published build (1.0.5 → 2.0.x) |
+| Same signing key | CI signs with `HEALTH_KEYSTORE_BASE64`; the certificate is **SHA-256 `36d84a43…cb25`** for every published build (1.0.5 → 2.1.x) |
 | Higher `versionCode` | bumped in `app/build.gradle.kts` at every build |
 
 The workflow enforces the last two before publishing anything: `Guard — the APK must update
@@ -53,7 +53,7 @@ install (no internet at all) can update itself from its own server.
 
 | Tab | What it does |
 |---|---|
-| **Today** | Goal rings (steps / burned kcal) and the day's real facts: sleep and its stages, exercise, water, distance, floors, heart rate (avg + resting), HRV, SpO₂, breathing rate, weight, body fat, blood pressure, glucose, temperature, basal metabolism. Bridge status: paired, server online/offline, last sync, queued days, one-tap sync. |
+| **Today** | Goal rings (steps / burned kcal) and the day's real facts: sleep and its stages, exercise, water, distance, floors, heart rate (avg + resting), HRV, SpO₂, breathing rate, weight, body fat, blood pressure, glucose, temperature, basal metabolism. **«Oggi a tavola»**: eaten / daily goal / left, READ from EverShelf (hidden while the server has Fuel Mode off). Bridge status: paired, server online/offline, last sync, queued days, one-tap sync. |
 | **Diary** | Every day the bridge has seen, with a **sent / queued / local** chip, its own note and the full metric list. A single day can be sent on its own. |
 | **Charts** | History for 17 metrics over 7 / 30 / 90 days, drawn with the Canvas (no chart library): line + soft area, min/avg/max summary, two series for blood pressure. The store is filled from Health Connect the first time a range is opened, then it is instant. |
 | **Control** | The control panel: pairing, a live server test, automatic sync and its pace, Wi-Fi-only guard, persistent notification / keep-alive, battery optimisation, Health Connect permissions, the queue, history import, local data reset, log viewer. |

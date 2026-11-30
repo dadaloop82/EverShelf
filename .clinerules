@@ -56,7 +56,7 @@ runtime/binary files — if a task truly needs one, ask first.
   refuses to publish anything else (`Guard — the APK must update the published app in place`
   compares `releases/health-bridge-version.json` and the published APK's v2 certificate), so an
   update never asks for an uninstall. It ships the **same six locales as the webapp**
-  (`values/` + `values-it|de|fr|es|zh`, 244 strings each). Its keep-alive
+  (`values/` + `values-it|de|fr|es|zh`, 260 strings each). Its keep-alive
   foreground service is started **only from a visible screen** — Android 15 refuses a
   `dataSync` FGS from `BOOT_COMPLETED`, which is what made the old APK "close by itself".
   **And it may not live for ever**: a `dataSync` FGS has a **six-hour budget per 24 h**, and
@@ -70,7 +70,12 @@ runtime/binary files — if a task truly needs one, ask first.
   `SyncEngine.ensurePeriodic()` reads the real state of the unique work on every start and
   re-enqueues it when it is finished (`sync_schedule_revived`). A pass also re-reads the last
   three days the diary never got (`CATCHUP_DAYS`) and queues them, so a hole left by a dead
-  process is published by the next pass.
+  process is published by the next pass. **And it also READS what only the server knows**: a
+  paired phone calls `health_bridge_summary` with its own `X-Health-Token` and Today draws
+  «Oggi a tavola» (eaten / daily goal / left) from the day `computeMealBudget()` gives the recipe
+  generator — while `SyncEngine.readTodayLocal()` re-reads the phone on open (one Health Connect
+  query, no upload) so the screen never shows the previous pass's numbers. The card hides itself
+  when the server answers `enabled: false`, and a failed request keeps the last answer on screen.
 - **A demo answers by DATA, and never asks.** `DEMO_MODE=true`, `?demo=1` or a `/demo`
   mount (`api/lib/demo.php`) serve `data/demo/evershelf-demo-<lang>.db`, seeded from
   `api/lib/demo_seed.json` and rebuilt once a day; `data/evershelf.db` is never opened.

@@ -113,6 +113,16 @@
     <string name="dash_more_metrics">More metrics</string>
     <string name="dash_local_note">Today\'s row is also stored on the phone, so a day without network is not lost.</string>
 
+    <!-- Today at the table: READ from the server (what EverShelf logged vs the daily budget) -->
+    <string name="dash_intake_title">Today at the table</string>
+    <string name="dash_intake_eaten">Eaten</string>
+    <string name="dash_intake_goal">Goal</string>
+    <string name="dash_intake_left">Left</string>
+    <string name="dash_intake_value">%1$d kcal</string>
+    <string name="dash_intake_meals">%1$d meals · %2$d g protein</string>
+    <string name="dash_intake_empty">No meals logged by EverShelf today</string>
+    <string name="dash_intake_stale">No fresh activity data — the goal is estimated from your profile</string>
+
     <!-- Diary -->
     <string name="diary_title">Diary</string>
     <string name="diary_hint">Every day the bridge has seen, with what was sent and what is still queued on the phone.</string>
