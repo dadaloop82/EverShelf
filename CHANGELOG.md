@@ -5,6 +5,57 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.31] - 2026-12-03
+
+### «Non in dispensa» about food that IS in the pantry — the ingredient name is a name again
+
+Reported: «guarda le ultime ricette generate dalla ai dell'istanza, mi crea ricette sì con prodotti
+che ho ma poi non li posso usare perché non vengono "agganciati" correttamente e mi dice "non in
+dispensa"».
+
+Reproduced on the archive of this install. A recipe **transferred from the chat** stores the
+reply's own ingredient list (`chat_to_recipe`, `verbatim: true`), and the line parser kept the
+reply's commentary **inside the product name**:
+
+```
+"Riso Ribes (o Basmati"                               → the pantry has «Riso ribe»
+"Spinaci surgelati: (circa 3-4 cubetti"               → the pantry has «Spinacio in cubetti surgelati»
+"uova fresche: 2 uova *(scadono tra 3 giorni!"        → the pantry has «10 uova fresche da allevamento a terra»
+"Formaggio Monte Veronese DOP: (tagliato a cubetti…"  → the pantry has «Monte veronese DOP formaggio…»
+"per 2 persone" / "Da casa:* di Olio EVOO, sale e pepe."  → not ingredients at all
+```
+
+Measured against the real shelf: **7 of 9 rows** of the last transferred recipe came out
+unlinked, and the sheet answered «non in dispensa» on every one of them. The AI-generated path
+(structured JSON) was always right — the damage came from the chat's Markdown.
+
+- **The LABEL before the colon is the name.** `recipeIngredientSplitLabel()` /
+  `recipeIngredientCleanName()` (`api/lib/recipe_ingredient_name.php`, shared by the parser and
+  the archive repair) keep the label, drop the measure and the reply's remarks, cut a torn
+  parenthesis, drop a note in brackets («(circa 3-4 cubetti)», «(250 g)», «(tagliato a cubetti)»)
+  while keeping a brand hint («(Primia)»), and a label followed by a bare count keeps that count
+  as the quantity («10 uova fresche: 2 uova» → 2, it used to read 10).
+- **A servings line and a cupboard line are not articles.** «per 2 persone» / «per 4 crêpes» /
+  «for 2 people» and «Da casa» / «dalla dispensa» are dropped instead of being printed as a
+  product the pantry does not have.
+- **The pantry matcher speaks the vocabulary's number forms.** `recipeTokensMatch()` compares
+  tokens through `vocabSameLemmaWord()` («Spinaci» ↔ «Spinacio», «Uova» ↔ «Uovo») plus a
+  one-letter truncation («Ribes» ↔ «ribe»), and every token of the ingredient must be on the
+  product — matching only the distinctive ones was how «10 uova fresche» scored 95 against
+  «Lievito fresco» and won the tie by being shorter. A generic that LEADS the product name
+  («Aglio» → «Aglio rosso») now links; a preparation that merely mentions it («noci» →
+  «bauletto … e noci») still does not.
+- **The browser heal uses the same grammar** (`_recipeIngredientMatchScore()` in `app.js`, over
+  `core/vocab.js`): word-bounded comparison, no substring inside another word («latte» is not
+  «Zuppalatte», «olio» is not «Tonno all'olio di semi»), weak words from
+  `recipe_weak_tokens`.
+- **The archive already stored is repaired once**
+  (`migration_recipe_ingredient_names_v1`): the same rule is applied to every `recipes` row,
+  the lines that were never ingredients are removed, `content_hash` is recomputed (unless
+  another row owns it) and the pass logs `recipe_ingredient_names_cleaned`. On this install it
+  healed 3 recipes / 17 names and dropped 5 lines that were never ingredients — the rows above now
+  read «Riso Ribes», «Spinaci surgelati», «uova fresche», «Formaggio Monte Veronese DOP».
+
 ## [2.2.30] - 2026-11-30
 
 ### «Oggi a tavola» — the bridge reads what you ate, and opening it re-reads today

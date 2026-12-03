@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261130b'; // bump when translations change
+const _I18N_VERSION = '20261203a'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -22644,7 +22644,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261130b';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261203a';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22654,7 +22654,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261130b';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261203a';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -38818,6 +38818,83 @@ function _isDepletedForRecipe(row) {
     return q <= _recipeQtyThresholdForCook(row.unit);
 }
 
+/**
+ * The words a recipe matcher ignores: measures and DOP/IGP-style qualifications.
+ * The twin of `recipeMatchStopTokens()` in api/index.php — port every change to both.
+ */
+const _RECIPE_MATCH_STOP = new Set([
+    'di', 'del', 'della', 'dello', 'dei', 'degli', 'delle', 'e', 'ed', 'con', 'al', 'alla', 'allo',
+    'ai', 'agli', 'alle', 'un', 'uno', 'una', 'the', 'and', 'of', 'or', 'da', 'in', 'per',
+    'dop', 'igp', 'igt', 'bio', 'pz', 'g', 'ml', 'kg', 'conf', 'gr',
+]);
+
+/** The generic food words of the vocabulary (`recipe_weak_tokens`), matched at any number. */
+function _recipeIsWeakToken(word) {
+    const lang = (typeof _currentLang === 'string' && _currentLang) ? _currentLang : 'it';
+    if (!_recipeIsWeakToken._cache || _recipeIsWeakToken._lang !== lang) {
+        // One cache per language: the words are DATA and a UI language switch must not replay the
+        // previous language's list (the app reloads on a language change, this is belt and braces).
+        _recipeIsWeakToken._cache = new Map();
+        _recipeIsWeakToken._lang = lang;
+    }
+    const cache = _recipeIsWeakToken._cache;
+    if (cache.has(word)) return cache.get(word);
+    const weak = (_vocabData().recipe_weak_tokens || []).map(w => vocabFold(String(w)));
+    const verdict = weak.some(w => w === word || (w.length >= 4 && vocabSameLemmaWord(w, word)));
+    cache.set(word, verdict);
+    return verdict;
+}
+
+/** Two significant tokens at another number / one letter short ("Spinaci" ↔ "Spinacio"). */
+function _recipeTokensMatch(a, b) {
+    if (a === b) return true;
+    if (vocabSameLemmaWord(a, b)) return true;
+    const la = Array.from(a).length;
+    const lb = Array.from(b).length;
+    if (Math.min(la, lb) >= 4 && Math.abs(la - lb) <= 1) {
+        const short = la < lb ? a : b;
+        const long = la < lb ? b : a;
+        if (long.startsWith(short)) return true;
+    }
+    return false;
+}
+
+/**
+ * How well an ingredient name matches a pantry product.
+ *
+ * The authority at transfer time is the server's `recipeScorePantryMatch()` (api/index.php); this is
+ * the heal that runs when the sheet opens, because the shelf changes and the archive does not. Same
+ * spirit: every distinctive word of the ingredient must be on the product, a generic word alone is
+ * weak evidence, and the vocabulary's number forms do the comparing — «Spinaci» finds «Spinacio in
+ * cubetti surgelati», «Uova fresche» finds «10 uova fresche da allevamento a terra».
+ */
+function _recipeIngredientMatchScore(ingName, productName) {
+    // A parenthetical is a hint, not the name; a TORN one (a reply's remark that lost its closing
+    // bracket) runs to the end of the string and is not a name at all.
+    const strip = (s) => String(s || '').replace(/\([^)]*$/, ' ').replace(/\([^)]*\)/g, ' ');
+    const a = vocabFold(strip(ingName));
+    const b = vocabFold(strip(productName));
+    if (!a || !b) return 0;
+    if (a === b) return 100;
+    // Every significant word is compared as a WORD: a substring inside another word is not a
+    // match («latte» is not «Zuppalatte», «olio» is not «Tonno all'olio di semi»).
+    const sig = (s) => vocabTokens(s).filter(w => Array.from(w).length >= 3 && !_RECIPE_MATCH_STOP.has(w));
+    const ta = sig(a);
+    const tb = sig(b);
+    if (!ta.length || !tb.length) return 0;
+    const hit = ta.filter(x => tb.some(y => _recipeTokensMatch(x, y)));
+    if (!hit.length) return 0;
+    const strongA = ta.filter(x => !_recipeIsWeakToken(x));
+    const strongHit = hit.filter(x => !_recipeIsWeakToken(x));
+    if (strongHit.length < strongA.length) return 0;
+    // Only generics ("riso", "uova"): they must be the WHOLE name or lead the product name.
+    if (!strongA.length) {
+        const leads = hit.length === ta.length && _recipeTokensMatch(ta[0], tb[0]);
+        return leads ? 85 : 0;
+    }
+    return hit.length === ta.length ? 88 : 0;
+}
+
 async function enrichRecipeIngredientsStock(recipe) {
     if (!recipe || !recipe.ingredients) return recipe;
     try {
@@ -38827,18 +38904,7 @@ async function enrichRecipeIngredientsStock(recipe) {
         const invAll = (data.inventory || []).filter(i => parseFloat(i.quantity) > 0);
         const invCookable = invAll.filter(i => !_isDepletedForRecipe(i));
 
-        const matchScore = (ingName, productName) => {
-            const a = String(ingName || '').trim().toLowerCase();
-            const b = String(productName || '').trim().toLowerCase();
-            if (!a || !b) return 0;
-            if (a === b) return 100;
-            if (a.includes(b) && b.length >= 4) return 92;
-            if (b.includes(a) && a.length >= 4) return 88;
-            const aw = a.split(/[\s,.\-\/]+/).filter(Boolean)[0];
-            const bw = b.split(/[\s,.\-\/]+/).filter(Boolean)[0];
-            if (aw && bw && aw.length >= 4 && aw === bw) return 80;
-            return 0;
-        };
+        const matchScore = _recipeIngredientMatchScore;
 
         for (const ing of recipe.ingredients) {
             // Recomputed on every pass: the shelf changes, and this flag is a fact about NOW.

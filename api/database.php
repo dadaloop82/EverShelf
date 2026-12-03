@@ -1138,6 +1138,9 @@ function migrateDB(PDO $db): void {
     }
     recipesBackfillAndDedupByHash($db);
     $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_recipes_content_hash ON recipes(content_hash) WHERE content_hash != ''");
+    // The ingredient NAMES of the rows already archived (chat commentary kept as part of the name
+    // is what made the pantry matcher answer «non in dispensa» about food on the shelf).
+    migration_recipe_ingredient_names_v1($db);
 
     // Pin favourite products at top of inventory (#98)
     $prodFavCols = array_column($db->query("PRAGMA table_info(products)")->fetchAll(), 'name');
@@ -1820,6 +1823,92 @@ function recipeArchiveContentHash(array $recipe): string {
 /** Soft key for near-duplicates that share a title (chat clones with rewritten steps). */
 function recipeArchiveTitleKey(array $recipe): string {
     return mb_strtolower(trim((string)($recipe['title'] ?? '')), 'UTF-8');
+}
+
+/**
+ * Repair the ingredient NAMES of the recipes already archived.
+ *
+ * A transferred chat reply used to keep its own commentary in the name («Riso Ribes (o Basmati»,
+ * «Spinaci surgelati: (circa 3-4 cubetti», «uova fresche: 2 uova *(scadono tra 3 giorni!»), so the
+ * pantry matcher could not link a single one of them and the sheet answered «non in dispensa»
+ * about food standing on the shelf. The parser now keeps only the label
+ * (api/lib/recipe_ingredient_name.php); this pass applies the same rule to the rows already
+ * stored, drops the lines that were never ingredients («per 2 persone», «Da casa: olio, sale e
+ * pepe») and recomputes `content_hash` so a new transfer of the same dish still deduplicates.
+ */
+function migration_recipe_ingredient_names_v1(PDO $db): void
+{
+    $flagKey = 'migration_recipe_ingredient_names_v1';
+    if ($db->query("SELECT value FROM app_settings WHERE key = " . $db->quote($flagKey))->fetchColumn()) {
+        return;
+    }
+    require_once __DIR__ . '/lib/recipe_ingredient_name.php';
+    $rows = $db->query('SELECT id, recipe_json, content_hash FROM recipes')->fetchAll(PDO::FETCH_ASSOC);
+    $upd = $db->prepare('UPDATE recipes SET recipe_json = ?, content_hash = ? WHERE id = ?');
+    $fixedRecipes = 0;
+    $fixedNames = 0;
+    $droppedLines = 0;
+    foreach ($rows as $row) {
+        $recipe = json_decode((string)$row['recipe_json'], true);
+        if (!is_array($recipe) || empty($recipe['ingredients']) || !is_array($recipe['ingredients'])) {
+            continue;
+        }
+        $changed = false;
+        $kept = [];
+        foreach ($recipe['ingredients'] as $ing) {
+            if (!is_array($ing)) {
+                $kept[] = $ing;
+                continue;
+            }
+            $name = (string)($ing['name'] ?? '');
+            // The same two rules the parser applies to a new line: the label before the colon is
+            // the name, and what is left is markdown and the reply's own remarks.
+            $split = recipeIngredientSplitLabel($name);
+            $clean = recipeIngredientCleanName($split['has'] ? $split['label'] : $name);
+            if ($clean === '' || recipeIngredientIsMetaName($clean)) {
+                // A line that was never an article: the servings line, the cupboard line. Never
+                // leave a recipe without its list — an empty answer keeps the row as it was.
+                if ($clean !== '') {
+                    $changed = true;
+                    $droppedLines++;
+                }
+                continue;
+            }
+            if ($clean !== $name) {
+                $ing['name'] = $clean;
+                $changed = true;
+                $fixedNames++;
+            }
+            $kept[] = $ing;
+        }
+        $real = array_values(array_filter($kept, static fn($ing): bool => is_array($ing) && (string)($ing['name'] ?? '') !== ''));
+        if ($changed && $real !== []) {
+            $recipe['ingredients'] = array_values($kept);
+            $hash = recipeArchiveContentHash($recipe);
+            $owner = (string)$db->query(
+                'SELECT id FROM recipes WHERE content_hash = ' . $db->quote($hash)
+                . ' AND id != ' . (int)$row['id'] . ' LIMIT 1'
+            )->fetchColumn();
+            // A hash another row already owns stays where it is: the UNIQUE index is the archive's
+            // identity and a repair of a NAME is not a reason to merge two dishes.
+            $newHash = ($hash !== '' && $owner === '') ? $hash : (string)$row['content_hash'];
+            $upd->execute([
+                json_encode($recipe, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                $newHash,
+                (int)$row['id'],
+            ]);
+            $fixedRecipes++;
+        }
+    }
+    $db->exec("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('$flagKey', '1')");
+    if (($fixedRecipes + $fixedNames + $droppedLines) > 0 && class_exists('EverLog')) {
+        EverLog::info('Recipe ingredient names cleaned', [
+            'event'    => 'recipe_ingredient_names_cleaned',
+            'recipes'  => $fixedRecipes,
+            'names'    => $fixedNames,
+            'dropped'  => $droppedLines,
+        ]);
+    }
 }
 
 /**

@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.30-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.31-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,18 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.2.31 — «non in dispensa» about food that IS in the pantry.** Reported: «mi crea ricette sì con
+prodotti che ho ma poi non li posso usare perché non vengono "agganciati" correttamente e mi dice
+"non in dispensa"». Reproduced on the archive of this install: a recipe transferred from the chat
+stores the reply's own ingredient list, and the line parser kept the reply's commentary INSIDE the
+product name — «Riso Ribes (o Basmati», «Spinaci surgelati: (circa 3-4 cubetti», «uova fresche: 2
+uova *(scadono tra 3 giorni!» — so 7 rows out of 9 could not be linked to a shelf that had them all.
+The label before the colon is the name again (`api/lib/recipe_ingredient_name.php`, shared with the
+one-off repair of the archive already stored), the servings/cupboard lines («per 2 persone», «Da
+casa: olio, sale e pepe») are no longer printed as products, and the pantry matcher compares tokens
+through the vocabulary's number forms («Spinaci» ↔ «Spinacio», «Uova» ↔ «Uovo», «Ribes» ↔ «ribe»)
+instead of demanding an identical string.
 
 **v2.2.30 — «Oggi a tavola»: the bridge finally knows what you ate.** Asked for: «tu sai
 esattamente quante kcal assumo ogni giorno? … puoi riportarle anche nell'app evershelf bridge?».
