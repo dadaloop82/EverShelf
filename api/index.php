@@ -6281,6 +6281,59 @@ function addToInventory(PDO $db): void {
         }
     }
 
+    // ── Perishable already on that shelf → ask before stacking more ─────────
+    // Report: «come è possibile che ho così tante mozzarelle? Ne ho solo 3».
+    // A second add an hour later (different expiry guess → a new lot) quietly stacked
+    // 2+3+1 Brimi mozzarella while the fridge held three. The 5-second replay guard
+    // cannot see that; the household must confirm «hai già X, aggiungi ancora Y?»
+    // before a perishable grows. Staples (rice, pasta, oil) skip this — restocking
+    // a kilo of flour is normal. Shopping «bought» and undo restore send
+    // `confirm_existing_stock` because that intent is already the purchase.
+    if (empty($input['confirm_duplicate']) && empty($input['confirm_existing_stock'])) {
+        $catStmt = $db->prepare('SELECT name, category FROM products WHERE id = ?');
+        $catStmt->execute([$productId]);
+        $catRow = $catStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $catStmt->closeCursor();
+        $pName = (string)($catRow['name'] ?? '');
+        $pCat = (string)($catRow['category'] ?? '');
+        if ($pName !== '' && !evershelfIsDurableStaple($pName, $pCat, (string)$location)) {
+            $haveStmt = $db->prepare("
+                SELECT COALESCE(SUM(quantity), 0) FROM inventory
+                WHERE product_id = ? AND location = ? AND quantity > 0.001
+                  AND (expiry_date IS NULL OR expiry_date >= date('now'))
+            ");
+            $haveStmt->execute([$productId, (string)$location]);
+            $haveQty = (float)$haveStmt->fetchColumn();
+            $haveStmt->closeCursor();
+            $trace = productQtyThreshold($productUnit);
+            if ($haveQty > $trace) {
+                EverLog::info('addToInventory: perishable already in place, confirm required', [
+                    'event'      => 'api_inventory_add_existing_stock',
+                    'product_id' => $productId,
+                    'location'   => (string)$location,
+                    'have_qty'   => $haveQty,
+                    'add_qty'    => (float)$quantity,
+                    'unit'       => $productUnit,
+                ]);
+                echo json_encode([
+                    'success'                 => false,
+                    'needs_confirm_existing'  => true,
+                    'error_key'               => 'add.existing_stock_confirm',
+                    'product_id'              => $productId,
+                    'product_name'            => $pName,
+                    'location'                => (string)$location,
+                    'existing_qty'            => $haveQty,
+                    'existing_unit'           => $productUnit,
+                    'default_quantity'        => (float)($prodUnitRow['default_quantity'] ?? 0),
+                    'package_unit'            => (string)($prodUnitRow['package_unit'] ?? ''),
+                    'add_qty'                 => (float)$quantity,
+                    'add_unit'                => $productUnit,
+                ], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+        }
+    }
+
     // Merge only into a SEALED row with the SAME location AND SAME expiry_date.
     // Different best-before dates are physically distinct packs and must stay
     // separate (#214). Never merge into an already-opened pack.

@@ -92,10 +92,11 @@ html.is-touch-tablet .inv-row-content .inv-card-bottom { flex: 0 0 auto; }
    taller on its own only because of the star button beside the name — a control the Home
    does not have, and which nobody measures with the eye, so the block sets the height of
    both. 53 px is that block's natural height. */
+/* Floor overridden below with the wider photo strip (~72 px); kept here as fallback. */
 html.is-kiosk .inv-row-content .inv-card-top,
 html.is-touch-tablet .inv-row-content .inv-card-top,
 html.is-kiosk .alert-item .alert-item-info,
-html.is-touch-tablet .alert-item .alert-item-info { min-height: 53px; }
+html.is-touch-tablet .alert-item .alert-item-info { min-height: 72px; }
 
 html.is-kiosk .inv-card-top,
 html.is-touch-tablet .inv-card-top {
@@ -122,17 +123,128 @@ html.is-touch-tablet .inv-card-bottom {
     align-self: center;
 }
 
-/* The band keeps a 40 px photo — but it is the SAME variable the gutter reads, so the words
-   start 48 px from the edge instead of 26 % of the card (on a 1000 px wall that was 260 px of
-   empty paper beside a 40 px icon). */
+/* ── Tablet/kiosk photo: a real TILE, not the phone's dissolve strip ──────────
+   Portrait tablets (~768 CSS px) show ONE card under another. The phone strip
+   (`position:absolute` + right-edge dissolve) on that band left only a sliver of
+   packaging — «non si vedono le immagini». The photo now sits IN the flex flow as
+   a square tile (`object-fit: contain`), gutter padding off, mask off.
+   Touch tablets also keep a single column even above 1024 px (elegant.css would
+   otherwise open a desktop 2-col grid the household never sees on the wall pad). */
+html.is-touch-tablet .inventory-list,
+html.is-touch-tablet .products-list,
+html.is-touch-tablet .smart-items {
+    display: flex !important;
+    flex-direction: column;
+    grid-template-columns: none !important;
+}
+
 html.is-kiosk .inventory-item,
 html.is-touch-tablet .inventory-item,
 html.is-kiosk .alert-item,
-html.is-touch-tablet .alert-item { --row-photo-w: 40px; }
+html.is-touch-tablet .alert-item,
+html.is-kiosk .shop-row,
+html.is-touch-tablet .shop-row {
+    --row-photo-w: 96px;
+}
 
-html.is-kiosk .inv-image,
-html.is-touch-tablet .inv-image {
-    font-size: 1.2rem;
+html.is-kiosk .inv-row-content.inv-card,
+html.is-touch-tablet .inv-row-content.inv-card {
+    min-height: 0;
+    padding: 12px 14px;
+}
+
+html.is-kiosk .inv-row-content .inv-card-top,
+html.is-touch-tablet .inv-row-content .inv-card-top,
+html.is-kiosk .alert-item .alert-item-info,
+html.is-touch-tablet .alert-item .alert-item-info {
+    min-height: 96px;
+    /* Tile is in flow — no absolute-strip gutter. */
+    padding-left: 0 !important;
+}
+
+html.is-kiosk .alert-item,
+html.is-touch-tablet .alert-item {
+    min-height: 0;
+    padding: 12px 14px;
+}
+
+html.is-kiosk .inventory-item .inv-row-content .inv-image,
+html.is-touch-tablet .inventory-item .inv-row-content .inv-image,
+html.is-kiosk .alert-item .product-thumb,
+html.is-touch-tablet .alert-item .product-thumb,
+html.is-kiosk .shop-row .product-thumb,
+html.is-touch-tablet .shop-row .product-thumb {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    bottom: auto !important;
+    width: 96px !important;
+    height: 96px !important;
+    min-width: 96px !important;
+    max-width: 96px !important;
+    flex: 0 0 96px !important;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--surface-border, var(--border));
+    border-radius: 14px;
+    background: var(--bg-app, #fff);
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+    align-self: center;
+}
+
+html.is-kiosk .inventory-item .inv-image .product-thumb,
+html.is-touch-tablet .inventory-item .inv-image .product-thumb,
+html.is-kiosk .item-detail-header-row .item-detail-image .product-thumb {
+    position: static;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+/* Fill the tile — no dissolve mask. `cover` (not `contain`): OFF pack shots are often
+   tall bottles; contain left a thin strip of milk in a square, which still looked
+   «schiacciata». Cover keeps the face of the pack readable in the 96 px square. */
+html.is-kiosk .inventory-item .inv-image img,
+html.is-touch-tablet .inventory-item .inv-image img,
+html.is-kiosk .alert-item .product-thumb-img,
+html.is-touch-tablet .alert-item .product-thumb-img,
+html.is-kiosk .shop-row .product-thumb-img,
+html.is-touch-tablet .shop-row .product-thumb-img {
+    width: 100% !important;
+    max-width: 100%;
+    height: 100%;
+    margin-left: 0 !important;
+    object-fit: cover;
+    object-position: center;
+    padding: 0;
+    border-radius: 0;
+    -webkit-mask-image: none !important;
+            mask-image: none !important;
+}
+
+html.is-kiosk .inventory-item .inv-image:not(:has(img)),
+html.is-touch-tablet .inventory-item .inv-image:not(:has(img)),
+html.is-kiosk .alert-item .product-thumb.is-icon,
+html.is-touch-tablet .alert-item .product-thumb.is-icon,
+html.is-kiosk .shop-row .product-thumb.is-icon,
+html.is-touch-tablet .shop-row .product-thumb.is-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+}
+
+/* Shop rows keep the same tile + no strip gutter on the band. */
+html.is-kiosk .shop-row .alert-item-info,
+html.is-touch-tablet .shop-row .alert-item-info,
+html.is-kiosk .shop-row .alert-item-badges,
+html.is-touch-tablet .shop-row .alert-item-badges {
+    padding-left: 0;
 }
 
 html.is-kiosk .inv-name-row .inv-name,

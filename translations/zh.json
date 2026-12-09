@@ -501,7 +501,10 @@
     "group_category": "按类别",
     "group_location": "按位置",
     "group_aria": "列表分组",
-    "frozen_badge": "❄️ 已冷冻"
+    "frozen_badge": "❄️ 已冷冻",
+    "search_voice": "语音搜索",
+    "search_voice_busy": "麦克风正在使用中",
+    "search_voice_fail": "没有听清，请重试。"
   },
   "barcode": {
     "verify_label": "条形码",
@@ -690,7 +693,8 @@
     "expiry_past": "该有效期已经过去，请先修正再添加。",
     "expiry_soon": "注意：还有 {days} 天到期。",
     "expiry_from_pack": "请输入包装上印刷的有效期。",
-    "expiry_required": "请输入包装上印刷的有效期，提醒才能生效。"
+    "expiry_required": "请输入包装上印刷的有效期，提醒才能生效。",
+    "existing_stock_confirm": "「{name}」在{location}已有 {have}。\n\n再添加 {qty} 吗？"
   },
   "use": {
     "title": "取用 / 消耗",

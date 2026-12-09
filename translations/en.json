@@ -501,7 +501,10 @@
     "group_category": "Category",
     "group_location": "Location",
     "group_aria": "Group the list",
-    "frozen_badge": "❄️ frozen"
+    "frozen_badge": "❄️ frozen",
+    "search_voice": "Voice search",
+    "search_voice_busy": "The microphone is already in use",
+    "search_voice_fail": "Could not hear that. Try again."
   },
   "barcode": {
     "verify_label": "Barcode",
@@ -690,7 +693,8 @@
     "expiry_past": "That expiry date is already in the past: fix it before adding.",
     "expiry_soon": "Careful: it expires in {days} days.",
     "expiry_from_pack": "Type the expiry date printed on the box.",
-    "expiry_required": "Type the expiry date printed on the box: it is what makes the reminder work."
+    "expiry_required": "Type the expiry date printed on the box: it is what makes the reminder work.",
+    "existing_stock_confirm": "You already have {have} of “{name}” in {location}.\n\nAdd another {qty}?"
   },
   "use": {
     "title": "Use / Consume",

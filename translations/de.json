@@ -501,7 +501,10 @@
     "group_category": "Kategorie",
     "group_location": "Ort",
     "group_aria": "Liste gruppieren",
-    "frozen_badge": "❄️ eingefroren"
+    "frozen_badge": "❄️ eingefroren",
+    "search_voice": "Per Sprache suchen",
+    "search_voice_busy": "Das Mikrofon ist bereits in Gebrauch",
+    "search_voice_fail": "Ich habe nichts gehört. Nochmal versuchen."
   },
   "barcode": {
     "verify_label": "Barcode",
@@ -690,7 +693,8 @@
     "expiry_past": "Dieses Haltbarkeitsdatum liegt in der Vergangenheit: bitte korrigieren.",
     "expiry_soon": "Achtung: haltbar noch {days} Tage.",
     "expiry_from_pack": "Trage das auf der Packung gedruckte Haltbarkeitsdatum ein.",
-    "expiry_required": "Trage das aufgedruckte Haltbarkeitsdatum ein: nur so kann die Erinnerung greifen."
+    "expiry_required": "Trage das aufgedruckte Haltbarkeitsdatum ein: nur so kann die Erinnerung greifen.",
+    "existing_stock_confirm": "Du hast bereits {have} von „{name}“ in {location}.\n\nNoch {qty} hinzufügen?"
   },
   "use": {
     "title": "Verwenden / Verbrauchen",

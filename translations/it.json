@@ -501,7 +501,10 @@
     "group_category": "Categoria",
     "group_location": "Posizione",
     "group_aria": "Raggruppa la lista",
-    "frozen_badge": "❄️ congelato"
+    "frozen_badge": "❄️ congelato",
+    "search_voice": "Cerca a voce",
+    "search_voice_busy": "Il microfono è già in uso",
+    "search_voice_fail": "Non riesco ad ascoltare. Riprova."
   },
   "barcode": {
     "verify_label": "Barcode",
@@ -690,7 +693,8 @@
     "expiry_past": "La data di scadenza è già passata: correggila prima di aggiungere.",
     "expiry_soon": "Attenzione: scade tra {days} giorni.",
     "expiry_from_pack": "Scrivi la data di scadenza stampata sulla scatola.",
-    "expiry_required": "Scrivi la data di scadenza stampata sulla scatola: serve per avvisarti in tempo."
+    "expiry_required": "Scrivi la data di scadenza stampata sulla scatola: serve per avvisarti in tempo.",
+    "existing_stock_confirm": "Hai già {have} di «{name}» in {location}.\n\nVuoi aggiungere ancora {qty}?"
   },
   "use": {
     "title": "Usa / Consuma",

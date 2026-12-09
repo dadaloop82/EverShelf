@@ -5,6 +5,28 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.36] - 2026-12-09
+
+### Pantry list is fast again: infinite scroll, voice search, tablet photos
+
+Reported: the pantry list felt unusable on a large household (especially while typing a search),
+tablet package photos looked like a thin sliver, and stock could quietly stack (e.g. “many
+mozzarelle” when only three were on the shelf).
+
+- **Search is cheap.** Typing debounces (~90 ms), each row keeps a cached lowercased index (no
+  RegExp per keystroke), and a search paint skips chrome rebuilds / AI category refinement while
+  keeping relevance order.
+- **Infinite scroll.** The first paint shows 12 rows; more arrive in pages of 16 as `.inv-scroll`
+  nears a sentinel (category/location headers ride with their rows).
+- **Voice search** on the pantry search bar (🎤) — one-shot recognition, same SpeechRecognition /
+  kiosk path SHELFY uses; mic hidden when none is available.
+- **Tablet / kiosk photos are square tiles (96×96)** in the flex band (`object-fit: cover`, no
+  dissolve mask). Portrait tablets stay a single column even above 1024 px (the desktop 2-col
+  grid no longer kicks in on `html.is-touch-tablet`).
+- **Perishable restock asks first.** Adding dairy/meat/produce (etc.) on a shelf that already
+  holds that article requires confirm — so a second add an hour later cannot silently invent
+  phantom lots. Shopping «bought» and undo restore skip the prompt (the purchase is deliberate).
+
 ## [2.2.35] - 2026-12-09
 
 ### Dialog close buttons no longer sit on top of header actions
