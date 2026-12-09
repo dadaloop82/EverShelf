@@ -5,6 +5,15 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.35] - 2026-12-09
+
+### Dialog close buttons no longer sit on top of header actions
+
+The recipe sheet's absolute ✕ overlapped the re-roll / share icons in the title row. The same
+clearance is now applied wherever a corner close shares the head with other controls: recipe
+title / ask / loading, CA help title, support hero, cooking zero-waste tip, and product preview
+edit.
+
 ## [2.2.34] - 2026-12-09
 
 ### Full-app audit: finish one pack, offline mirrors, scanner, produce merge

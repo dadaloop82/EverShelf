@@ -7373,7 +7373,8 @@ body::after {
 }
 
 /* The one way out of the sheet: a quiet ✕ in the corner, over all three of its views
-   (generator, loading, result). A tap outside closes it too. */
+   (generator, loading, result). A tap outside closes it too.
+   Title actions (🎲 / share) must NOT sit under it — see `.recipe-title-row` padding. */
 .recipe-dialog-close {
     position: absolute;
     top: 6px;
@@ -7397,6 +7398,14 @@ body::after {
 .recipe-dialog-close:active {
     background: var(--bg, #f8fafc);
     color: var(--text-main, #0f172a);
+}
+
+/* Leave a clear lane for the absolute ✕ so share / re-roll never stack on top of it.
+   Same clearance whenever `.recipe-dialog-close` is reused (CA help sheet). */
+.recipe-dialog .recipe-ask > h3,
+.recipe-dialog .recipe-loading > h3,
+.ca-help-dialog > h3 {
+    padding-right: 40px;
 }
 
 .recipe-ask {
@@ -8835,6 +8844,8 @@ body.cooking-mode-active .app-header {
     justify-content: space-between;
     gap: 10px;
     margin-bottom: 4px;
+    /* 34px close + 6px inset + a little air — otherwise 🎲/share sit under the ✕. */
+    padding-right: 40px;
 }
 
 /* "Altra idea" (🎲) and Share, side by side in the head: the re-roll used to live only at the
@@ -9531,6 +9542,7 @@ body.cooking-mode-active .app-header {
 
 /* ===== CA help dialog: the numbered guide, one tap away ===== */
 .ca-help-dialog {
+    position: relative; /* hosts `.recipe-dialog-close` in the corner */
     max-width: 540px;
     width: 100%;
     max-height: 86vh;
@@ -10391,6 +10403,7 @@ body.cooking-mode-active .app-header {
     position: absolute;
     top: 8px;
     right: 8px;
+    z-index: 2;
     background: rgba(255,255,255,0.9);
     border: 1px solid #ddd;
     border-radius: 50%;
@@ -10406,6 +10419,9 @@ body.cooking-mode-active .app-header {
 
 .product-preview-large {
     position: relative;
+}
+.product-preview-large .product-preview-info {
+    padding-right: 44px; /* keep the title clear of the absolute ✏️ */
 }
 
 /* ===== INVENTORY STATUS BAR ===== */
@@ -13317,7 +13333,8 @@ body.cooking-mode-active .app-header {
     background: rgba(16, 185, 129, 0.10);
     border: 1.5px solid rgba(16, 185, 129, 0.35);
     border-radius: 12px;
-    padding: 12px 14px;
+    /* Extra right padding so the absolute ✕ never sits on the tip text. */
+    padding: 12px 36px 12px 14px;
     margin: 10px 16px 0;
     position: relative;
     animation: zwFadeIn 0.3s ease;
@@ -14117,6 +14134,7 @@ body.offline-mode #smart-shopping {
     position: absolute;
     top: 10px;
     right: 12px;
+    z-index: 2;
     border: none;
     background: transparent;
     color: var(--text-muted);
@@ -14126,7 +14144,7 @@ body.offline-mode #smart-shopping {
     cursor: pointer;
 }
 .support-close:hover { color: var(--text); }
-.support-hero { text-align: center; }
+.support-hero { text-align: center; padding-right: 28px; padding-left: 28px; }
 .support-logo { width: 44px; height: 44px; }
 .support-hero h2 {
     margin: 8px 0 6px;
