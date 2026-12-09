@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261209a'; // bump when translations change
+const _I18N_VERSION = '20261209d'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -22654,7 +22654,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261209a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261209d';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22664,7 +22664,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261209a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261209d';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -38751,7 +38751,13 @@ function _recipeShouldUseAllRemainder(remainDisp, ing, stockDisp = 0) {
     return false;
 }
 
-function _computeRecipeIngStockHint(ing, totalStockQty) {
+/**
+ * Stock line + optional «finish the pack» nudge for one recipe ingredient.
+ * `totalStockQty` is what the household sees as available; `primaryPackQty` is the
+ * OPENED-first pack the Usa sheet will write on. The nudge never rewrites the dose
+ * to empty every sealed twin in the house (that was the report).
+ */
+function _computeRecipeIngStockHint(ing, totalStockQty, primaryPackQty = null) {
     _normalizeRecipeIngQtyNumber(ing);
     const unit = ing.inventory_unit || 'pz';
     const pkgSize = parseFloat(ing.default_quantity) || 0;
@@ -38759,6 +38765,9 @@ function _computeRecipeIngStockHint(ing, totalStockQty) {
     const isConfSub = unit === 'conf' && pkgSize > 0 && (pkgUnit === 'g' || pkgUnit === 'ml');
     let useQty = parseFloat(ing.qty_number) || 0;
     let stockDisp, useDisp, dispUnit;
+    const packQty = (primaryPackQty != null && primaryPackQty > 0)
+        ? primaryPackQty
+        : totalStockQty;
 
     if (isConfSub) {
         stockDisp = totalStockQty * pkgSize;
@@ -38769,23 +38778,27 @@ function _computeRecipeIngStockHint(ing, totalStockQty) {
         useDisp = useQty;
         dispUnit = unit;
     }
+    const packDisp = isConfSub ? packQty * pkgSize : packQty;
 
+    // Finish THIS pack when the recipe dose would leave a scrap on it — never the whole shelf.
     let remainDisp = Math.max(0, stockDisp - useDisp);
     let useAll = false;
-    if (stockDisp > 0 && useDisp > 0 && _recipeShouldUseAllRemainder(remainDisp, ing, stockDisp)) {
+    const remainOnPack = Math.max(0, packDisp - Math.min(useDisp, packDisp));
+    if (packDisp > 0 && useDisp > 0 && useDisp <= packDisp + 1e-6
+        && _recipeShouldUseAllRemainder(remainOnPack, ing, packDisp)) {
         useAll = true;
-        useDisp = stockDisp;
-        remainDisp = 0;
+        useDisp = packDisp;
+        remainDisp = Math.max(0, stockDisp - useDisp);
         ing.use_all_suggested = true;
         if (!ing.verbatim) {
             if (isConfSub) {
                 ing.qty_number = Math.round(useDisp * 10) / 10;
                 ing.qty = Math.round(useDisp) + ' ' + pkgUnit;
             } else {
-                ing.qty_number = Math.round(totalStockQty * 1000) / 1000;
+                ing.qty_number = Math.round(packQty * 1000) / 1000;
                 ing.qty = unit === 'pz'
-                    ? _recipeFormatPieceQtyLabel(totalStockQty)
-                    : Math.round(totalStockQty) + ' ' + unit;
+                    ? _recipeFormatPieceQtyLabel(packQty)
+                    : Math.round(packQty) + ' ' + unit;
             }
         }
     } else {
@@ -38980,16 +38993,29 @@ async function enrichRecipeIngredientsStock(recipe) {
             ing.from_pantry = true;
             const totalStock = rows.reduce((s, i) => s + parseFloat(i.quantity), 0);
             ing.inventory_qty_total = totalStock;
-            const opened = rows.find(_isOpenedInventoryItem);
-            const pick = opened || rows.find(r => r.location === ing.location) || rows[0];
+            // Opened first (oldest open), then the recipe's place, then nearest date —
+            // the same shelf order `_packPickOrder` uses for the Usa sheet and the scan.
+            const here = String(ing.location || currentLocation || '');
+            const ordered = rows.slice().sort((a, b) => {
+                const ka = _packPickOrder(a, here);
+                const kb = _packPickOrder(b, here);
+                if (ka === kb) return 0;
+                return ka < kb ? -1 : 1;
+            });
+            const pick = ordered[0] || null;
             if (pick) {
                 ing.product_id = pick.product_id;
                 ing.inventory_unit = pick.unit;
                 ing.default_quantity = pick.default_quantity;
                 ing.package_unit = pick.package_unit;
                 if (pick.location) ing.location = pick.location;
+                // Pin the pack Usa / bulk-cook will write on (opened first), and show ITS date.
+                ing.inventory_id = Number(pick.id) || 0;
+                ing.inventory_pack_qty = parseFloat(pick.quantity) || 0;
+                if (pick.expiry_date) ing.expiry_date = pick.expiry_date;
+                else delete ing.expiry_date;
             }
-            _computeRecipeIngStockHint(ing, totalStock);
+            _computeRecipeIngStockHint(ing, totalStock, pick ? parseFloat(pick.quantity) : null);
             // A row taken verbatim from a chat recipe keeps the amount the text wrote: the
             // per-serving cap is a guard for AI-generated numbers, not for the household's own.
             if (!ing.verbatim) {
@@ -39032,11 +39058,18 @@ function _updateRecipeStockHintsAfterScale(ratio) {
         const stockDisp = ing.stock_have;
         let useDisp = baseUse * ratio;
         let remainDisp = Math.max(0, stockDisp - useDisp);
+        // The ♻️ note is about finishing the preferred pack, not wiping every twin on the shelf.
+        const packQty = parseFloat(ing.inventory_pack_qty);
+        const packDisp = (packQty > 0)
+            ? (isConfSub ? packQty * pkgSize : packQty)
+            : stockDisp;
         let useAll = false;
-        if (stockDisp > 0 && useDisp > 0 && _recipeShouldUseAllRemainder(remainDisp, ing, stockDisp)) {
+        const remainOnPack = Math.max(0, packDisp - Math.min(useDisp, packDisp));
+        if (packDisp > 0 && useDisp > 0 && useDisp <= packDisp + 1e-6
+            && _recipeShouldUseAllRemainder(remainOnPack, ing, packDisp)) {
             useAll = true;
-            useDisp = stockDisp;
-            remainDisp = 0;
+            useDisp = packDisp;
+            remainDisp = Math.max(0, stockDisp - useDisp);
         }
         const stockEl = li.querySelector('.recipe-ing-stock');
         if (!stockEl) return;
@@ -39071,44 +39104,56 @@ async function useRecipeIngredient(idx, productId, location, qtyNumber, btn, rec
         // is offered here too instead of the recipe promising stock this sheet cannot see —
         // and medicines stay out, exactly as in the ingredient list.
         const data = await api('inventory_list', { include_depleted: 1, for_recipe: 1 });
-        const items = (data.inventory || []).filter(i => i.product_id == productId);
-        _recipeUseContext.items = items; // cache for "use all" quantity lookup
-        
+        const rawItems = (data.inventory || []).filter(i => i.product_id == productId && parseFloat(i.quantity) > 0);
+        // Opened first — the pack that must be finished before a sealed one is opened.
+        const preferLoc = String(location || currentLocation || '');
+        const items = rawItems.slice().sort((a, b) => {
+            const ka = _packPickOrder(a, preferLoc);
+            const kb = _packPickOrder(b, preferLoc);
+            if (ka === kb) return 0;
+            return ka < kb ? -1 : 1;
+        });
+        _recipeUseContext.items = items;
+
         if (items.length === 0) {
             showToast(t('error.not_in_inventory'), 'error');
             return;
         }
-        
-        const unit = items[0].unit || 'pz';
-        const pkgSize = parseFloat(items[0].default_quantity) || 0;
-        const pkgUnit = items[0].package_unit || '';
+
+        const defaultPack = items[0];
+        const unit = defaultPack.unit || 'pz';
+        const pkgSize = parseFloat(defaultPack.default_quantity) || 0;
+        const pkgUnit = defaultPack.package_unit || '';
         const isConf = unit === 'conf' && pkgSize > 0 && pkgUnit;
-        
-        // Find opened package location
-        const openedItem = items.find(_isOpenedInventoryItem);
-        const defaultLoc = openedItem ? openedItem.location : (items.find(i => i.location === location) ? location : items[0].location);
-        
-        // Build location buttons
-        const productLocations = [...new Set(items.map(i => i.location))];
-        const locButtons = productLocations.map(loc => {
-            const locInfo = LOCATIONS[normalizeLocationKey(loc)] || { icon: '📦', label: loc };
-            const locItems = items.filter(i => i.location === loc);
-            const locQty = locItems.reduce((s, i) => s + parseFloat(i.quantity), 0);
-            const qtyLabel = formatQuantity(locQty, unit, pkgSize, pkgUnit);
-            const openedBadge = _locationHasOpenedPackage(items, loc)
-                ? ` <span class="loc-opened-badge">🔓 ${t('use.opened_badge')}</span>`
-                : '';
-            return `<button type="button" class="loc-btn ${loc === defaultLoc ? 'active' : ''}${openedBadge ? ' loc-btn-opened' : ''}" onclick="selectRecipeUseLoc(this, '${loc}')">${locInfo.icon} ${locInfo.label}${openedBadge}<br><small>${qtyLabel}</small></button>`;
+
+        // One button per PACK (not per place): opened vs sealed in the same fridge is a real choice.
+        const packButtons = items.map((row) => {
+            const locInfo = LOCATIONS[normalizeLocationKey(row.location)] || { icon: '📦', label: row.location };
+            const qtyLabel = stripHtml(formatQuantity(row.quantity, row.unit, row.default_quantity, row.package_unit));
+            const isOpen = _isOpenedInventoryItem(row);
+            const openMark = isOpen
+                ? `<span class="ruse-pack-open">🔓 ${escapeHtml(t('inventory.pick_pack_opened'))}</span>`
+                : `<span class="ruse-pack-sealed">${escapeHtml(t('recipes.pack_sealed'))}</span>`;
+            const date = row.expiry_date ? formatDate(String(row.expiry_date).slice(0, 10)) : '';
+            const active = Number(row.id) === Number(defaultPack.id) ? ' active' : '';
+            const openedCls = isOpen ? ' loc-btn-opened' : '';
+            return `<button type="button" class="loc-btn ruse-pack-btn${active}${openedCls}" data-inv-id="${Number(row.id)}"
+                onclick="selectRecipeUsePack(this, ${Number(row.id)})">
+                <span class="ruse-pack-place">${locInfo.icon} ${escapeHtml(locInfo.label)}</span>
+                ${openMark}
+                <small class="ruse-pack-meta">${escapeHtml(qtyLabel)}${date ? ` · ${escapeHtml(date)}` : ''}</small>
+            </button>`;
         }).join('');
-        
+
         // Build quantity controls + target unit for the big "need" card / scale compare
         let qtySection = '';
         let defaultQtyValue = Math.round(qtyNumber * 10) / 10;
         let targetUnit = unit;
         let targetQty = defaultQtyValue;
+        const packQty = parseFloat(defaultPack.quantity) || 0;
 
         if (isConf) {
-            const totalConf = items.reduce((s, i) => s + parseFloat(i.quantity), 0);
+            const totalConf = packQty;
             const totalSub = totalConf * pkgSize;
             const unitLabels = { 'ml': 'ml', 'g': 'g', 'pz': 'pz' };
             const subLabel = unitLabels[pkgUnit] || pkgUnit;
@@ -39125,7 +39170,7 @@ async function useRecipeIngredient(idx, productId, location, qtyNumber, btn, rec
                     <button type="button" class="use-unit-btn active" id="ruse-unit-sub" onclick="switchRecipeUseUnit('sub')">${subLabel}</button>
                     <button type="button" class="use-unit-btn" id="ruse-unit-conf" onclick="switchRecipeUseUnit('conf')">${t('recipes.packs_label')}</button>
                 </div>
-                <p id="ruse-hint" class="form-hint">${t('recipes.quantity_in_total').replace('{unit}', subLabel).replace('{total}', Math.round(totalSub) + subLabel)}</p>
+                <p id="ruse-hint" class="form-hint">${t('recipes.quantity_in_pack').replace('{unit}', subLabel).replace('{total}', Math.round(totalSub) + subLabel)}</p>
                 <div class="qty-control-with-unit">
                     <div class="qty-control">
                         <button type="button" class="qty-btn" onclick="adjustRecipeUseQty(-1)">−</button>
@@ -39160,10 +39205,11 @@ async function useRecipeIngredient(idx, productId, location, qtyNumber, btn, rec
             ? String(recipeQty)
             : `${_fmtRecipeUseQty(targetQty)} ${targetUnit}`;
 
-        const availInfo = items.map(i => {
-            const loc = LOCATIONS[normalizeLocationKey(i.location)] || { icon: '📦', label: i.location };
-            return `${loc.icon} ${formatQuantity(i.quantity, i.unit, i.default_quantity, i.package_unit)}`;
-        }).join(' · ');
+        const otherPacks = Math.max(0, items.length - 1);
+        const availInfo = stripHtml(formatQuantity(defaultPack.quantity, defaultPack.unit, defaultPack.default_quantity, defaultPack.package_unit));
+        const moreNote = otherPacks > 0
+            ? ` · ${t('recipes.other_packs_note', { n: otherPacks })}`
+            : '';
 
         const showScaleLive = _scaleConnected && (unit === 'g' || unit === 'ml' ||
             (_recipeUseConfMode && ((_recipeUseConfMode.packageUnit || '').toLowerCase() === 'g' || (_recipeUseConfMode.packageUnit || '').toLowerCase() === 'ml')));
@@ -39191,6 +39237,10 @@ async function useRecipeIngredient(idx, productId, location, qtyNumber, btn, rec
                 <div id="ruse-scale-live-label" class="ruse-scale-label">${escapeHtml(t('recipes.scale_wait_stable'))}</div>
             </div>` : '';
 
+        const packLabel = items.length > 1
+            ? t('inventory.pick_pack_title')
+            : t('recipes.from_where_label');
+
         document.getElementById('modal-content').innerHTML = `
             <div class="modal-header">
                 <h3>📤 ${t('recipes.use_ingredient_title')}</h3>
@@ -39202,12 +39252,14 @@ async function useRecipeIngredient(idx, productId, location, qtyNumber, btn, rec
                     <span class="ruse-target-label">${escapeHtml(t('recipes.need_for_recipe'))}</span>
                     <div class="ruse-target-value">${escapeHtml(_fmtRecipeUseQty(targetQty))}<span class="ruse-target-unit">${escapeHtml(targetUnit)}</span></div>
                 </div>
-                <p class="ruse-stock-line">${escapeHtml(t('recipes.stock_available'))}: ${availInfo}</p>
+                <p class="ruse-stock-line" id="ruse-stock-line">${escapeHtml(t('recipes.stock_available'))}: ${escapeHtml(availInfo)}${escapeHtml(moreNote)}</p>
                 ${scaleLiveSection}
                 <div class="form-group">
-                    <label>📍 ${t('recipes.from_where_label')}</label>
-                    <div class="location-selector">${locButtons}</div>
-                    <input type="hidden" id="ruse-location" value="${defaultLoc}">
+                    <label>📦 ${escapeHtml(packLabel)}</label>
+                    <p class="form-hint ruse-pack-lead">${escapeHtml(t('recipes.pack_prefer_opened'))}</p>
+                    <div class="location-selector ruse-pack-selector">${packButtons}</div>
+                    <input type="hidden" id="ruse-location" value="${escapeAttr(defaultPack.location || '')}">
+                    <input type="hidden" id="ruse-inventory-id" value="${Number(defaultPack.id)}">
                 </div>
                 <div class="form-group ruse-qty-block">
                     <label>${t('recipes.amount_label')}?</label>
@@ -39238,19 +39290,32 @@ async function useRecipeIngredient(idx, productId, location, qtyNumber, btn, rec
 }
 
 /**
- * The pantry row the sheet is about: the one on the shelf the household has open.
- * Used by the head (thumb, brand, placed facts) so it never describes another place.
+ * The pantry PACK the sheet is about (pinned by `#ruse-inventory-id`).
+ * Used by the head so it never describes a sealed bag while the household picked the opened one.
  */
-function _recipeUseItemAtLoc() {
+function _recipeUseSelectedPack() {
     const items = (_recipeUseContext && _recipeUseContext.items) || [];
     if (!items.length) return null;
+    const idEl = document.getElementById('ruse-inventory-id');
+    const invId = Number(idEl && idEl.value) || 0;
+    if (invId > 0) {
+        const hit = items.find(i => Number(i.id) === invId && (parseFloat(i.quantity) || 0) > 0);
+        if (hit) return hit;
+    }
+    // Fallback: opened first in the preferred place (legacy path without a pin).
     const locEl = document.getElementById('ruse-location');
     const loc = locEl ? locEl.value : '';
     const at = loc ? items.filter(i => i.location === loc) : items;
-    if (!at.length) return items[0];
-    return at.find(i => _isOpenedInventoryItem(i) && (parseFloat(i.quantity) || 0) > 0)
-        || at.find(i => (parseFloat(i.quantity) || 0) > 0)
-        || at[0];
+    const pool = at.length ? at : items;
+    return pool.find(i => _isOpenedInventoryItem(i) && (parseFloat(i.quantity) || 0) > 0)
+        || pool.find(i => (parseFloat(i.quantity) || 0) > 0)
+        || pool[0]
+        || null;
+}
+
+/** @deprecated Use `_recipeUseSelectedPack` — kept as alias for older call sites. */
+function _recipeUseItemAtLoc() {
+    return _recipeUseSelectedPack();
 }
 
 /**
@@ -39298,33 +39363,74 @@ function _recipeUseHeadHtml() {
         </div>`;
 }
 
-/** Redraw the head: opening the sheet and whenever the place changes. */
+/** Redraw the head: opening the sheet and whenever the pack changes. */
 function _recipeUseSyncHead() {
     const slot = document.getElementById('ruse-head-slot');
     if (!slot) return;
     slot.innerHTML = _recipeUseHeadHtml();
 }
 
-function selectRecipeUseLoc(btn, loc) {
-    btn.parentElement.querySelectorAll('.loc-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('ruse-location').value = loc;
-    // The chips are measured on the place that is open: another shelf, another amount.
+/** Pick which PACK to write on — opened vs sealed is the household's choice. */
+function selectRecipeUsePack(btn, inventoryId) {
+    const wrap = btn && btn.parentElement;
+    if (wrap) wrap.querySelectorAll('.loc-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const pack = ((_recipeUseContext && _recipeUseContext.items) || [])
+        .find(i => Number(i.id) === Number(inventoryId));
+    const idEl = document.getElementById('ruse-inventory-id');
+    const locEl = document.getElementById('ruse-location');
+    if (idEl) idEl.value = String(Number(inventoryId) || 0);
+    if (locEl && pack) locEl.value = pack.location || '';
+    // Conf totals and chips are measured on THIS pack, never the whole shelf.
+    if (_recipeUseConfMode && pack) {
+        const pkgSize = _recipeUseConfMode.packageSize || 0;
+        const q = parseFloat(pack.quantity) || 0;
+        _recipeUseConfMode.totalConf = q;
+        _recipeUseConfMode.totalSub = q * pkgSize;
+        const hint = document.getElementById('ruse-hint');
+        if (hint && _recipeUseConfMode._activeUnit === 'sub') {
+            hint.textContent = t('recipes.quantity_in_pack')
+                .replace('{unit}', _recipeUseConfMode.subLabel)
+                .replace('{total}', Math.round(_recipeUseConfMode.totalSub) + _recipeUseConfMode.subLabel);
+        } else if (hint) {
+            hint.textContent = t('recipes.packs_of_have')
+                .replace('{size}', `${_recipeUseConfMode.packageSize}${_recipeUseConfMode.subLabel}`)
+                .replace('{count}', q.toFixed(1));
+        }
+    }
+    const stockLine = document.getElementById('ruse-stock-line');
+    if (stockLine && pack) {
+        const qtyLabel = stripHtml(formatQuantity(pack.quantity, pack.unit, pack.default_quantity, pack.package_unit));
+        const others = Math.max(0, (((_recipeUseContext && _recipeUseContext.items) || []).length) - 1);
+        const more = others > 0 ? ` · ${t('recipes.other_packs_note', { n: others })}` : '';
+        stockLine.textContent = `${t('recipes.stock_available')}: ${qtyLabel}${more}`;
+    }
     _recipeUseSyncHead();
     _recipeUseSyncFractions();
 }
 
+/** @deprecated Prefer `selectRecipeUsePack` — kept for any leftover markup. */
+function selectRecipeUseLoc(btn, loc) {
+    btn.parentElement.querySelectorAll('.loc-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('ruse-location').value = loc;
+    const items = (_recipeUseContext && _recipeUseContext.items) || [];
+    const at = items.filter(i => i.location === loc && (parseFloat(i.quantity) || 0) > 0);
+    const pack = at.find(_isOpenedInventoryItem) || at[0];
+    if (pack) selectRecipeUsePack(btn, pack.id);
+    else {
+        _recipeUseSyncHead();
+        _recipeUseSyncFractions();
+    }
+}
+
 /**
- * How much of the product sits in the place the sheet has selected, in the row's own
- * unit. The chips are capped by this: a fraction the shelf cannot give is not offered.
+ * How much sits in the PACK the sheet has selected (not the whole place).
+ * The chips are capped by this: «Tutto» finishes that pack, never the sealed twin.
  */
 function _recipeUseStockAtLoc() {
-    const items = (_recipeUseContext && _recipeUseContext.items) || [];
-    const locEl = document.getElementById('ruse-location');
-    const loc = locEl ? locEl.value : '';
-    return items
-        .filter(i => (!loc || i.location === loc) && (parseFloat(i.quantity) || 0) > 0)
-        .reduce((s, i) => s + (parseFloat(i.quantity) || 0), 0);
+    const pack = _recipeUseSelectedPack();
+    return pack ? (parseFloat(pack.quantity) || 0) : 0;
 }
 
 /** "Tutto (…)": the two labels of the product sheet, in the recipe sheet's units. */
@@ -39454,7 +39560,7 @@ function switchRecipeUseUnit(mode) {
         qtyInput.value = subQty;
         qtyInput.step = step;
         qtyInput.min = step;
-        if (hint) hint.textContent = t('recipes.quantity_in_total').replace('{unit}', _recipeUseConfMode.subLabel).replace('{total}', Math.round(_recipeUseConfMode.totalSub) + _recipeUseConfMode.subLabel);
+        if (hint) hint.textContent = t('recipes.quantity_in_pack').replace('{unit}', _recipeUseConfMode.subLabel).replace('{total}', Math.round(_recipeUseConfMode.totalSub) + _recipeUseConfMode.subLabel);
         if (_recipeUseContext) {
             _recipeUseContext.targetQty = subQty;
             _recipeUseContext.targetUnit = _recipeUseConfMode.subLabel;
@@ -39503,22 +39609,58 @@ function adjustRecipeUseQty(direction) {
     _recipeUseSyncFractions();
 }
 
+/**
+ * Confirm «finish this pack» without wiping the Usa form.
+ * A cancel used to replace `#modal-content` and leave the household with no sheet.
+ */
+function _recipeUseConfirmFinishPack({ title, message, confirmLabel }) {
+    return new Promise((resolve) => {
+        const host = document.getElementById('modal-content');
+        if (!host) { resolve(false); return; }
+        let layer = document.getElementById('ruse-confirm-layer');
+        if (layer) layer.remove();
+        layer = document.createElement('div');
+        layer.id = 'ruse-confirm-layer';
+        layer.className = 'ruse-confirm-layer';
+        layer.innerHTML = `
+            <div class="ruse-confirm-card" role="dialog" aria-modal="true">
+                <h3>${escapeHtml(title)}</h3>
+                <p>${escapeHtml(message)}</p>
+                <button type="button" class="btn btn-large btn-danger full-width" id="ruse-stock-confirm">${escapeHtml(confirmLabel)}</button>
+                <button type="button" class="btn btn-secondary full-width" id="ruse-stock-cancel" style="margin-top:8px">${escapeHtml(t('confirm.cancel'))}</button>
+            </div>`;
+        host.appendChild(layer);
+        const done = (ok) => {
+            try { layer.remove(); } catch (_) { /* */ }
+            resolve(ok);
+        };
+        document.getElementById('ruse-stock-confirm').onclick = () => done(true);
+        document.getElementById('ruse-stock-cancel').onclick = () => done(false);
+    });
+}
+
 async function submitRecipeUse(useAll) {
     if (!_recipeUseContext) return;
     const { idx, productId, btn } = _recipeUseContext;
     const location = document.getElementById('ruse-location').value;
+    const invIdEl = document.getElementById('ruse-inventory-id');
+    const inventoryId = Number(invIdEl && invIdEl.value) || 0;
     const cachedItems = _recipeUseContext.items || [];
-    const locItems = cachedItems.filter(i => i.location === location && parseFloat(i.quantity) > 0);
-    const unit = cachedItems[0]?.unit || 'pz';
-    const pkgSize = parseFloat(cachedItems[0]?.default_quantity) || 0;
-    const pkgUnit = cachedItems[0]?.package_unit || '';
-    
+    // ONE pack: the button the household picked (opened vs sealed). Never the whole place.
+    const pack = cachedItems.find(i => Number(i.id) === inventoryId && parseFloat(i.quantity) > 0)
+        || _recipeUseSelectedPack()
+        || cachedItems.find(i => i.location === location && parseFloat(i.quantity) > 0)
+        || cachedItems[0]
+        || null;
+    const pinId = pack ? Number(pack.id) : inventoryId;
+    const unit = (pack && pack.unit) || cachedItems[0]?.unit || 'pz';
+    const pkgSize = parseFloat((pack && pack.default_quantity) || cachedItems[0]?.default_quantity) || 0;
+    const pkgUnit = (pack && pack.package_unit) || cachedItems[0]?.package_unit || '';
+    const packQty = pack ? (parseFloat(pack.quantity) || 0) : 0;
+
     let qty;
     if (useAll) {
-        qty = locItems.reduce((s, i) => s + parseFloat(i.quantity || 0), 0) || 0;
-        if (qty <= 0) {
-            qty = parseFloat(document.getElementById('ruse-quantity').value) || 1;
-        }
+        qty = packQty > 0 ? packQty : (parseFloat(document.getElementById('ruse-quantity').value) || 1);
     } else {
         qty = parseFloat(document.getElementById('ruse-quantity').value) || 1;
         if (_recipeUseConfMode && _recipeUseConfMode._activeUnit === 'sub') {
@@ -39526,48 +39668,48 @@ async function submitRecipeUse(useAll) {
         }
     }
 
-    const totalAtLoc = locItems.reduce((s, i) => s + parseFloat(i.quantity || 0), 0);
-    const consumesAllAtLoc = totalAtLoc > 0 && qty >= totalAtLoc * 0.999;
-    if (useAll || consumesAllAtLoc) {
-        const locInfo = LOCATIONS[normalizeLocationKey(location)] || { label: location };
+    const finishesThisPack = packQty > 0 && qty >= packQty * 0.999;
+    if (useAll || finishesThisPack) {
+        const locInfo = LOCATIONS[normalizeLocationKey((pack && pack.location) || location)] || { label: location };
         const qtyLabel = stripHtml(formatQuantity(qty, unit, pkgSize, pkgUnit));
-        const confirmed = await new Promise(resolve => {
-            document.getElementById('modal-content').innerHTML = `
-                <div class="modal-header">
-                    <h3>${escapeHtml(t('recipes.use_all_stock_confirm_title'))}</h3>
-                    <button type="button" class="modal-close" onclick="closeModal()">✕</button>
-                </div>
-                <p style="margin:12px 0 18px;color:var(--text-muted)">${escapeHtml(t('recipes.use_all_stock_confirm_msg', { qty: qtyLabel, unit, location: locInfo.label }))}</p>
-                <div style="display:flex;flex-direction:column;gap:10px">
-                    <button type="button" class="btn btn-large btn-danger full-width" id="ruse-stock-confirm">${escapeHtml(t('recipes.use_all_stock_confirm_btn'))}</button>
-                    <button type="button" class="btn btn-secondary full-width" id="ruse-stock-cancel">${escapeHtml(t('confirm.cancel'))}</button>
-                </div>`;
-            _showModalOverlay();
-            document.getElementById('ruse-stock-confirm').onclick = () => { closeModal(); resolve(true); };
-            document.getElementById('ruse-stock-cancel').onclick = () => { closeModal(); resolve(false); };
+        const openHint = pack && _isOpenedInventoryItem(pack)
+            ? t('inventory.pick_pack_opened')
+            : t('recipes.pack_sealed');
+        const confirmed = await _recipeUseConfirmFinishPack({
+            title: t('recipes.use_all_pack_confirm_title'),
+            message: t('recipes.use_all_pack_confirm_msg', {
+                qty: qtyLabel,
+                location: locInfo.label,
+                state: openHint,
+            }),
+            confirmLabel: t('recipes.use_all_pack_confirm_btn'),
         });
         if (!confirmed) return;
     }
-    
+
     closeModal();
     btn.disabled = true;
     btn.textContent = '⏳...';
-    
+
     try {
         const recipeTitle = _cachedRecipe?.recipe?.title || '';
-        const result = await api('inventory_use', {}, 'POST', {
+        const payload = {
             product_id: productId,
             quantity: qty,
-            location: location,
+            location: (pack && pack.location) || location,
+            use_all: !!useAll,
             notes: recipeTitle ? `Recipe: ${recipeTitle}` : '',
-        });
-        
+        };
+        if (pinId > 0) payload.inventory_id = pinId;
+        const result = await api('inventory_use', {}, 'POST', payload);
+
         if (result.success) {
             const li = document.getElementById(`recipe-ing-${idx}`);
             if (li) li.classList.add('recipe-ing-used');
+            btn.disabled = true;
             btn.textContent = t('cooking.ingredient_used');
             btn.classList.add('btn-used');
-            
+
             if (_cachedRecipe && _cachedRecipe.recipe && _cachedRecipe.recipe.ingredients && _cachedRecipe.recipe.ingredients[idx]) {
                 _cachedRecipe.recipe.ingredients[idx].used = true;
                 saveRecipeToArchive(_cachedRecipe.recipe, _cachedRecipe.id || null);
@@ -39576,7 +39718,12 @@ async function submitRecipeUse(useAll) {
                 _syncCookingRecipeUsedFlags();
                 _refreshRecipeCookFooter();
             }
-            
+            // Cooking mode must not mark the row used until the write succeeds (cancel used to hide it).
+            if (_cookingRecipe && _cookingRecipe.ingredients && _cookingRecipe.ingredients[idx]) {
+                _cookingRecipe.ingredients[idx].used = true;
+                try { renderCookingStep(); } catch (_) { /* cooking sheet may be closed */ }
+            }
+
             showToast(t('recipes.ingredient_scaled_toast'), 'success');
             maybeAutoLogRecipeMeal();
             if (result.location_fallback && result.requested_location && result.used_location) {
@@ -39590,18 +39737,17 @@ async function submitRecipeUse(useAll) {
             if (result.added_to_shopping || result.added_to_bring) {
                 setTimeout(() => showToast(t(_isShoppingBringMode() ? 'recipes.finished_added_bring_toast' : 'recipes.finished_added_list_toast'), 'info'), 1500);
             }
-            
-            const usedLocation = result.used_location || location;
+
+            const usedLocation = result.used_location || (pack && pack.location) || location;
             // "Se è finito è finito": the place question belongs to a portion that really
             // stays on the shelf. A product finished everywhere (total left at zero, or a
             // trace the pantry already hides) is not asked about at all.
             const leftover = _leftoverAfterUse(result);
-            const rowUnit = cachedItems[0]?.unit || '';
+            const rowUnit = unit;
             const moveCallback = leftover > 0
                 ? () => setTimeout(() => {
-                    const itemAtLoc = cachedItems.find(i => i.location === usedLocation);
-                    const wasVacuum = !!(itemAtLoc?.vacuum_sealed);
-                    showRecipeMoveModal(productId, usedLocation, leftover, result.opened_id, wasVacuum, rowUnit);
+                    const wasVacuum = !!(pack && pack.vacuum_sealed);
+                    showRecipeMoveModal(productId, usedLocation, leftover, result.opened_id || pinId || null, wasVacuum, rowUnit);
                   }, 300)
                 : null;
             setTimeout(() => showLowStockBringPrompt(result, moveCallback), 300);
@@ -40597,6 +40743,38 @@ async function renderRecipe(r) {
  * One-tap "I cooked this": deduct every ticked pantry ingredient at the recipe qty.
  * Per-row Usa stays for exceptions; this only skips the modal when the qty is known.
  */
+/**
+ * Convert a recipe ingredient's `qty_number` (display / sub-units for conf) into the
+ * inventory unit the API writes, and pin the opened-first pack when enrich stored it.
+ */
+function _recipeIngUsePayload(ing, recipeTitle) {
+    if (!ing || !ing.product_id) return null;
+    let qty = Math.round((parseFloat(ing.qty_number) || 0) * 1000) / 1000;
+    if (!(qty > 0)) return null;
+    const unit = String(ing.inventory_unit || 'pz').toLowerCase();
+    const pkgSize = parseFloat(ing.default_quantity) || 0;
+    const pkgUnit = String(ing.package_unit || '').toLowerCase();
+    // qty_number for conf+g/ml is in sub-units (the Usa sheet converts); bulk cook must too.
+    if (unit === 'conf' && pkgSize > 0 && (pkgUnit === 'g' || pkgUnit === 'ml')) {
+        qty = qty / pkgSize;
+    }
+    const payload = {
+        product_id: ing.product_id,
+        quantity: qty,
+        location: ing.location || 'dispensa',
+        notes: recipeTitle ? `Recipe: ${recipeTitle}` : '',
+    };
+    if (ing.use_all_suggested) payload.use_all = true;
+    const pinId = Number(ing.inventory_id) || 0;
+    const packQty = parseFloat(ing.inventory_pack_qty) || 0;
+    // Pin when the dose fits the preferred pack (or we are finishing it). A larger dose must
+    // be allowed to continue onto the next opened/sealed row — a hard pin would under-deduct.
+    if (pinId > 0 && (ing.use_all_suggested || !(packQty > 0) || qty <= packQty + 1e-6)) {
+        payload.inventory_id = pinId;
+    }
+    return payload;
+}
+
 async function cookRecipeDeductSelected() {
     const r = _cachedRecipe && _cachedRecipe.recipe;
     if (!r || !Array.isArray(r.ingredients)) return;
@@ -40614,16 +40792,10 @@ async function cookRecipeDeductSelected() {
             const idx = parseInt(cb.dataset.ingIdx, 10);
             const ing = r.ingredients[idx];
             if (!ing || !ing.product_id || ing.used) continue;
-            const qty = Math.round((ing.qty_number || 0) * 10) / 10;
-            if (!(qty > 0)) continue;
-            const loc = ing.location || 'dispensa';
+            const payload = _recipeIngUsePayload(ing, recipeTitle);
+            if (!payload) continue;
             try {
-                const result = await api('inventory_use', {}, 'POST', {
-                    product_id: ing.product_id,
-                    quantity: qty,
-                    location: loc,
-                    notes: recipeTitle ? `Recipe: ${recipeTitle}` : '',
-                });
+                const result = await api('inventory_use', {}, 'POST', payload);
                 if (result && result.success) {
                     ok++;
                     ing.used = true;
@@ -43510,13 +43682,9 @@ function navigateCookingStep(delta) {
 }
 
 function cookingUseIngredient(idx, productId, location, qtyNumber, btn) {
-    // Reuse the same modal used in the recipe dialog
+    // Same Usa sheet as the recipe dialog. Do NOT mark the row used here: cancel must
+    // leave it on the cooking step — `submitRecipeUse` stamps it after a successful write.
     useRecipeIngredient(idx, productId, location, qtyNumber, btn);
-    // Mark ingredient as used so it's hidden from further steps
-    if (_cookingRecipe && _cookingRecipe.ingredients && _cookingRecipe.ingredients[idx]) {
-        _cookingRecipe.ingredients[idx].used = true;
-    }
-    setTimeout(() => renderCookingStep(), 400);
 }
 // ===== END COOKING MODE =====
 
@@ -44948,11 +45116,25 @@ function _applyOptimisticUpdate(action, body) {
             if (body.quantity !== undefined) cache[idx].quantity = parseFloat(body.quantity);
             changed = true;
         }
-    } else if (action === 'inventory_use' && body.id) {
-        const idx = cache.findIndex(i => i.id == body.id);
+    } else if (action === 'inventory_use') {
+        // Live writes pin `inventory_id` (and never `id`); without that the offline mirror
+        // never moved and the household saw the old stock until the replay finished.
+        const rowId = Number(body.inventory_id || body.id) || 0;
+        const pid = Number(body.product_id) || 0;
+        let idx = rowId > 0 ? cache.findIndex(i => Number(i.id) === rowId) : -1;
+        if (idx < 0 && pid > 0) {
+            const loc = String(body.location || '');
+            idx = cache.findIndex(i => Number(i.product_id) === pid
+                && (!loc || String(i.location) === loc)
+                && parseFloat(i.quantity) > 0);
+        }
         if (idx >= 0) {
-            const used = parseFloat(body.qty ?? body.amount ?? 0);
-            cache[idx].quantity = Math.max(0, parseFloat(cache[idx].quantity ?? 0) - used);
+            if (body.use_all) {
+                cache[idx].quantity = 0;
+            } else {
+                const used = parseFloat(body.quantity ?? body.qty ?? body.amount ?? 0);
+                cache[idx].quantity = Math.max(0, parseFloat(cache[idx].quantity ?? 0) - used);
+            }
             changed = true;
         }
     } else if (action === 'inventory_delete' && body.id) {

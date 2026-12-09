@@ -7136,14 +7136,14 @@ function resolveInventoryUseTarget(PDO $db, int $productId, string $location, ?i
  *
  * The plan splits the request across the rows of THAT place, in the resolver's own order
  * (the opened pack it picked first, then fractional/smallest), so one answer consumes what
- * the household asked. `use_all` takes the whole place.
+ * the household asked. `use_all` without a pin takes the whole place; with a pin it finishes
+ * THAT pack only (recipe «Confezione terminata»).
  *
  * An empty plan — or one with a single row — means «use the normal single-row path»: the
  * common case must behave exactly as before, dedup and fallback included.
  *
- * `$onlyRowId` is the pack the household picked in the sheet: it leads the plan, and it is the
- * row the single-row path then writes, so «usa quello che ti ho mostrato» is not re-resolved to
- * a different shelf's opened pack by the precedence.
+ * `$onlyRowId` is the pack the household picked in the sheet: it leads the plan, stays the
+ * only row written (partial or finish), and is never re-resolved to another shelf's opened pack.
  *
  * @return array<int, array{id:int, quantity:float, location:string}>
  */
@@ -7174,7 +7174,14 @@ function inventoryUseRowPlan(PDO $db, int $productId, string $location, bool $us
     }
     $plan = [];
     if ($useAll) {
+        // A pinned pack ("Confezione terminata" on the recipe sheet) finishes THAT row only.
+        // Without the pin, use_all still empties the whole place — that is the pantry sheet's
+        // «Tutto» on a shelf. The recipe button said «pack finished» and used to wipe every
+        // sealed bag next to the opened one: that is the report.
         foreach ($ordered as $row) {
+            if ($onlyRowId !== null && $onlyRowId > 0 && (int)$row['id'] !== $onlyRowId) {
+                continue;
+            }
             $avail = (float)$row['quantity'];
             if ($avail <= 0) continue;
             $plan[] = ['id' => (int)$row['id'], 'quantity' => $avail, 'location' => $place];
@@ -7183,6 +7190,11 @@ function inventoryUseRowPlan(PDO $db, int $productId, string $location, bool $us
     }
     $left = max(0.0, $quantity);
     foreach ($ordered as $row) {
+        // A pinned pack (recipe Usa / product sheet) never spills into the sealed twin:
+        // the household picked THAT bag, so the write stays on that row.
+        if ($onlyRowId !== null && $onlyRowId > 0 && (int)$row['id'] !== $onlyRowId) {
+            continue;
+        }
         if ($left <= 0) break;
         $avail = (float)$row['quantity'];
         if ($avail <= 0) continue;
