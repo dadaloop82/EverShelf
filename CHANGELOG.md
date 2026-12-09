@@ -5,6 +5,25 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.33] - 2026-12-09
+
+### Recipe «Usa» prefers opened packs, and «Pack finished» finishes one pack
+
+Reported: the recipe Use sheet could not choose opened vs sealed, and «Confezione terminata»
+emptied every pack in that place instead of the opened one.
+
+- **One button per pack** on the recipe Usa sheet (opened first, then sealed), with a clear
+  «opened / sealed» mark — not one button per place.
+- **«Pack finished» pins `inventory_id`** and the server finishes that row only; a partial use
+  with a pin never spills into the sealed twin.
+- **Confirm stays on the form** (overlay): cancel no longer wipes the Usa sheet.
+- **♻️ «use all» nudge** is scoped to the preferred (opened-first) pack, never rewritten to the
+  whole-house stock.
+- **Bulk «I cooked this»** converts conf sub-units (g/ml → packs), pins the preferred pack when
+  the dose fits, and cooking mode marks an ingredient used only after a successful write.
+- Offline optimistic `inventory_use` now reads `inventory_id` / `product_id` (it looked for a
+  nonexistent `id` and left the cache stale).
+
 ## [2.2.32] - 2026-12-09
 
 ### SHELFY recipe asks open a fresh chat; invented pantry ingredients are refused

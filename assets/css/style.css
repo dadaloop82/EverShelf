@@ -3067,6 +3067,78 @@ body.offline-mode .offline-banner-retry {
     box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.15);
 }
 
+/* Recipe Usa: one button per PACK (opened vs sealed), not per place. */
+.ruse-pack-selector {
+    grid-template-columns: 1fr;
+}
+.ruse-pack-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    text-align: left;
+    padding: 10px 12px;
+}
+.ruse-pack-place {
+    font-weight: 700;
+}
+.ruse-pack-open,
+.ruse-pack-sealed {
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+.ruse-pack-open {
+    color: #b45309;
+}
+.ruse-pack-sealed {
+    color: var(--text-muted, #64748b);
+}
+.ruse-pack-btn.active .ruse-pack-open,
+.ruse-pack-btn.active .ruse-pack-sealed {
+    color: inherit;
+    opacity: 0.92;
+}
+.ruse-pack-meta {
+    font-weight: 500;
+    opacity: 0.85;
+}
+.ruse-pack-lead {
+    margin: 0 0 8px;
+    font-size: 0.82rem;
+}
+
+/* Confirm «finish this pack» over the Usa form — cancel must keep the sheet. */
+.ruse-confirm-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.45);
+    border-radius: inherit;
+}
+.ruse-confirm-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--bg-card, #fff);
+    color: var(--text-main, #0f172a);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+.ruse-confirm-card h3 {
+    margin: 0 0 8px;
+    font-size: 1.05rem;
+}
+.ruse-confirm-card p {
+    margin: 0 0 14px;
+    color: var(--text-muted, #64748b);
+    font-size: 0.92rem;
+    line-height: 1.4;
+}
+
 .loc-opened-badge {
     display: inline-block;
     margin-left: 6px;
@@ -6374,6 +6446,9 @@ body::after {
     overflow-y: auto;
     padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
     animation: slideUp 0.3s ease;
+}
+.modal-content:has(.ruse-modal) {
+    position: relative;
 }
 .modal-content:has(.item-detail-modal) {
     /* Weight sheets (g/ml chips + scale + finish) run taller than piece sheets —
