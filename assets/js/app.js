@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261209d'; // bump when translations change
+const _I18N_VERSION = '20261209f'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -18574,16 +18574,20 @@ async function itemDetailUseAll(productId, location) {
     const q = _itemDetailQty || {};
     const name = q.name || currentProduct?.name || '';
     const loc = location || q.location || '';
+    // The sheet is about ONE pack: finishing from here must not wipe the sealed twin
+    // sitting next to it (same bug the recipe Usa sheet had).
+    const inventoryId = Number(q.inventoryId) || 0;
     closeModal();
     await _finishStockWithUndo({
         productId,
         location: loc || '__all__',
         name,
+        inventoryId,
     });
 }
 
 /** Deplete stock instantly + 5 s undo toast. Never a duplicate dialog (partial ≠ finish). */
-async function _finishStockWithUndo({ productId, location, name, useAll = true, quantity = null }) {
+async function _finishStockWithUndo({ productId, location, name, useAll = true, quantity = null, inventoryId = 0 }) {
     if (!productId) return;
     try {
         const body = {
@@ -18594,6 +18598,7 @@ async function _finishStockWithUndo({ productId, location, name, useAll = true, 
         };
         if (useAll) body.use_all = true;
         else body.quantity = quantity;
+        if (Number(inventoryId) > 0) body.inventory_id = Number(inventoryId);
         const res = await api('inventory_use', {}, 'POST', body);
         if (res && res.success) {
             const ids = Array.isArray(res.transaction_ids) && res.transaction_ids.length
@@ -20029,7 +20034,9 @@ function _medGoToCabinetScan() {
 function _medNationalCode(code) {
     const det = _medDetectCode(code);
     if (!det.detected || !det.type) return null;
-    if (det.type === 'ean13' || det.type === 'pzn_in_ean') return null;
+    // Plain food EAN-13 stays food. Austrian PZN-in-EAN (908888…) IS a medicine number —
+    // dropping it here left the food panel looking up a drug as a grocery.
+    if (det.type === 'ean13') return null;
     const local = _medLocalCode(code);
     const aic = String(det.aic || (local && local.aic) || '');
     const clean = String((local && local.code) || '').trim()
@@ -22654,7 +22661,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261209d';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261209f';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22664,7 +22671,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261209d';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261209f';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -26279,15 +26286,25 @@ function _scanNotFoundCooling(code) {
  */
 function _scheduleScanResume(delay) {
     if (_scanResumeTimer) return;
-    _scanResumeTimer = setTimeout(() => {
+    const wait = Math.max(0, Number(delay) || 0);
+    const fireAt = Date.now() + wait;
+    const tryResume = () => {
         _scanResumeTimer = 0;
         if (_currentPageId !== 'scan' || !scannerStream) return;
         // Never restart a camera that was deliberately stopped: a sheet, the AI card, the
         // one-code box, the medicine form or an AI turn in flight own the page.
-        if (_barcodeVerifyTarget || _aiBarcodeWaiting() || _aiDetectedProductDraft) return;
-        if (_numOcrRunning || _aiBarcodeVisualRunning || _spesaScanUiBlocked()) return;
+        // If the page is still blocked when the cooldown ends, re-arm once the overlay is
+        // gone — otherwise a toast/modal that overlapped the window left the decoder dead.
+        if (_barcodeVerifyTarget || _aiBarcodeWaiting() || _aiDetectedProductDraft
+            || _numOcrRunning || _aiBarcodeVisualRunning || _spesaScanUiBlocked()) {
+            if (Date.now() - fireAt < 15000) {
+                _scanResumeTimer = setTimeout(tryResume, 400);
+            }
+            return;
+        }
         resumeScanner();
-    }, Math.max(0, Number(delay) || 0));
+    };
+    _scanResumeTimer = setTimeout(tryResume, wait);
 }
 
 /** Say it once, stand still for a moment, and keep the two honest doors: try again, or write it in. */
@@ -31803,12 +31820,23 @@ function _showUseAllDisambiguation(openedItems, allItems, options = {}) {
 async function _submitUseOneConf(location) {
     showLoading(true);
     try {
-        const result = await api('inventory_use', {}, 'POST', {
+        // Prefer a SEALED whole pack in the chosen place — never silently debit an opened
+        // fractional jar somewhere else (resolveInventoryUseTarget prefers opened anywhere).
+        const items = (_useCurrentItems || []).filter(i =>
+            parseFloat(i.quantity) > 0
+            && String(i.location || '') === String(location || '')
+        );
+        const sealedWhole = items.find(i => !_isOpenedInventoryItem(i) && Math.abs(parseFloat(i.quantity) - Math.round(parseFloat(i.quantity))) < 0.001)
+            || items.find(i => !_isOpenedInventoryItem(i))
+            || null;
+        const payload = {
             product_id: currentProduct.id,
             quantity: 1,
             location,
             use_all: false,
-        });
+        };
+        if (sealedWhole && Number(sealedWhole.id) > 0) payload.inventory_id = Number(sealedWhole.id);
+        const result = await api('inventory_use', {}, 'POST', payload);
         showLoading(false);
         if (result.success) {
             showToast(t('use.toast_one_conf_finished').replace('{name}', currentProduct.name), 'success');
@@ -45121,21 +45149,45 @@ function _applyOptimisticUpdate(action, body) {
         // never moved and the household saw the old stock until the replay finished.
         const rowId = Number(body.inventory_id || body.id) || 0;
         const pid = Number(body.product_id) || 0;
-        let idx = rowId > 0 ? cache.findIndex(i => Number(i.id) === rowId) : -1;
-        if (idx < 0 && pid > 0) {
-            const loc = String(body.location || '');
-            idx = cache.findIndex(i => Number(i.product_id) === pid
-                && (!loc || String(i.location) === loc)
-                && parseFloat(i.quantity) > 0);
-        }
-        if (idx >= 0) {
-            if (body.use_all) {
-                cache[idx].quantity = 0;
-            } else {
-                const used = parseFloat(body.quantity ?? body.qty ?? body.amount ?? 0);
-                cache[idx].quantity = Math.max(0, parseFloat(cache[idx].quantity ?? 0) - used);
+        const loc = String(body.location || '');
+        if (body.use_all && loc === '__all__' && pid > 0) {
+            // «Tutto, ovunque»: zero every row of this article, not just the first hit.
+            cache.forEach((row) => {
+                if (Number(row.product_id) === pid && parseFloat(row.quantity) > 0) {
+                    row.quantity = 0;
+                    changed = true;
+                }
+            });
+        } else {
+            let idx = rowId > 0 ? cache.findIndex(i => Number(i.id) === rowId) : -1;
+            if (idx < 0 && pid > 0) {
+                idx = cache.findIndex(i => Number(i.product_id) === pid
+                    && (!loc || loc === '__all__' || String(i.location) === loc)
+                    && parseFloat(i.quantity) > 0);
             }
-            changed = true;
+            if (idx >= 0) {
+                if (body.use_all) {
+                    // Pinned finish / place finish: only this row (server pin) or every row
+                    // of the place when no pin was sent.
+                    if (rowId > 0) {
+                        cache[idx].quantity = 0;
+                        changed = true;
+                    } else if (pid > 0) {
+                        cache.forEach((row) => {
+                            if (Number(row.product_id) === pid
+                                && (!loc || String(row.location) === loc)
+                                && parseFloat(row.quantity) > 0) {
+                                row.quantity = 0;
+                                changed = true;
+                            }
+                        });
+                    }
+                } else {
+                    const used = parseFloat(body.quantity ?? body.qty ?? body.amount ?? 0);
+                    cache[idx].quantity = Math.max(0, parseFloat(cache[idx].quantity ?? 0) - used);
+                    changed = true;
+                }
+            }
         }
     } else if (action === 'inventory_delete' && body.id) {
         const idx = cache.findIndex(i => i.id === body.id);
@@ -45150,11 +45202,18 @@ function _applyOptimisticUpdate(action, body) {
 function _applyShoppingOptimisticUpdate(action, body) {
     if (!body) return;
     if (action === 'shopping_remove') {
-        const name = (body.name || '').toLowerCase();
-        if (!name) return;
-        shoppingItems = (shoppingItems || []).filter(i => i.name.toLowerCase() !== name);
+        // Live writes send `{ items: [{name}] }` (Bring sync / batch); the single-row path
+        // still uses `{ name }`. Without both, offline removes left ghost rows on the list.
+        const rows = Array.isArray(body.items) && body.items.length
+            ? body.items
+            : (body.name ? [{ name: body.name, rawName: body.rawName || body.name }] : []);
+        if (!rows.length) return;
+        const names = rows.map(r => String((r && (r.name || r.rawName)) || '').trim()).filter(Boolean);
+        if (!names.length) return;
+        const lower = new Set(names.map(n => n.toLowerCase()));
+        shoppingItems = (shoppingItems || []).filter(i => !lower.has(String(i.name || '').toLowerCase()));
         _offlineShoppingCacheSet({ items: shoppingItems, listUUID: shoppingListUUID });
-        _markBringPurchased([body.name], body.purchased !== false);
+        _markBringPurchased(names, body.purchased !== false);
         renderShoppingItems();
         loadShoppingCount();
     } else if (action === 'shopping_add' && body.items?.length) {

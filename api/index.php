@@ -8231,22 +8231,40 @@ function isProduceCategory(string $category): bool {
 /**
  * Does a catalog row belong to a DIFFERENT article than the loose produce being saved?
  *
- * Returns the row's normalized category when they clash, null when the row may be reused.
- * The rule (shared by the duplicate finder and the consolidator, so the two can never
- * drift): a fresh vegetable is not the pantry's tin of the same word — "Pomodoro" on the
- * counter has no barcode and is counted in pieces, while the conserve row that shares the
- * name carries a barcode, a pack weight and a brand. Merging the two is how a scanned
- * tomato became a jar of passata, and how a loose vegetable ended up with a brand.
+ * Returns a category slug when they clash, null when the row may be reused.
+ * The rule (shared by the duplicate finder and the consolidator): a fresh vegetable is
+ * not the pantry's tin of the same word — and the check is bidirectional, so a packaged
+ * seed cannot absorb a loose produce row either.
+ *
+ * @param string      $name          Seed product name
+ * @param array       $row           Candidate catalog row
+ * @param string|null $seedCategory  Seed's own category when known (consolidator / save)
  */
-function productRowClashesWithLooseProduce(string $name, array $row): ?string {
-    if (!isSoldByPieceProduct($name)) {
-        return null;
+function productRowClashesWithLooseProduce(string $name, array $row, ?string $seedCategory = null): ?string {
+    $rowName = (string)($row['name'] ?? $name);
+    $rowCategory = sanitizeProductCategory((string)($row['category'] ?? ''), $rowName);
+    $rowIsPackaged = $rowCategory !== 'altro' && !isProduceCategory($rowCategory);
+    $rowIsLoose = isSoldByPieceProduct($rowName) && !$rowIsPackaged;
+
+    $seedCat = ($seedCategory !== null && $seedCategory !== '')
+        ? sanitizeProductCategory($seedCategory, $name)
+        : null;
+    // Name heuristics alone: a tomato is loose. A known non-produce category on the seed
+    // means the seed is the tin/jar, even when the title is bare "Pomodoro".
+    $seedIsLoose = isSoldByPieceProduct($name);
+    if ($seedCat !== null && $seedCat !== 'altro' && !isProduceCategory($seedCat)) {
+        $seedIsLoose = false;
     }
-    $rowCategory = sanitizeProductCategory((string)($row['category'] ?? ''), (string)($row['name'] ?? $name));
-    if ($rowCategory === 'altro' || isProduceCategory($rowCategory)) {
-        return null;
+
+    // Loose seed must never reuse a packaged row (passata / conserve / …).
+    if ($seedIsLoose && $rowIsPackaged) {
+        return $rowCategory;
     }
-    return $rowCategory;
+    // Packaged seed must never absorb a loose produce row of the same word.
+    if ($seedCat !== null && $seedCat !== 'altro' && !isProduceCategory($seedCat) && $rowIsLoose) {
+        return $seedCat;
+    }
+    return null;
 }
 
 function isOffLikeCategory(string $category): bool {
@@ -8886,12 +8904,14 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
     $barcode = normalizeProductBarcode($row['barcode'] ?? null);
     $seedName = (string)($row['name'] ?? '');
 
+    $seedCategory = (string)($row['category'] ?? '');
+
     if ($barcode !== null) {
         // Children are explicit variants: never a merge candidate of another row.
         $stmt = $db->prepare("SELECT id, name, category FROM products WHERE barcode = ? AND id != ? AND parent_id IS NULL");
         $stmt->execute([$barcode, $seedId]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $c) {
-            $clash = productRowClashesWithLooseProduce($seedName, $c);
+            $clash = productRowClashesWithLooseProduce($seedName, $c, $seedCategory);
             if ($clash !== null) {
                 EverLog::info('duplicate product kept apart', [
                     'event'    => 'product_merge_declined',
@@ -8910,7 +8930,7 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
         $stmt = $db->prepare("SELECT id, name, brand, category FROM products WHERE lower(trim(name)) = ? AND id != ? AND parent_id IS NULL");
         $stmt->execute([$nName, $seedId]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $c) {
-            $clash = productRowClashesWithLooseProduce($seedName, $c);
+            $clash = productRowClashesWithLooseProduce($seedName, $c, $seedCategory);
             if ($clash !== null) {
                 EverLog::info('duplicate product kept apart', [
                     'event'    => 'product_merge_declined',
@@ -8951,7 +8971,7 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
             // jar of passata (the row the user had just created was the one deleted).
             $sameArticle = productNamesSameArticle($nName, $otherName, $barcode !== null || $otherBarcode !== null);
             if ($sameArticle) {
-                $clash = productRowClashesWithLooseProduce($seedName, $other);
+                $clash = productRowClashesWithLooseProduce($seedName, $other, $seedCategory);
                 if ($clash !== null) {
                     EverLog::info('duplicate product kept apart', [
                         'event'    => 'product_merge_declined',
