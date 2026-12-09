@@ -5,6 +5,24 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.34] - 2026-12-09
+
+### Full-app audit: finish one pack, offline mirrors, scanner, produce merge
+
+A pass across inventory, shopping, scanner and duplicate detection fixed several silent
+mismatches that were still open after v2.2.33:
+
+- **Product sheet «Finito»** pins `inventory_id` so finishing the pack on screen cannot empty
+  every twin in that place.
+- **«1 confezione»** prefers a sealed whole pack in the chosen place (never an opened jar
+  elsewhere that the resolver would have picked first).
+- **Offline shopping removes** honour batched `{ items: […] }` payloads; **offline use_all /
+  `__all__`** zeros every matching inventory row, not only the first hit.
+- **Loose produce ↔ tin** clash check is bidirectional: a packaged seed can no longer absorb a
+  fresh «Pomodoro» row during consolidation.
+- **Scanner resume** after «not found» re-arms if a modal blocked the first timer; **Austrian
+  PZN-in-EAN** medicine codes hand off from the food panel instead of looking up as groceries.
+
 ## [2.2.33] - 2026-12-09
 
 ### Recipe «Usa» prefers opened packs, and «Pack finished» finishes one pack
