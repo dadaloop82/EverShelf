@@ -13,6 +13,9 @@ require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/tags.php';
 require_once __DIR__ . '/lib/product_family.php';
 require_once __DIR__ . '/lib/receipt_ocr.php';
+// The NAME of a recipe ingredient (the label before the colon, notes and markdown gone): shared
+// by the chat→recipe parser below and by `migration_recipe_ingredient_names_v1` in database.php.
+require_once __DIR__ . '/lib/recipe_ingredient_name.php';
 // The Google Drive OAuth `state`: the callback is public and overwrites the refresh token.
 require_once __DIR__ . '/lib/gdrive_state.php';
 
@@ -13773,6 +13776,13 @@ function geminiChat(PDO $db): void {
     $lang = recipeNormalizeLang($input['lang'] ?? 'en');
     $langName = recipeLangName($lang);
     $mode = strtolower(trim((string)($input['mode'] ?? 'kitchen')));
+    // A fresh recipe ask from SHELFY must not inherit yesterday's thread: empty history wins
+    // even if the client still sent a stale array.
+    $fresh = !empty($input['fresh']);
+    $recipeAsk = $fresh || !empty($input['recipe_ask']);
+    if ($fresh) {
+        $history = [];
+    }
 
     if (empty($message)) {
         echo json_encode(['success' => false, 'error' => 'Empty message']);
@@ -13843,6 +13853,20 @@ PROMPT;
             $dietaryText = "\nUser dietary restrictions: {$dietaryRestrictions}. Always respect these restrictions.";
         }
 
+        $historyRule = $fresh
+            ? '9. This is a NEW conversation: ignore any prior recipes or preferences you might assume — answer only from the pantry list above and this message.'
+            : '9. Remember the context of the previous conversation';
+        $recipeStrictBlock = '';
+        if ($recipeAsk) {
+            $recipeStrictBlock = <<<STRICT
+
+RECIPE ASK — STRICT PANTRY RULES (vincolanti):
+A. Propose ONLY a dish that is fully cookable RIGHT NOW from the pantry list above + water/salt/pepper/oil (and a pinch of herbs).
+B. Every ingredient you name in the Ingredienti section MUST be copied EXACTLY from the pantry list (same product name). VIETATO inventare burro, panna, uova, formaggio, farina, latte, yogurt, pasta, riso, carne, ecc. se non sono in lista.
+C. If the request cannot be fulfilled with what is in the pantry, say so honestly in 1–3 short sentences and do NOT write a recipe with missing ingredients. Suggest at most one alternative that IS cookable from the list.
+D. Do not pad the recipe with shopping items. The household will not buy for this answer.
+STRICT;
+        }
         $systemPrompt = <<<PROMPT
 You are an expert kitchen assistant, friendly and concise. The user has a pantry and asks you for advice on what to prepare.
 IMPORTANT: Always respond in {$langName}, using a colloquial and friendly tone.
@@ -13853,15 +13877,16 @@ CONTEXT - AVAILABLE PANTRY INGREDIENTS:
 
 RULES:
 1. Always respond in {$langName}
-2. Use ONLY ingredients from the user's pantry (plus water, salt, pepper, oil which are assumed always available)
+2. Use ONLY ingredients from the user's pantry (plus water, salt, pepper, oil which are assumed always available). NEVER invent an ingredient that is not in the list above.
 3. Prioritize ingredients that expire soonest (sorted at the top). Ignore freezer urgency. Never invent expiry dates — use only the dates written next to each item (e.g. SCADE DOMANI (2026-07-27)). Same product name with different dates = different batches; prefer the sooner date.
 4. Be concise: no lengthy lists, get to the point
-5. If the user asks for a recipe or preparation, give clear instructions with quantities
-6. If there are no suitable ingredients for the request, say so honestly and suggest alternatives
-7. You can suggest creative combinations
+5. If the user asks for a recipe or preparation, give clear instructions with quantities, and name pantry products with their EXACT list names
+6. If there are no suitable ingredients for the request, say so honestly — do not invent replacements that are not in the pantry
+7. You can suggest creative combinations of what IS available
 8. When mentioning quantities, use the same units as in the pantry
-9. Remember the context of the previous conversation
+{$historyRule}
 10. If the user explicitly asks for a recipe for a specific appliance (e.g. bread machine, Cookeo, air fryer), provide the recipe ONLY for that appliance, with device-specific instructions (programs, ingredient order, times, temperatures)
+{$recipeStrictBlock}
 PROMPT;
     }
 
@@ -13869,7 +13894,7 @@ PROMPT;
     // systemInstruction is passed separately in the payload; contents only contains the actual chat turns.
     $contents = [];
 
-    // Add conversation history
+    // Add conversation history (skipped when $fresh — already emptied above)
     foreach ($history as $msg) {
         $role = ($msg['role'] === 'user') ? 'user' : 'model';
         $contents[] = [
@@ -15032,9 +15057,59 @@ function recipeMatchTokens(string $name): array {
 }
 
 /**
+ * Do two significant tokens name the same thing?
+ *
+ * The token comparison of `recipeScorePantryMatch()`, in one place.
+ *
+ * Exact first, then the vocabulary's own number forms («Spinaci» ↔ «Spinacio», «Uova» ↔ «Uovo»,
+ * «Pomodori» ↔ «Pomodoro»), then a one-letter truncation («Riso ribes» ↔ «Riso ribe» — a name the
+ * household typed short is still that food). Two different foods are never joined: «latte» is not
+ * «lattuga» and «burro» is not «burrata», because those are not a number change and not a
+ * truncation of one letter.
+ */
+function recipeTokensMatch(string $a, string $b): bool
+{
+    if ($a === $b) {
+        return true;
+    }
+    if (function_exists('vocabSameLemmaWord') && vocabSameLemmaWord($a, $b)) {
+        return true;
+    }
+    $la = mb_strlen($a, 'UTF-8');
+    $lb = mb_strlen($b, 'UTF-8');
+    if (min($la, $lb) >= 4 && abs($la - $lb) <= 1) {
+        [$short, $long] = $la < $lb ? [$a, $b] : [$b, $a];
+        if (str_starts_with($long, $short)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** The tokens of `$a` that the list `$b` also names (same rule as `recipeTokensMatch()`). */
+function recipeTokensIntersect(array $a, array $b): array
+{
+    $out = [];
+    foreach ($a as $token) {
+        foreach ($b as $other) {
+            if (recipeTokensMatch($token, $other)) {
+                $out[] = $token;
+                break;
+            }
+        }
+    }
+    return array_values(array_unique($out));
+}
+
+/**
  * Score how well a recipe ingredient name matches a pantry product.
  * Prefers distinctive tokens (e.g. carnaroli, asiago) and penalizes weak
  * first-word-only hits (riso→any rice) and short substrings in long names (noci→bauletto).
+ *
+ * The token comparison is the vocabulary's (`recipeTokensMatch()`): a recipe that says «Spinaci»
+ * matches «Spinacio in cubetti surgelati», and «Uova fresche» matches «10 uova fresche da
+ * allevamento a terra» — before this, one singular/plural letter was enough to answer «non in
+ * dispensa» about a shelf full of it.
  */
 function recipeScorePantryMatch(string $ingName, string $productName): int {
     $aRaw = recipeNormalizeName($ingName);
@@ -15070,10 +15145,10 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
 
     $awSet = array_values(array_unique($aw));
     $bwSet = array_values(array_unique($bw));
-    $inter = array_values(array_intersect($awSet, $bwSet));
+    $inter = recipeTokensIntersect($awSet, $bwSet);
 
     // Parenthetical brand boost (e.g. "(Curtiriso)" ↔ Curtiriso Riso Carnaroli)
-    $hintHits = array_values(array_intersect(array_keys($hintTokens), $bwSet));
+    $hintHits = recipeTokensIntersect(array_keys($hintTokens), $bwSet);
     if (empty($inter) && empty($hintHits)) {
         return 0;
     }
@@ -15082,7 +15157,7 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         $awSet,
         static fn(string $t): bool => !recipeIsWeakFoodToken($t)
     ));
-    $strongInter = array_values(array_intersect($strongQuery, $bwSet));
+    $strongInter = recipeTokensIntersect($strongQuery, $bwSet);
 
     // All strong query tokens must appear in the product when present
     if (!empty($strongQuery) && count($strongInter) < count($strongQuery)) {
@@ -15098,6 +15173,13 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         $productCover = count($inter) / max(1, count($bwSet));
         if ($queryCover >= 1.0 && $productCover >= 0.66 && mb_strlen($a) >= 4) {
             return 82;
+        }
+        // A generic that LEADS the product name («Aglio» → «Aglio rosso», «Vino» → «Vino bianco
+        // Trebbiano»): the product is that food with a qualifier, which is what the household has.
+        // It is not a licence to grab a preparation that merely mentions it («noci» → «bauletto …»).
+        if (mb_strlen($a) >= 4 && count($inter) === count($awSet)
+            && str_starts_with($b, $a) && (!isset($b[mb_strlen($a)]) || $b[mb_strlen($a)] === ' ')) {
+            return 86;
         }
         // Full-string containment with high length ratio
         if (mb_strpos($b, $a) !== false) {
@@ -15116,29 +15198,30 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         $productCover = max($productCover, (count($inter) + count($hintHits)) / max(1, count($bwSet)));
     }
 
-    if ($queryCover < 1.0 && count($strongInter) < count($strongQuery)) {
+    // EVERY token of the ingredient should be on the product; when one is missing, the FOOD word
+    // — the first one — must still be there. Matching only the distinctive tokens was how
+    // «10 uova fresche» scored 95 against «Lievito fresco» (both are «fresco») and won the tie by
+    // being the shorter name, while refusing every line with a missing token would lose
+    // «Parmigiano grattugiato» → «Parmigiano reggiano DOP».
+    if ($queryCover < 1.0 && recipeTokensIntersect([$awSet[0]], $bwSet) === []) {
         return 0;
     }
 
-    if ($queryCover >= 1.0 || count($strongInter) === count($strongQuery)) {
-        if ($productCover >= 0.5) {
-            return !empty($hintHits) ? 97 : 95;
-        }
-        if ($productCover >= 0.34) {
-            return 88;
-        }
-        // "Asiago" → "Asiago Vacche Brune DOP", "Speck" → "Speck Alto Adige IGP"
-        if (!empty($bwSet) && in_array($bwSet[0], $strongInter, true)) {
-            return 93;
-        }
-        if (count($strongQuery) === 1 && count($strongInter) === 1) {
-            return 91;
-        }
-        // Query tokens found but product is mostly other foods (e.g. noci → bauletto)
-        return 72;
+    if ($productCover >= 0.5) {
+        return !empty($hintHits) ? 97 : 95;
     }
-
-    return 0;
+    if ($productCover >= 0.34) {
+        return 88;
+    }
+    // "Asiago" → "Asiago Vacche Brune DOP", "Speck" → "Speck Alto Adige IGP"
+    if (!empty($bwSet) && recipeTokensIntersect([$bwSet[0]], $strongInter) !== []) {
+        return 93;
+    }
+    if (count($strongQuery) === 1 && count($strongInter) === 1) {
+        return 91;
+    }
+    // Query tokens found but product is mostly other foods (e.g. noci → bauletto)
+    return 72;
 }
 
 function recipePickBestInventoryRow(array $rows): array {
@@ -16157,6 +16240,10 @@ function recipeChatCanonicalUnit(string $unit): string
  *
  * Every written form the model produces is understood: `- **Farina:** 200 g`, `200 g di farina`,
  * `2 uova`, `½ cipolla`, `Sale q.b.`, `80-90 g`, `1/2 cucchiaino`, `2 fette di pane`.
+ *
+ * The LABEL before the colon is the name, everything after it is the measure or a remark (see
+ * api/lib/recipe_ingredient_name.php): that split is what lets the pantry matcher link the
+ * products the household already has, instead of reading «Riso Ribes (o Basmati» as buying advice.
  */
 function recipeChatParseIngredientLine(string $line): ?array
 {
@@ -16178,6 +16265,19 @@ function recipeChatParseIngredientLine(string $line): ?array
         return null;
     }
 
+    // «**Farina:** 200 g», «**Riso Ribes** (o Basmati): 160 g», «**10 uova fresche**: 2 uova
+    // *(scadono tra 3 giorni!)*» — the model writes the LABEL first and the measure (plus its
+    // remarks) after a colon. What follows that colon is a quantity or a note, never part of the
+    // product's name: keeping it is what made a transferred recipe read «Riso Ribes (o Basmati»
+    // and answer «non in dispensa» about food standing on the shelf.
+    $label = '';
+    $measureText = $s;
+    $split = recipeIngredientSplitLabel($s);
+    if ($split['has']) {
+        $label = $split['label'];
+        $measureText = $split['rest'];
+    }
+
     $num = '(?:\d+(?:[.,]\d+)?(?:\s*(?:-|–|—|\/|a)\s*\d+(?:[.,]\d+)?)?|[½¼¾⅓⅔⅛])';
     $units = 'kg|chilogrammi|chilo|chili|grammi|grammo|gr|g|millilitri|millilitro|ml|cl|litri|litro|lt|l'
         . '|pezzi|pezzo|pz|pcs|pieces?|confezioni|confezione|conf|buste|busta|packs?'
@@ -16189,18 +16289,22 @@ function recipeChatParseIngredientLine(string $line): ?array
     $qty = '';
     $unit = '';
     $qtyNumber = 0.0;
-    $name = $s;
+    $name = $label !== '' ? $label : $measureText;
 
-    if (preg_match('/(?<![\p{L}\d])(' . $num . ')\s*(' . $units . ')(?![\p{L}])/iu', $s, $m, PREG_OFFSET_CAPTURE)) {
+    if (preg_match('/(?<![\p{L}\d])(' . $num . ')\s*(' . $units . ')(?![\p{L}])/iu', $measureText, $m, PREG_OFFSET_CAPTURE)) {
         // «Farina: 200 g», «200 g di farina», «Latte 1 l» — the measure sits anywhere in the line.
         $matched = $m[0][0];
         $offset = (int)$m[0][1];
         $qtyNumber = recipeChatQuantityNumber($m[1][0]);
         $unit = recipeChatCanonicalUnit($m[2][0]);
         $qty = trim($matched);
-        $name = trim(substr($s, 0, $offset) . ' ' . substr($s, $offset + strlen($matched)));
-    } elseif (preg_match('/^(' . $num . ')\s+(.+)$/u', $s, $m)) {
-        // «2 uova», «2 fette di pane»: a bare count at the start of the line is the quantity.
+        if ($label === '') {
+            $name = trim(substr($measureText, 0, $offset) . ' ' . substr($measureText, $offset + strlen($matched)));
+        }
+    } elseif (preg_match('/^(' . $num . ')\s+(.+)$/u', $measureText, $m)) {
+        // «2 uova», «2 fette di pane», «**10 uova fresche**: 2 uova (scadono tra 3 giorni!)»:
+        // a bare count at the start is the quantity. With a label the name is already the label,
+        // so the rest of the line is the reply's remark and is not read as a name.
         $qty = trim($m[1]);
         $qtyNumber = recipeChatQuantityNumber($m[1]);
         $unit = 'pz';
@@ -16214,31 +16318,38 @@ function recipeChatParseIngredientLine(string $line): ?array
                 $rest = trim($pm[2]);
             }
         }
-        $name = $rest;
-    } elseif (preg_match('/(?:\bq\.?\s?b\.?|\bquanto basta\b|\bto taste\b|\bnach geschmack\b|\bselon go[uû]t\b|\bal gusto\b)\s*$/iu', $s, $m, PREG_OFFSET_CAPTURE)) {
-        // «Sale q.b.» — a quantity the app cannot convert, kept as the text says.
+        if ($label === '') {
+            $name = $rest;
+        }
+    } elseif (preg_match('/(?:\bq\.?\s?b\.?|\bquanto basta\b|\bto taste\b|\bnach geschmack\b|\bselon go[uû]t\b|\bal gusto\b)\s*$/iu', $measureText, $m, PREG_OFFSET_CAPTURE)) {
+        // «Sale q.b.» («Pepe: q.b.») — a quantity the app cannot convert, kept as the text says.
         $qty = trim($m[0][0]);
-        $name = trim(substr($s, 0, (int)$m[0][1]));
-    } elseif (preg_match('/^(.*\S)\s+([1-9]\d?)$/u', $s, $m)) {
+        if ($label === '') {
+            $name = trim(substr($measureText, 0, (int)$m[0][1]));
+        }
+    } elseif ($label === '' && preg_match('/^(.*\S)\s+([1-9]\d?)$/u', $measureText, $m)) {
         // «Uova 2» — a bare count at the end (never «Farina 00»).
         $name = trim($m[1]);
         $qty = $m[2];
         $qtyNumber = (float)$m[2];
         $unit = 'pz';
     }
+    // «Uova: 2» — the label followed by a bare count and nothing else.
+    if ($label !== '' && $qty === '' && preg_match('/^(' . $num . ')$/u', $measureText, $m)) {
+        $qty = trim($m[1]);
+        $qtyNumber = recipeChatQuantityNumber($m[1]);
+        $unit = 'pz';
+    }
 
-    // «Burro (facoltativo)» — a trailing note is not part of the ingredient's name.
-    $name = preg_replace(
-        '/\s*[\(\[](?:facoltativ[oi]|optional|facultatif|opcional|nach belieben|per servire|to serve|zum servieren|pour servir|para servir|q\.?\s?b\.?)[^\)\]]*[\)\]]\s*$/iu',
-        '',
-        $name
-    ) ?? $name;
-    $name = preg_replace('/\s{2,}/u', ' ', $name) ?? $name;
-    $name = preg_replace('/^[\s:;,\-–—*()\[\]]+|[\s:;,\-–—*()\[\]]+$/u', '', $name) ?? $name;
-    $name = preg_replace('/^(?:di|of|de|du|von)\s+/iu', '', $name) ?? $name;
-    $name = preg_replace('/^d[\'’]\s*/iu', '', $name) ?? $name;
-    $name = trim($name);
+    // The name is the LABEL (or the whole line when the reply wrote no colon): markdown, the
+    // reply's own remarks and a torn parenthesis are not part of it — see
+    // `recipeIngredientCleanName()` in api/lib/recipe_ingredient_name.php.
+    $name = recipeIngredientCleanName($name);
     if ($name === '' || mb_strlen($name) > 90 || preg_match('/^\d+$/', $name)) {
+        return null;
+    }
+    // Not an article at all: the servings line of the label, or the cupboard line.
+    if (recipeIngredientIsMetaName($name)) {
         return null;
     }
     // A caption, not an ingredient.
@@ -16445,15 +16556,17 @@ PROMPT;
         return;
     }
 
-    // The reply's own list wins over whatever the model rebuilt; the pantry pass may only LINK it
-    // (product_id, stock hints) — never rename it, never clamp it, never delete a line.
+    // The reply's own list wins for NAMES/QTY wording; the pantry pass LINKS them and then
+    // SCRUBS anything the shelves cannot cook. Keeping unlinked rows used to transfer a dish
+    // full of invented butter/eggs the household does not have («mi fa usare ingredienti che
+    // non ho»). Shopping suggestions still remember what was dropped.
     $fromText = count($chatIngredients);
     $aiCount = count($recipe['ingredients'] ?? []);
     if ($fromText > 0) {
         $recipe['ingredients'] = $chatIngredients;
     }
-    recipePostProcessGenerated($db, $recipe, $items, [
-        'keep_unlinked'  => $fromText > 0,
+    $removed = recipePostProcessGenerated($db, $recipe, $items, [
+        'keep_unlinked'  => false,
         'preserve_names' => $fromText > 0,
         'clamp_qty'      => $fromText === 0,
     ]);
@@ -16461,15 +16574,31 @@ PROMPT;
         recipeChatRestoreQtyText($recipe, $chatIngredients);
         // The browser heals links and caps quantities while rendering
         // (`enrichRecipeIngredientsStock`): a row that came from the reply must not be renamed or
-        // shrunk there either — `verbatim` is the flag those two paths read.
+        // shrunk there either — `verbatim` is the flag those two paths read. Only rows that
+        // survived the pantry scrub keep it.
         foreach ($recipe['ingredients'] as &$ing) {
-            if (is_array($ing)) {
+            if (is_array($ing) && !empty($ing['from_pantry']) && !empty($ing['product_id'])) {
                 $ing['verbatim'] = true;
             }
         }
         unset($ing);
     }
     recipeNormalizeArchiveMetadata($recipe, $replyText);
+
+    if (recipePantryIngredientCount($recipe) < RECIPE_MIN_PANTRY_INGREDIENTS) {
+        EverLog::warn('Chat recipe not cookable with the pantry', [
+            'event'   => 'chat_to_recipe_not_cookable',
+            'title'   => (string)($recipe['title'] ?? ''),
+            'removed' => count($removed),
+            'names'   => array_slice(array_values(array_column($removed, 'name')), 0, 8),
+        ]);
+        echo json_encode([
+            'success'   => false,
+            'error'     => recipeText($lang, 'error_not_cookable'),
+            'error_key' => 'recipes.error_not_cookable',
+        ], JSON_UNESCAPED_UNICODE);
+        return;
+    }
 
     // «Gli ingredienti sono sbagliati» is a report that can be CHECKED: the two lists (the text's
     // and the model's) side by side, so the next one is diagnosed from the log, not from a guess.
@@ -16479,6 +16608,7 @@ PROMPT;
         'from_text' => $fromText,
         'from_ai'   => $aiCount,
         'kept'      => count($recipe['ingredients'] ?? []),
+        'scrubbed'  => count($removed),
     ]);
 
     echo json_encode(['success' => true, 'recipe' => $recipe]);

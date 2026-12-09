@@ -542,6 +542,19 @@ runtime/binary files — if a task truly needs one, ask first.
   from (`recipes.source_ai` / `recipes.source_mealie`) and, for the ricettario, that every
   ingredient is on a shelf (`recipes.coverage_all`). Never a silent engine switch: no match in the
   book comes back with the question again, not with an AI recipe.
+- **An ingredient's NAME never carries the reply's commentary.** A recipe transferred from the
+  chat stores the reply's OWN list (`chat_to_recipe`, `verbatim: true`), and the parser used to
+  keep its remarks inside the name — `"Riso Ribes (o Basmati"`, `"Spinaci surgelati: (circa 3-4
+  cubetti"`, `"uova fresche: 2 uova *(scadono tra 3 giorni!"` — so the pantry matcher could link
+  none of them and the sheet answered «non in dispensa» about food on the shelf («mi crea ricette
+  sì con prodotti che ho ma poi non li posso usare»; measured: 7 of 9 rows). The LABEL before the
+  colon is the name (`recipeIngredientSplitLabel()` / `recipeIngredientCleanName()` in
+  `api/lib/recipe_ingredient_name.php`, shared with `migration_recipe_ingredient_names_v1`), the
+  servings/cupboard lines («per 2 persone», «Da casa: olio, sale e pepe») are not products, and
+  the matcher compares TOKENS through the vocabulary's number forms (`recipeTokensMatch()` in PHP,
+  `_recipeIngredientMatchScore()` in the browser over `core/vocab.js`): «Spinaci» finds «Spinacio
+  in cubetti surgelati», «Aglio» finds «Aglio rosso», while «10 uova fresche» no longer scores on
+  «Lievito fresco» for sharing «fresco».
 - **A medicine is not a second app.** Its edit sheet wears the food sheet's shell
   (`edit-inventory-modal`: same header with the photo, `.edit-section-label` sections, the
   stepper + unit select, `.edit-form-actions` Annulla/Salva) — the `is-medical-edit` compaction
