@@ -13776,6 +13776,13 @@ function geminiChat(PDO $db): void {
     $lang = recipeNormalizeLang($input['lang'] ?? 'en');
     $langName = recipeLangName($lang);
     $mode = strtolower(trim((string)($input['mode'] ?? 'kitchen')));
+    // A fresh recipe ask from SHELFY must not inherit yesterday's thread: empty history wins
+    // even if the client still sent a stale array.
+    $fresh = !empty($input['fresh']);
+    $recipeAsk = $fresh || !empty($input['recipe_ask']);
+    if ($fresh) {
+        $history = [];
+    }
 
     if (empty($message)) {
         echo json_encode(['success' => false, 'error' => 'Empty message']);
@@ -13846,6 +13853,20 @@ PROMPT;
             $dietaryText = "\nUser dietary restrictions: {$dietaryRestrictions}. Always respect these restrictions.";
         }
 
+        $historyRule = $fresh
+            ? '9. This is a NEW conversation: ignore any prior recipes or preferences you might assume — answer only from the pantry list above and this message.'
+            : '9. Remember the context of the previous conversation';
+        $recipeStrictBlock = '';
+        if ($recipeAsk) {
+            $recipeStrictBlock = <<<STRICT
+
+RECIPE ASK — STRICT PANTRY RULES (vincolanti):
+A. Propose ONLY a dish that is fully cookable RIGHT NOW from the pantry list above + water/salt/pepper/oil (and a pinch of herbs).
+B. Every ingredient you name in the Ingredienti section MUST be copied EXACTLY from the pantry list (same product name). VIETATO inventare burro, panna, uova, formaggio, farina, latte, yogurt, pasta, riso, carne, ecc. se non sono in lista.
+C. If the request cannot be fulfilled with what is in the pantry, say so honestly in 1–3 short sentences and do NOT write a recipe with missing ingredients. Suggest at most one alternative that IS cookable from the list.
+D. Do not pad the recipe with shopping items. The household will not buy for this answer.
+STRICT;
+        }
         $systemPrompt = <<<PROMPT
 You are an expert kitchen assistant, friendly and concise. The user has a pantry and asks you for advice on what to prepare.
 IMPORTANT: Always respond in {$langName}, using a colloquial and friendly tone.
@@ -13856,15 +13877,16 @@ CONTEXT - AVAILABLE PANTRY INGREDIENTS:
 
 RULES:
 1. Always respond in {$langName}
-2. Use ONLY ingredients from the user's pantry (plus water, salt, pepper, oil which are assumed always available)
+2. Use ONLY ingredients from the user's pantry (plus water, salt, pepper, oil which are assumed always available). NEVER invent an ingredient that is not in the list above.
 3. Prioritize ingredients that expire soonest (sorted at the top). Ignore freezer urgency. Never invent expiry dates — use only the dates written next to each item (e.g. SCADE DOMANI (2026-07-27)). Same product name with different dates = different batches; prefer the sooner date.
 4. Be concise: no lengthy lists, get to the point
-5. If the user asks for a recipe or preparation, give clear instructions with quantities
-6. If there are no suitable ingredients for the request, say so honestly and suggest alternatives
-7. You can suggest creative combinations
+5. If the user asks for a recipe or preparation, give clear instructions with quantities, and name pantry products with their EXACT list names
+6. If there are no suitable ingredients for the request, say so honestly — do not invent replacements that are not in the pantry
+7. You can suggest creative combinations of what IS available
 8. When mentioning quantities, use the same units as in the pantry
-9. Remember the context of the previous conversation
+{$historyRule}
 10. If the user explicitly asks for a recipe for a specific appliance (e.g. bread machine, Cookeo, air fryer), provide the recipe ONLY for that appliance, with device-specific instructions (programs, ingredient order, times, temperatures)
+{$recipeStrictBlock}
 PROMPT;
     }
 
@@ -13872,7 +13894,7 @@ PROMPT;
     // systemInstruction is passed separately in the payload; contents only contains the actual chat turns.
     $contents = [];
 
-    // Add conversation history
+    // Add conversation history (skipped when $fresh — already emptied above)
     foreach ($history as $msg) {
         $role = ($msg['role'] === 'user') ? 'user' : 'model';
         $contents[] = [
@@ -16534,15 +16556,17 @@ PROMPT;
         return;
     }
 
-    // The reply's own list wins over whatever the model rebuilt; the pantry pass may only LINK it
-    // (product_id, stock hints) — never rename it, never clamp it, never delete a line.
+    // The reply's own list wins for NAMES/QTY wording; the pantry pass LINKS them and then
+    // SCRUBS anything the shelves cannot cook. Keeping unlinked rows used to transfer a dish
+    // full of invented butter/eggs the household does not have («mi fa usare ingredienti che
+    // non ho»). Shopping suggestions still remember what was dropped.
     $fromText = count($chatIngredients);
     $aiCount = count($recipe['ingredients'] ?? []);
     if ($fromText > 0) {
         $recipe['ingredients'] = $chatIngredients;
     }
-    recipePostProcessGenerated($db, $recipe, $items, [
-        'keep_unlinked'  => $fromText > 0,
+    $removed = recipePostProcessGenerated($db, $recipe, $items, [
+        'keep_unlinked'  => false,
         'preserve_names' => $fromText > 0,
         'clamp_qty'      => $fromText === 0,
     ]);
@@ -16550,15 +16574,31 @@ PROMPT;
         recipeChatRestoreQtyText($recipe, $chatIngredients);
         // The browser heals links and caps quantities while rendering
         // (`enrichRecipeIngredientsStock`): a row that came from the reply must not be renamed or
-        // shrunk there either — `verbatim` is the flag those two paths read.
+        // shrunk there either — `verbatim` is the flag those two paths read. Only rows that
+        // survived the pantry scrub keep it.
         foreach ($recipe['ingredients'] as &$ing) {
-            if (is_array($ing)) {
+            if (is_array($ing) && !empty($ing['from_pantry']) && !empty($ing['product_id'])) {
                 $ing['verbatim'] = true;
             }
         }
         unset($ing);
     }
     recipeNormalizeArchiveMetadata($recipe, $replyText);
+
+    if (recipePantryIngredientCount($recipe) < RECIPE_MIN_PANTRY_INGREDIENTS) {
+        EverLog::warn('Chat recipe not cookable with the pantry', [
+            'event'   => 'chat_to_recipe_not_cookable',
+            'title'   => (string)($recipe['title'] ?? ''),
+            'removed' => count($removed),
+            'names'   => array_slice(array_values(array_column($removed, 'name')), 0, 8),
+        ]);
+        echo json_encode([
+            'success'   => false,
+            'error'     => recipeText($lang, 'error_not_cookable'),
+            'error_key' => 'recipes.error_not_cookable',
+        ], JSON_UNESCAPED_UNICODE);
+        return;
+    }
 
     // «Gli ingredienti sono sbagliati» is a report that can be CHECKED: the two lists (the text's
     // and the model's) side by side, so the next one is diagnosed from the log, not from a guess.
@@ -16568,6 +16608,7 @@ PROMPT;
         'from_text' => $fromText,
         'from_ai'   => $aiCount,
         'kept'      => count($recipe['ingredients'] ?? []),
+        'scrubbed'  => count($removed),
     ]);
 
     echo json_encode(['success' => true, 'recipe' => $recipe]);

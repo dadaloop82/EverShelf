@@ -41,7 +41,6 @@
     "confirm_spoiled_title": "Segnare come andato a male?",
     "confirm_spoiled_msg": "{name} ({qty}) verrà tolto dalla dispensa e registrato come scarto.",
     "confirm_yes_spoiled": "Sì, buttalo",
-
     "med_already_opened": "Già aperta",
     "med_days_q": "Da quanti giorni è aperto?",
     "med_days_today": "Oggi",
@@ -1024,7 +1023,8 @@
     "cook_deduct_done": "Scalati {n} ingredienti",
     "cook_deduct_partial": "{n} ingredienti non scalati — riprova da Usa",
     "save_favorite": "⭐ Salva nei preferiti",
-    "engine_probe_mealie": "Cerco ricette compatibili nel ricettario…"
+    "engine_probe_mealie": "Cerco ricette compatibili nel ricettario…",
+    "error_not_cookable": "Con quello che hai in dispensa non riesco a comporre una ricetta completa: aggiungi qualcosa o prova un’altra idea."
   },
   "shopping": {
     "already_on_list": "Era già in lista",

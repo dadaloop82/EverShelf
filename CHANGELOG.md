@@ -5,6 +5,16 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.32] - 2026-12-09
+
+### SHELFY recipe asks open a fresh chat; invented pantry ingredients are refused
+
+Asking for a recipe by voice (or «Ricetta veloce») no longer reuses yesterday's SHELFY thread:
+the old messages are cleared on the server and the model gets an empty history plus a strict
+pantry-only prompt. Transferring a chat recipe to the archive now scrubs anything the shelves
+cannot cook (and refuses a dish left with fewer than two real ingredients), so a reply that
+invented butter or eggs never becomes a cookable card.
+
 ## [2.2.31] - 2026-12-03
 
 ### «Non in dispensa» about food that IS in the pantry — the ingredient name is a name again

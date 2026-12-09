@@ -660,12 +660,12 @@ function _openGeminiChat() {
 }
 
 /** Open SHELFY as a sheet over the current page (blur behind — do not swap pages). */
-function _openChatSheet() {
+function _openChatSheet(opts = {}) {
     if (!_requireGemini()) return;
     const ov = document.getElementById('chat-overlay');
     if (!ov) return;
     ov.style.display = 'flex';
-    try { initChat(); } catch (e) { /* chat init best-effort */ }
+    try { initChat(opts); } catch (e) { /* chat init best-effort */ }
     setTimeout(() => {
         const input = document.getElementById('chat-input');
         // Soft focus on desktop only — on phones the keyboard covers the sheet.
@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261203a'; // bump when translations change
+const _I18N_VERSION = '20261209a'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -12436,15 +12436,23 @@ function _captureShowFallback(kind, opts = {}) {
  * The chat is where a sentence that is not a command still gets an answer, and asking the
  * household to say it again (or to type it) after a failure is exactly the dead end this
  * fallback removes. One helper, used by the failure card and by the "recipe" intent.
+ *
+ * `opts.fresh` (recipe ask): wipe the old thread first — a new recipe must not inherit
+ * yesterday's pizza talk, or the model keeps inventing from that context instead of the
+ * live pantry.
  */
-function _shelfyHandOverToChat(text) {
+async function _shelfyHandOverToChat(text, opts = {}) {
     const said = String(text || '').trim();
-    _openChatSheet();
+    const fresh = !!opts.fresh;
+    if (fresh) {
+        await _chatStartFresh();
+    }
+    _openChatSheet({ fresh });
     if (!said) return;
     setTimeout(() => {
         const input = document.getElementById('chat-input');
         if (input) input.value = said;
-        sendChatMessage();
+        sendChatMessage({ fresh });
     }, 350);
 }
 
@@ -13906,7 +13914,7 @@ async function _captureSubmit(raw, opts) {
     const go = (fn) => setTimeout(() => { _closeCaptureSheet(); fn(); }, 650);
 
     if (parsed.intent === 'recipe') {
-        go(() => _shelfyHandOverToChat(text));
+        go(() => _shelfyHandOverToChat(text, { fresh: true }));
         return;
     }
     // Pharmacy / symptom ask — local map only (no AI, no dosage). Reuses the same
@@ -14385,13 +14393,15 @@ function openedFraction(item) {
     return (qty - Math.floor(qty / pkgSize + 0.001) * pkgSize) / pkgSize;
 }
 
-function quickRecipeSuggestion() {
+async function quickRecipeSuggestion() {
     if (!_requireGemini()) return;
-    // Navigate to chat and auto-send a prompt about expiring products
-    _openChatSheet();
+    // A "ricetta veloce" is a new ask: wipe the old thread so the model does not keep
+    // inventing from yesterday's chat, then send the pantry-only prompt.
+    await _chatStartFresh();
+    _openChatSheet({ fresh: true });
     setTimeout(() => {
         document.getElementById('chat-input').value = t('chat.quick_recipe_prompt');
-        sendChatMessage();
+        sendChatMessage({ fresh: true });
     }, 500);
 }
 
@@ -22644,7 +22654,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261203a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261209a';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22654,7 +22664,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261203a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261209a';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -44236,9 +44246,27 @@ async function _startRecipeGeneration(source) {
 // ===== GEMINI CHAT =====
 let chatHistory = [];
 let _chatSavedCount = 0; // track how many messages already saved to DB
+/** When true, initChat must not reload the old server thread (a fresh recipe ask). */
+let _chatFreshPending = false;
 
-function initChat() {
+function initChat(opts = {}) {
+    // Opening chat from the nav (not a pharmacy chip) drops the pharmacy persona.
+    if (!_chatPharmacyMode) _chatPharmacyMedicines = null;
+    // Do not autofocus the chat input — on Android the soft keyboard covers half the screen.
+    _blurActiveTextInput();
+    if (opts.fresh || _chatFreshPending) {
+        // Caller already wiped the thread (or is about to): never re-hydrate the old history
+        // into the sheet a moment later via chat_list.
+        _chatFreshPending = false;
+        renderChatHistory();
+        return;
+    }
     api('chat_list').then(res => {
+        if (_chatFreshPending) {
+            // A fresh ask won the race against this late answer — keep the empty thread.
+            _chatFreshPending = false;
+            return;
+        }
         if (res && res.success && res.messages && res.messages.length > 0) {
             chatHistory = res.messages.map(m => ({ role: m.role, text: m.text }));
             _chatSavedCount = chatHistory.length;
@@ -44247,10 +44275,6 @@ function initChat() {
             _chatSavedCount = 0;
         }
     }).catch(() => { _chatSavedCount = 0; });
-    // Opening chat from the nav (not a pharmacy chip) drops the pharmacy persona.
-    if (!_chatPharmacyMode) _chatPharmacyMedicines = null;
-    // Do not autofocus the chat input — on Android the soft keyboard covers half the screen.
-    _blurActiveTextInput();
 }
 
 function sendChatSuggestion(text) {
@@ -44339,10 +44363,24 @@ async function openIngredientUse(productId, location) {
 
 function _recipeApiErrorMessage(result) {
     if (!result) return t('error.generic');
+    if (result.error_key) {
+        const localized = t(result.error_key);
+        if (localized && localized !== result.error_key) return localized;
+    }
     if (result.error === 'parse_error') return t('recipes.parse_error');
     if (result.error === 'no_api_key') return t('error.no_api_key');
     if (result.error === 'mealie_no_match') return t('recipes.mealie_no_match');
+    if (result.error === 'error_not_cookable' || result.error === 'not_cookable') {
+        return t('recipes.error_not_cookable');
+    }
     return result.error || t('error.generic');
+}
+
+/** Typed or spoken ask that wants a dish — not a pantry fact or a shopping line. */
+function _chatLooksLikeRecipeAsk(text) {
+    const s = String(text || '').toLowerCase();
+    if (!s) return false;
+    return /\b(ricetta|recipe|rezept|recette|receta|食谱|cucina|cook|kochen|prépare|prepara|prepara(?:re)?|fammi|suggest(?:isci)?|ide[ae]\s+per\s+(cena|pranzo|colazione)|what\s+can\s+i\s+(cook|make|prepare))\b/i.test(s);
 }
 
 async function generateRecipeForIngredient(ingredientName) {
@@ -44386,7 +44424,7 @@ function startRecipeFromProduct(ingredientName) {
     generateRecipeForIngredient(name);
 }
 
-async function sendChatMessage() {
+async function sendChatMessage(opts = {}) {
     const input = document.getElementById('chat-input');
     const text = input.value.trim();
     if (!text) return;
@@ -44412,12 +44450,18 @@ async function sendChatMessage() {
     
     try {
         const settings = getSettings();
+        const fresh = !!opts.fresh;
+        // A recipe ask (voice or typed) gets the pantry-strict server prompt even mid-thread.
+        const recipeAsk = fresh || _chatLooksLikeRecipeAsk(text);
         const body = {
             message: text,
-            history: chatHistory.slice(0, -1).slice(-20), // last 20 messages for context
+            // A fresh recipe ask must not replay the old thread to the model.
+            history: fresh ? [] : chatHistory.slice(0, -1).slice(-20),
             appliances: settings.appliances || [],
             dietary_restrictions: settings.dietary_restrictions || '',
             lang: _currentLang,
+            fresh: fresh,
+            recipe_ask: recipeAsk,
         };
         // Pharmacy chip / armadietto ask: SHELFY wears the careful companion role, not the chef.
         if (_chatPharmacyMode) {
@@ -44520,11 +44564,9 @@ function scrollChatBottom() {
     setTimeout(() => container.scrollTop = container.scrollHeight, 50);
 }
 
-function clearChat() {
-    chatHistory = [];
-    api('chat_clear', {}, 'POST').catch(() => {});
-    const container = document.getElementById('chat-messages');
-    container.innerHTML = `
+/** Welcome markup for an empty SHELFY thread (clear / fresh recipe ask). */
+function _chatWelcomeHtml() {
+    return `
         <div class="chat-welcome">
             <svg class="gemini-icon-lg" viewBox="0 0 24 24" width="48" height="48" fill="#6366f1"><path d="M12 0C12 6.627 6.627 12 0 12c6.627 0 12 5.373 12 12 0-6.627 5.373-12 12-12-6.627 0-12-5.373-12-12z"/></svg>
             <h3>${t('chat.welcome')}</h3>
@@ -44537,6 +44579,30 @@ function clearChat() {
             </div>
         </div>
     `;
+}
+
+/**
+ * Wipe the SHELFY thread on the client and on the server, without a toast.
+ * Used when a recipe ask must start from a blank slate.
+ */
+async function _chatStartFresh() {
+    _chatFreshPending = true;
+    chatHistory = [];
+    _chatSavedCount = 0;
+    const container = document.getElementById('chat-messages');
+    if (container) container.innerHTML = _chatWelcomeHtml();
+    try {
+        await api('chat_clear', {}, 'POST');
+    } catch (_) { /* offline: the empty client thread is still the truth for this ask */ }
+}
+
+function clearChat() {
+    _chatFreshPending = true;
+    chatHistory = [];
+    _chatSavedCount = 0;
+    api('chat_clear', {}, 'POST').catch(() => {});
+    const container = document.getElementById('chat-messages');
+    if (container) container.innerHTML = _chatWelcomeHtml();
     showToast(t('chat.cleared'), 'success');
 }
 

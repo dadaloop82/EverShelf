@@ -41,7 +41,6 @@
     "confirm_spoiled_title": "¿Marcar como en mal estado?",
     "confirm_spoiled_msg": "{name} ({qty}) se quitará de la despensa y se registrará como desperdicio.",
     "confirm_yes_spoiled": "Sí, tirarlo",
-
     "med_already_opened": "Ya abierto",
     "med_days_q": "¿Desde cuántos días está abierto?",
     "med_days_today": "Hoy",
@@ -1024,7 +1023,8 @@
     "cook_deduct_done": "Descontados {n} ingredientes",
     "cook_deduct_partial": "{n} no descontados — prueba Usar",
     "save_favorite": "⭐ Guardar en favoritos",
-    "engine_probe_mealie": "Busco recetas compatibles en el recetario…"
+    "engine_probe_mealie": "Busco recetas compatibles en el recetario…",
+    "error_not_cookable": "Con lo que hay en la despensa no puedo componer una receta completa: añade algo o prueba otra idea."
   },
   "shopping": {
     "already_on_list": "Ya estaba en la lista",
