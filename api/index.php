@@ -22469,7 +22469,11 @@ function smartShopping(PDO $db, ?int $planDays = null): void {
     $familyBuyTotals = []; // shopping_name → [bought, buys] for typical-purchase %
     foreach ($products as $pStock) {
         $sName = strtolower(trim($pStock['shopping_name'] ?? ''));
-        if ($sName !== '' && productMatchesShoppingFamily($pStock['name'], $pStock['shopping_name'])) {
+        // Trust the stored shopping_name. Requiring productMatchesShoppingFamily() here
+        // dropped Chef panna / limmi / Noce sgusciate from their own families whenever
+        // computeShoppingName drifted («Chef», «Limmi», «Noci»), so family_qty read 0
+        // and the list refilled with «cose che ho».
+        if ($sName !== '') {
             $qty = isset($inventory[$pStock['id']]) ? (float)$inventory[$pStock['id']]['total_qty'] : 0;
             if ($qty > 0) {
                 $stockByShoppingName[$sName] = ($stockByShoppingName[$sName] ?? 0) + $qty;
@@ -22746,9 +22750,17 @@ function smartShopping(PDO $db, ?int $planDays = null): void {
             // Coverage is ONLY the same shopping_name family. Loose any-token matching
             // (e.g. "latte" linking soya milk to cow milk) hid finished staples the
             // user still needed on the next trip.
+            //
+            // Also: a family stocked in ANOTHER scale must cover (Formaggio fuso `pz`
+            // empty next to 1.5 kg of asiago `g`; Marmellata `conf` empty next to 450 g
+            // of orange jam). `evershelfFamilyBackInStock()` uses the family's own
+            // best-stocked unit — the same predicate that clears 🛒 Esaurito.
             $coveredByEquivalent = false;
             $sName = strtolower(trim($p['shopping_name'] ?? ''));
             if ($sName !== '' && $familyUsableQty >= $coverageNeeded) {
+                $coveredByEquivalent = true;
+            }
+            if (!$coveredByEquivalent && $sName !== '' && evershelfFamilyBackInStock($db, $sName)) {
                 $coveredByEquivalent = true;
             }
             if ($coveredByEquivalent) continue;
@@ -23882,13 +23894,27 @@ function internalShoppingPruneCovered(PDO $db): array {
     $cleared = 0;
     $del = $db->prepare('DELETE FROM shopping_list WHERE id = ?');
     foreach ($rows as $row) {
-        // Only EverShelf-owned rows reach this point.
-        if (!evershelfSpecIsAppManaged((string)($row['specification'] ?? ''))) {
-            continue;
-        }
         $listName = (string)$row['name'];
         $listRaw  = (string)($row['raw_name'] ?? '');
-        if (evershelfSpecIsDeliberate((string)($row['specification'] ?? ''))) {
+        $spec = (string)($row['specification'] ?? '');
+        // Brand-only leftovers (no ⚡/🟠 marker) from an older sync — e.g. «Latte Intero ·
+        // Milbona» next to 11 packs — used to be invisible to the prune. Drop them when
+        // the family is stocked and the smart cache does not ask for the row.
+        if (!evershelfSpecIsAppManaged($spec)) {
+            if ($spec === '' || !evershelfFamilyBackInStock($db, $listName)) {
+                continue;
+            }
+            if (evershelfShoppingRowStillNeeded($db, $index, $listName, $listRaw, $familyUsableQty)) {
+                continue;
+            }
+            $candidates++;
+            $del->execute([(int)$row['id']]);
+            if ($del->rowCount() > 0) {
+                $removed++;
+            }
+            continue;
+        }
+        if (evershelfSpecIsDeliberate($spec)) {
             // «🛒 Esaurito» survives every prediction — until the shelf answers.
             if (!evershelfFamilyBackInStock($db, $listName)) {
                 continue;

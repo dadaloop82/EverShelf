@@ -5,6 +5,25 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.37] - 2026-12-11
+
+### Shopping list stops asking for what is already on the shelf
+
+Reported: the list proposed Affettati / Formaggi / Latte / Pane (and more) as empty while the
+fridge held hundreds of grams or whole packs, and some real empties never appeared.
+
+- **Family stock is trusted.** Usable stock for a `shopping_name` no longer requires a second
+  `productMatchesShoppingFamily()` pass — that filter dropped Chef panna, limmi, noci and similar
+  whenever `computeShoppingName` drifted from the stored column, so `family_qty` read 0.
+- **Cross-scale coverage.** An empty `pz` / `conf` variant is skipped when
+  `evershelfFamilyBackInStock()` says the family is stocked in its own best unit (1.5 kg of
+  asiago covers empty cheese slices; 450 g of jam covers an empty jar row).
+- **Smarter prune matching.** Token index uses only the family name (never a buried word like
+  «latte» inside a merendina title). List `raw_name` no longer exact-binds to one empty article
+  while the family is full. Probe `days_left` is recomputed from family stock; brand-only rows
+  without urgency markers are pruned when the shelf answers.
+- **Vocab:** `pan` → `Pane` so «Pan Bauletto» and a `🛒 Esaurito` row clear when Pane is back.
+
 ## [2.2.36] - 2026-12-09
 
 ### Pantry list is fast again: infinite scroll, voice search, tablet photos
