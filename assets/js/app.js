@@ -3378,9 +3378,14 @@ document.addEventListener('keydown', (ev) => {
 // A fixed layer does not travel with the strip it belongs to: any scroll (the pantry list, the
 // page, the strip itself) closes it instead of leaving it floating over the content. The first
 // 350 ms are forgiven — a tap can make the browser scroll its own button into view.
+// The menu's OWN list is the exception: with more places than fit, it scrolls inside itself
+// (scrollbar drag, wheel, swipe), and that must not close it. The listener captures, so it sees
+// that scroll too, with the menu as its target.
 let _locFoodMenuOpenedAt = 0;
-function _locFoodMenuCloseOnMove() {
+function _locFoodMenuCloseOnMove(ev) {
     if (Date.now() - _locFoodMenuOpenedAt < 350) return;
+    const target = ev && ev.target;
+    if (target && target.nodeType === 1 && target.closest('.loc-food-menu')) return;
     _locFoodMenuClose();
 }
 document.addEventListener('scroll', _locFoodMenuCloseOnMove, true);
