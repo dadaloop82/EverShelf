@@ -38235,12 +38235,12 @@ function _recipeScrubbedItems(recipe) {
 
 /**
  * Water/salt/pepper/oil live in every kitchen — the same rule the generator applies on the server
- * (`recipeIsFreeStaple()`), ported here because the archive is judged in the browser. An ingredient
- * that is one of these is never «missing».
+ * (`recipeIsFreeStaple()`): both read the vocabulary's `recipe_free_staples` /
+ * `recipe_free_staple_heads` through `vocabIsFreeStaple()` (core/vocab.js), so the two sides cannot
+ * drift. An ingredient that is one of these is never «missing».
  */
 function _recipeIsFreeStaple(name) {
-    const n = String(name || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    return /^(acqua|sale|pepe|peper|olio(\s|$)|extraverg|evoo)\b/u.test(n);
+    return vocabIsFreeStaple(String(name || ''));
 }
 
 /**

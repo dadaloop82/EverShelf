@@ -464,3 +464,68 @@ function vocabSameLemma(string $a, string $b): bool {
     }
     return true;
 }
+
+/** Codes of the shipped vocabularies (`api/vocab/<code>.json`), sorted. */
+function evershelfVocabLanguages(): array {
+    static $langs = null;
+    if ($langs === null) {
+        $langs = [];
+        foreach (glob(__DIR__ . '/../vocab/*.json') ?: [] as $file) {
+            $langs[] = basename($file, '.json');
+        }
+        sort($langs);
+    }
+    return $langs;
+}
+
+/**
+ * The phrases of one list-valued vocabulary key, merged across every shipped language and
+ * keyed by their folded words (`vocabTokens()` joined by one space), for names whose language is not
+ * necessarily the instance's (a Mealie book, a pasted recipe). A language without the key
+ * contributes nothing.
+ *
+ * @return array<string,true>
+ */
+function vocabPhraseSetAllLanguages(string $key): array {
+    static $sets = [];
+    if (!isset($sets[$key])) {
+        $set = [];
+        foreach (evershelfVocabLanguages() as $lang) {
+            foreach ((array)(evershelfVocab($lang)[$key] ?? []) as $phrase) {
+                $words = vocabTokens((string)$phrase);
+                if ($words !== []) {
+                    $set[implode(' ', $words)] = true;
+                }
+            }
+        }
+        $sets[$key] = $set;
+    }
+    return $sets[$key];
+}
+
+/**
+ * Staples every kitchen has: a recipe never counts them as missing and never links them to a
+ * pantry row. The words are data, per language:
+ *   `recipe_free_staples`       whole names: the folded name must equal one of them
+ *   `recipe_free_staple_heads`  words that LEAD a longer name, for languages whose noun comes
+ *                               first: any leading run of the name's words may equal one
+ * Every language is consulted (see `vocabPhraseSetAllLanguages()`). Port: core/vocab.js.
+ */
+function vocabIsFreeStaple(string $name): bool {
+    $words = vocabTokens($name);
+    if ($words === []) {
+        return false;
+    }
+    if (isset(vocabPhraseSetAllLanguages('recipe_free_staples')[implode(' ', $words)])) {
+        return true;
+    }
+    $heads = vocabPhraseSetAllLanguages('recipe_free_staple_heads');
+    $lead = '';
+    foreach ($words as $i => $word) {
+        $lead = $i === 0 ? $word : $lead . ' ' . $word;
+        if (isset($heads[$lead])) {
+            return true;
+        }
+    }
+    return false;
+}
