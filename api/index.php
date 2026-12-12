@@ -15131,12 +15131,21 @@ function recipeMatchTokens(string $name): array {
     $n = preg_replace('/\([^)]*\)/u', ' ', $n) ?? $n;
     $n = recipeNormalizeName($n);
     $stop = recipeMatchStopTokens();
+    $elision = function_exists('vocabRecipeMatchRules') && vocabRecipeMatchRules()['elision'];
     $out = [];
-    foreach (preg_split('/[\s,.\-\/+]+/u', $n, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $w) {
-        if (mb_strlen($w) < 3 || in_array($w, $stop, true)) {
-            continue;
+    foreach (preg_split('/[\s,.\-\/+]+/u', $n, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+        // An apostrophe separates two words. Where the language elides («dell'olio», «d'ail») the
+        // first is an article and only the food after it is a token.
+        $parts = preg_split("/['\u{2019}]/u", $word, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($elision && count($parts) > 1) {
+            $parts = [end($parts)];
         }
-        $out[] = $w;
+        foreach ($parts as $w) {
+            if (mb_strlen($w) < 3 || in_array($w, $stop, true)) {
+                continue;
+            }
+            $out[] = $w;
+        }
     }
     return array_values(array_unique($out));
 }
@@ -15228,13 +15237,27 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         return 0;
     }
 
-    $awSet = array_values(array_unique($aw));
-    $bwSet = array_values(array_unique($bw));
+    // How the language names a food (api/vocab/<lang>.json → recipe_match). A preparation word
+    // («ground», «macinato») never decides a match; a form word («powder», «in polvere») may sit on
+    // the product without diluting it, while an ingredient that asks for one needs it.
+    $rules = vocabRecipeMatchRules();
+    $awSet = vocabTokensWithout(array_values(array_unique($aw)), $rules['prep']);
+    $bwSet = vocabTokensWithout(array_values(array_unique($bw)), $rules['prep']);
+    $bwCore = vocabTokensWithout($bwSet, $rules['form']);
     $inter = recipeTokensIntersect($awSet, $bwSet);
 
     // Parenthetical brand boost (e.g. "(Curtiriso)" ↔ Curtiriso Riso Carnaroli)
     $hintHits = recipeTokensIntersect(array_keys($hintTokens), $bwSet);
     if (empty($inter) && empty($hintHits)) {
+        return 0;
+    }
+
+    // A product whose food word is a preparation («Beef RUB», «Tomato hot pot soup BASE») is that
+    // preparation: the ingredient has to name it too, or explain most of the product (a brand).
+    $productHead = vocabNounHead($b, 'recipeMatchTokens');
+    if ($productHead !== '' && isset($rules['prepHeads'][vocabFold($productHead)])
+        && recipeTokensIntersect([$productHead], $awSet) === []
+        && count($inter) / max(1, count($bwCore)) < 0.66) {
         return 0;
     }
 
@@ -15252,17 +15275,28 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         }
     }
 
-    // Query is only weak generics (e.g. plain "riso") — require near-identity
+    // Query is only weak generics (e.g. plain "riso") — require near-identity. The product's form
+    // words count here: a generic fresh food is not its powder («garlic» ≠ «Dried garlic powder»).
     if (empty($strongQuery)) {
         $queryCover = count($inter) / max(1, count($awSet));
         $productCover = count($inter) / max(1, count($bwSet));
         if ($queryCover >= 1.0 && $productCover >= 0.66 && mb_strlen($a) >= 4) {
             return 82;
         }
-        // A generic that LEADS the product name («Aglio» → «Aglio rosso», «Vino» → «Vino bianco
-        // Trebbiano»): the product is that food with a qualifier, which is what the household has.
-        // It is not a licence to grab a preparation that merely mentions it («noci» → «bauletto …»).
-        if (mb_strlen($a) >= 4 && count($inter) === count($awSet)
+        // A generic that is the product's FOOD word («Aglio» → «Aglio rosso», «Vino» → «Vino bianco
+        // Trebbiano», «onion» → «Red onion»): the product is that food with a qualifier, which is
+        // what the household has. It is not a licence to grab a preparation that merely mentions it
+        // («noci» → «bauletto …»). Where the words before the food tell products apart (English),
+        // the qualifier must itself be generic: «Red onion» is an onion, «Fried onions» is not.
+        if ($rules['head'] !== '') {
+            $head = vocabNounHead($b, 'recipeMatchTokens', false);
+            $rest = array_filter($bwSet, static fn(string $t): bool => recipeTokensIntersect([$t], $awSet) === []);
+            $plain = $rules['head'] !== 'last' || array_filter($rest, static fn(string $t): bool => !recipeIsWeakFoodToken($t)) === [];
+            if (mb_strlen($a) >= 4 && count($inter) === count($awSet) && $head !== ''
+                && recipeTokensIntersect([$head], $awSet) !== [] && $plain) {
+                return 86;
+            }
+        } elseif (mb_strlen($a) >= 4 && count($inter) === count($awSet)
             && str_starts_with($b, $a) && (!isset($b[mb_strlen($a)]) || $b[mb_strlen($a)] === ' ')) {
             return 86;
         }
@@ -15278,9 +15312,9 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         ? 1.0
         : (count($inter) / max(1, count($awSet)));
     // Prefer products explained by the query (avoid "noci" → "bauletto … e noci")
-    $productCover = count($inter) / max(1, count($bwSet));
+    $productCover = count($inter) / max(1, count($bwCore));
     if (!empty($hintHits)) {
-        $productCover = max($productCover, (count($inter) + count($hintHits)) / max(1, count($bwSet)));
+        $productCover = max($productCover, (count($inter) + count($hintHits)) / max(1, count($bwCore)));
     }
 
     // EVERY token of the ingredient should be on the product; when one is missing, the FOOD word
@@ -15288,7 +15322,14 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
     // «10 uova fresche» scored 95 against «Lievito fresco» (both are «fresco») and won the tie by
     // being the shorter name, while refusing every line with a missing token would lose
     // «Parmigiano grattugiato» → «Parmigiano reggiano DOP».
-    if ($queryCover < 1.0 && recipeTokensIntersect([$awSet[0]], $bwSet) === []) {
+    // The food word is the language's (`vocabNounHead()`): the last in English («green ONION» is
+    // not «Spicy green chili hot pot soup base»), the first in Italian. Where the words before it
+    // tell products apart, a missing one is another product («rice syrup» ≠ «Coconut syrup»).
+    $ingredientHead = $rules['head'] !== '' ? vocabNounHead($a, 'recipeMatchTokens') : $awSet[0];
+    if ($queryCover < 1.0 && ($ingredientHead === '' || recipeTokensIntersect([$ingredientHead], $bwSet) === [])) {
+        return 0;
+    }
+    if ($queryCover < 1.0 && $rules['strict']) {
         return 0;
     }
 
@@ -15299,8 +15340,14 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         return 88;
     }
     // "Asiago" → "Asiago Vacche Brune DOP", "Speck" → "Speck Alto Adige IGP"
-    if (!empty($bwSet) && recipeTokensIntersect([$bwSet[0]], $strongInter) !== []) {
+    $leadHead = $rules['head'] !== '' ? $productHead : ($bwCore[0] ?? '');
+    if ($leadHead !== '' && recipeTokensIntersect([$leadHead], $strongInter) !== []) {
         return 93;
+    }
+    // One shared word in a long product name is that product only if it is its food word, where
+    // the words before the food tell products apart («peanut» is not «Spicy peanut sauce»).
+    if ($rules['strict'] && $productHead !== '' && recipeTokensIntersect([$productHead], $awSet) === []) {
+        return 0;
     }
     if (count($strongQuery) === 1 && count($strongInter) === 1) {
         return 91;

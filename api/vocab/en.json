@@ -43,6 +43,10 @@
     [
       "ies",
       "y"
+    ],
+    [
+      "ves",
+      "f"
     ]
   ],
   "pack_size_units": [
@@ -893,6 +897,83 @@
     "drink",
     "beverage*"
   ],
+  "recipe_match": {
+    "note": "How this language names a food, for matching recipe ingredients to pantry products (recipeScorePantryMatch). noun_head: where the food word sits in a plain name, \"last\" (green onion), \"first\" (cipolla verde) or \"\" (no word-order rule). head_breaks: words that end the food phrase (\"spice FOR fried chicken\"). modifiers_distinguish: the words before the food word tell products apart, so every one must match. elision: the part of a word before an apostrophe is an article (dell'olio, d'ail). prep_words: how it was prepared, never blocks a match. form_words: the form it is sold in; a product may carry one freely, an ingredient that asks for one needs it. preparation_heads: a product whose food word is one of these is that preparation, not the food it names (Beef rub).",
+    "noun_head": "last",
+    "head_breaks": [
+      "for",
+      "with",
+      "from",
+      "of",
+      "in",
+      "on"
+    ],
+    "modifiers_distinguish": true,
+    "elision": false,
+    "prep_words": [
+      "ground",
+      "freshly",
+      "fresh",
+      "chopped",
+      "minced",
+      "diced",
+      "sliced",
+      "grated",
+      "shredded",
+      "crushed",
+      "finely",
+      "roughly",
+      "coarsely",
+      "whole",
+      "dried",
+      "dry",
+      "toasted",
+      "peeled",
+      "pitted",
+      "packed",
+      "plain",
+      "pure",
+      "organic",
+      "unsalted",
+      "salted",
+      "granulated",
+      "boneless",
+      "skinless",
+      "frozen",
+      "small",
+      "medium",
+      "large"
+    ],
+    "form_words": [
+      "powder",
+      "powdered",
+      "flakes",
+      "flake",
+      "leaves",
+      "leaf",
+      "seeds",
+      "seed",
+      "sticks",
+      "stick",
+      "pods",
+      "pod",
+      "granules",
+      "threads",
+      "buds"
+    ],
+    "preparation_heads": [
+      "rub",
+      "marinade",
+      "seasoning",
+      "base",
+      "mix",
+      "spice",
+      "spices",
+      "dressing",
+      "glaze",
+      "syrup"
+    ]
+  },
   "recipe_weak_tokens": [
     "rice",
     "pasta",

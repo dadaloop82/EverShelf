@@ -1,0 +1,81 @@
+{
+  "note": "Labelled ingredient → pantry product pairs for recipeScorePantryMatch() (api/index.php) and _recipeIngredientMatchScore() (assets/js/app.js), one list per vocabulary language. Each row is [ingredient, product, should_match, why]. should_match means a score of at least RECIPE_PANTRY_MIN_MATCH_SCORE (80). Run: php scripts/check-recipe-match.php. The browser matcher is a stricter heal pass: rows it may legitimately refuse carry the string \"server_only\" as a fifth element.",
+  "en": [
+    ["ground cinnamon", "Cinnamon powder", true, "a preparation word never blocks; a product may name its form"],
+    ["ground cumin", "Cumin powder", true, "same"],
+    ["ground cumin", "Cumin, ground", true, "inventory style: the food before the comma"],
+    ["cinnamon", "Cinnamon sticks", true, "the product's form word does not dilute it"],
+    ["cumin seeds", "Cumin seeds", true, "identity"],
+    ["bay leaf", "Bay leaves", true, "leaf/leaves are one word (plural pair ves→f)"],
+    ["dried oregano", "Oregano, dried", true, "preparation word on both sides"],
+    ["garlic powder", "Dried garlic powder", true, "the form the recipe asks for is there"],
+    ["ground ginger", "Ginger powder", true, "ground = powder for a spice"],
+    ["brown sugar", "Sugar, dark brown", true, "every word of the ingredient is on the product"],
+    ["granulated sugar", "Sugar (granulated)", true, "granulated is a preparation word"],
+    ["pure vanilla extract", "Pure vanilla extract", true, "identity"],
+    ["vanilla extract", "Pure vanilla extract", true, "pure is a preparation word"],
+    ["sesame seeds", "Sesame seeds", true, "identity"],
+    ["paprika", "Paprika", true, "identity"],
+    ["smoked paprika", "Paprika", false, "smoked is a different product, not a preparation"],
+    ["cinnamon stick", "Cinnamon powder", false, "the recipe asks for a form the product is not"],
+    ["powdered sugar", "Sugar (granulated)", false, "powdered is a form the product does not have"],
+    ["onion powder", "Fried onions", false, "the form the recipe asks for is missing"],
+    ["green onion", "Spicy green chili hot pot soup base", false, "English puts the food last: onion is not on the product"],
+    ["sesame oil", "Black sesame seaweed powder", false, "the food (oil) is not on the product"],
+    ["hot sauce", "Tomato hot pot soup base", false, "the food (sauce) is not on the product"],
+    ["chili pepper", "Spicy green chili hot pot soup base", false, "the food (pepper) is not on the product"],
+    ["honey", "Honey BBQ rub", false, "a generic word naming a different product (a rub)"],
+    ["tomato", "Tomato hot pot soup base", false, "a generic word naming a different product (a soup base)"],
+    ["curry leaves", "Curry blend", false, "leaves are asked for and absent"],
+    ["curry powder", "Curry leaves", false, "powder is asked for and absent"],
+    ["baking powder", "Baking soda", false, "powder is asked for and absent"],
+    ["onion", "Red onion", true, "a generic food with a qualifier", "server_only"],
+    ["garlic", "Dried garlic powder", false, "a generic fresh food is not satisfied by its powder"],
+    ["sugar", "Sugar (granulated)", true, "identity once the parenthesis is a hint"]
+  ],
+  "it": [
+    ["Pizza margherita", "Pizza alta regina", false, "a distinctive word is missing"],
+    ["10 uova fresche", "Lievito fresco", false, "sharing only a preparation word is no match"],
+    ["Parmigiano grattugiato", "Parmigiano reggiano DOP", true, "grattugiato is a preparation word"],
+    ["Spinaci", "Spinacio in cubetti surgelati", true, "number forms; cubetti and surgelati never block"],
+    ["Uova fresche", "10 uova fresche da allevamento a terra", true, "the generic leads the product", "server_only"],
+    ["Aglio", "Aglio rosso", true, "a generic food with a qualifier", "server_only"],
+    ["Vino", "Vino bianco Trebbiano", true, "a generic food with a qualifier", "server_only"],
+    ["Asiago", "Asiago Vacche Brune DOP", true, "the food leads the product"],
+    ["Cannella macinata", "Cannella in polvere", true, "preparation word; the product names its form"],
+    ["Cannella", "Cannella in stecche", true, "the product's form word does not dilute it"],
+    ["Foglie di alloro", "Alloro in foglie", true, "form word on both sides"],
+    ["Semi di finocchio", "Finocchio", false, "the recipe asks for the seeds"],
+    ["Zucchero a velo", "Zucchero semolato", false, "a distinctive word (velo) is missing"],
+    ["Cipolla rossa", "Cipolla", false, "rossa is not on the product and both words are generic"],
+    ["Pepe nero macinato", "Pepe nero in grani", true, "macinato is a preparation word"],
+    ["Olio d'oliva", "Olio extravergine d'oliva", true, "elision: the article before the apostrophe is not a word"],
+    ["Tonno all'olio d'oliva", "Tonno in olio di oliva", true, "elision on both sides"]
+  ],
+  "fr": [
+    ["cannelle moulue", "Cannelle en poudre", true, "moulue is a preparation word; poudre is the product's form"],
+    ["poudre de cannelle", "Cannelle en poudre", true, "form word on both sides, food word first after it"],
+    ["cumin", "Graines de cumin", true, "the product's form word does not dilute it"],
+    ["gousses d'ail", "Ail", true, "gousse is a counting word"],
+    ["poudre d'amande", "Amandes effilées", false, "the recipe asks for the powder"],
+    ["oignon vert", "Oignon", false, "vert is not on the product"],
+    ["feuilles de laurier", "Laurier en feuilles", true, "form word on both sides"],
+    ["huile d'olive", "Huile d'olive vierge extra", true, "elision"]
+  ],
+  "es": [
+    ["canela molida", "Canela en polvo", true, "molida is a preparation word; polvo is the product's form"],
+    ["comino", "Comino en semillas", true, "the product's form word does not dilute it"],
+    ["dientes de ajo", "Ajo", true, "diente is a counting word"],
+    ["hojas de laurel", "Laurel en hojas", true, "form word on both sides"],
+    ["canela en rama", "Canela en polvo", false, "the recipe asks for the stick"],
+    ["cebolla morada", "Cebolla", false, "morada is not on the product"]
+  ],
+  "de": [
+    ["Zimt gemahlen", "Zimt", true, "gemahlen is a preparation word"],
+    ["Kreuzkümmel", "Kreuzkümmel Samen", true, "the product's form word does not dilute it"],
+    ["Paprika edelsüß", "Paprika rosenscharf", false, "a distinctive word is missing"]
+  ],
+  "zh": [
+    ["肉桂粉", "肉桂粉", true, "identity"]
+  ]
+}

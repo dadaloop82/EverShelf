@@ -880,6 +880,15 @@
     "饮料",
     "饮料*"
   ],
+  "recipe_match": {
+    "noun_head": "",
+    "head_breaks": [],
+    "modifiers_distinguish": false,
+    "elision": false,
+    "prep_words": [],
+    "form_words": [],
+    "preparation_heads": []
+  },
   "recipe_weak_tokens": [
     "rice",
     "pasta",

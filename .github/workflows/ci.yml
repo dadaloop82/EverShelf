@@ -28,6 +28,11 @@ jobs:
         run: |
           find api/ -name '*.php' -exec php -l {} \;
 
+      # The recipe ↔ pantry matcher against labelled cases in every language
+      # (scripts/recipe-match-cases.json; rules are data in api/vocab/<lang>.json → recipe_match).
+      - name: Recipe matching cases
+        run: php scripts/check-recipe-match.php
+
   lint-js:
     name: JavaScript Lint
     runs-on: ubuntu-latest
