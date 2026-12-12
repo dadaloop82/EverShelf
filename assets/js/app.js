@@ -4700,6 +4700,9 @@ const _MED_OCR_IDLE_MS = 2200;
 const _ZBAR_FALLBACK_DELAY_MS = 350;        // skip ZBar until native had a few frames
 const _BARCODE_PERSIST_KEY = 'evershelf_barcode_resolve_v1';
 const _BARCODE_PERSIST_MAX = 500;
+const _BARCODE_LOOKUP_TIMEOUT_MS = 30000;
+const _NATIVE_BARCODE_INIT_TIMEOUT_MS = 1500;
+const _ZBAR_INIT_TIMEOUT_MS = 4000;
 // 1D retail + 2D (QR / DataMatrix / …). Native BarcodeDetector on Chrome Android
 // exposes all of these; the ZBar polyfill reads qr_code (not data_matrix) and the
 // init path filters to whatever the engine actually supports.
@@ -22776,8 +22779,6 @@ function toggleScanDebug() {
 }
 
 // ===== BARCODE SCANNER =====
-let _useBarcodeDetector = ('BarcodeDetector' in window);
-
 function _scannerAiAllowed() {
     return _geminiAvailable && !_offlineMode && navigator.onLine;
 }
@@ -22843,7 +22844,7 @@ async function initScanner() {
     
     const constraints = getCameraConstraints();
     scanLog(`Camera mode: ${getSettings().camera_facing || 'environment'}`);
-    scanLog(`BarcodeDetector: ${_useBarcodeDetector ? 'YES (native)' : 'will use ZBar WASM'}`);
+    scanLog(`Native BarcodeDetector API: ${'BarcodeDetector' in window ? 'present' : 'unavailable'}`);
     scanLog(`ZBar polyfill: ${typeof barcodeDetectorPolyfill !== 'undefined' ? 'YES' : 'NO'}`);
     scanLog(`Gemini available: ${_geminiAvailable}`);
     scanLog(`AI manual button: ${_scannerAiAllowed() ? 'YES' : 'NO'}`);
@@ -22906,6 +22907,7 @@ async function initScanner() {
         _setScanStatus(t('scan.status_ready'), '', '');
 
         await _ensureBarcodeEngines();
+        if (scannerStream !== stream) return;
         // Re-check after async camera setup (e.g. spend prompt opened meanwhile)
         const scanBlocked = _spesaScanUiBlocked();
         _scannerPaused = scanBlocked;
@@ -23065,51 +23067,52 @@ function _startBestScanner(videoEl) {
     }
 }
 
+async function _createScanDetector(Detector) {
+    const supported = await Detector.getSupportedFormats();
+    const formats = _SCAN_FORMATS.filter(format => supported.includes(format));
+    return formats.length ? new Detector({ formats }) : null;
+}
+
+async function _initializeScanDetector(name, initialize, timeoutMs) {
+    let timer;
+    try {
+        const deadline = new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('initialization timed out')), timeoutMs);
+        });
+        return await Promise.race([initialize(), deadline]);
+    } catch (error) {
+        scanLog(`${name} engine init failed: ${error.message}`);
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function _prepareZbarDetector() {
+    await _loadZbarVendor();
+    const detector = await _createScanDetector(barcodeDetectorPolyfill.BarcodeDetectorPolyfill);
+    if (detector) {
+        const warm = document.createElement('canvas');
+        warm.width = warm.height = 8;
+        await detector.detect(warm);
+    }
+    return detector;
+}
+
 function _ensureBarcodeEngines() {
     if (_barcodeEnginesReady) return _barcodeEnginesReady;
     _barcodeEnginesReady = (async () => {
-        _detectorNative = null;
-        _detectorZbar = null;
         if ('BarcodeDetector' in window) {
-            try {
-                const supported = await BarcodeDetector.getSupportedFormats();
-                const formats = _SCAN_FORMATS.filter(f => supported.includes(f));
-                if (formats.length) {
-                    _detectorNative = new BarcodeDetector({ formats });
-                    _useBarcodeDetector = true;
-                }
-            } catch (e) {
-                scanLog(`Native BarcodeDetector init failed: ${e.message}`);
-            }
+            _detectorNative = await _initializeScanDetector(
+                'Native BarcodeDetector', () => _createScanDetector(BarcodeDetector), _NATIVE_BARCODE_INIT_TIMEOUT_MS);
         }
-        // A KIOSK READS WITH THE NATIVE DETECTOR AND NOTHING ELSE. ZBar is ~2 MB of wasm
-        // instantiating inside the same renderer, for a fallback the wall never needs: its
-        // `BarcodeDetector` is present and it is the engine that actually decodes. Every renderer
-        // kill recorded on the wall (`renderer-killed-oom`, 5-15 s after the camera starts) happened
-        // with BOTH engines live — `native: true, ZBar: true` in the same log line.
-        const zbarSkippedOnKiosk = !!_detectorNative && _isKioskDevice();
-        if (zbarSkippedOnKiosk) {
+        // A kiosk with a native decoder skips the extra WASM allocation.
+        if (_detectorNative && _isKioskDevice()) {
             scanLog('ZBar skipped on kiosk — the native detector reads');
-        } else if (typeof barcodeDetectorPolyfill === 'undefined') {
-            try { await _loadZbarVendor(); } catch (e) {
-                scanLog(`ZBar vendor load failed: ${e.message}`);
-            }
-        }
-        if (!zbarSkippedOnKiosk && typeof barcodeDetectorPolyfill !== 'undefined') {
-            try {
-                _detectorZbar = new barcodeDetectorPolyfill.BarcodeDetectorPolyfill({ formats: _SCAN_FORMATS });
-            } catch (e) {
-                scanLog(`ZBar engine init failed: ${e.message}`);
-            }
+        } else {
+            _detectorZbar = await _initializeScanDetector('ZBar', _prepareZbarDetector, _ZBAR_INIT_TIMEOUT_MS);
         }
         scanLog(`Engines ready — native: ${!!_detectorNative}, ZBar: ${!!_detectorZbar}`);
-        if (_detectorZbar) {
-            try {
-                const warm = document.createElement('canvas');
-                warm.width = warm.height = 8;
-                await _detectorZbar.detect(warm);
-            } catch (_) {}
-        }
     })();
     return _barcodeEnginesReady;
 }
@@ -26590,7 +26593,10 @@ async function _resolveBarcodeLookup(barcode) {
             return persisted;
         }
     }
-    const result = await api('resolve_barcode', { barcode: key });
+    const result = await api('resolve_barcode', { barcode: key }, 'GET', null, {}, _BARCODE_LOOKUP_TIMEOUT_MS);
+    if (result?.error || typeof result?.found !== 'boolean') {
+        throw new Error(result?.error || 'Invalid barcode lookup response');
+    }
     _barcodeSessionCache.set(key, result);
     if (!isInStore && result?.found) _barcodePersistSet(key, result);
     return result;
@@ -26828,6 +26834,7 @@ async function onBarcodeDetected(barcode) {
     } catch (err) {
         showLoading(false);
         console.error('Barcode lookup error:', err);
+        scanLog(`Barcode lookup failed: ${err.name}: ${err.message}`);
         _scanReportNotFound(barcode, t('error.search'));
         _setScanHudState('idle');
     } finally {
@@ -27797,12 +27804,14 @@ async function scanBarcodeForForm() {
         video.srcObject = stream;
         await video.play();
 
-        if (!('BarcodeDetector' in window)) {
-            // No native API — just let user type manually
+        const detector = 'BarcodeDetector' in window
+            ? await _initializeScanDetector('Native BarcodeDetector', () => _createScanDetector(BarcodeDetector), _NATIVE_BARCODE_INIT_TIMEOUT_MS)
+            : null;
+        if (!scanning || !detector) {
+            stopStream();
+            video.style.display = 'none';
             return;
         }
-
-        const detector = new BarcodeDetector({ formats: _SCAN_FORMATS.slice() });
         const detectionHistory = {};
 
         const scanFrame = async () => {
