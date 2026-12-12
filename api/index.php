@@ -12,6 +12,7 @@
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/tags.php';
 require_once __DIR__ . '/lib/product_family.php';
+require_once __DIR__ . '/lib/product_identity.php';
 require_once __DIR__ . '/lib/receipt_ocr.php';
 // The NAME of a recipe ingredient (the label before the colon, notes and markdown gone): shared
 // by the chat→recipe parser below and by `migration_recipe_ingredient_names_v1` in database.php.
@@ -2574,31 +2575,15 @@ function inventoryImportUpsertProduct(PDO $db, array $data): array {
         'force_name' => 1,
     ];
     $barcode = normalizeProductBarcode($input['barcode'] ?? null);
-    $id = 0;
-    $merged = false;
-
-    if ($barcode !== null) {
-        $barcodeOwner = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode, null);
-        if ($barcodeOwner) {
-            $id = $barcodeOwner;
-            $merged = true;
-        }
-    }
-    if (!$id) {
-        $dupId = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode, null);
-        if ($dupId) {
-            $id = $dupId;
-            $merged = true;
-        }
-    }
-
+    $id = findDuplicateProductId($db, $input['name'], $input['brand'], $barcode) ?? 0;
+    $merged = $id !== 0;
     $existing = $id ? loadProductRow($db, $id) : null;
     $fields = mergeIncomingProductFields($existing, $input, $barcode);
     $invConvert = $fields['_inventory_convert'] ?? null;
     $fields = _stripPieceProductInternalKeys($fields);
 
     if ($id) {
-        executeProductUpdate($db, $fields, $id);
+        executeProductUpdate($db, $fields, $id, $existing['barcode'] ?? null);
         applyPieceProductInventoryRepair($db, $id, $existing, $invConvert);
         $consolidated = safeConsolidateDuplicateProducts($db, $id);
         if ($consolidated['merged']) {
@@ -4632,15 +4617,8 @@ function barcodeLookupCandidates(string $barcode): array {
 }
 
 function barcodeFindLocalProduct(PDO $db, string $barcode): ?array {
-    $stmt = $db->prepare("SELECT * FROM products WHERE barcode = ?");
-    foreach (barcodeLookupCandidates($barcode) as $bc) {
-        $stmt->execute([$bc]);
-        $product = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($product) {
-            return $product;
-        }
-    }
-    return null;
+    $owner = productBarcodeOwner($db, $barcode);
+    return $owner === null ? null : loadProductRow($db, $owner);
 }
 
 function barcodeCacheGet(PDO $db, string $barcode): ?array {
@@ -5291,6 +5269,16 @@ function setProductBarcode(PDO $db): void {
 
 function saveProduct(PDO $db): void {
     $input = json_decode(file_get_contents('php://input'), true);
+    saveProductFromInput($db, is_array($input) ? $input : []);
+}
+
+function productBarcodeConflict(): void {
+    // Do not provide a redirect target: some scan clients adopt existing_id.
+    http_response_code(409);
+    echo json_encode(['success' => false, 'error' => 'barcode_already_used', 'error_key' => 'product.barcode_conflict']);
+}
+
+function saveProductFromInput(PDO $db, array $input): void {
     if (!$input || empty($input['name'])) {
         EverLog::info('saveProduct');
         http_response_code(400);
@@ -5302,29 +5290,24 @@ function saveProduct(PDO $db): void {
     $id = !empty($input['id']) ? (int)$input['id'] : 0;
     $merged = false;
 
-    if ($barcode !== null) {
-        $barcodeOwner = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode, $id ?: null);
-        if ($barcodeOwner && (!$id || $barcodeOwner !== $id)) {
-            if (!$id) {
-                $id = $barcodeOwner;
-                $merged = true;
-            } else {
-                mergeProducts($db, $barcodeOwner, $id);
-                $id = $barcodeOwner;
-                $merged = true;
-            }
+    // An edit targets a specific row. Excluding it then falling back to a
+    // same-name neighbour used to redirect the edit and merge the two rows.
+    if ($id) {
+        if ($barcode !== null && productBarcodeOwner($db, $barcode, $id) !== null) {
+            productBarcodeConflict();
+            return;
         }
-    }
-
-    if (!$id) {
-        $dupId = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode, null);
-        if ($dupId) {
-            $id = $dupId;
-            $merged = true;
-        }
+    } else {
+        $id = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode) ?? 0;
+        $merged = $id !== 0;
     }
 
     $existing = $id ? loadProductRow($db, $id) : null;
+    if ($id && !$existing) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'product_not_found']);
+        return;
+    }
     $fields = mergeIncomingProductFields($existing, $input, $barcode);
     $invConvert = $fields['_inventory_convert'] ?? null;
     $fields = _stripPieceProductInternalKeys($fields);
@@ -5332,7 +5315,7 @@ function saveProduct(PDO $db): void {
 
     try {
         if ($id) {
-            $unitKept = executeProductUpdate($db, $fields, $id);
+            $unitKept = executeProductUpdate($db, $fields, $id, $existing['barcode'] ?? null);
             applyPieceProductInventoryRepair($db, $id, $existing, $invConvert);
             $consolidated = safeConsolidateDuplicateProducts($db, $id);
             if ($consolidated['merged']) {
@@ -5355,29 +5338,19 @@ function saveProduct(PDO $db): void {
             $id = $consolidated['id'];
         }
         echo json_encode(['success' => true, 'id' => $id, 'merged' => $merged]);
+    } catch (ProductIdentityChanged $e) {
+        productBarcodeConflict();
     } catch (PDOException $e) {
         if (str_contains($e->getMessage(), 'UNIQUE constraint failed: products.barcode') && $fields['barcode'] !== null) {
-            $owner = findDuplicateProductId($db, $fields['name'], $fields['brand'], $fields['barcode'], $id ?: null);
-            if ($owner) {
-                if ($id && $id !== $owner) {
-                    mergeProducts($db, $owner, $id);
+            // A concurrent insert can win. Only a create may reuse its exact owner.
+            if (!$id) {
+                $owner = productBarcodeOwner($db, $fields['barcode']);
+                if ($owner !== null) {
+                    echo json_encode(['success' => true, 'id' => $owner, 'merged' => true]);
+                    return;
                 }
-                $existingOwner = loadProductRow($db, $owner);
-                $fields = mergeIncomingProductFields($existingOwner, $input, $fields['barcode']);
-                $invConvert = $fields['_inventory_convert'] ?? null;
-                $fields = _stripPieceProductInternalKeys($fields);
-                $unitKept = executeProductUpdate($db, $fields, $owner);
-                applyPieceProductInventoryRepair($db, $owner, $existingOwner, $invConvert);
-                echo json_encode(['success' => true, 'id' => $owner, 'merged' => true, 'unit_kept' => $unitKept]);
-                return;
             }
-            http_response_code(409);
-            echo json_encode([
-                'success'     => false,
-                'error'       => 'barcode_already_used',
-                'existing_id' => $owner,
-                'message'     => 'Barcode already assigned to another product',
-            ]);
+            productBarcodeConflict();
             return;
         }
         EverLog::error('saveProduct failed: ' . $e->getMessage());
@@ -8499,7 +8472,7 @@ function mergeIncomingProductFields(?array $existing, array $input, ?string $bar
         $imageUrl = pickBetterString((string)($existing['image_url'] ?? ''), (string)($input['image_url'] ?? ''));
         $notes = pickBetterNotes((string)($existing['notes'] ?? ''), (string)($input['notes'] ?? ''));
         $existingBarcode = normalizeProductBarcode($existing['barcode'] ?? null);
-        if ($barcode === null && $existingBarcode !== null) {
+        if ($existingBarcode !== null && ($barcode === null || in_array($existingBarcode, productBarcodeForms($barcode), true))) {
             $barcode = $existingBarcode;
         }
         $unit = (string)($input['unit'] ?? 'pz');
@@ -8653,7 +8626,7 @@ function productSaveParams(array $fields): array {
  *
  * @return bool TRUE when the incoming unit was ignored because stock exists
  */
-function executeProductUpdate(PDO $db, array $fields, int $id): bool {
+function executeProductUpdate(PDO $db, array $fields, int $id, ?string $expectedBarcode): bool {
     $unitKept = false;
     $incomingUnit = mb_strtolower(trim((string)($fields['unit'] ?? '')));
     if ($incomingUnit !== '' && inventoryLiveStockRows($db, $id) > 0) {
@@ -8676,9 +8649,13 @@ function executeProductUpdate(PDO $db, array $fields, int $id): bool {
         UPDATE products SET name=?, brand=?, category=?, image_url=?, unit=?,
         default_quantity=?, notes=?, barcode=?, package_unit=?, shopping_name=?,
         nutriments_json=?, kind=?, name_user_set=?,
-        updated_at=CURRENT_TIMESTAMP WHERE id=?
+        updated_at=CURRENT_TIMESTAMP WHERE id=? AND barcode IS ?
     ');
-    $stmt->execute([...productSaveParams($fields), $id]);
+    // A concurrent assignment can turn a previously uncoded match into another package.
+    $stmt->execute([...productSaveParams($fields), $id, $expectedBarcode]);
+    if ($stmt->rowCount() !== 1) {
+        throw new ProductIdentityChanged('product_identity_changed');
+    }
     return $unitKept;
 }
 
@@ -8753,19 +8730,8 @@ function productNamesSameArticle(string $a, string $b, bool $allowHeadPrefix = f
 
 function findDuplicateProductId(PDO $db, string $name, string $brand, ?string $barcode, ?int $excludeId = null): ?int {
     if ($barcode !== null && trim($barcode) !== '') {
-        $sql = "SELECT id FROM products WHERE barcode = ? AND barcode IS NOT NULL AND TRIM(barcode) != ''";
-        $params = [$barcode];
-        if ($excludeId) {
-            $sql .= " AND id != ?";
-            $params[] = $excludeId;
-        }
-        $sql .= " ORDER BY id ASC LIMIT 1";
-        $stmt = $db->prepare($sql);
-        $stmt->execute($params);
-        $id = $stmt->fetchColumn();
-        if ($id) {
-            return (int)$id;
-        }
+        $owner = productBarcodeOwner($db, $barcode, $excludeId);
+        if ($owner !== null) return $owner;
     }
 
     $nName = normalizeProductName($name);
@@ -8781,7 +8747,11 @@ function findDuplicateProductId(PDO $db, string $name, string $brand, ?string $b
     // name — the row's category says what it really is (conserve/condimenti/...) and the
     // household would find the vegetable wearing the tin's unit, weight and brand.
     $looseProduce = isSoldByPieceProduct($name);
-    $reusable = static function (array $c) use ($looseProduce, $name): bool {
+    $reusable = static function (array $c) use ($looseProduce, $name, $barcode): bool {
+        // The owner lookup already missed. Only an uncoded row can still qualify.
+        if ($barcode !== null && normalizeProductBarcode($c['barcode']) !== null) {
+            return false;
+        }
         if (!$looseProduce) {
             return true;
         }
@@ -8798,7 +8768,7 @@ function findDuplicateProductId(PDO $db, string $name, string $brand, ?string $b
         return false;
     };
 
-    // 1. The very same words → the same ARTICLE, whatever the pack says on the front.
+    // 1. For compatible barcodes, an exact name can still match across brands.
     //    The brand is a VARIANT of a food, not its identity: a supermarket's bananas are still
     //    bananas. Requiring a compatible brand here created one product per label ("Banane
     //    [SCB]" + "Banane [Iper Poli]", "Panna da cucina" ×3) and every one of them became its
@@ -8902,6 +8872,13 @@ function getProductLedgerBalance(PDO $db, int $productId): array {
     ];
 }
 
+/** Caller owns the transaction and has verified the source and destination. */
+function moveMergedProductRows(PDO $db, int $keepId, int $dropId): void {
+    $db->prepare("UPDATE inventory SET product_id = ? WHERE product_id = ?")->execute([$keepId, $dropId]);
+    $db->prepare("UPDATE transactions SET product_id = ? WHERE product_id = ?")->execute([$keepId, $dropId]);
+    $db->prepare("DELETE FROM products WHERE id = ?")->execute([$dropId]);
+}
+
 function mergeProducts(PDO $db, int $keepId, int $dropId): void {
     if ($keepId === $dropId) {
         return;
@@ -8915,9 +8892,7 @@ function mergeProducts(PDO $db, int $keepId, int $dropId): void {
 
     $db->beginTransaction();
     try {
-        $db->prepare("UPDATE inventory SET product_id = ? WHERE product_id = ?")->execute([$keepId, $dropId]);
-        $db->prepare("UPDATE transactions SET product_id = ? WHERE product_id = ?")->execute([$keepId, $dropId]);
-        $db->prepare("DELETE FROM products WHERE id = ?")->execute([$dropId]);
+        moveMergedProductRows($db, $keepId, $dropId);
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) {
@@ -8980,9 +8955,12 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
 
     $nName = normalizeProductName($seedName);
     if ($nName !== '') {
-        $stmt = $db->prepare("SELECT id, name, brand, category FROM products WHERE lower(trim(name)) = ? AND id != ? AND parent_id IS NULL");
+        $stmt = $db->prepare("SELECT id, name, brand, category, barcode FROM products WHERE lower(trim(name)) = ? AND id != ? AND parent_id IS NULL");
         $stmt->execute([$nName, $seedId]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $c) {
+            if (productBarcodesConflict([$row, $c])) {
+                continue;
+            }
             $clash = productRowClashesWithLooseProduce($seedName, $c, $seedCategory);
             if ($clash !== null) {
                 EverLog::info('duplicate product kept apart', [
@@ -8993,16 +8971,14 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
                 ]);
                 continue;
             }
-            // The exact same name is the same ARTICLE: the brand is a variant, so a pack of
-            // another brand must consolidate into the row the pantry already uses instead of
-            // living beside it as a second family (see findDuplicateProductId()).
+            // Reuse across brands only after ruling out conflicting package codes.
             $ids[] = (int)$c['id'];
         }
     }
 
     // Similar names when at least one row has a barcode (e.g. AI "Piadina" + OFF full name).
     if ($nName !== '' && mb_strlen($nName) >= 4) {
-        $stmt = $db->prepare('SELECT id, name, brand, barcode, category FROM products WHERE id != ?');
+        $stmt = $db->prepare('SELECT id, name, brand, barcode, category FROM products WHERE id != ? AND parent_id IS NULL');
         $stmt->execute([$seedId]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $other) {
             if (!brandsCompatible($row['brand'] ?? '', $other['brand'] ?? '')) {
@@ -9013,7 +8989,7 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
                 continue;
             }
             $otherBarcode = normalizeProductBarcode($other['barcode'] ?? null);
-            if ($barcode !== null && $otherBarcode !== null && $barcode !== $otherBarcode) {
+            if (productBarcodesConflict([$row, $other])) {
                 continue;
             }
             // The loose rule (one name is the HEAD of the other, "Piadina" ⊂ "Piadina
@@ -9074,46 +9050,58 @@ function consolidateDuplicateProducts(PDO $db, int $productId): array {
             $rows[] = $r;
         }
     }
-    if (count($rows) < 2) {
+    if (count($rows) !== count($clusterIds) || productBarcodesConflict($rows)) {
         return ['id' => $productId, 'merged' => false, 'merged_ids' => []];
     }
 
     usort($rows, fn($a, $b) => productCanonicalScore($db, $b) <=> productCanonicalScore($db, $a));
+    // Stock scoring may favour an uncoded row. Never discard the group's only code.
+    if (productWouldLoseBarcode($rows, (int)$rows[0]['id'])) {
+        return ['id' => $productId, 'merged' => false, 'merged_ids' => []];
+    }
     $keepId = (int)$rows[0]['id'];
-    $mergedIds = [];
+    $mergedIds = array_map(static fn($r) => (int)$r['id'], array_slice($rows, 1));
 
-    for ($i = 1; $i < count($rows); $i++) {
-        $dropId = (int)$rows[$i]['id'];
-        if ($dropId === $keepId) {
+    // Prepare metadata before taking a write lock. An import may already own a
+    // transaction, so roll back only this group if any of the moves fails.
+    $fields = $rows[0];
+    foreach ($rows as $r) {
+        if ((int)$r['id'] === $keepId) {
             continue;
         }
-        mergeProducts($db, $keepId, $dropId);
-        $mergedIds[] = $dropId;
+        $fields = mergeIncomingProductFields($fields, [
+            'name'             => $r['name'] ?? '',
+            'brand'            => $r['brand'] ?? '',
+            'category'         => $r['category'] ?? '',
+            'image_url'        => $r['image_url'] ?? '',
+            'unit'             => $r['unit'] ?? 'pz',
+            'default_quantity' => $r['default_quantity'] ?? 1,
+            'notes'            => $r['notes'] ?? '',
+            'package_unit'     => $r['package_unit'] ?? '',
+        ], normalizeProductBarcode($fields['barcode'] ?? null));
     }
-
-    if ($mergedIds) {
-        $fields = loadProductRow($db, $keepId) ?: $rows[0];
+    $db->exec('SAVEPOINT product_consolidation');
+    try {
         foreach ($rows as $r) {
-            if ((int)$r['id'] === $keepId) {
-                continue;
+            if (loadProductRow($db, (int)$r['id']) !== $r) {
+                $db->exec('RELEASE product_consolidation');
+                return ['id' => $productId, 'merged' => false, 'merged_ids' => []];
             }
-            $fields = mergeIncomingProductFields($fields, [
-                'name'             => $r['name'] ?? '',
-                'brand'            => $r['brand'] ?? '',
-                'category'         => $r['category'] ?? '',
-                'image_url'        => $r['image_url'] ?? '',
-                'unit'             => $r['unit'] ?? 'pz',
-                'default_quantity' => $r['default_quantity'] ?? 1,
-                'notes'            => $r['notes'] ?? '',
-                'package_unit'     => $r['package_unit'] ?? '',
-            ], normalizeProductBarcode($fields['barcode'] ?? null));
         }
-        executeProductUpdate($db, $fields, $keepId);
-        EverLog::info('consolidateDuplicateProducts', [
-            'keep_id'    => $keepId,
-            'merged_ids' => $mergedIds,
-        ]);
+        foreach ($mergedIds as $dropId) {
+            moveMergedProductRows($db, $keepId, $dropId);
+        }
+        executeProductUpdate($db, $fields, $keepId, $rows[0]['barcode']);
+        $db->exec('RELEASE product_consolidation');
+    } catch (Throwable $e) {
+        $db->exec('ROLLBACK TO product_consolidation');
+        $db->exec('RELEASE product_consolidation');
+        throw $e;
     }
+    EverLog::info('consolidateDuplicateProducts', [
+        'keep_id'    => $keepId,
+        'merged_ids' => $mergedIds,
+    ]);
 
     return ['id' => $keepId, 'merged' => !empty($mergedIds), 'merged_ids' => $mergedIds];
 }

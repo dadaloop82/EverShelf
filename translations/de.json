@@ -781,6 +781,7 @@
     "reason_inventory_error": "🧾 Inventurfehler"
   },
   "product": {
+    "barcode_conflict": "Der Barcode passt nicht zum aktuellen Produkteintrag. Lade das Produkt neu und prüfe den Code.",
     "title_new": "Neues Produkt",
     "title_edit": "Produkt bearbeiten",
     "ai_fill": "📷 Foto machen und mit KI identifizieren",
