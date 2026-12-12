@@ -3719,6 +3719,12 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <!-- Loading Overlay -->
+<div class="loading-overlay" id="scan-lookup" style="display:none" role="dialog" aria-modal="true" aria-labelledby="scan-lookup-title">
+    <div class="loading-spinner" aria-hidden="true"></div>
+    <p id="scan-lookup-title" data-i18n="scan.status_lookup">Identificazione…</p>
+    <button type="button" class="btn btn-primary" id="scan-lookup-cancel" onclick="cancelScanLookup()" data-i18n="confirm.cancel">Annulla</button>
+</div>
+
 <div class="loading-overlay" id="loading" style="display:none">
     <div class="loading-spinner"></div>
     <p data-i18n="app.loading">Caricamento...</p>

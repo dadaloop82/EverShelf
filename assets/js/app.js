@@ -4616,7 +4616,7 @@ let _scanResumeTimer = 0;
 // ONE ordinary lookup at a time: two engines can confirm the same frame (Native + ZBar), and the
 // «🔄 Riprova» button can ask while the loop is starting again — two answers would open the product
 // sheet twice (and `_scanStepAside()` with it).
-let _scanLookupBusy = false;
+let _scanLookup = null;
 
 function _rememberInventorySearchFromInput() {
     const el = document.getElementById('inventory-search');
@@ -5254,7 +5254,8 @@ function _scheduleSpeculativeBarcodePrefetch(digits) {
     _speculativePrefetchTimer = setTimeout(() => {
         const key = _barcodeCacheKey(code);
         if (_barcodeSessionCache.has(key)) return;
-        _resolveBarcodeLookup(code).catch(() => {});
+        if (_scanLookup?.foreground || _scanNotFoundCooling(key)) return;
+        _beginScanLookup(key).promise.catch(() => {});
     }, 300);
 }
 
@@ -9680,7 +9681,7 @@ async function api(action, params = {}, method = 'GET', body = null, extraHeader
     return promise;
 }
 
-async function _apiFetchJson(action, params = {}, method = 'GET', body = null, extraHeaders = {}, timeoutMs = 0) {
+async function _apiFetchJson(action, params = {}, method = 'GET', body = null, extraHeaders = {}, timeoutMs = 0, controller = null) {
     // In offline mode, serve from cache / queue writes
     if (_offlineMode) {
         return _handleOfflineApi(action, params, body);
@@ -9718,18 +9719,24 @@ async function _apiFetchJson(action, params = {}, method = 'GET', body = null, e
         opts.headers = { ...authHdrs, ...extraHeaders };
     }
     if (timeoutMs > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
-        opts.signal = AbortSignal.timeout(timeoutMs);
+        const timeout = AbortSignal.timeout(timeoutMs);
+        if (controller) timeout.addEventListener('abort', () => controller.abort(), { once: true });
+        else opts.signal = timeout;
     }
+    if (controller) opts.signal = controller.signal;
     const maxAttempts = 3;
     let data = null;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         let res;
         try {
+            if (controller?.signal.aborted) throw controller.signal.reason || new Error('Aborted');
             res = await fetch(url, opts);
+            if (controller?.signal.aborted) throw controller.signal.reason || new Error('Aborted');
             // Server responded → reset failure counter and hide overlay if it was showing
             if (_networkDown) _hideNetworkOverlay(true);
             _networkFailCount = 0;
         } catch (fetchErr) {
+            if (controller?.signal.aborted) throw fetchErr;
             // Network-level failure (no route to host, Wi-Fi down, etc.)
             _networkFailCount++;
             if (_networkFailCount >= _NETWORK_FAIL_THRESHOLD) {
@@ -9751,6 +9758,7 @@ async function _apiFetchJson(action, params = {}, method = 'GET', body = null, e
         } catch (_) {
             data = null;
         }
+        if (controller?.signal.aborted) throw controller.signal.reason || new Error('Aborted');
         const isDbBusy = res.status === 503 && data && data.error === 'database_busy';
         if (isDbBusy && attempt < maxAttempts) {
             remoteLog('API_RETRY', `${action} database_busy attempt ${attempt}/${maxAttempts}`);
@@ -10003,6 +10011,7 @@ function _syncScanCloseWatcher() {
         _scanCloseWatcher = null;
         try {
             if (_screensaverActive) dismissScreensaver();
+            else if (_scanLookup?.pending) cancelScanLookup();
             else if (_medFamilyOpen) _medHideFamilyPicker();
             else if (_topOverlay()) _closeTopOverlay();
             else if (_chatSheetIsOpen()) _closeChatSheet();
@@ -10237,6 +10246,7 @@ function showPage(pageId, param = null, options = {}) {
         }
     }
 
+    if (_currentPageId === 'scan') cancelScanLookup(false);
     _currentPageId = pageId;
     _currentPageParam = param;
     _syncScanCloseWatcher();
@@ -21405,6 +21415,12 @@ function _closeTopOverlay() {
 }
 
 document.addEventListener('keydown', (ev) => {
+    if (_scanLookup?.pending && (ev.key === 'Escape' || ev.key === 'Esc' || ev.key === 'Tab')) {
+        ev.preventDefault();
+        if (ev.key === 'Tab') document.getElementById('scan-lookup-cancel')?.focus();
+        else cancelScanLookup();
+        return;
+    }
     if (ev.key === 'Escape' || ev.key === 'Esc') {
         // Pack picker sits over the camera (not a `.modal-overlay`): Esc must dismiss it too.
         if (typeof _medFamilyOpen !== 'undefined' && _medFamilyOpen) {
@@ -23394,6 +23410,9 @@ function _tryConfirmBarcode(code, format, method, geo = null) {
     if (digits.length === 12 && validateEANChecksum('0' + digits)) {
         digits = '0' + digits;
     }
+
+    // Ignore this pack without stopping the decoder for a different pack.
+    if (_scanNotFoundCooling(digits)) return false;
 
     // Paint the lock cloud / box as soon as we have a geometry from the detector
     if (geo?.boundingBox && geo?.videoEl) {
@@ -25746,6 +25765,10 @@ function startQuaggaScanner(videoEl, isPrimary = true) {
                 clearTimeout(safetyTimer);
                 if (result && result.codeResult) {
                     const code = result.codeResult.code;
+                    if (_scanNotFoundCooling(code)) {
+                        if (scanning) setTimeout(scanFrame, frameInterval);
+                        return;
+                    }
                     const format = result.codeResult.format;
                     partialCount++;
                     const passName = ['full','crop','full+enh','crop+enh'][scanPass];
@@ -25844,6 +25867,7 @@ function enhanceCanvasForBarcode(ctx, w, h) {
 }
 
 function stopScanner() {
+    cancelScanLookup(false);
     ++_scannerGeneration;
     _scannerPaused = false;
     // The watchdog belongs to a call that is still in flight: stopping the scanner answers it.
@@ -26625,7 +26649,48 @@ function _itemDetailBarcodeHtml(item) {
         </div>`;
 }
 
-async function _resolveBarcodeLookup(barcode) {
+// A confirmed read adopts its own speculative request. Object identity guards
+// offline reads and engines that deliver a response even after abort().
+function _beginScanLookup(code) {
+    clearTimeout(_speculativePrefetchTimer);
+    if (_scanLookup?.code === code) return _scanLookup;
+    cancelScanLookup(false);
+    const op = { code, controller: typeof AbortController === 'function' ? new AbortController() : null };
+    _scanLookup = op;
+    op.promise = _resolveBarcodeLookup(code, op).finally(() => {
+        if (_scanLookup === op && !op.foreground) _scanLookup = null;
+    });
+    return op;
+}
+
+function _scanLookupPrompt(op, show) {
+    op.pending = show;
+    const panel = document.getElementById('scan-lookup');
+    if (!panel) return;
+    panel.style.display = show ? 'flex' : 'none';
+    if (show) {
+        op.previousFocus = document.activeElement;
+        document.getElementById('scan-lookup-cancel')?.focus({ preventScroll: true });
+    } else if (op.previousFocus?.isConnected && !op.previousFocus.matches('input, textarea, [contenteditable]')) {
+        op.previousFocus.focus({ preventScroll: true });
+    }
+}
+
+function cancelScanLookup(resume = true) {
+    clearTimeout(_speculativePrefetchTimer);
+    const op = _scanLookup;
+    if (!op || (op.foreground && !op.pending)) return;
+    _scanLookup = null;
+    op.controller?.abort();
+    if (!op.pending) return;
+    _scanLookupPrompt(op, false);
+    if (!resume || _currentPageId !== 'scan') return;
+    _scanNotFoundEcho = { code: op.code, at: Date.now() };
+    _setScanHudState('idle');
+    resumeScanner();
+}
+
+async function _resolveBarcodeLookup(barcode, op) {
     const key = _barcodeCacheKey(barcode);
     // GS1 in-store range (EAN-13 starting with `2`): the shop's own numbering, with no
     // external meaning — a cached/persisted hit for such a code is a wrong product, so
@@ -26642,7 +26707,9 @@ async function _resolveBarcodeLookup(barcode) {
             return persisted;
         }
     }
-    const result = await api('resolve_barcode', { barcode: key });
+    // A cancelled scan must never abort a shared API read or populate either cache.
+    const result = await _apiFetchJson('resolve_barcode', { barcode: key }, 'GET', null, {}, 0, op.controller);
+    if (_scanLookup !== op) return null;
     _barcodeSessionCache.set(key, result);
     if (!isInStore && result?.found) _barcodePersistSet(key, result);
     return result;
@@ -26734,7 +26801,7 @@ function _scanReportNotFound(code, message) {
 }
 
 async function onBarcodeDetected(barcode) {
-    if (_spesaScanUiBlocked()) return;
+    if (_scanLookup?.foreground || _spesaScanUiBlocked()) return;
     // «Verifica barcode» owns the next read: the product sheet asked whether THIS code is the
     // one stored on the article, so nothing below may resolve a catalogue, open a sheet or add
     // stock. The answer is the sheet itself (`_barcodeVerifyHandle`).
@@ -26774,7 +26841,6 @@ async function onBarcodeDetected(barcode) {
         closeModal();
         _spesaAiFallbackModalOpen = false;
     }
-    const fastPath = _spesaMode || _shoppingBoughtFlow;
 
     // TWO panels, never mixed (see `_setScanMode`): this function routes by the panel that is
     // open. The medicine panel never asks a food catalogue; the food panel never opens the
@@ -26848,25 +26914,17 @@ async function onBarcodeDetected(barcode) {
     // A food barcode was read: the «this is a medicine» notice has done its job.
     if (_medOn()) _medHideCrossHint();
 
-    // Prefer in-viewport lookup HUD over full-screen spinner (keeps stream visible)
-    if (_scanLookupBusy) {
-        scanLog(`Barcode ${barcode} ignored: a lookup is already in flight`);
-        return;
-    }
-    _scanLookupBusy = true;
-    _setScanHudState('lookup');
-    _setScanStatus(t('scan.status_lookup'), 'retry', '');
-    if (!fastPath && !_barcodeSessionCache.has(_barcodeCacheKey(barcode))) {
-        // only use page spinner if we have no speculative cache hit yet
-        showLoading(true);
-    }
-
-    if (navigator.vibrate) navigator.vibrate(100);
-
+    const code = _barcodeCacheKey(barcode);
+    const op = _beginScanLookup(code);
+    op.foreground = true;
     try {
-        const code = _barcodeCacheKey(barcode);
-        const result = await _resolveBarcodeLookup(code);
-        showLoading(false);
+        _setScanHudState('lookup');
+        _setScanStatus(t('scan.status_lookup'), 'retry', '');
+        if (navigator.vibrate) navigator.vibrate(100);
+        if (!_barcodeSessionCache.has(code) || /^2\d{12}$/.test(code)) _scanLookupPrompt(op, true);
+        const result = await op.promise;
+        if (_scanLookup !== op) return;
+        if (op.pending) _scanLookupPrompt(op, false);
         if (await _handleBarcodeResolve(result, code)) {
             return;
         }
@@ -26878,12 +26936,13 @@ async function onBarcodeDetected(barcode) {
         _setScanHudState('idle');
         _setScanStatus(t('scan.status_scanning'), '', '');
     } catch (err) {
-        showLoading(false);
+        if (_scanLookup !== op) return;
+        if (op.pending) _scanLookupPrompt(op, false);
         console.error('Barcode lookup error:', err);
         _scanReportNotFound(barcode, t('error.search'));
         _setScanHudState('idle');
     } finally {
-        _scanLookupBusy = false;
+        if (_scanLookup === op) _scanLookup = null;
     }
 }
 
