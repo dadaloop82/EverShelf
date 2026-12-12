@@ -28,6 +28,14 @@ function mealieCacheSyncDays(): int {
     return max(1, (int)env('MEALIE_CACHE_SYNC_DAYS', '7'));
 }
 
+/**
+ * Version of `mealieNormalizeRecipe()`'s output. Bump it when the normalised shape changes:
+ * the cache keeps each recipe's raw Mealie payload, so a stale cache is re-normalised from it on
+ * load (no network, no wait for the next weekly sync).
+ *   2 — ingredient `name` is Mealie's `food.name`, not the whole display line or the section title.
+ */
+const MEALIE_NORMALIZE_VERSION = 2;
+
 function mealieLoadCache(): array {
     if (!file_exists(MEALIE_CACHE_PATH)) {
         return ['synced_at' => 0, 'recipes' => []];
@@ -38,6 +46,14 @@ function mealieLoadCache(): array {
             $data['recipes'] = [];
         }
         $data['synced_at'] = (int)($data['synced_at'] ?? 0);
+        if ((int)($data['normalize_version'] ?? 1) < MEALIE_NORMALIZE_VERSION && $data['recipes'] !== []) {
+            foreach ($data['recipes'] as $key => $entry) {
+                if (is_array($entry['raw'] ?? null)) {
+                    $data['recipes'][$key]['recipe'] = mealieNormalizeRecipe($entry['raw']);
+                }
+            }
+            mealieSaveCache($data);
+        }
         return $data;
     } catch (\Throwable $e) {
         return ['synced_at' => 0, 'recipes' => []];
@@ -46,6 +62,7 @@ function mealieLoadCache(): array {
 
 function mealieSaveCache(array $cache): void {
     $cache['synced_at'] = (int)($cache['synced_at'] ?? time());
+    $cache['normalize_version'] = MEALIE_NORMALIZE_VERSION;
     file_put_contents(
         MEALIE_CACHE_PATH,
         json_encode($cache, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
@@ -408,9 +425,23 @@ function mealieNormalizeRecipe(array $r): array {
         if (is_string($ing)) {
             $ingredients[] = ['raw' => $ing, 'name' => $ing, 'qty' => '', 'unit' => ''];
         } elseif (is_array($ing)) {
+            // The FOOD of a parsed Mealie line is `food.name` ("cornstarch"). `display` is the
+            // whole line a person reads ("2 ½ tablespoons cornstarch") and `title` is a SECTION
+            // heading ("For the sauce"), never the food. Matching the pantry on the whole line
+            // failed on every unit word, and a line under a heading took the heading's name.
+            // Only a line Mealie has not parsed (no food) falls back to its text.
+            $display = '';
+            foreach (['display', 'originalText', 'note', 'title'] as $field) {
+                if (is_string($ing[$field] ?? null) && trim($ing[$field]) !== '') {
+                    $display = trim($ing[$field]);
+                    break;
+                }
+            }
+            $food = mealieLinkedName($ing['food'] ?? '');
+            $legacyName = is_string($ing['name'] ?? null) ? trim($ing['name']) : '';
             $ingredients[] = [
-                'raw'  => $ing['display'] ?? $ing['title'] ?? json_encode($ing),
-                'name' => $ing['title'] ?? $ing['name'] ?? ($ing['display'] ?? ''),
+                'raw'  => $display !== '' ? $display : json_encode($ing),
+                'name' => $food !== '' ? $food : ($legacyName !== '' ? $legacyName : $display),
                 'qty'  => (string)($ing['quantity'] ?? $ing['amount'] ?? ''),
                 'unit' => mealieLinkedName($ing['unit'] ?? ''),
             ];
