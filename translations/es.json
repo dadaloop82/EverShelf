@@ -2433,6 +2433,7 @@
     "badge_better": "menos que la media"
   },
   "error": {
+    "inventory_owner_changed": "Esta entrada de inventario ha cambiado. Vuelve a cargarla antes de editarla.",
     "settings_missing": "La petición no incluía datos de configuración.",
     "settings_key_not_allowed": "Este ajuste no se puede guardar desde el cliente.",
     "settings_too_large": "Los datos que hay que guardar son demasiado grandes.",

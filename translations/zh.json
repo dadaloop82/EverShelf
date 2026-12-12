@@ -2433,6 +2433,7 @@
     "badge_better": "低于平均值"
   },
   "error": {
+    "inventory_owner_changed": "此库存记录已更改。请重新加载后再编辑。",
     "settings_missing": "请求中没有设置数据。",
     "settings_key_not_allowed": "无法从客户端保存此设置。",
     "settings_too_large": "要保存的数据太大。",

@@ -2433,6 +2433,7 @@
     "badge_better": "weniger als Ø"
   },
   "error": {
+    "inventory_owner_changed": "Dieser Bestandseintrag hat sich geändert. Lade ihn vor dem Bearbeiten neu.",
     "settings_missing": "Die Anfrage enthielt keine Einstellungsdaten.",
     "settings_key_not_allowed": "Diese Einstellung kann nicht vom Client gespeichert werden.",
     "settings_too_large": "Die zu speichernden Daten sind zu groß.",

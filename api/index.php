@@ -7779,6 +7779,19 @@ function useFromInventoryCore(PDO $db, $productId, $quantity, $useAll, $location
 function updateInventory(PDO $db): void {
     EverLog::info('updateInventory');
     $input = json_decode(file_get_contents('php://input'), true);
+    updateInventoryFromInput($db, is_array($input) ? $input : []);
+}
+
+function inventoryOwnerConflict(): void {
+    http_response_code(409);
+    echo json_encode([
+        'success' => false,
+        'error' => 'inventory_owner_changed',
+        'error_key' => 'error.inventory_owner_changed',
+    ]);
+}
+
+function updateInventoryFromInput(PDO $db, array $input): void {
     $id = (int)($input['id'] ?? 0);
     if ($id <= 0) {
         http_response_code(400);
@@ -7790,9 +7803,19 @@ function updateInventory(PDO $db): void {
     $prev = $db->prepare("SELECT quantity, location, product_id, added_at, expiry_date, expiry_user_set FROM inventory WHERE id = ?");
     $prev->execute([$id]);
     $prevRow = $prev->fetch(PDO::FETCH_ASSOC);
+    $prev->closeCursor();
     if (!$prevRow) {
         http_response_code(404);
         echo json_encode(['success' => false, 'error' => 'Inventory row not found']);
+        return;
+    }
+
+    // The client may assert ownership but cannot select a different product to update.
+    $ownerId = (int)$prevRow['product_id'];
+    if (array_key_exists('product_id', $input)
+        && ((!is_int($input['product_id']) && !is_string($input['product_id']))
+            || (string)$input['product_id'] !== (string)$ownerId)) {
+        inventoryOwnerConflict();
         return;
     }
 
@@ -7836,14 +7859,21 @@ function updateInventory(PDO $db): void {
     }
     $fields[] = "updated_at = CURRENT_TIMESTAMP";
     $params[] = $id;
+    $params[] = $ownerId;
 
     // Wrap all writes in a single IMMEDIATE transaction; retry on SQLITE_BUSY.
     try {
-        dbWithRetry(function () use ($db, $fields, $params, $input, $prevRow, $id): void {
+        $updated = dbWithRetry(function () use ($db, $fields, $params, $input, $prevRow, $ownerId): bool {
             dbBeginImmediate($db);
             try {
-                $stmt = $db->prepare("UPDATE inventory SET " . implode(', ', $fields) . " WHERE id = ?");
+                // Reassert ownership on every retry: consolidation may have moved this row
+                // since the initial read, even for clients that omit product_id.
+                $stmt = $db->prepare("UPDATE inventory SET " . implode(', ', $fields) . " WHERE id = ? AND product_id = ?");
                 $stmt->execute($params);
+                if ($stmt->rowCount() !== 1) {
+                    dbRollback($db);
+                    return false;
+                }
 
             // Ledger-neutral move: out from old location + in at new (audit trail for "where did it go?")
             if (isset($input['location']) && $prevRow && $input['location'] !== $prevRow['location']) {
@@ -7886,7 +7916,7 @@ function updateInventory(PDO $db): void {
                 } else {
                     $stmt = $db->prepare("UPDATE products SET unit = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
                 }
-                $stmt->execute([$newUnit, $input['product_id']]);
+                $stmt->execute([$newUnit, $ownerId]);
             }
 
             // Update package info only when editing a conf product (non-empty package fields).
@@ -7894,15 +7924,20 @@ function updateInventory(PDO $db): void {
             if (isset($input['package_unit']) && isset($input['product_id'])
                 && trim((string)$input['package_unit']) !== '') {
                 $stmt = $db->prepare("UPDATE products SET package_unit = ?, default_quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
-                $stmt->execute([$input['package_unit'], $input['package_size'] ?? 0, $input['product_id']]);
+                $stmt->execute([$input['package_unit'], $input['package_size'] ?? 0, $ownerId]);
             }
 
             dbCommit($db);
+            return true;
             } catch (Throwable $e) {
                 dbRollback($db);
                 throw $e;
             }
         });
+        if (!$updated) {
+            inventoryOwnerConflict();
+            return;
+        }
     } catch (PDOException $e) {
         if (str_contains($e->getMessage(), 'database is locked')) {
             http_response_code(503);
