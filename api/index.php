@@ -5976,6 +5976,10 @@ function applyAutoProductRules(PDO $db): void {
 function addToInventory(PDO $db): void {
     EverLog::info('addToInventory');
     $input = json_decode(file_get_contents('php://input'), true);
+    addToInventoryFromInput($db, is_array($input) ? $input : []);
+}
+
+function addToInventoryFromInput(PDO $db, array $input): void {
     $productId = (int)($input['product_id'] ?? 0);
     $quantity = (float)($input['quantity'] ?? 1);
     // No place means "the first place that exists", never the literal "dispensa": a household
@@ -5999,6 +6003,22 @@ function addToInventory(PDO $db): void {
             'error_key' => 'error.product_id_required',
         ]);
         return;
+    }
+
+    // The add form sends two nulls for a bare quantity. A supplied pack is
+    // one measurement: never combine its size with a unit from the catalogue.
+    $packageSize = $input['package_size'] ?? null;
+    $packageUnit = $input['package_unit'] ?? null;
+    $hasPack = $packageSize !== null || $packageUnit !== null;
+    if ($hasPack) {
+        $packageUnit = is_string($packageUnit) ? strtolower(trim($packageUnit)) : '';
+        if (!is_numeric($packageSize) || !is_finite((float)$packageSize) || (float)$packageSize <= 0
+            || !in_array(inventoryUnitFamily($packageUnit), ['mass', 'volume'], true)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'invalid_package', 'error_key' => 'error.invalid_package']);
+            return;
+        }
+        $packageSize = (float)$packageSize;
     }
 
     $consolidated = safeConsolidateDuplicateProducts($db, $productId);
@@ -6102,23 +6122,31 @@ function addToInventory(PDO $db): void {
     $prodUnitStmt->closeCursor();
     $productUnit = (string)($prodUnitRow['unit'] ?? '') !== '' ? (string)$prodUnitRow['unit'] : 'pz';
 
-    // Pack size sent WITH this add ("Confezioni"), read here because the conversion
-    // below needs it — the product row is only updated further down.
-    $packageUnit = $input['package_unit'] ?? null;
-    $packageSize = $input['package_size'] ?? null;
+    // A count cannot turn millilitres into grams (or vice versa), even on an
+    // empty shelf where a failed conversion would otherwise switch the unit.
+    $stockFamily = inventoryUnitFamily($productUnit);
+    if ($hasPack && in_array($stockFamily, ['mass', 'volume'], true)
+        && inventoryUnitFamily($packageUnit) !== $stockFamily) {
+        http_response_code(409);
+        echo json_encode(['success' => false, 'error' => 'unit_mismatch',
+            'error_key' => 'error.unit_mismatch', 'error_args' => ['unit' => $productUnit]]);
+        return;
+    }
 
     $effectiveUnit = $unit !== null && $unit !== '' ? (string)$unit : $productUnit;
     $unitFollowsAdd = false;
     if (mb_strtolower(trim($effectiveUnit)) !== mb_strtolower(trim($productUnit))) {
-        $packSize = (float)($prodUnitRow['default_quantity'] ?? 0);
-        $packUnit = (string)($prodUnitRow['package_unit'] ?? '');
-        if ($packSize <= 0 && $packageSize !== null && $packageSize !== '') {
-            $packSize = (float)$packageSize;
-            $packUnit = (string)($packageUnit ?? '');
-        }
+        $packSize = $packageSize ?? (float)($prodUnitRow['default_quantity'] ?? 0);
+        $packUnit = $packageUnit ?? (string)($prodUnitRow['package_unit'] ?? '');
         $factor = inventoryUnitConversionFactor($effectiveUnit, $productUnit, $packSize, $packUnit);
         if ($factor !== null) {
+            $submittedQty = $quantity;
             $quantity = round($quantity * $factor, 4);
+            if (!is_finite($quantity)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error' => 'invalid_package', 'error_key' => 'error.invalid_package']);
+                return;
+            }
             $effectiveUnit = $productUnit;
             EverLog::info('addToInventory: amount converted to the article unit', [
                 'event'      => 'api_inventory_add_unit_converted',
@@ -6126,6 +6154,8 @@ function addToInventory(PDO $db): void {
                 'from_unit'  => (string)$unit,
                 'to_unit'    => $productUnit,
                 'factor'     => $factor,
+                'submitted_qty' => $submittedQty,
+                'pack_source' => $hasPack ? 'request' : 'product',
                 'qty'        => $quantity,
                 'pack_size'  => $packSize,
                 'pack_unit'  => $packUnit,
@@ -6194,19 +6224,13 @@ function addToInventory(PDO $db): void {
     if ($unit && $unitFollowsAdd) {
         $stmt = $db->prepare("UPDATE products SET unit = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
         $stmt->execute([$unit, $productId]);
-    } else {
+    } elseif (!$hasPack) {
         // Auto-set default_quantity if product has none (first add sets package size)
         if ((float)($prodUnitRow['default_quantity'] ?? 0) == 0
             && !in_array(mb_strtolower(trim($productUnit)), ['pz', 'conf'], true)) {
             $stmt = $db->prepare("UPDATE products SET default_quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
             $stmt->execute([$quantity, $productId]);
         }
-    }
-    
-    // Update package info if conf (the values were read above: the conversion needs them)
-    if ($packageUnit !== null) {
-        $stmt = $db->prepare("UPDATE products SET package_unit = ?, default_quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
-        $stmt->execute([$packageUnit, $packageSize ?: 0, $productId]);
     }
     
     $vacuumSealed = (int)($input['vacuum_sealed'] ?? 0);
@@ -6332,6 +6356,12 @@ function addToInventory(PDO $db): void {
                 return;
             }
         }
+    }
+
+    // A replay or an unconfirmed add must not replace a newer package size.
+    if ($hasPack) {
+        $stmt = $db->prepare("UPDATE products SET package_unit = ?, default_quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+        $stmt->execute([$packageUnit, $packageSize, $productId]);
     }
 
     // Merge only into a SEALED row with the SAME location AND SAME expiry_date.
