@@ -953,6 +953,36 @@
     "grand",
     "large"
   ],
+  "recipe_free_staples": [
+    "water",
+    "boiling water",
+    "hot water",
+    "warm water",
+    "lukewarm water",
+    "cold water",
+    "ice water",
+    "salt",
+    "kosher salt",
+    "sea salt",
+    "table salt",
+    "fine salt",
+    "coarse salt",
+    "salt and pepper",
+    "pepper",
+    "black pepper",
+    "ground black pepper",
+    "freshly ground black pepper",
+    "white pepper",
+    "oil",
+    "olive oil",
+    "extra virgin olive oil",
+    "vegetable oil",
+    "canola oil",
+    "neutral oil",
+    "cooking oil",
+    "evoo"
+  ],
+  "recipe_free_staple_heads": [],
   "prepared_salad": {
     "phrases": [
       [

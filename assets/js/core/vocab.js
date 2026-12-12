@@ -470,3 +470,45 @@ function vocabCollationTag(lang) {
     return String(vocabLocale(lang).collation || '');
 }
 
+
+/**
+ * The phrases of one list-valued vocabulary key, merged across every shipped language and keyed
+ * by their folded words. Port of `vocabPhraseSetAllLanguages()` (api/lib/vocabulary.php). Cached
+ * per key and per UI language, because folding reads the current language's data.
+ */
+function vocabPhraseSetAllLanguages(key) {
+    const all = (typeof EVERSHELF_VOCAB_ALL !== 'undefined' && EVERSHELF_VOCAB_ALL) ? EVERSHELF_VOCAB_ALL : {};
+    const lang = (typeof _currentLang === 'string' && _currentLang) ? _currentLang : 'it';
+    const cache = vocabPhraseSetAllLanguages._cache || (vocabPhraseSetAllLanguages._cache = {});
+    const cacheKey = key + '|' + lang;
+    if (!cache[cacheKey]) {
+        const set = new Set();
+        Object.keys(all).sort().forEach(code => {
+            const list = all[code] && all[code][key];
+            (Array.isArray(list) ? list : []).forEach(phrase => {
+                const words = vocabTokens(String(phrase));
+                if (words.length) set.add(words.join(' '));
+            });
+        });
+        cache[cacheKey] = set;
+    }
+    return cache[cacheKey];
+}
+
+/**
+ * Staples every kitchen has, never «missing». Port of
+ * `vocabIsFreeStaple()` (api/lib/vocabulary.php): `recipe_free_staples` are whole names,
+ * `recipe_free_staple_heads` lead a longer name. Every language is consulted.
+ */
+function vocabIsFreeStaple(name) {
+    const words = vocabTokens(name);
+    if (!words.length) return false;
+    if (vocabPhraseSetAllLanguages('recipe_free_staples').has(words.join(' '))) return true;
+    const heads = vocabPhraseSetAllLanguages('recipe_free_staple_heads');
+    let lead = '';
+    for (let i = 0; i < words.length; i++) {
+        lead = i === 0 ? words[i] : lead + ' ' + words[i];
+        if (heads.has(lead)) return true;
+    }
+    return false;
+}

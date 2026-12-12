@@ -949,6 +949,20 @@
     "gran",
     "grande"
   ],
+  "recipe_free_staples": [
+    "agua",
+    "sal",
+    "sal gruesa",
+    "sal marina",
+    "sal y pimienta",
+    "pimienta",
+    "pimienta negra",
+    "aceite",
+    "aceite de oliva",
+    "aceite de oliva virgen extra",
+    "aceite vegetal"
+  ],
+  "recipe_free_staple_heads": [],
   "prepared_salad": {
     "phrases": [
       [

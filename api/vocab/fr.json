@@ -949,6 +949,21 @@
     "grand",
     "grand"
   ],
+  "recipe_free_staples": [
+    "eau",
+    "sel",
+    "gros sel",
+    "sel fin",
+    "fleur de sel",
+    "sel et poivre",
+    "poivre",
+    "poivre noir",
+    "huile",
+    "huile d'olive",
+    "huile d'olive vierge extra",
+    "huile végétale"
+  ],
+  "recipe_free_staple_heads": [],
   "prepared_salad": {
     "phrases": [
       [

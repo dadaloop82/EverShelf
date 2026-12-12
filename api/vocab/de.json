@@ -957,6 +957,21 @@
     "groß",
     "groß"
   ],
+  "recipe_free_staples": [
+    "wasser",
+    "salz",
+    "meersalz",
+    "salz und pfeffer",
+    "pfeffer",
+    "schwarzer pfeffer",
+    "öl",
+    "olivenöl",
+    "natives olivenöl extra",
+    "pflanzenöl",
+    "rapsöl",
+    "speiseöl"
+  ],
+  "recipe_free_staple_heads": [],
   "prepared_salad": {
     "phrases": [
       [

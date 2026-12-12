@@ -15096,10 +15096,9 @@ function recipePantryLineExtraFlags(array $item, ?int $expiryGroup = null): stri
     return $flags;
 }
 
-/** Always-available staples — never link to a pantry product row. */
+/** Always-available staples — never link to a pantry product row. The words are vocabulary data. */
 function recipeIsFreeStaple(string $name): bool {
-    $n = recipeNormalizeName($name);
-    return (bool)preg_match('/^(acqua|sale|pepe|peper|olio(\s|$|e)|extraverg|evoo)\b/u', $n);
+    return vocabIsFreeStaple($name);
 }
 
 /** Strict name match — no generic alias expansion (formaggio ≠ grana). */

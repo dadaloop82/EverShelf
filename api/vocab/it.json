@@ -1935,6 +1935,15 @@
     "gran",
     "grande"
   ],
+  "recipe_free_staples": [],
+  "recipe_free_staple_heads": [
+    "acqua",
+    "sale",
+    "pepe",
+    "olio",
+    "extravergine",
+    "evoo"
+  ],
   "prepared_salad": {
     "phrases": [
       [
