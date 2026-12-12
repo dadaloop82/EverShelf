@@ -29,9 +29,10 @@ function mealieCacheSyncDays(): int {
 }
 
 /**
- * Version of `mealieNormalizeRecipe()`'s output. Bump it when the normalised shape changes:
- * the cache keeps each recipe's raw Mealie payload, so a stale cache is re-normalised from it on
- * load (no network, no wait for the next weekly sync).
+ * Version of `mealieNormalizeRecipe()`'s output, stamped into the cache by `mealieSaveCache()`.
+ * Bump it when the normalised shape changes. The cache keeps each recipe's raw Mealie payload, so
+ * a cache written by an older normaliser is upgraded in memory on load (`mealieCacheUpgrade()`)
+ * and persisted by the next regular sync: no network call, and no write from a read path.
  *   2 — ingredient `name` is Mealie's `food.name`, not the whole display line or the section title.
  */
 const MEALIE_NORMALIZE_VERSION = 2;
@@ -46,18 +47,27 @@ function mealieLoadCache(): array {
             $data['recipes'] = [];
         }
         $data['synced_at'] = (int)($data['synced_at'] ?? 0);
-        if ((int)($data['normalize_version'] ?? 1) < MEALIE_NORMALIZE_VERSION && $data['recipes'] !== []) {
-            foreach ($data['recipes'] as $key => $entry) {
-                if (is_array($entry['raw'] ?? null)) {
-                    $data['recipes'][$key]['recipe'] = mealieNormalizeRecipe($entry['raw']);
-                }
-            }
-            mealieSaveCache($data);
-        }
-        return $data;
+        return mealieCacheUpgrade($data);
     } catch (\Throwable $e) {
         return ['synced_at' => 0, 'recipes' => []];
     }
+}
+
+/**
+ * Re-normalise the recipes of a cache written by an older `mealieNormalizeRecipe()`, from the raw
+ * Mealie payload each entry keeps. Pure (no I/O): an entry without its raw payload is left as it is,
+ * and a current cache is returned untouched.
+ */
+function mealieCacheUpgrade(array $cache): array {
+    if ((int)($cache['normalize_version'] ?? 1) >= MEALIE_NORMALIZE_VERSION) {
+        return $cache;
+    }
+    foreach ($cache['recipes'] ?? [] as $key => $entry) {
+        if (is_array($entry) && is_array($entry['raw'] ?? null)) {
+            $cache['recipes'][$key]['recipe'] = mealieNormalizeRecipe($entry['raw']);
+        }
+    }
+    return $cache;
 }
 
 function mealieSaveCache(array $cache): void {
@@ -419,32 +429,42 @@ function mealieGetRecipe(string $slugOrId): array {
     return ['success' => false, 'error' => 'mealie_recipe_not_in_cache'];
 }
 
+/**
+ * One Mealie ingredient line in EverShelf's shape.
+ *
+ * `name` is what the pantry matcher compares, so it is the FOOD of a parsed line (`food.name`,
+ * "cornstarch"). `display` is the whole line a person reads ("2 ½ tablespoons cornstarch") and
+ * `title` is a SECTION heading ("For the sauce"), never the food: matching on the whole line
+ * failed on every unit word, and a line under a heading took the heading's name. `raw` keeps the
+ * human line for the UI. A line Mealie has not parsed (no food) falls back to its text.
+ *
+ * @return array{raw:string,name:string,qty:string,unit:string}
+ */
+function mealieNormalizeIngredient(array $ing): array {
+    $display = '';
+    foreach (['display', 'originalText', 'note', 'title'] as $field) {
+        if (is_string($ing[$field] ?? null) && trim($ing[$field]) !== '') {
+            $display = trim($ing[$field]);
+            break;
+        }
+    }
+    $food = mealieLinkedName($ing['food'] ?? '');
+    $legacyName = is_string($ing['name'] ?? null) ? trim($ing['name']) : '';
+    return [
+        'raw'  => $display !== '' ? $display : (string)json_encode($ing),
+        'name' => $food !== '' ? $food : ($legacyName !== '' ? $legacyName : $display),
+        'qty'  => (string)($ing['quantity'] ?? $ing['amount'] ?? ''),
+        'unit' => mealieLinkedName($ing['unit'] ?? ''),
+    ];
+}
+
 function mealieNormalizeRecipe(array $r): array {
     $ingredients = [];
     foreach ($r['recipeIngredient'] ?? $r['ingredients'] ?? [] as $ing) {
         if (is_string($ing)) {
             $ingredients[] = ['raw' => $ing, 'name' => $ing, 'qty' => '', 'unit' => ''];
         } elseif (is_array($ing)) {
-            // The FOOD of a parsed Mealie line is `food.name` ("cornstarch"). `display` is the
-            // whole line a person reads ("2 ½ tablespoons cornstarch") and `title` is a SECTION
-            // heading ("For the sauce"), never the food. Matching the pantry on the whole line
-            // failed on every unit word, and a line under a heading took the heading's name.
-            // Only a line Mealie has not parsed (no food) falls back to its text.
-            $display = '';
-            foreach (['display', 'originalText', 'note', 'title'] as $field) {
-                if (is_string($ing[$field] ?? null) && trim($ing[$field]) !== '') {
-                    $display = trim($ing[$field]);
-                    break;
-                }
-            }
-            $food = mealieLinkedName($ing['food'] ?? '');
-            $legacyName = is_string($ing['name'] ?? null) ? trim($ing['name']) : '';
-            $ingredients[] = [
-                'raw'  => $display !== '' ? $display : json_encode($ing),
-                'name' => $food !== '' ? $food : ($legacyName !== '' ? $legacyName : $display),
-                'qty'  => (string)($ing['quantity'] ?? $ing['amount'] ?? ''),
-                'unit' => mealieLinkedName($ing['unit'] ?? ''),
-            ];
+            $ingredients[] = mealieNormalizeIngredient($ing);
         }
     }
     $steps = [];
