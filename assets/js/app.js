@@ -39331,23 +39331,42 @@ function _recipeIngredientMatchScore(ingName, productName) {
     const b = vocabFold(strip(productName));
     if (!a || !b) return 0;
     if (a === b) return 100;
+    // How the language names a food (recipe_match in the vocabulary): the same rules as the
+    // server's recipeScorePantryMatch() — see the notes there.
+    const rules = vocabRecipeMatchRules();
     // Every significant word is compared as a WORD: a substring inside another word is not a
-    // match («latte» is not «Zuppalatte», «olio» is not «Tonno all'olio di semi»).
-    const sig = (s) => vocabTokens(s).filter(w => Array.from(w).length >= 3 && !_RECIPE_MATCH_STOP.has(w));
-    const ta = sig(a);
-    const tb = sig(b);
+    // match («latte» is not «Zuppalatte», «olio» is not «Tonno all'olio di semi»). Where the
+    // language elides, the article before an apostrophe is not a word («dell'olio», «d'ail»).
+    const elide = (s) => (rules.elision ? s.replace(/[^\s'\u2019]+['\u2019]/g, ' ') : s);
+    const sig = (s) => vocabTokens(elide(s)).filter(w => Array.from(w).length >= 3 && !_RECIPE_MATCH_STOP.has(w));
+    const ta = vocabTokensWithout(sig(a), rules.prep);
+    const tb = vocabTokensWithout(sig(b), rules.prep);
     if (!ta.length || !tb.length) return 0;
-    const hit = ta.filter(x => tb.some(y => _recipeTokensMatch(x, y)));
+    const tbCore = vocabTokensWithout(tb, rules.form);
+    const matchesAny = (x, list) => list.some(y => _recipeTokensMatch(x, y));
+    const hit = ta.filter(x => matchesAny(x, tb));
     if (!hit.length) return 0;
+    // A product whose food word is a preparation («Beef rub») is that preparation.
+    const productHead = vocabNounHead(b, sig);
+    if (productHead && rules.prepHeads.has(vocabFold(productHead)) && !matchesAny(productHead, ta)
+        && hit.length / tbCore.length < 0.66) return 0;
     const strongA = ta.filter(x => !_recipeIsWeakToken(x));
     const strongHit = hit.filter(x => !_recipeIsWeakToken(x));
     if (strongHit.length < strongA.length) return 0;
-    // Only generics ("riso", "uova"): they must be the WHOLE name or lead the product name.
+    // Only generics ("riso", "uova"): they must be the WHOLE name or the product's food word.
     if (!strongA.length) {
-        const leads = hit.length === ta.length && _recipeTokensMatch(ta[0], tb[0]);
-        return leads ? 85 : 0;
+        if (hit.length !== ta.length) return 0;
+        if (!rules.head) return _recipeTokensMatch(ta[0], tb[0]) ? 85 : 0;
+        const head = vocabNounHead(b, sig, false);
+        const rest = tb.filter(y => !matchesAny(y, ta));
+        const plain = rules.head !== 'last' || rest.every(y => _recipeIsWeakToken(y));
+        return head && matchesAny(head, ta) && plain ? 85 : 0;
     }
-    return hit.length === ta.length ? 88 : 0;
+    if (hit.length !== ta.length) return 0;
+    // One shared word in a long product name is that product only if it is its food word, where
+    // the words before the food tell products apart («peanut» is not «Spicy peanut sauce»).
+    if (rules.strict && productHead && !matchesAny(productHead, ta) && hit.length / tbCore.length < 0.34) return 0;
+    return 88;
 }
 
 async function enrichRecipeIngredientsStock(recipe) {

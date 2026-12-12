@@ -470,3 +470,61 @@ function vocabCollationTag(lang) {
     return String(vocabLocale(lang).collation || '');
 }
 
+
+/**
+ * How the current language names a food, for matching an ingredient to a pantry product. Port of
+ * `vocabRecipeMatchRules()` (api/lib/vocabulary.php); data: `recipe_match` in api/vocab/<lang>.json.
+ */
+function vocabRecipeMatchRules() {
+    const lang = (typeof _currentLang === 'string' && _currentLang) ? _currentLang : 'it';
+    const cache = vocabRecipeMatchRules._cache || (vocabRecipeMatchRules._cache = {});
+    if (!cache[lang]) {
+        const data = _vocabData().recipe_match || {};
+        const set = (key) => new Set((Array.isArray(data[key]) ? data[key] : [])
+            .map(w => vocabFold(String(w))).filter(Boolean));
+        const head = String(data.noun_head || '');
+        cache[lang] = {
+            head: head === 'first' || head === 'last' ? head : '',
+            breaks: set('head_breaks'),
+            strict: !!data.modifiers_distinguish,
+            elision: !!data.elision,
+            prep: set('prep_words'),
+            form: set('form_words'),
+            prepHeads: set('preparation_heads'),
+        };
+    }
+    return cache[lang];
+}
+
+/** The tokens without the words of `set`, unchanged when nothing else would be left. */
+function vocabTokensWithout(tokens, set) {
+    if (!set || !set.size) return tokens;
+    const kept = tokens.filter(t => !set.has(vocabFold(t)));
+    return kept.length ? kept : tokens;
+}
+
+/**
+ * The food word of a name by the language's word order. Port of `vocabNounHead()`
+ * (api/lib/vocabulary.php): the part before a comma is the name, a break word ends it, and
+ * preparation words (plus form words when `skipForm`) are never the food. '' without a rule.
+ */
+function vocabNounHead(name, tokenize, skipForm = true) {
+    const rules = vocabRecipeMatchRules();
+    if (!rules.head) return '';
+    const n = String(name || '').replace(/\([^)]*\)/g, ' ').trim().toLowerCase();
+    const comma = n.indexOf(',');
+    let segment = comma >= 0 && tokenize(n.slice(0, comma)).length ? n.slice(0, comma) : n;
+    const words = segment.split(/\s+/).filter(Boolean);
+    for (let i = 1; i < words.length; i++) {
+        if (rules.breaks.has(vocabFold(words[i]))) {
+            segment = words.slice(0, i).join(' ');
+            break;
+        }
+    }
+    let tokens = tokenize(segment);
+    if (!tokens.length) tokens = tokenize(n);
+    const skip = skipForm ? new Set([...rules.prep, ...rules.form]) : rules.prep;
+    const candidates = vocabTokensWithout(tokens, skip);
+    if (!candidates.length) return '';
+    return rules.head === 'last' ? candidates[candidates.length - 1] : candidates[0];
+}

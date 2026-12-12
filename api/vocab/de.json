@@ -897,6 +897,45 @@
     "drink",
     "getränk*"
   ],
+  "recipe_match": {
+    "noun_head": "",
+    "head_breaks": [],
+    "modifiers_distinguish": false,
+    "elision": false,
+    "prep_words": [
+      "gemahlen",
+      "gemahlener",
+      "gemahlene",
+      "gemahlenes",
+      "gehackt",
+      "gehackte",
+      "gehackter",
+      "frisch",
+      "frische",
+      "frischer",
+      "getrocknet",
+      "getrocknete",
+      "getrockneter",
+      "ganz",
+      "ganze",
+      "ganzer",
+      "gerieben",
+      "geriebene",
+      "geriebener",
+      "tiefgekühlt",
+      "tiefgekühlte"
+    ],
+    "form_words": [
+      "pulver",
+      "blätter",
+      "blatt",
+      "samen",
+      "stange",
+      "stangen",
+      "flocken"
+    ],
+    "preparation_heads": []
+  },
   "recipe_weak_tokens": [
     "reis",
     "nudeln",
