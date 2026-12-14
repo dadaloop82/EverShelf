@@ -399,8 +399,25 @@ function recipeCatalogMatchExtraIngredient(string $foodNorm, string $foodName, a
             if ($ingTokens === null) {
                 $ingTokens = recipeMatchTokens($fnNorm !== '' ? $fnNorm : $fnRaw);
             }
-            if (!empty($ingTokens) && recipeTokensMatch($ingTokens, $term['tokens'])) {
-                return $term['raw'];
+            if (!empty($ingTokens)) {
+                $allMatched = true;
+                foreach ($term['tokens'] as $tt) {
+                    $ttStr = (string)$tt;
+                    $foundTok = false;
+                    foreach ($ingTokens as $it) {
+                        if (recipeTokensMatch((string)$it, $ttStr)) {
+                            $foundTok = true;
+                            break;
+                        }
+                    }
+                    if (!$foundTok) {
+                        $allMatched = false;
+                        break;
+                    }
+                }
+                if ($allMatched) {
+                    return $term['raw'];
+                }
             }
         }
     }
