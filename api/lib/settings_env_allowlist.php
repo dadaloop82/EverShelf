@@ -22,6 +22,7 @@ function evershelfSettingsEnvAllowlist(): array
     return [
         // security
         'API_TOKEN'                 => 'security',
+        'API_KEY'                   => 'security',
         'CORS_ORIGIN'               => 'security',
         'TRUSTED_PROXIES'           => 'security',
         'API_BOOTSTRAP_OPEN'        => 'security',

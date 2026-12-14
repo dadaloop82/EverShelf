@@ -3794,5 +3794,16 @@
     "Pommes de terre",
     "Pommes",
     "Bananes"
-  ]
+  ],
+  "rest": {
+    "unauthorized": "Clé API Bearer manquante ou invalide.",
+    "api_key_not_configured": "API REST publique désactivée : définissez API_KEY dans .env pour l'activer.",
+    "not_found": "Point de terminaison introuvable.",
+    "method_not_allowed": "Méthode HTTP non autorisée pour ce point de terminaison.",
+    "invalid_payload": "Charge utile de requête ou format de champ invalide.",
+    "missing_fields": "Champs obligatoires manquants.",
+    "product_not_found": "Produit référencé introuvable.",
+    "item_not_found": "Article d'inventaire introuvable.",
+    "no_changes": "Aucun champ modifiable fourni."
+  }
 }

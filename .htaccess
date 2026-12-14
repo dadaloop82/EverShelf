@@ -77,6 +77,11 @@ RewriteCond %{HTTP:X-Forwarded-Proto} !^https$ [NC]
 RewriteCond %{ENV:EVERSHELF_CANONICAL_HOST} ^[A-Za-z0-9.-]+(:[0-9]+)?$
 RewriteRule ^(.*)$ https://%{ENV:EVERSHELF_CANONICAL_HOST}%{REQUEST_URI} [L,R=301]
 
+# Public versioned REST API v1 (Issue #106)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^api/v1(?:/(.*))?$ api/v1/index.php?v1_path=$1 [L,QSA,E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
 # API routing
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
