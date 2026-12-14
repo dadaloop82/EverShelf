@@ -1396,7 +1396,16 @@
     "finish_confirm": "✓ Confirm and scale",
     "finish_skip": "No, just leave",
     "finish_close": "Close",
-    "timer_label_appliance": "Start {name}: {time}"
+    "timer_label_appliance": "Start {name}: {time}",
+    "timer_action_sear": "Sear",
+    "timer_action_stew": "Stew",
+    "timer_action_boil": "Boil",
+    "timer_action_cook": "Cook",
+    "timer_action_toast": "Toast",
+    "timer_action_mix": "Mix",
+    "timer_action_rest": "Rest",
+    "timer_action_marinate": "Marinate",
+    "timer_action_preheat": "Preheat"
   },
   "settings": {
     "search_kw": {
@@ -3738,5 +3747,44 @@
     "use_cancelled": "Cancelled.",
     "use_ok": "✅ Used {qty} of {name}",
     "error_generic": "Something went wrong."
-  }
+  },
+  "common_products": [
+    "Whole milk",
+    "Semi-skimmed milk",
+    "Plain yogurt",
+    "Greek yogurt",
+    "Mozzarella",
+    "Parmigiano Reggiano",
+    "Ricotta",
+    "Butter",
+    "Eggs",
+    "Cooked ham",
+    "Salami",
+    "Chicken breast",
+    "Minced beef",
+    "Fresh salmon",
+    "Canned tuna",
+    "Spaghetti",
+    "Penne",
+    "Rice",
+    "Basmati rice",
+    "Flour 00",
+    "Fresh bread",
+    "Tomato passata",
+    "Peeled tomatoes",
+    "Extra virgin olive oil",
+    "Balsamic vinegar",
+    "Ground coffee",
+    "Biscuits",
+    "Jam",
+    "Honey",
+    "Lentils",
+    "Chickpeas",
+    "Mixed salad",
+    "Tomatoes",
+    "Zucchini",
+    "Potatoes",
+    "Apples",
+    "Bananas"
+  ]
 }

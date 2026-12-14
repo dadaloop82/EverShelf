@@ -23,6 +23,8 @@ require_once __DIR__ . '/lib/sale_units.php';
 // The vocabulary layer: product names/genres/brands/plurals are DATA (api/vocab/<lang>.json),
 // this lib only matches them. Loaded before product_kind.php, which reads its dictionaries.
 require_once __DIR__ . '/lib/vocabulary.php';
+// Language packs: prompts, labels, tips and facts live in api/prompts/<lang>.json.
+require_once __DIR__ . '/lib/prompt_pack.php';
 // Product rules: the genre (genere) that leads every article title, and the
 // automatic promotion of the products the household uses most.
 require_once __DIR__ . '/lib/product_kind.php';

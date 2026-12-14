@@ -757,7 +757,7 @@ function staleInventoryItems(PDO $db, int $limit = 3, int $minDays = 21): array 
         // Skip sealed pantry staples that sit forever (salt, sugar, water…)
         if (!$isOpened) {
             $n = mb_strtolower((string)$r['name'], 'UTF-8');
-            if (preg_match('/\b(sale|salt|sel|zucchero|sugar|pepe|pepper|acqua|water|bicarbonat)/u', $n)) {
+            if (preg_match('/\b(sale|salt|salz|sel|sucre|azúcar|azucar|zucchero|sugar|zucker|pepe|pepper|pfeffer|poivre|pimienta|acqua|water|wasser|eau|agua|水|盐|鹽|糖|胡椒|bicarbonat)/u', $n)) {
                 continue;
             }
         }

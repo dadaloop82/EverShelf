@@ -53,6 +53,39 @@ function evershelfVocab(?string $lang = null): array {
 }
 
 /**
+ * Meal-plan keyword map merged from every shipped vocabulary.
+ *
+ * Each `api/vocab/<lang>.json` carries `meal_plan_keywords` (meal plan type → words used to
+ * detect that type on a shelf). All languages are merged so a product named in another
+ * language still matches, and no word list stays in PHP or JS code.
+ *
+ * @return array<string,list<string>>
+ */
+function evershelfMealPlanKeywords(): array {
+    static $map = null;
+    if ($map !== null) {
+        return $map;
+    }
+    $seen = [];
+    foreach (glob(__DIR__ . '/../vocab/*.json') ?: [] as $file) {
+        $data = json_decode((string)file_get_contents($file), true);
+        foreach ((array)($data['meal_plan_keywords'] ?? []) as $type => $words) {
+            foreach ((array)$words as $word) {
+                $word = trim((string)$word);
+                if ($word !== '') {
+                    $seen[$type][$word] = true;
+                }
+            }
+        }
+    }
+    $map = [];
+    foreach ($seen as $type => $set) {
+        $map[$type] = array_keys($set);
+    }
+    return $map;
+}
+
+/**
  * Terms for one data key across EVERY shipped vocabulary (multilingual by data).
  *
  * A recipe can be written in a different language than the UI (an English Mealie recipe on

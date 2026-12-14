@@ -62,59 +62,20 @@ function weatherBucketFromCode(int $code, float $tempC, ?float $apparentC = null
 }
 
 function weatherLabelForBucket(string $bucket, string $lang = 'en'): string {
-    $labels = [
-        'en' => [
-            'hot' => 'hot', 'warm' => 'warm', 'mild' => 'mild', 'chilly' => 'chilly',
-            'cold' => 'cold', 'rainy' => 'rainy', 'snowy' => 'snowy', 'foggy' => 'foggy', 'stormy' => 'stormy',
-        ],
-        'it' => [
-            'hot' => 'molto caldo', 'warm' => 'caldo', 'mild' => 'mite', 'chilly' => 'fresco',
-            'cold' => 'freddo', 'rainy' => 'piovoso', 'snowy' => 'nevoso', 'foggy' => 'nebbioso', 'stormy' => 'temporalesco',
-        ],
-        'de' => [
-            'hot' => 'sehr heiß', 'warm' => 'warm', 'mild' => 'mild', 'chilly' => 'kühl',
-            'cold' => 'kalt', 'rainy' => 'regnerisch', 'snowy' => 'schneereich', 'foggy' => 'neblig', 'stormy' => 'gewittrig',
-        ],
-        'fr' => [
-            'hot' => 'très chaud', 'warm' => 'chaud', 'mild' => 'doux', 'chilly' => 'frais',
-            'cold' => 'froid', 'rainy' => 'pluvieux', 'snowy' => 'neigeux', 'foggy' => 'brumeux', 'stormy' => 'orageux',
-        ],
-        'es' => [
-            'hot' => 'muy caluroso', 'warm' => 'cálido', 'mild' => 'suave', 'chilly' => 'fresco',
-            'cold' => 'frío', 'rainy' => 'lluvioso', 'snowy' => 'nevado', 'foggy' => 'neblinoso', 'stormy' => 'tormentoso',
-        ],
-    ];
-    $map = $labels[$lang] ?? $labels['en'];
-    return $map[$bucket] ?? $bucket;
+    $map = evershelfPromptGet($lang, 'weather.labels', []);
+    if (!is_array($map) || !$map) {
+        $map = evershelfPromptGet('en', 'weather.labels', []);
+    }
+    return (string)($map[$bucket] ?? $bucket);
 }
 
 function weatherRecipeHints(string $bucket, string $lang = 'en'): string {
-    $hints = [
-        'en' => [
-            'hot' => 'Prefer cold/no-cook or lightly cooked dishes: salads, gazpacho, cold pasta/rice, grilled fish/veg, yogurt bowls. Avoid heavy stews, oven roasting, and rich fried food.',
-            'warm' => 'Lean toward fresh, light plates; limited oven use; plenty of vegetables and hydrating ingredients.',
-            'mild' => 'Balanced comfort food is fine; no strong weather bias.',
-            'chilly' => 'Prefer warm, comforting dishes: soups, risottos, gentle stews, baked dishes.',
-            'cold' => 'Prioritize hot, warming meals: soups, stews, oven dishes, hearty carbs. Avoid cold raw-only plates as the main course.',
-            'rainy' => 'Comfort food welcome: warm soups, creamy pastas, oven bakes. Cosy indoor cooking.',
-            'snowy' => 'Hearty hot meals: stews, baked pasta, warming broths.',
-            'foggy' => 'Warm aromatic dishes (soups, gently spiced plates) work well.',
-            'stormy' => 'Simple comforting warm food; avoid long outdoor grilling assumptions.',
-        ],
-        'it' => [
-            'hot' => 'Prediligi piatti freddi o poco cotti: insalate, gazpacho, pasta/riso freddi, pesce/verdure alla griglia, yogurt. Evita stufati pesanti, forno prolungato e fritti ricchi.',
-            'warm' => 'Orientati a piatti freschi e leggeri; poco forno; molte verdure e ingredienti idratanti.',
-            'mild' => 'Cibo bilanciato; nessuna preferenza meteo forte.',
-            'chilly' => 'Prediligi piatti caldi e confortanti: zuppe, risotti, spezzatini leggeri, al forno.',
-            'cold' => 'Priorità a pasti caldi: zuppe, stufati, forno, carboidrati sostanziosi. Evita piatti solo crudi/freddi come portata principale.',
-            'rainy' => 'Comfort food: zuppe calde, paste cremose, al forno. Cucina “da casa”.',
-            'snowy' => 'Pasti caldi e sostanziosi: stufati, pasta al forno, brodi.',
-            'foggy' => 'Piatti caldi e aromatici (zuppe, spezie delicate).',
-            'stormy' => 'Cibo semplice e caldo di conforto; evita grigliate outdoor.',
-        ],
-    ];
-    $map = $hints[$lang] ?? $hints['en'];
-    return $map[$bucket] ?? $hints['en']['mild'];
+    $map = evershelfPromptGet($lang, 'weather.hints', []);
+    if (!is_array($map) || !$map) {
+        $map = evershelfPromptGet('en', 'weather.hints', []);
+    }
+    $fallback = evershelfPromptGet('en', 'weather.hints.mild', '');
+    return (string)($map[$bucket] ?? $fallback);
 }
 
 /**
@@ -260,20 +221,16 @@ function weatherFuelPromptBlock(?array $weather, string $lang = 'en'): string {
     }
     $bucket = (string)($weather['bucket'] ?? 'mild');
     $label = weatherLabelForBucket($bucket, $lang);
-    $hint = weatherRecipeHints($bucket, in_array($lang, ['it', 'en'], true) ? $lang : 'en');
+    $hint = weatherRecipeHints($bucket, $lang);
     $city = trim((string)($weather['city'] ?? ''));
     $place = $city !== '' ? $city : sprintf('lat %.2f, lon %.2f', $weather['lat'] ?? 0, $weather['lon'] ?? 0);
     $temp = $weather['temp_c'] ?? '?';
     $app = $weather['apparent_c'] ?? null;
-    $weatherPrompt = [
-        'it' => ['apparent' => 'percepita', 'header' => 'METEO LOCALE (Open-Meteo) — obbligatorio per «A ritmo mio»:', 'zone' => 'Zona', 'conditions' => 'Condizioni', 'adapt' => 'Adatta stile e cottura', 'cite' => 'In `fuel_why` cita brevemente come il meteo ha influenzato la scelta (1 frase).'],
-        'en' => ['apparent' => 'feels like', 'header' => 'LOCAL WEATHER (Open-Meteo) — mandatory for "My Pace":', 'zone' => 'Area', 'conditions' => 'Conditions', 'adapt' => 'Adapt style and cooking', 'cite' => 'In `fuel_why` briefly mention how the weather influenced your choice (1 sentence).'],
-        'de' => ['apparent' => 'gefühlt', 'header' => 'LOKALES WETTER (Open-Meteo) — Pflicht für „Mein Tempo":', 'zone' => 'Gebiet', 'conditions' => 'Bedingungen', 'adapt' => 'Stil und Kochen anpassen', 'cite' => 'In `fuel_why` kurz erwähnen, wie das Wetter die Wahl beeinflusst hat (1 Satz).'],
-        'fr' => ['apparent' => 'ressentie', 'header' => 'MÉTÉO LOCALE (Open-Meteo) — obligatoire pour « Mon rythme » :', 'zone' => 'Zone', 'conditions' => 'Conditions', 'adapt' => 'Adapter style et cuisson', 'cite' => 'Dans `fuel_why` mentionner brièvement comment la météo a influencé le choix (1 phrase).'],
-        'es' => ['apparent' => 'sensación', 'header' => 'CLIMA LOCAL (Open-Meteo) — obligatorio para «Mi ritmo»:', 'zone' => 'Zona', 'conditions' => 'Condiciones', 'adapt' => 'Adaptar estilo y cocción', 'cite' => 'En `fuel_why` mencionar brevemente cómo el clima influyó en la elección (1 frase).'],
-        'zh' => ['apparent' => '体感', 'header' => '本地天气（Open-Meteo）— "我的节奏" 必填：', 'zone' => '区域', 'conditions' => '天气状况', 'adapt' => '调整风格和烹饪方式', 'cite' => '在 `fuel_why` 中简要提及天气如何影响了你的选择（1句话）。'],
-    ];
-    $wp = $weatherPrompt[$lang] ?? $weatherPrompt['en'];
+    // All prompt copy comes from api/prompts/<lang>.json → weather.prompt (six locales).
+    $wp = evershelfPromptGet($lang, 'weather.prompt', []);
+    if (!is_array($wp) || !$wp) {
+        $wp = evershelfPromptGet('en', 'weather.prompt', []);
+    }
     $appTxt = $app !== null ? " ({$wp['apparent']} {$app}°C)" : '';
 
     return "\n\n🌤 {$wp['header']}\n"

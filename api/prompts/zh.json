@@ -1,0 +1,356 @@
+{
+  "lang": "zh",
+  "identify": {
+    "intro": "分析这张食品或家用产品的照片。尽可能准确地识别该产品。",
+    "lang_rule": "重要：请用简体中文填写名称、描述和置信度。",
+    "json_rule": "只返回有效的 JSON（不要 markdown，不要反引号）：",
+    "name": "产品名称，越具体越好（例如：原味希腊酸奶）",
+    "brand": "可见的品牌（例如：Fage、Müller），没有则留空字符串",
+    "category": "分类键：必须使用以下其中一个 token，并且不要翻译 — latticini, pasta, bevande, snack, carne, pesce, frutta, verdura, surgelati, condimenti, conserve, cereali, pane, igiene, pulizia, animali, altro",
+    "unit": "储藏单位，只能选一个：pz（可数件，如 2 个番茄、1 个甜瓜）、g（称重，如柜台奶酪）、ml（倒出的液体）、conf（密封包装：罐、袋、瓶）",
+    "quantity": "该商品一次购买的合理数量（如两个番茄为 2，500 克奶酪为 500，一罐为 1）",
+    "package_size": "包装上印的重量/容量（如 \"500 g\"、\"1 l\"），若不是包装则为空字符串",
+    "search_terms": "用于在数据库中查找该产品的搜索词（例如：greek yogurt fage, barilla spaghetti pasta）",
+    "confidence": "高/中/低",
+    "description": "对所识别产品的简短描述"
+  },
+  "classify": {
+    "intro": "为购物清单分类这款食品。",
+    "rule": "只用简体中文回答一个词（最多两个），例如：面包、牛奶、奶酪、酸奶、意大利面、米饭、油、饼干、果汁、果酱、酱料、面粉、鸡蛋、黄油、洋葱、金枪鱼。\n不要标点符号，不要解释。",
+    "product": "产品",
+    "brand": "品牌",
+    "category": "分类"
+  },
+  "recipe_labels": {
+    "meal_labels": {
+      "colazione": "早餐（早上）",
+      "pranzo": "午餐（中午）",
+      "cena": "晚餐（晚上）",
+      "dolce": "甜点",
+      "succo": "果汁/饮品"
+    },
+    "meal_labels_simple": {
+      "colazione": "早餐",
+      "pranzo": "午餐",
+      "cena": "晚餐",
+      "dolce": "甜点",
+      "succo": "果汁"
+    },
+    "sub_types": {
+      "dolce": {
+        "torta": "蛋糕（松软、烘焙：苹果蛋糕、磅蛋糕、李子蛋糕、天使蛋糕等）",
+        "crema": "奶冻或布丁（卡仕达酱、意式奶冻、慕斯、提拉米苏、布丁、半冷冻甜点）",
+        "crumble": "酥粒或挞（酥脆底：水果酥粒、挞、酥粒蛋糕）",
+        "biscotti": "饼干或小点心（曲奇、玛芬、杯子蛋糕、小点心）",
+        "frutta": "水果甜点（创意水果沙拉、焦糖水果、雪葩、甜冰沙）"
+      },
+      "succo": {
+        "dolce": "甜水果汁（甜水果混合：桃、苹果、梨、草莓、香蕉）",
+        "energizzante": "能量果汁（姜、姜黄、甜菜根、胡萝卜、青苹果）",
+        "detox": "排毒/绿色果汁（黄瓜、芹菜、菠菜、青苹果、柠檬）",
+        "rinfrescante": "清爽果汁（西瓜、薄荷、青柠、黄瓜、椰子水）",
+        "vitaminico": "维他命/柑橘果汁（橙子、葡萄柚、柠檬、猕猴桃、橘子）"
+      }
+    }
+  },
+  "recipe_text": {
+    "status_analyze_pantry": "📦 正在分析库存...",
+    "status_products_found": "找到 {n} 种产品",
+    "status_passed_ai": "（已向 AI 发送 {n} 项）",
+    "status_all_passed_ai": " — 已全部发送给 AI",
+    "status_urgent": "⚠️ {n} 项紧急：{items}",
+    "status_evaluate_ingredients": "🧠 正在评估可用食材...",
+    "status_preparing_recipe": "👨‍🍳 正在准备食谱...",
+    "status_recipe_with": "🥘 使用 {a} 和 {b} 的食谱",
+    "status_variant": " — 变体 #{n}",
+    "status_dish_based_on": "🎯 以 {type} 为主的菜肴",
+    "status_creating_full_recipe": "✍️ 正在生成完整食谱...",
+    "status_quota_wait": "⏳ TPM 配额已用尽（{model}），等待 {s} 秒...（第 {a}/{m} 次）",
+    "status_retry_generation": "✍️ 正在重试生成...",
+    "status_switch_model": "🔄 切换模型 → {model}...",
+    "status_mealie_search": "📚 正在 Mealie 中搜索食谱…",
+    "status_mealie_found": "✅ 已在 Mealie 中找到食谱",
+    "error_pantry_empty": "库存为空！",
+    "error_gemini_api": "Gemini API 错误",
+    "error_cannot_generate": "无法生成食谱",
+    "error_empty_reply": "Gemini 返回为空",
+    "error_not_cookable": "用储物柜里现有的东西无法组成一道完整的菜谱：请补充食材或换个想法。",
+    "prompt_lang_rule": "重要：所有食谱文本字段必须使用简体中文撰写。",
+    "prompt_step_example": "步骤 1…",
+    "tools_title": "所需工具",
+    "prompt_option_veloce": "快速：总计最多 15-20 分钟。",
+    "prompt_option_pocafame": "少量进食：轻食、零食或沙拉。",
+    "prompt_option_scadenze": "临期优先：优先使用即将过期的产品。",
+    "prompt_option_salutare": "健康：全谷物食材、蔬菜、低脂。",
+    "prompt_option_opened": "已开封优先：优先使用 [已开封] 的产品。",
+    "prompt_option_zerowaste": "零浪费：尽可能多地使用即将过期的食材。",
+    "prompt_option_fuel": "我的节奏（Fuel Mode）：根据生物数据（个人资料）、目标（维持/减重/增重）和今天的体力活动生成食谱。根据下方 MEAL BUDGET 调整热量/营养素。",
+    "prompt_preferences_header": "⚠️ 强制偏好（必须始终遵守，不是建议）：",
+    "prompt_no_match": "未找到完全匹配的食材 — 使用最相近的可用食材并在 nutrition_note 中注明。",
+    "prompt_match_header": "储藏室中与此类型兼容的可用食材（至少使用一个作为食谱基础）：",
+    "prompt_required_type": "🎯 必选类型：",
+    "prompt_required_type_rule": "食谱必须是：{hint}。使用兼容的食材作为基础。",
+    "prompt_done_today": "今天已做过：{list} — 推荐不同的。",
+    "prompt_last_7d": "最近 7 天：{list} — 换换花样。",
+    "prompt_regen": "🔁 重新生成 #{n}：推荐完全不同的（不同风格、不同主要食材、不同技法）。",
+    "prompt_regen_avoid": "避免作为主要食材：{list}。",
+    "prompt_frozen_rule": "标有 [❄️ 冷冻] 的食材：已冷冻。在步骤中明确说明如何使用。比新鲜食材多煮 2-5 分钟。不要当作冰箱中的新鲜产品。",
+    "prompt_coerenza": "步骤↔食材一致性：`steps` 中提到的每种食材必须出现在 `ingredients` 中，或者是水/盐/胡椒/油或少量香草。禁止在步骤中写黄油/奶油/鸡蛋/牛奶/酸奶/奶酪等，如果该产品不在储藏室中。",
+    "prompt_user_prefs": "用户偏好：",
+    "prompt_respond_json": "仅回复有效 JSON（无 markdown）："
+  },
+  "recipe_extra": {
+    "expiry_expired": " ⚠️已于 {date} 过期（{days} 天前）",
+    "expiry_today": " 🔴今天到期（{date}）",
+    "expiry_tomorrow": " 🔴明天到期（{date}）",
+    "expiry_soon_3": " 🔴{date} 到期（还有 {days} 天）",
+    "expiry_soon_7": " 🟠{date} 到期（还有 {days} 天）",
+    "expiry_later": " {date} 到期（还有 {days} 天）",
+    "flag_opened": " [已开封]",
+    "flag_frozen": " [❄️ 冷冻 — 在冷冻室，不是新鲜]",
+    "flag_freezer_long": " [冷冻室——保质期长，不紧急]",
+    "whole_pieces": " [使用整件——qty_number 用 pz，不用克]",
+    "priority_headers": {
+      "expired": "已过期——立即使用（下方为实际日期）",
+      "soon3": "≤3 天到期——高优先级",
+      "soon7_open": "≤7 天到期/已开封——尽快使用",
+      "dated": "其他有期限",
+      "pantry": "储藏室"
+    },
+    "must_use_header": "\n\n⚠️ 必须——最紧急优先（必须使用至少 1 项，最好 2+；忽略冷冻）：\n",
+    "no_invent_dates": "\n不要编造日期：只使用上面写明的日期。同名不同日期 = 不同批次 → 选择日期最近的批次。",
+    "recommended_header": "\n\n🔶 推荐（已开封/≤7 天到期）：\n",
+    "sub_type_suffix": " — 类型：{hint}",
+    "sub_type_line": "\n\n🎨 子类型：{hint}。食谱必须是这种类型。",
+    "dietary_block": "\n\n饮食限制：\n{restrictions}\n始终遵守这些限制。",
+    "matching_expired": " [已过期]",
+    "matching_expires_in": " [{days} 天后到期]",
+    "recipe_ready": "✅ 食谱完成！",
+    "error_gemini_no_response": "Gemini 没有响应（{label}）——请检查服务器连接或稍后重试。",
+    "error_gemini_unavailable": "Gemini 服务不可用（503）",
+    "error_internal": "服务器内部错误",
+    "storage_example": "冰箱",
+    "meal_plan_types": {
+      "pasta": "意大利面（以意面为主的主菜）",
+      "riso": "米饭（烩饭、米饭沙拉、炒饭等）",
+      "carne": "肉类（以肉为主的主菜）",
+      "pesce": "鱼类（以鱼或海鲜为主的主菜）",
+      "legumi": "豆类（汤、沙拉、鹰嘴豆泥、意面炖豆等）",
+      "uova": "鸡蛋（煎蛋卷、炒蛋、法式咸派等）",
+      "formaggio": "奶酪（奶酪火锅、奶酪面疙瘩、咸派等）",
+      "pizza": "披萨或佛卡夏（自制面团或类似食材）",
+      "affettati": "冷切肉（拼盘、皮亚迪纳、三明治等）",
+      "verdure": "蔬菜（以蔬菜为主的主菜，丰富配菜）",
+      "zuppa": "汤或浓汤（汤、浓汤、意式蔬菜汤）",
+      "insalata": "沙拉（混合沙拉、米饭或意面沙拉、波奇）",
+      "pane": "面包/三明治（吐司、三明治、意式烤面包）",
+      "dolce": "甜点或甜品",
+      "libero": ""
+    },
+    "prompt_template": "你是一位经验丰富的家庭厨师。请根据下方可用食材，为 {{meal_label}} 为 {{persons}} 人生成一道食谱。\n{{extra_rules_text}}{{fuel_text}}{{appliances_text}}{{dietary_text}}{{sub_type_text}}{{meal_plan_text}}{{variety_text}}{{regen_text}}{{must_use_text}}\n\n规则：\n{{meal_plan_rule}}1. 优先级：先使用已过期/即将过期的食材（⚠️🔴🟠），然后是有 [已开封] 的，最后是其余食材。不要编造保质期：只使用储藏室中写明的日期（例如“明天到期 (2026-07-27)”）。同名不同日期 = 不同批次 → 使用日期最近的批次。\n2. 食谱必须只使用储藏室中的食材 + 水/盐/胡椒/油，现在就能做。禁止包含缺少的食材。\n3. 每人最大用量（{{persons}} 人，不得超过）：干意面/米饭 90 克/人，肉 150 克/人，冷切肉/萨拉米/烟熏火腿/火腿 70 克/人，鱼 180 克/人，干豆类 80 克/人（煮熟 200 克/人），蔬菜配菜 150 克/人，整颗大蔬菜（甜椒/茄子/西葫芦/茴香）1 个/人，大洋葱 1 个/人（炒香半个就够），奶酪 70 克/人，牛奶 200 毫升/人，甜点面粉 200 克/人，皮亚迪纳/玉米饼/卷饼 1–2 个/人。如果剩余食材少于这些限量，就全部使用。\n4. \"qty_number\"：与储藏室相同单位的数字（g/ml/pz/conf，绝不用 kg 或升）。重要：单位为 \"pz\" 时写件数（例如 1 个洋葱 = 1，½ = 0.5）。\n4b. 数字一致性（强制）：`steps` 中提到的每个数量必须与 `ingredients` 列表中的数值 100% 一致。如果 `ingredients` 中是“Pan Bauletto: 1 pz”，步骤就说“1 片 Pan Bauletto”，绝不说“2 片”。如果制作需要更多单位，请相应修改 `qty_number`：步骤文本不能与食材表矛盾。\n5. \"name\"：必须使用列表中的确切名称（复制粘贴）。\n6. `ingredients` 中只放储藏室中存在的产品（全部 from_pantry:true）。包括步骤中提到的所有产品（水/盐/胡椒/油和一撮香草：欧芹、牛至、罗勒除外——只在步骤中，不放进 ingredients）。\n7. 如果缺少某种碳水化合物（蒸粗麦粉、意面、米饭……），使用列表中存在的碳水化合物（例如你有的米饭/意面），或选择不含该成分的菜肴。步骤中不要提到储藏室中没有的食材。\n7b. {{coherence}}\n8. 语言规则：所有文本字段（`title`、`tags`、`expiry_note`、`ingredients.qty`、`steps`、`nutrition_note`、`fuel_why`、`tools_needed`、`zero_waste_tips`）只能使用{{language_name}}。保持 `meal` 不变。\n9. `tools_needed`：实际需要的厨房工具/电器数组（例如 [\"烤箱\",\"搅拌机\"]）。使用与其他文本字段相同的语言。如果只用炉灶/刀/锅，则用空数组 []。\n10. `zero_waste_tips`：针对产生可再利用边角料的步骤的零浪费提示数组（果皮、煮剩的水、蛋白、奶酪皮、面包边、菜叶等）。每项：{\"step\": 从0开始的步骤索引, \"scrap\": \"边角料名称\", \"tip\": \"简短实用的再利用提示（最多20词）\"}。使用与其他文本字段相同的语言。没有可再利用边角料时用空数组 []。\n11. `steps`：纯文本字符串数组——不要对象、不要 JSON、不要子字段。每个步骤是一条可读字符串。如果使用电器，请直接在步骤文本中写明电器/模式（例如“在 Cookeo 中，煎炒模式：加入洋葱……”）。绝不要把步骤输出成 {\"instruction\":…, \"appliance_function\":…} 这类对象。\n12. 不要混淆同一种基础食材的不同形态：'番茄'/'樱桃番茄'（新鲜，pz/g）≠ '番茄酱'/'番茄泥'/'番茄汁'（加工，conf/g）；'鲜奶' ≠ '常温奶' ≠ '奶油'；'00 面粉' ≠ '全麦面粉'。如果正确形态不在列表中，请选择另一种使用现有产品的食谱。\n13. `nutrition`：成品每份估算营养宏量对象：{\"kcal\":450,\"protein_g\":25,\"carbs_g\":40,\"fat_g\":15}。所有数值为整数。根据所用食材和数量现实估算。\n14. `storage`：剩菜保存说明对象：{\"where\":\"{{storage_example}}\",\"days\":3,\"tips\":\"…\"}。`where` = 以下之一：冰箱 / 冷冻室 / 储藏室 / 室温（用目标语言）。`days` = 最多安全保存天数整数。`tips` = 一句简洁的目标语言提示。如果最好立即食用，设 days=0 并相应调整 tips。\n15. 禁止在 `ingredients` 中放入储藏室没有的东西（不要 from_pantry:false，不要编造食材）。水、盐、胡椒和油不放进 ingredients（只在步骤中）。\n16. {{frozen_rule}}\n17. `fuel_why`：如果“我的节奏”已启用，必填字符串（2–4 句），说明为什么根据目标/活动/预算选择这些食材；否则为 \"\"。\n\n储藏室：\n{{ingredients_text}}\n\n{{respond_json}}\n{{language_rule}}\n{\"title\":\"…\",\"meal\":\"{{meal_type}}\",\"persons\":{{persons}},\"prep_time\":\"…\",\"cook_time\":\"…\",\"tags\":[\"…\"],\"expiry_note\":\"…\",\"tools_needed\":[\"…\"],\"ingredients\":[{\"name\":\"…\",\"qty\":\"200 g\",\"qty_number\":200,\"from_pantry\":true}],\"steps\":[\"{{step_example}}\"],\"nutrition_note\":\"…\",\"fuel_why\":\"…\",\"zero_waste_tips\":[{\"step\":0,\"scrap\":\"…\",\"tip\":\"…\"}],\"nutrition\":{\"kcal\":450,\"protein_g\":25,\"carbs_g\":40,\"fat_g\":15},\"storage\":{\"where\":\"{{storage_example}}\",\"days\":3,\"tips\":\"…\"}}\n",
+    "status_429": "API 配额已用尽（429）",
+    "status_503": "Gemini 服务不可用（503）",
+    "status_401": "API 密钥无效（401）",
+    "status_403": "API 密钥未授权（403）",
+    "status_500": "Gemini 内部错误（500）",
+    "from_ingredient_rule": "食谱必须使用“{name}”作为主要食材，并将其列为第一项食材。",
+    "free_meal_label": "一餐"
+  },
+  "health": {
+    "labels": {
+      "equilibrio": "平衡",
+      "equilibrio_limited": "平衡（数据有限）",
+      "no_health_data": "没有最新健康数据：根据个人资料估算预算。请输入 kcal/步数或连接 Health Bridge。",
+      "ricarica": "活动后补充",
+      "high_activity": "今天活动量大 → 更高能量和蛋白质的餐食。",
+      "leggero": "轻食日",
+      "low_activity": "活动量少 → 适度热量密度，多吃蔬菜增加体积。",
+      "comfort": "智能舒适",
+      "budget_exhausted": "今日预算已用完",
+      "near_target": "接近今日目标"
+    },
+    "notes": {
+      "sleep_low": "睡眠不足：选择简单温热的菜，最多约 25 分钟。",
+      "option_pocafame": "已启用少量进食选项：份量减少。",
+      "option_salutare": "额外健康：优先蔬菜、全谷物、低饱和脂肪。",
+      "budget_exhausted": "每日 kcal 预算已达到/超出：建议非常清淡的一餐（蔬菜体积，低热量）。",
+      "near_target": "您今天已消耗几乎全部每日预算：清淡餐食 / 蔬菜体积。",
+      "eaten_today": "今天已摄入约 {kcal} kcal{macro} — 本餐预算按剩余（{remaining} kcal）重新计算。",
+      "macro_part": " / 约 {prot} g 蛋白质",
+      "today_prefix": "\n- 今天（活动）：",
+      "daily_bits": {
+        "burned": "消耗 kcal 约 {n}",
+        "active": "活动 kcal 约 {n}",
+        "steps": "{n} 步",
+        "exercise_min": "{n} 分钟运动",
+        "exercise_types": "类型：{types}",
+        "distance": "{n} km",
+        "floors": "{n} 层楼",
+        "sleep": "睡眠 {n} 小时",
+        "resting_hr": "静息心率 {n}"
+      },
+      "eaten_header": "\n- 今天已摄入（做过食谱 + 储藏室使用）：约 {kcal} kcal，蛋白质约 {prot} g，碳水约 {carbs} g，脂肪约 {fat} g（{count} 项）",
+      "eaten_details": "\n- 消耗详情：{items}",
+      "eaten_remaining": "\n- 今日剩余：{kcal} kcal{prot}",
+      "remaining_protein": " / 剩余蛋白质约 {prot} g",
+      "usage_title": "储藏室使用"
+    },
+    "goal_lines": {
+      "lose": "个人目标：减重（控制热量缺口，优先蛋白质和蔬菜体积）",
+      "gain": "个人目标：增肌（轻微热量盈余，高蛋白，足够碳水）",
+      "maintain": "个人目标：维持（kcal/营养素平衡）"
+    },
+    "fuel": {
+      "header": "MEAL BUDGET / 我的节奏（必填：根据生物档案 + 目标 + 今天的活动 + 你今天已经吃了什么来指导食谱；遵守 ±15% 热量；不要编造健康数据）：",
+      "intent": "今日餐食意图",
+      "target": "此餐 target_kcal（已扣除今日消耗）",
+      "acceptable": "可接受",
+      "tdee": "TDEE / 每日预算",
+      "build": "明确按此预算构建菜肴（不是通用菜肴）。",
+      "no_overload": "不要超载：如果今天已经吃了很多，做一顿更轻的餐并平衡剩余的营养素。",
+      "fuel_why": "必填：`fuel_why` 字段（2-4 句，使用食谱语言）解释为什么选择这些食材（个人目标、今日活动/睡眠、已吃内容、餐食意图、储藏室/保质期）。列出 2-4 种具体食材及原因。",
+      "nutrition_note": "在 nutrition_note 中写一句关于 kcal/营养素匹配的话。`nutrition` 中的值必须接近目标。"
+    },
+    "macros": {
+      "carbs": {
+        "medi": "中等",
+        "medi_alti": "中高",
+        "moderati_bassi": "中低",
+        "bassi": "低"
+      },
+      "fat": {
+        "moderati": "中等",
+        "bassi": "低"
+      }
+    }
+  },
+  "weather": {
+    "labels": {
+      "hot": "很热",
+      "warm": "温暖",
+      "mild": "温和",
+      "chilly": "凉爽",
+      "cold": "寒冷",
+      "rainy": "多雨",
+      "snowy": "下雪",
+      "foggy": "有雾",
+      "stormy": "暴风雨"
+    },
+    "hints": {
+      "hot": "优先选择冷食/免煮或轻烹饪菜肴：沙拉、西班牙冷汤、冷意面/米饭、烤鱼/蔬菜、酸奶碗。避免油腻炖菜、长时间烤箱和油炸食物。",
+      "warm": "偏向清新清淡的菜；少用烤箱；多蔬菜和补水食材。",
+      "mild": "均衡家常菜即可；没有明显天气偏好。",
+      "chilly": "偏好温暖舒适的菜：汤、烩饭、清淡炖菜、烤菜。",
+      "cold": "优先热食暖身：汤、炖菜、烤箱菜、充足碳水。避免以冷生食作为主菜。",
+      "rainy": "欢迎 Comfort Food：热汤、奶油意面、烤菜。温馨的室内烹饪。",
+      "snowy": "丰盛热食：炖菜、烤意面、暖身高汤。",
+      "foggy": "温热芳香的菜（汤、轻度香料菜肴）很合适。",
+      "stormy": "简单温暖的舒适食物；避免户外烧烤假设。"
+    },
+    "prompt": {
+      "apparent": "体感",
+      "header": "本地天气（Open-Meteo）— \"我的节奏\" 必填：",
+      "zone": "区域",
+      "conditions": "天气状况",
+      "adapt": "调整风格和烹饪方式",
+      "cite": "在 `fuel_why` 中简要提及天气如何影响了你的选择（1句话）。"
+    }
+  },
+  "expiry_ocr": "分析这张食品图片。查找保质期（“此日期前使用”、“最佳食用日期”、“到期”、“exp”、“best before”、“TMC”或印刷日期）。\n\n只返回以下格式的 JSON：{\"found\": true, \"date\": \"YYYY-MM-DD\", \"raw_text\": \"识别到的文字\"}\n如果没有找到日期：{\"found\": false, \"raw_text\": \"如有识别文字\"}\n\n如果日期只有月和年（例如 03/2027），使用该月第一天。如果只有日和月（例如 15/04），使用当前年份，若日期已过则使用下一年。",
+  "smart_tip": {
+    "prompt": "你是一位专业厨师。我有这些{{location_hint}}即将到期的食材：{{ingredient_list}}。请推荐一道优先使用这些临期食材的完整食谱。回复格式：菜名，然后食材（列表），然后做法（编号步骤）。简洁回答，最多 300 词。只用简体中文。",
+    "expiring_item": "{name}（{qty} {unit}，{date} 到期）",
+    "others_available": "。其他可用：{list}",
+    "location_all": " 在储藏室/冰箱/冷冻室",
+    "location_in": " 在 {location}",
+    "location_names": {
+      "dispensa": "储藏室",
+      "frigo": "冰箱",
+      "freezer": "冷冻室",
+      "altro": "其他",
+      "surgelati": "冷冻"
+    }
+  },
+  "category_guess": "你是食品和家居产品分类器。将产品“{{name}}”归入以下精确类别之一：{{categories}}。只回复类别关键词，不要解释或额外标点。",
+  "server": {
+    "db_busy": "数据库暂时繁忙——请稍后再试。",
+    "unknown_product": "未知产品",
+    "inventory_count": "库存中有 {n} 个产品",
+    "inventory_count_zero": "库存中有 0 个产品"
+  },
+  "shopping_suggest": {
+    "prompt": "你是有用的家庭购物助手。今天是 {{month_name}} {{year}}。\n用户已有这些库存产品：{{in_stock}}\n以下产品已在购物清单中：{{already}}\n{{dietary_line}}\n任务：建议本月应购买的 3 到 6 种额外产品。\n重点关注：\n  a) {{month_name}} 的时令水果和蔬菜\n  b) 与用户现有食材搭配良好的补充主食\n  c) 常被遗忘但经常需要的东西\n不要建议已有库存或已在购物清单中的产品。\n同时用中文写一条简短的时令提示（最多 15 词）。\n\n只回复以下确切格式的有效 JSON（不要 markdown）：\n{\"seasonal_tip\":\"...\",\"suggestions\":[{\"name\":\"...\",\"reason\":\"...\",\"category\":\"...\",\"priority\":\"low\"}]}\n类别必须是以下之一：{{categories}}\n优先级必须是：low\n名称和原因必须用中文。原因最多 8 词。",
+    "dietary_line": "- 饮食偏好：{dietary}",
+    "low_stock_reason": "库存不足",
+    "month_names": {
+      "1": "一月",
+      "2": "二月",
+      "3": "三月",
+      "4": "四月",
+      "5": "五月",
+      "6": "六月",
+      "7": "七月",
+      "8": "八月",
+      "9": "九月",
+      "10": "十月",
+      "11": "十一月",
+      "12": "十二月"
+    },
+    "seasonal_tips": {
+      "1": "一月：橙子、柑橘、猕猴桃、朝鲜蓟和卷心菜当季。",
+      "2": "二月：菊苣、茴香、梨和柑橘类水果不容错过。",
+      "3": "三月：芦笋来了！搭配新鲜豌豆和菠菜也很棒。",
+      "4": "四月：芦笋、朝鲜蓟、蚕豆和草莓的季节。",
+      "5": "五月：西葫芦、草莓、樱桃——新鲜果蔬的好月份。",
+      "6": "六月：杏、桃、新鲜番茄、茄子——夏天来了。",
+      "7": "七月：西瓜、桃、茄子和番茄正当时。",
+      "8": "八月：李子、无花果、辣椒和新鲜罗勒当季。",
+      "9": "九月：葡萄、无花果、牛肝菌、石榴和黑莓。",
+      "10": "十月：石榴、栗子、蘑菇、苹果和秋梨。",
+      "11": "十一月：柿子、石榴、卷心菜、西兰花和晚季菊苣。",
+      "12": "十二月：橙子、柑橘、柿子、卷心菜和花椰菜。"
+    }
+  },
+  "appliances": {
+    "multi_keywords": [
+      "cookeo",
+      "bimby",
+      "thermomix",
+      "monsieur cuisine",
+      "bimby tm",
+      "vorwerk",
+      "instant pot",
+      "multicooker",
+      "robot da cucina",
+      "robot cucina",
+      "robot cuiseur",
+      "robot de cuisine",
+      "küchenmaschine",
+      "macchina del pane",
+      "bread machine",
+      "panificadora",
+      "面包机",
+      "厨师机"
+    ],
+    "capabilities": {
+      "cookeo": "煎炒、炖煮、压力烹饪、蒸、快炒、加热",
+      "bimby": "切碎、搅拌、烹饪、翻炒、蒸、揉面、称重、乳化",
+      "thermomix": "切碎、搅拌、烹饪、翻炒、蒸、揉面、称重、乳化",
+      "monsieur cuisine": "切碎、搅拌、烹饪、翻炒、蒸、揉面、称重",
+      "instant pot": "煎炒、压力烹饪、炖煮、蒸、慢炖、加热",
+      "multicooker": "煎炒、压力烹饪、炖煮、蒸、慢炖",
+      "robot": "切碎、搅拌、烹饪、混合、揉面",
+      "macchina del pane": "揉面、发酵、烤面包（配料顺序：液体 → 面粉 → 盐 → 糖 → 酵母放顶部；选择程序：基础、全麦、法式、快速、甜味、仅面团）",
+      "bread machine": "揉面、发酵、烤面包（顺序：液体 → 面粉 → 盐 → 糖 → 酵母放顶部）",
+      "panificadora": "揉面、发酵、烤面包（顺序：液体 → 面粉 → 盐 → 糖 → 酵母放顶部）",
+      "面包机": "揉面、发酵、烤面包（顺序：液体 → 面粉 → 盐 → 糖 → 酵母放顶部）"
+    },
+    "and": " 和 ",
+    "compact_list": "\n可用电器：{{all}}（另灶台和烤箱始终可用）。",
+    "full_list": "\n\n电器：{{all}}（+ 灶台和烤箱）。只能使用这些。",
+    "single_compact": "\n电器：{{all}}。如果食谱允许，尽量使用 {{single}} 完成尽可能多的步骤。",
+    "multiple_compact": "\n电器：{{all}}。可用专用设备：{{multi}}。选择最适合用户请求食谱的设备，始终尊重其明确偏好。",
+    "others_suffix": "，{{others}}（如有需要可作辅助配件）",
+    "full_template": "\n\n可用电器：{{all}}（如必要可加灶台和烤箱）。\n⚠️  多功能设备强制规则：\n   你有强大的多功能设备。必须尽可能多的步骤使用它。\n   可用功能：\n{{rule_lines}}{{others}}\n   → 设备能独立完成的每一步都必须在那里完成，不要用单独的灶台/烤箱。\n   → 在说明中明确写出要使用的功能/程序（例如“煎炒模式”、“Turbo 10 秒”、“Varoma 20 分钟”）。\n   → 仅在设备物理上无法完成时使用灶台/烤箱。\n"
+  }
+}

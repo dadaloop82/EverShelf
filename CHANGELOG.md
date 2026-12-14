@@ -5,6 +5,44 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.42] - 2026-12-14
+
+### Server language becomes data: prompts, labels and heuristics in six JSON packs
+
+- **New `api/prompts/<lang>.json` packs (it, en, de, fr, es, zh)** loaded through
+  `api/lib/prompt_pack.php` (`evershelfPromptPack()`, `evershelfPromptGet()`,
+  `evershelfPromptText()`, `evershelfPromptFill()`). They now carry the recipe generation
+  prompts (including the full template with placeholders), the identification and
+  classification fragments, meal/sub-type labels, health and weather guidance, weather
+  labels/hints, expiry OCR prompt, recipe hint prompt, category classifier, shopping
+  suggestion prompt/month tips, appliance capabilities and cooking timers. A missing locale
+  falls back to English; no Italian sentence remains in the PHP prompt builders.
+- **`recipeText()` reads `api/prompts/<lang>.json → recipe_text`**, `evershelfIdentifyPromptFragments()`
+  and `evershelfClassifyPromptFragments()` read the JSON packs, `healthFuelPromptBlock()` and
+  `computeMealBudget()` localize labels/notes/macros from `health`, and `weatherLabelForBucket()`
+  / `weatherRecipeHints()` / `weatherFuelPromptBlock()` read `weather`. The recipe prompt now
+  emits localized flags, expiry labels, priority headers, dietary blocks, meal-plan types and
+  status/error labels for the active household language.
+- **Browser vocabulary data grows:** `api/vocab/<lang>.json` now carries
+  `category_descriptions`, `meal_plan_keywords`, `shopping_name_phrases`,
+  `recipe_match_stop_tokens`, `kitchen_tools`, `appliance_keys`, `prepared_salad_title` and
+  the `timer_*` data; `assets/js/core/vocab.js` exposes the matching readers and
+  `assets/js/vocab.generated.js` is regenerated. `app.js` no longer embeds the category
+  descriptions, meal-plan keywords, tool patterns or timer action labels: it reads the data
+  and uses real translation keys for timer actions and appliance names. The hardcoded Italian
+  product datalist moved to the six `translations/*.json` files (`common_products`), and
+  Italian UI fallbacks after `t()` calls were removed.
+- **Server helpers use the same data:** `recipeIsFreeStaple()` no longer has an Italian-only
+  regex fallback, `recipeMatchStopTokens()` reads the merged vocabulary stop tokens,
+  `isPreparedSaladProduct()` delegates to `vocabIsPreparedSalad()`, the shopping salad title
+  comes from `prepared_salad_title`, diagnostics counts come from `server.*`, and the chat /
+  chat-to-recipe prompts no longer contain Italian wording. `data/food_facts_fallback.json`
+  now contains full facts in all six languages and `assets/js/food_facts.generated.js` is
+  regenerated.
+- **CI/validations:** PHP lint, JS lint (all files), `scripts/i18n-audit.py`,
+  `gen-settings-schema.php --check`, settings coverage, upgrade migration check and code
+  index regeneration all pass.
+
 ## [2.2.41] - 2026-12-14
 
 ### Built-in Pets category (🐾)

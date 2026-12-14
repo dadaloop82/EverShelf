@@ -470,3 +470,83 @@ function vocabCollationTag(lang) {
     return String(vocabLocale(lang).collation || '');
 }
 
+/** Localized category descriptions (category slug → descriptive words for embeddings). */
+function vocabCategoryDescriptions() {
+    const desc = _vocabData().category_descriptions;
+    return (desc && typeof desc === 'object') ? desc : {};
+}
+
+/** Localized kitchen tool patterns + labels defined in the vocabulary data. */
+function vocabKitchenTools() {
+    const tools = _vocabData().kitchen_tools;
+    return Array.isArray(tools) ? tools : [];
+}
+
+/** Localized shopping generic phrase map (phrase → buyable generic) from the vocabulary data. */
+function vocabShoppingNamePhrases() {
+    const list = _vocabData().shopping_name_phrases;
+    return Array.isArray(list) ? list : [];
+}
+
+/** Merge a list-valued data key from every shipped vocabulary, deduplicated. */
+function vocabAllTerms(key) {
+    const all = (typeof EVERSHELF_VOCAB_ALL !== 'undefined' && EVERSHELF_VOCAB_ALL) ? EVERSHELF_VOCAB_ALL : {};
+    const seen = new Set();
+    Object.keys(all).forEach(lang => {
+        const value = all[lang] && all[lang][key];
+        if (!Array.isArray(value)) return;
+        value.forEach(item => {
+            const word = typeof item === 'string' ? item.trim() : '';
+            if (word) seen.add(word.toLowerCase());
+        });
+    });
+    return Array.from(seen);
+}
+
+/** Meal-plan keyword map merged across all shipped vocabularies (type → words). */
+function vocabMealPlanKeywords() {
+    const all = (typeof EVERSHELF_VOCAB_ALL !== 'undefined' && EVERSHELF_VOCAB_ALL) ? EVERSHELF_VOCAB_ALL : {};
+    const byType = {};
+    Object.keys(all).forEach(lang => {
+        const map = all[lang] && all[lang].meal_plan_keywords;
+        if (!map || typeof map !== 'object') return;
+        Object.keys(map).forEach(type => {
+            if (!byType[type]) byType[type] = new Set();
+            (Array.isArray(map[type]) ? map[type] : []).forEach(word => {
+                const w = String(word || '').trim().toLowerCase();
+                if (w) byType[type].add(w);
+            });
+        });
+    });
+    const out = {};
+    Object.keys(byType).forEach(type => { out[type] = Array.from(byType[type]); });
+    return out;
+}
+
+/** Stop tokens used by the recipe ↔ pantry token matcher (all languages merged). */
+function vocabRecipeMatchStopTokens() {
+    return vocabAllTerms('recipe_match_stop_tokens');
+}
+
+/** Stop words of the active vocabulary (product-name matching data). */
+function vocabStopWords() {
+    const list = _vocabData().stop_words;
+    return Array.isArray(list) ? list : [];
+}
+
+/** Appliance name aliases merged across all shipped vocabularies → settings i18n keys. */
+function vocabApplianceKeys() {
+    const all = (typeof EVERSHELF_VOCAB_ALL !== 'undefined' && EVERSHELF_VOCAB_ALL) ? EVERSHELF_VOCAB_ALL : {};
+    const out = {};
+    Object.keys(all).forEach(lang => {
+        const map = all[lang] && all[lang].appliance_keys;
+        if (!map || typeof map !== 'object') return;
+        Object.keys(map).forEach(alias => {
+            const key = String(alias || '').trim().toLowerCase();
+            const suffix = String(map[alias] || '').trim();
+            if (key && suffix && !out[key]) out[key] = 'settings.appliances.' + suffix;
+        });
+    });
+    return out;
+}
+

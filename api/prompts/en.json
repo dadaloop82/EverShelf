@@ -1,0 +1,356 @@
+{
+  "lang": "en",
+  "identify": {
+    "intro": "Analyze this photo of a food or household product. Identify the product as precisely as possible.",
+    "lang_rule": "IMPORTANT: write the name, the description and the confidence in English.",
+    "json_rule": "Reply with ONLY valid JSON (no markdown, no backticks):",
+    "name": "Product name, as specific as possible (e.g. Plain Greek Yogurt)",
+    "brand": "Brand if visible (e.g. Fage, Müller) or an empty string",
+    "category": "Category key: use EXACTLY one of these tokens without translating them — latticini, pasta, bevande, snack, carne, pesce, frutta, verdura, surgelati, condimenti, conserve, cereali, pane, igiene, pulizia, animali, altro",
+    "unit": "Pantry unit, exactly ONE of: pz (countable pieces, e.g. 2 tomatoes, 1 melon), g (weighed, e.g. cheese at the counter), ml (poured liquids), conf (sealed pack: jar, bag, bottle)",
+    "quantity": "Plausible amount for ONE purchase of this product (e.g. 2 for two tomatoes, 500 for 500 g of cheese, 1 for a jar)",
+    "package_size": "Weight/volume printed on the pack (e.g. \"500 g\", \"1 l\") or an empty string when it is not a pack",
+    "search_terms": "Search terms to look the product up in a database (e.g. greek yogurt fage, barilla spaghetti pasta)",
+    "confidence": "high/medium/low",
+    "description": "Short description of the identified product"
+  },
+  "classify": {
+    "intro": "Classify this food product for a shopping list.",
+    "rule": "Reply with ONE word (or at most two) in English, like: Bread, Milk, Cheese, Yogurt, Pasta, Rice, Oil, Biscuits, Juice, Jam, Sauce, Flour, Eggs, Butter, Onion, Tuna.\nNo punctuation, no explanations.",
+    "product": "Product",
+    "brand": "Brand",
+    "category": "Category"
+  },
+  "recipe_labels": {
+    "meal_labels": {
+      "colazione": "breakfast (morning)",
+      "pranzo": "lunch (midday)",
+      "cena": "dinner (evening)",
+      "dolce": "dessert",
+      "succo": "fruit juice/drink"
+    },
+    "meal_labels_simple": {
+      "colazione": "breakfast",
+      "pranzo": "lunch",
+      "cena": "dinner",
+      "dolce": "dessert",
+      "succo": "juice"
+    },
+    "sub_types": {
+      "dolce": {
+        "torta": "Cake (soft, baked: apple cake, pound cake, plumcake, angel cake, etc.)",
+        "crema": "Custard or Pudding (pastry cream, panna cotta, mousse, tiramisu, pudding, semifreddo)",
+        "crumble": "Crumble or Tart (crunchy base: fruit crumble, tart, streusel)",
+        "biscotti": "Biscuits or Small Pastries (cookies, muffins, cupcakes, pastries)",
+        "frutta": "Fruit Dessert (creative fruit salad, caramelized fruit, sorbet, sweet smoothie)"
+      },
+      "succo": {
+        "dolce": "Sweet & Fruity Juice (mix of sweet fruit: peach, apple, pear, strawberry, banana)",
+        "energizzante": "Energizing Juice (with ginger, turmeric, beetroot, carrot, green apple)",
+        "detox": "Detox / Green Juice (cucumber, celery, spinach, green apple, lemon)",
+        "rinfrescante": "Refreshing Juice (watermelon, mint, lime, cucumber, coconut water)",
+        "vitaminico": "Vitamin / Citrus Juice (orange, grapefruit, lemon, kiwi, mandarin)"
+      }
+    }
+  },
+  "recipe_text": {
+    "status_analyze_pantry": "📦 Analyzing pantry...",
+    "status_products_found": "{n} products found",
+    "status_passed_ai": " ({n} sent to AI)",
+    "status_all_passed_ai": " — all sent to AI",
+    "status_urgent": "⚠️ {n} urgent: {items}",
+    "status_evaluate_ingredients": "🧠 Evaluating available ingredients...",
+    "status_preparing_recipe": "👨‍🍳 Preparing recipe...",
+    "status_recipe_with": "🥘 Recipe with {a} and {b}",
+    "status_variant": " — variation #{n}",
+    "status_dish_based_on": "🎯 Dish based on {type}",
+    "status_creating_full_recipe": "✍️ Creating full recipe...",
+    "status_quota_wait": "⏳ TPM quota reached ({model}), waiting {s}s... (attempt {a}/{m})",
+    "status_retry_generation": "✍️ Retrying generation...",
+    "status_switch_model": "🔄 Switching model → {model}...",
+    "status_mealie_search": "📚 Searching Mealie recipes…",
+    "status_mealie_found": "✅ Recipe found in Mealie",
+    "error_pantry_empty": "Pantry is empty!",
+    "error_gemini_api": "Gemini API error",
+    "error_cannot_generate": "Unable to generate recipe",
+    "error_empty_reply": "Empty response from Gemini",
+    "error_not_cookable": "With what is in the pantry I cannot build a complete recipe: add something or try another idea.",
+    "prompt_lang_rule": "IMPORTANT: write all textual recipe fields in English only. Do not use Italian or German.",
+    "prompt_step_example": "Step 1…",
+    "tools_title": "Equipment needed",
+    "prompt_option_veloce": "QUICK: max 15-20 min total.",
+    "prompt_option_pocafame": "SMALL APPETITE: light portion, snack or salad.",
+    "prompt_option_scadenze": "EXPIRY PRIORITY: use products expiring soon first.",
+    "prompt_option_salutare": "HEALTHY: whole ingredients, vegetables, low fat.",
+    "prompt_option_opened": "OPENED PRIORITY: use [OPENED] products first.",
+    "prompt_option_zerowaste": "ZERO WASTE: use as many expiring ingredients as possible.",
+    "prompt_option_fuel": "MY PACE (Fuel Mode): generate recipe from biometric data (profile), GOAL (maintain/lose/gain) and today's physical activity. Adapt calories/macros to MEAL BUDGET below.",
+    "prompt_preferences_header": "⚠️ MANDATORY PREFERENCES (ALWAYS respect these, they are not suggestions):",
+    "prompt_no_match": "No perfectly matching ingredient found — use the closest available and note it in nutrition_note.",
+    "prompt_match_header": "Available pantry ingredients compatible with this type (use at least one as the BASE of the recipe):",
+    "prompt_required_type": "🎯 REQUIRED TYPE:",
+    "prompt_required_type_rule": "The recipe MUST be: {hint}. Use compatible ingredients as base.",
+    "prompt_done_today": "ALREADY MADE TODAY: {list} — suggest something DIFFERENT.",
+    "prompt_last_7d": "LAST 7 DAYS: {list} — vary.",
+    "prompt_regen": "🔁 REGENERATE #{n}: suggest something COMPLETELY DIFFERENT (different style, different main ingredient, different technique).",
+    "prompt_regen_avoid": "Avoid as main ingredient: {list}.",
+    "prompt_frozen_rule": "Ingredients with [❄️ FROZEN]: they are frozen. In steps explicitly describe how to use them (frozen vegetables/ready meals: from freezer directly into hot pot/pan, no thawing; large meat/fish: thaw in fridge if needed). Add 2-5 min cooking time vs fresh. Do NOT treat them as fresh fridge products.",
+    "prompt_coerenza": "STEPS↔INGREDIENTS CONSISTENCY: every food mentioned in `steps` MUST appear in `ingredients`, OR be exactly water/salt/pepper/oil or a pinch of herbs. FORBIDDEN to write butter/cream/eggs/milk/yogurt/cheese/etc. in steps if that product is not in PANTRY and therefore not in `ingredients`. If you need butter and it's not in pantry, change technique (oil, or different recipe).",
+    "prompt_user_prefs": "USER PREFERENCES:",
+    "prompt_respond_json": "Respond ONLY with valid JSON (no markdown):"
+  },
+  "recipe_extra": {
+    "expiry_expired": " ⚠️EXPIRED on {date} ({days}d ago)",
+    "expiry_today": " 🔴EXPIRES TODAY ({date})",
+    "expiry_tomorrow": " 🔴EXPIRES TOMORROW ({date})",
+    "expiry_soon_3": " 🔴expires {date} (in {days}d)",
+    "expiry_soon_7": " 🟠expires {date} (in {days}d)",
+    "expiry_later": " expires {date} (in {days}d)",
+    "flag_opened": " [OPENED]",
+    "flag_frozen": " [❄️ FROZEN — in freezer, not fresh]",
+    "flag_freezer_long": " [freezer — long expiry, not urgent]",
+    "whole_pieces": " [use WHOLE PIECES — qty_number in pz, not grams]",
+    "priority_headers": {
+      "expired": "EXPIRED — use now (real dates below)",
+      "soon3": "EXPIRY ≤3d — high priority",
+      "soon7_open": "EXPIRY ≤7d / OPENED — use soon",
+      "dated": "OTHER WITH EXPIRY",
+      "pantry": "PANTRY"
+    },
+    "must_use_header": "\n\n⚠️ MANDATORY — most urgent first (MUST use at least 1, preferably 2+; ignore freezer):\n",
+    "no_invent_dates": "\nDo not invent dates: use ONLY the dates written above. Same name = different batches → choose the batch with the nearest date.",
+    "recommended_header": "\n\n🔶 RECOMMENDED (opened/expiring ≤7d):\n",
+    "sub_type_suffix": " — type: {hint}",
+    "sub_type_line": "\n\n🎨 SUB-TYPE: {hint}. The recipe MUST be of this type.",
+    "dietary_block": "\n\nDIETARY RESTRICTIONS:\n{restrictions}\nALWAYS respect these restrictions.",
+    "matching_expired": " [EXPIRED]",
+    "matching_expires_in": " [expires in {days} days]",
+    "recipe_ready": "✅ Recipe ready!",
+    "error_gemini_no_response": "No response from Gemini ({label}) — check the server connection or try again in a moment.",
+    "error_gemini_unavailable": "Gemini service unavailable (503)",
+    "error_internal": "Internal server error",
+    "storage_example": "fridge",
+    "meal_plan_types": {
+      "pasta": "Pasta (pasta-based first course)",
+      "riso": "Rice (risotto, rice salad, fried rice, etc.)",
+      "carne": "Meat (meat-based main course)",
+      "pesce": "Fish (fish or seafood main course)",
+      "legumi": "Legumes (soup, salad, hummus, pasta e fagioli, etc.)",
+      "uova": "Eggs (omelette, scrambled eggs, quiche, etc.)",
+      "formaggio": "Cheese (fondue, cheese gnocchi, savoury pie, etc.)",
+      "pizza": "Pizza or focaccia (homemade dough or similar ingredients)",
+      "affettati": "Cold cuts (mixed board, piadina, sandwich, etc.)",
+      "verdure": "Vegetables (vegetable-based main course, generous side)",
+      "zuppa": "Soup (soups, velvety soups, minestrone)",
+      "insalata": "Salad (mixed salad, rice or pasta salad, poke)",
+      "pane": "Bread / Sandwich (toast, tramezzino, bruschetta)",
+      "dolce": "Dessert or sweet dish",
+      "libero": ""
+    },
+    "prompt_template": "You are an expert home chef. Generate ONE recipe for {{meal_label}} for {{persons}} person(s) using the available ingredients below.\n{{extra_rules_text}}{{fuel_text}}{{appliances_text}}{{dietary_text}}{{sub_type_text}}{{meal_plan_text}}{{variety_text}}{{regen_text}}{{must_use_text}}\n\nRULES:\n{{meal_plan_rule}}1. PRIORITY: use expired/expiring ingredients first (⚠️🔴🟠), then [OPENED] ones, then the rest. Never invent expiry dates: use ONLY the dates written in PANTRY (e.g. \"EXPIRES TOMORROW (2026-07-27)\"). Same name with different dates = different batches → use the batch with the nearest date.\n2. The recipe must be doable NOW with ONLY what is in the PANTRY + water/salt/pepper/oil. FORBIDDEN to include missing ingredients.\n3. MAX quantities per {{persons}} person(s) (never exceed): dry pasta/rice 90 g/person, meat 150 g/person, cold cuts/salami/speck/ham 70 g/person, fish 180 g/person, dry legumes 80 g/person (cooked 200 g/person), side vegetables 150 g/person, whole large vegetables (peppers/eggplants/zucchini/fennel) 1 pc/person, large onion 1 pc/person (half is enough for sauté), cheese 70 g/person, milk 200 ml/person, flour for desserts 200 g/person, piadina/tortilla/wrap 1–2 pcs/person. If a leftover ingredient is below these limits, use it all.\n4. \"qty_number\": NUMERIC value in the SAME pantry unit (g/ml/pz/conf, NEVER kg or litres). IMPORTANT: for unit \"pz\" write PIECES (e.g. 1 onion = 1, even ½ = 0.5).\n4b. NUMERIC CONSISTENCY (binding): every quantity mentioned in `steps` MUST match 100% the value in the `ingredients` list. If `ingredients` has \"Pan Bauletto: 1 pz\", the step says \"1 slice of Pan Bauletto\" and NEVER \"2 slices\". If the preparation requires more units, fix `qty_number` accordingly: the procedure text cannot contradict the ingredient table.\n5. \"name\": use EXACTLY the name from the list (copy-paste).\n6. In `ingredients` put ONLY products present in PANTRY (all with from_pantry:true). Include all those mentioned in the steps (except water/salt/pepper/oil and pinch herbs: parsley, oregano, basil — only in steps, NOT in ingredients).\n7. If a carbohydrate is missing (couscous, pasta, rice…), use a carbohydrate PRESENT in the list (e.g. rice/pasta you have) or choose a dish without that component. Do NOT mention ingredients in steps that are not in PANTRY.\n7b. {{coherence}}\n8. Language rule: {{language_name}} only for all textual fields (`title`, `tags`, `expiry_note`, `ingredients.qty`, `steps`, `nutrition_note`, `fuel_why`, `tools_needed`, `zero_waste_tips`). Keep `meal` unchanged.\n9. `tools_needed`: array of kitchen tools/appliances actually required by this recipe (e.g. [\"Oven\",\"Blender\"]). Use the same language as all other text fields. Empty array [] if only stovetop/knife/pan needed.\n10. `zero_waste_tips`: array of zero-waste tips for steps that generate reusable scraps (peels, leftover cooking water, egg whites, cheese rinds, bread crusts, vegetable tops, etc.). Each entry: {\"step\": 0-based_step_index, \"scrap\": \"scrap name\", \"tip\": \"short practical reuse tip (max 20 words)\"}. Use the same language as other text fields. Empty array [] if no reusable scraps are generated.\n11. `steps`: array of PLAIN TEXT STRINGS only — no objects, no JSON, no sub-fields. Each step is a single readable string. If appliances are used, include the appliance/mode information directly in the step text (e.g. \"In the Cookeo, Brown mode: add the onion…\"). NEVER output steps as objects like {\"instruction\":…, \"appliance_function\":…}.\n12. Do NOT confuse different forms of the same base ingredient: 'Tomatoes'/'Cherry tomatoes' (fresh, pz/g) ≠ 'Tomato passata'/'Tomato pulp'/'Tomato sauce' (processed, conf/g); 'Fresh milk' ≠ 'UHT milk' ≠ 'Cream'; 'Flour 00' ≠ 'Wholemeal flour'. If the right form is NOT in the list, choose another recipe with available products.\n13. `nutrition`: object with estimated macro values PER SERVING for the finished dish: {\"kcal\":450,\"protein_g\":25,\"carbs_g\":40,\"fat_g\":15}. All values are integers. Estimate realistically based on the ingredients and quantities used.\n14. `storage`: object describing how to store leftovers: {\"where\":\"{{storage_example}}\",\"days\":3,\"tips\":\"…\"}. `where` = one of: fridge / freezer / pantry / room temperature (in target language). `days` = integer max days safe to keep. `tips` = one concise sentence in target language. If the dish is best eaten immediately, set days=0 and tips accordingly.\n15. FORBIDDEN to put in `ingredients` anything that is not in PANTRY (no from_pantry:false, no invented ingredients). Water, salt, pepper and oil do NOT go in ingredients (only in steps).\n16. {{frozen_rule}}\n17. `fuel_why`: if MY PACE is active, mandatory string (2–4 sentences) explaining why you chose those ingredients based on goal/activity/budget; otherwise \"\".\n\nPANTRY:\n{{ingredients_text}}\n\n{{respond_json}}\n{{language_rule}}\n{\"title\":\"…\",\"meal\":\"{{meal_type}}\",\"persons\":{{persons}},\"prep_time\":\"…\",\"cook_time\":\"…\",\"tags\":[\"…\"],\"expiry_note\":\"…\",\"tools_needed\":[\"…\"],\"ingredients\":[{\"name\":\"…\",\"qty\":\"200 g\",\"qty_number\":200,\"from_pantry\":true}],\"steps\":[\"{{step_example}}\"],\"nutrition_note\":\"…\",\"fuel_why\":\"…\",\"zero_waste_tips\":[{\"step\":0,\"scrap\":\"…\",\"tip\":\"…\"}],\"nutrition\":{\"kcal\":450,\"protein_g\":25,\"carbs_g\":40,\"fat_g\":15},\"storage\":{\"where\":\"{{storage_example}}\",\"days\":3,\"tips\":\"…\"}}\n",
+    "status_429": "API quota exhausted (429)",
+    "status_503": "Gemini service unavailable (503)",
+    "status_401": "Invalid API key (401)",
+    "status_403": "Unauthorized API key (403)",
+    "status_500": "Internal Gemini error (500)",
+    "from_ingredient_rule": "The recipe MUST use \"{name}\" as the main ingredient and must include it as the first ingredient.",
+    "free_meal_label": "a meal"
+  },
+  "health": {
+    "labels": {
+      "equilibrio": "Balance",
+      "equilibrio_limited": "Balance (limited data)",
+      "no_health_data": "No fresh health data: budget estimated from profile. Enter kcal/steps or connect Health Bridge.",
+      "ricarica": "Post-activity recharge",
+      "high_activity": "High activity today → more energetic and protein-rich meal.",
+      "leggero": "Light day",
+      "low_activity": "Low activity → moderate caloric density, more volume from vegetables.",
+      "comfort": "Smart comfort",
+      "budget_exhausted": "Daily budget exhausted",
+      "near_target": "Close to daily target"
+    },
+    "notes": {
+      "sleep_low": "Low sleep: prefer a simple warm dish, max ~25 min.",
+      "option_pocafame": "Small appetite option active: reduced portion.",
+      "option_salutare": "Extra healthy: prefer vegetables, whole grains, low saturated fat.",
+      "budget_exhausted": "Daily kcal budget already reached/exceeded: suggest a very light meal (vegetable volume, few kcal).",
+      "near_target": "You have already consumed almost the whole daily budget: light meal / vegetable volume.",
+      "eaten_today": "Already consumed today ~{kcal} kcal{macro} — budget for this meal recalculated on the remainder ({remaining} kcal).",
+      "macro_part": " / ~{prot} g protein",
+      "today_prefix": "\n- today (activity): ",
+      "daily_bits": {
+        "burned": "burned kcal ~{n}",
+        "active": "active kcal ~{n}",
+        "steps": "{n} steps",
+        "exercise_min": "{n} min exercise",
+        "exercise_types": "types: {types}",
+        "distance": "{n} km",
+        "floors": "{n} floors",
+        "sleep": "sleep {n}h",
+        "resting_hr": "resting HR {n}"
+      },
+      "eaten_header": "\n- ALREADY EATEN TODAY (cooked recipes + pantry uses): ~{kcal} kcal, protein ~{prot} g, carbs ~{carbs} g, fat ~{fat} g ({count} items)",
+      "eaten_details": "\n- consumption details: {items}",
+      "eaten_remaining": "\n- remaining today: {kcal} kcal{prot}",
+      "remaining_protein": " / remaining protein ~{prot} g",
+      "usage_title": "Pantry use"
+    },
+    "goal_lines": {
+      "lose": "profile goal: WEIGHT LOSS (controlled deficit, prioritize protein and vegetable volume)",
+      "gain": "profile goal: MUSCLE GAIN (slight surplus, high protein, sufficient carbs)",
+      "maintain": "profile goal: MAINTENANCE (kcal/macro balance)"
+    },
+    "fuel": {
+      "header": "MEAL BUDGET / MY PACE (mandatory: recipe driven by biological profile + goal + today's activity + what you HAVE ALREADY EATEN TODAY; respect ±15% on kcal; do not invent health data):",
+      "intent": "meal intent today",
+      "target": "target_kcal for THIS meal (already deducted today's consumption)",
+      "acceptable": "acceptable",
+      "tdee": "TDEE / daily budget",
+      "build": "Build the dish EXPLICITLY for this budget (not a generic dish).",
+      "no_overload": "DO NOT overload: if you have already consumed a lot today, make a lighter meal and balance remaining macros.",
+      "fuel_why": "Mandatory: `fuel_why` field (2–4 sentences in recipe language) explaining WHY you chose THOSE ingredients based on profile goal, today's activity/sleep, what was already eaten today, meal intent, and pantry/expiry constraints. Cite 2–4 specific ingredients and the reason.",
+      "nutrition_note": "In nutrition_note one sentence about kcal/macro match. Values in `nutrition` must approach the target."
+    },
+    "macros": {
+      "carbs": {
+        "medi": "medium",
+        "medi_alti": "medium-high",
+        "moderati_bassi": "moderate-low",
+        "bassi": "low"
+      },
+      "fat": {
+        "moderati": "moderate",
+        "bassi": "low"
+      }
+    }
+  },
+  "weather": {
+    "labels": {
+      "hot": "hot",
+      "warm": "warm",
+      "mild": "mild",
+      "chilly": "chilly",
+      "cold": "cold",
+      "rainy": "rainy",
+      "snowy": "snowy",
+      "foggy": "foggy",
+      "stormy": "stormy"
+    },
+    "hints": {
+      "hot": "Prefer cold/no-cook or lightly cooked dishes: salads, gazpacho, cold pasta/rice, grilled fish/veg, yogurt bowls. Avoid heavy stews, oven roasting, and rich fried food.",
+      "warm": "Lean toward fresh, light plates; limited oven use; plenty of vegetables and hydrating ingredients.",
+      "mild": "Balanced comfort food is fine; no strong weather bias.",
+      "chilly": "Prefer warm, comforting dishes: soups, risottos, gentle stews, baked dishes.",
+      "cold": "Prioritize hot, warming meals: soups, stews, oven dishes, hearty carbs. Avoid cold raw-only plates as the main course.",
+      "rainy": "Comfort food welcome: warm soups, creamy pastas, oven bakes. Cosy indoor cooking.",
+      "snowy": "Hearty hot meals: stews, baked pasta, warming broths.",
+      "foggy": "Warm aromatic dishes (soups, gently spiced plates) work well.",
+      "stormy": "Simple comforting warm food; avoid long outdoor grilling assumptions."
+    },
+    "prompt": {
+      "apparent": "feels like",
+      "header": "LOCAL WEATHER (Open-Meteo) — mandatory for \"My Pace\":",
+      "zone": "Area",
+      "conditions": "Conditions",
+      "adapt": "Adapt style and cooking",
+      "cite": "In `fuel_why` briefly mention how the weather influenced your choice (1 sentence)."
+    }
+  },
+  "expiry_ocr": "Analyze this image of a food product. Look for the expiry date (\"use by\", \"best before\", \"exp\", \"best before\", \"TMC\", or printed dates).\n\nReply ONLY with JSON in the format: {\"found\": true, \"date\": \"YYYY-MM-DD\", \"raw_text\": \"text read\"}\nIf you cannot find a date: {\"found\": false, \"raw_text\": \"text read if present\"}\n\nIf the date has only month and year (e.g. 03/2027), use the first day of the month. If it has only day and month (e.g. 15/04), assume the current year or the next if the date has already passed.",
+  "smart_tip": {
+    "prompt": "You are an expert chef. I have these ingredients{{location_hint}} that expire soon: {{ingredient_list}}. Suggest ONE complete recipe that primarily uses the expiring ones. Reply with: RECIPE NAME, then INGREDIENTS (list), then PREPARATION (numbered steps). Concise answer, max 300 words. Write in English only.",
+    "expiring_item": "{name} ({qty} {unit}, expires {date})",
+    "others_available": ". Other available: {list}",
+    "location_all": " in pantry/fridge/freezer",
+    "location_in": " in the {location}",
+    "location_names": {
+      "dispensa": "pantry",
+      "frigo": "fridge",
+      "freezer": "freezer",
+      "altro": "other",
+      "surgelati": "frozen"
+    }
+  },
+  "category_guess": "You are a classifier of food and household products. Classify the product \"{{name}}\" into ONE of these exact categories: {{categories}}. Reply with ONLY the category keyword, no explanations or extra punctuation.",
+  "server": {
+    "db_busy": "Database temporarily busy — please try again in a moment.",
+    "unknown_product": "Unknown product",
+    "inventory_count": "{n} products in inventory",
+    "inventory_count_zero": "0 products in inventory"
+  },
+  "shopping_suggest": {
+    "prompt": "You are a helpful household shopping assistant. Today is {{month_name}} {{year}}.\nThe user already has these products in stock: {{in_stock}}\nThe following products are already in the shopping list: {{already}}\n{{dietary_line}}\nTask: suggest 3 to 6 additional products the user should buy this month.\nFocus on:\n  a) Seasonal fruits and vegetables for {{month_name}}\n  b) Complementary staples that pair well with what the user has\n  c) Anything commonly forgotten but regularly needed\nDo NOT suggest products already in stock or already in the shopping list.\nAlso write one short seasonal tip (max 15 words) in English.\n\nReply ONLY with valid JSON in this exact format (no markdown):\n{\"seasonal_tip\":\"...\",\"suggestions\":[{\"name\":\"...\",\"reason\":\"...\",\"category\":\"...\",\"priority\":\"low\"}]}\nCategory must be one of: {{categories}}\nPriority must be: low\nName and reason must be in English. Reason max 8 words.",
+    "dietary_line": "- Dietary preferences: {dietary}",
+    "low_stock_reason": "Low stock",
+    "month_names": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    },
+    "seasonal_tips": {
+      "1": "January: oranges, mandarins, kiwis, artichokes and cabbages are in season.",
+      "2": "February: radicchio, fennel, pears and citrus fruits not to miss.",
+      "3": "March: asparagus is here! Great with fresh peas and spinach too.",
+      "4": "April: season for asparagus, artichokes, fava beans and strawberries.",
+      "5": "May: zucchini, strawberries, cherries — great month for fresh produce.",
+      "6": "June: apricots, peaches, fresh tomatoes, eggplant — summer is coming.",
+      "7": "July: watermelon, peaches, eggplant and tomatoes at their best.",
+      "8": "August: plums, figs, peppers and fresh basil in season.",
+      "9": "September: grapes, figs, porcini mushrooms, pomegranate and blackberries.",
+      "10": "October: pomegranates, chestnuts, mushrooms, apples and autumn pears.",
+      "11": "November: persimmons, pomegranates, cabbages, broccoli and late radicchio.",
+      "12": "December: oranges, mandarins, persimmons, cabbages and cauliflowers."
+    }
+  },
+  "appliances": {
+    "multi_keywords": [
+      "cookeo",
+      "bimby",
+      "thermomix",
+      "monsieur cuisine",
+      "bimby tm",
+      "vorwerk",
+      "instant pot",
+      "multicooker",
+      "robot da cucina",
+      "robot cucina",
+      "robot cuiseur",
+      "robot de cuisine",
+      "küchenmaschine",
+      "macchina del pane",
+      "bread machine",
+      "panificadora",
+      "面包机",
+      "厨师机"
+    ],
+    "capabilities": {
+      "cookeo": "brown, stew, pressure cook, steam, sauté, reheat",
+      "bimby": "chop, blend, cook, sauté, steam, knead, weigh, emulsify",
+      "thermomix": "chop, blend, cook, sauté, steam, knead, weigh, emulsify",
+      "monsieur cuisine": "chop, blend, cook, sauté, steam, knead, weigh",
+      "instant pot": "brown, pressure cook, stew, steam, slow cook, reheat",
+      "multicooker": "brown, pressure cook, stew, steam, slow cook",
+      "robot": "chop, blend, cook, mix, knead",
+      "macchina del pane": "knead, prove, bake bread (ingredient order: liquids → flour → salt → sugar → yeast on top; choose program: Basic, Wholemeal, French, Rapid, Sweet, Dough only)",
+      "bread machine": "knead, prove, bake bread (order: liquids → flour → salt → sugar → yeast on top)",
+      "panificadora": "knead, prove, bake bread (order: liquids → flour → salt → sugar → yeast on top)",
+      "面包机": "knead, prove, bake bread (order: liquids → flour → salt → sugar → yeast on top)"
+    },
+    "and": " and ",
+    "compact_list": "\nAvailable appliances: {{all}} (plus stove and oven always available).",
+    "full_list": "\n\nAPPLIANCES: {{all}} (+ stove and oven). Use ONLY these.",
+    "single_compact": "\nAppliances: {{all}}. If the recipe allows, prefer using {{single}} for as many steps as possible.",
+    "multiple_compact": "\nAppliances: {{all}}. Specialized devices available: {{multi}}. Use the most suitable for the user's requested recipe, always respecting their explicit preference.",
+    "others_suffix": ", {{others}} (support accessories if needed)",
+    "full_template": "\n\nAVAILABLE APPLIANCES: {{all}} (+ stove and oven if essential).\n⚠️  MANDATORY MULTI-FUNCTION DEVICE RULE:\n   You have a powerful multi-function device. Use it for AS MANY STEPS AS POSSIBLE.\n   Available functions:\n{{rule_lines}}{{others}}\n   → Every step the device can do BY ITSELF must be done there, NOT on separate stove/oven.\n   → Explicitly state in the instructions which function/program to use (e.g. \"Brown mode\", \"Turbo 10 sec\", \"Varoma 20 min\").\n   → Use stove/oven ONLY for operations the device cannot physically support.\n"
+  }
+}

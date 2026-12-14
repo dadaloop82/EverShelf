@@ -312,6 +312,7 @@ npm run build
 
 | Want to… | Go to |
 |---|---|
+| Server prompts / localized labels (recipes, health, weather, OCR, shopping tips) | `api/prompts/<lang>.json` (six locales) via `api/lib/prompt_pack.php` (`evershelfPromptPack/Get/Text/Fill`). Never embed an Italian or single-language sentence in PHP: add the key to all six JSON files. `recipeText()` reads `recipe_text`, recipe flags/headers/status live in `recipe_extra`, health in `health`, weather in `weather`, and browser vocabulary/UI lists in `api/vocab/<lang>.json` + `assets/js/core/vocab.js` (`vocabCategoryDescriptions`, `vocabMealPlanKeywords`, `vocabKitchenTools`, `vocabShoppingNamePhrases`, `vocabApplianceKeys`, `vocabAllTerms`, timer data). |
 | Add/change an HTTP endpoint | `api/index.php` switch (line 898) + a handler `function` below. **A `const` is a STATEMENT**: it is executed where it stands, so a `const` placed next to the function that reads it but BELOW the router does not exist when the handler runs — `generate_recipe_stream` answered «Undefined constant "RECIPE_MIN_PANTRY_INGREDIENTS" (index.php:15914)» and the household's generation stopped working. Constants live at the TOP of the file; functions are hoisted, constants are not |
 | Auth / CORS / demo mode | `api/lib/security.php` |
 | Config / `.env` read+write | `api/lib/env.php` (`env()`, `loadEnvOverrides()`: a fallback stored because `.env` was read-only carries the value it was saved against, so a later hand edit of the file wins and the stale entry is dropped — `settings_override_stale`), `saveSettings()` (~9293) |

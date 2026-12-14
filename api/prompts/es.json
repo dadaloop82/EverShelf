@@ -1,0 +1,356 @@
+{
+  "lang": "es",
+  "identify": {
+    "intro": "Analiza esta foto de un producto alimentario o de uso doméstico. Identifica el producto con la mayor precisión posible.",
+    "lang_rule": "IMPORTANTE: escribe el nombre, la descripción y la confianza en español.",
+    "json_rule": "Responde SOLO con un JSON válido (sin markdown, sin backticks):",
+    "name": "Nombre del producto, lo más específico posible (ej.: Yogur griego natural)",
+    "brand": "Marca si es visible (ej.: Fage, Müller), o cadena vacía",
+    "category": "Clave de categoría: usa EXACTAMENTE uno de estos tokens sin traducirlos — latticini, pasta, bevande, snack, carne, pesce, frutta, verdura, surgelati, condimenti, conserve, cereali, pane, igiene, pulizia, animali, altro",
+    "unit": "Unidad de despensa, UNA sola: pz (piezas contables, ej. 2 tomates, 1 melón), g (pesado, ej. queso al corte), ml (líquidos servidos), conf (envase sellado: tarro, bolsa, botella)",
+    "quantity": "Cantidad plausible para UNA compra de este producto (ej. 2 para dos tomates, 500 para 500 g de queso, 1 para un tarro)",
+    "package_size": "Peso/volumen impreso en el envase (ej. \"500 g\", \"1 l\") o cadena vacía si no es un envase",
+    "search_terms": "Términos de búsqueda para encontrar el producto en una base de datos (ej.: greek yogurt fage, barilla spaghetti pasta)",
+    "confidence": "alta/media/baja",
+    "description": "Breve descripción del producto identificado"
+  },
+  "classify": {
+    "intro": "Clasifica este producto alimenticio para una lista de la compra.",
+    "rule": "Responde con UNA sola palabra (o como máximo dos) en español, por ejemplo: Pan, Leche, Queso, Yogur, Pasta, Arroz, Aceite, Galletas, Zumo, Mermelada, Salsa, Harina, Huevos, Mantequilla, Cebolla, Atún.\nSin puntuación, sin explicaciones.",
+    "product": "Producto",
+    "brand": "Marca",
+    "category": "Categoría"
+  },
+  "recipe_labels": {
+    "meal_labels": {
+      "colazione": "desayuno (mañana)",
+      "pranzo": "comida (mediodía)",
+      "cena": "cena (noche)",
+      "dolce": "postre",
+      "succo": "zumo de frutas/bebida"
+    },
+    "meal_labels_simple": {
+      "colazione": "desayuno",
+      "pranzo": "comida",
+      "cena": "cena",
+      "dolce": "postre",
+      "succo": "zumo"
+    },
+    "sub_types": {
+      "dolce": {
+        "torta": "Bizcocho (esponjoso, al horno: bizcocho de manzana, plumcake, angel cake, etc.)",
+        "crema": "Crema o Flan (crema pastelera, panna cotta, mousse, tiramisú, pudin, semifreddo)",
+        "crumble": "Crumble o Tarta (base crujiente: crumble de fruta, tarta, streusel)",
+        "biscotti": "Galletas o Pastelitos (cookies, muffins, cupcakes, pastelitos)",
+        "frutta": "Postre de Frutas (macedonia creativa, fruta caramelizada, sorbete, batido dulce)"
+      },
+      "succo": {
+        "dolce": "Zumo Dulce y Frutal (mezcla de frutas dulces: melocotón, manzana, pera, fresa, plátano)",
+        "energizzante": "Zumo Energizante (con jengibre, cúrcuma, remolacha, zanahoria, manzana verde)",
+        "detox": "Zumo Detox / Verde (pepino, apio, espinacas, manzana verde, limón)",
+        "rinfrescante": "Zumo Refrescante (sandía, menta, lima, pepino, agua de coco)",
+        "vitaminico": "Zumo Vitamínico / Cítricos (naranja, pomelo, limón, kiwi, mandarina)"
+      }
+    }
+  },
+  "recipe_text": {
+    "status_analyze_pantry": "📦 Analizando la despensa...",
+    "status_products_found": "{n} productos encontrados",
+    "status_passed_ai": " ({n} enviados a la IA)",
+    "status_all_passed_ai": " — todos enviados a la IA",
+    "status_urgent": "⚠️ {n} urgentes: {items}",
+    "status_evaluate_ingredients": "🧠 Evaluando ingredientes disponibles...",
+    "status_preparing_recipe": "👨‍🍳 Preparando la receta...",
+    "status_recipe_with": "🥘 Receta con {a} y {b}",
+    "status_variant": " — variante #{n}",
+    "status_dish_based_on": "🎯 Plato a base de {type}",
+    "status_creating_full_recipe": "✍️ Creando la receta completa...",
+    "status_quota_wait": "⏳ Cuota TPM alcanzada ({model}), esperando {s}s... (intento {a}/{m})",
+    "status_retry_generation": "✍️ Reintentando generación...",
+    "status_switch_model": "🔄 Cambiando modelo → {model}...",
+    "status_mealie_search": "📚 Buscando recetas en Mealie…",
+    "status_mealie_found": "✅ Receta encontrada en Mealie",
+    "error_pantry_empty": "¡La despensa está vacía!",
+    "error_gemini_api": "Error de la API de Gemini",
+    "error_cannot_generate": "No se pudo generar la receta",
+    "error_empty_reply": "Respuesta vacía de Gemini",
+    "error_not_cookable": "Con lo que hay en la despensa no puedo componer una receta completa: añade algo o prueba otra idea.",
+    "prompt_lang_rule": "IMPORTANTE: escribe todos los campos de texto de la receta solo en español.",
+    "prompt_step_example": "Paso 1…",
+    "tools_title": "Utensilios necesarios",
+    "prompt_option_veloce": "RÁPIDO: máx. 15-20 min en total.",
+    "prompt_option_pocafame": "POCO APETITO: porción ligera, snack o ensalada.",
+    "prompt_option_scadenze": "PRIORIDAD CADUCIDAD: usar primero los productos que caducan pronto.",
+    "prompt_option_salutare": "SALUDABLE: ingredientes integrales, verduras, poca grasa.",
+    "prompt_option_opened": "PRIORIDAD ABIERTOS: usar primero los productos [ABIERTO].",
+    "prompt_option_zerowaste": "CERO DESPERDICIO: usar la mayor cantidad posible de ingredientes próximos a caducar.",
+    "prompt_option_fuel": "MI RITMO (Fuel Mode): genera la receta a partir de datos biométricos (perfil), OBJETIVO (mantener/perder/ganar) y actividad física de hoy. Adapta calorías/macros al MEAL BUDGET abajo.",
+    "prompt_preferences_header": "⚠️ PREFERENCIAS OBLIGATORIAS (SIEMPRE respétalas, no son sugerencias):",
+    "prompt_no_match": "Ningún ingrediente perfectamente compatible encontrado — usa el más similar disponible y anótalo en nutrition_note.",
+    "prompt_match_header": "Ingredientes disponibles en despensa compatibles con este tipo (usa al menos uno como BASE de la receta):",
+    "prompt_required_type": "🎯 TIPO OBLIGATORIO:",
+    "prompt_required_type_rule": "La receta DEBE ser: {hint}. Usa los ingredientes compatibles como base.",
+    "prompt_done_today": "YA HECHO HOY: {list} — sugiere algo DIFERENTE.",
+    "prompt_last_7d": "ÚLTIMOS 7 DÍAS: {list} — varía.",
+    "prompt_regen": "🔁 REGENERAR #{n}: sugiere algo COMPLETAMENTE DIFERENTE (otro estilo, otro ingrediente principal, otra técnica).",
+    "prompt_regen_avoid": "Evita como ingrediente principal: {list}.",
+    "prompt_frozen_rule": "Ingredientes con [❄️ CONGELADO]: están congelados. En los pasos describe explícitamente cómo usarlos. Añade 2-5 min de cocción respecto al fresco. NO tratarlos como productos frescos de nevera.",
+    "prompt_coerenza": "COHERENCIA PASOS↔INGREDIENTES: cada alimento mencionado en `steps` DEBE aparecer en `ingredients`, O ser exactamente agua/sal/pimienta/aceite o una pizca de hierbas. PROHIBIDO escribir mantequilla/nata/huevos/leche/yogur/queso/etc. en los pasos si ese producto no está en la DESPENSA.",
+    "prompt_user_prefs": "PREFERENCIAS DEL USUARIO:",
+    "prompt_respond_json": "Responde SOLO con JSON válido (sin markdown):"
+  },
+  "recipe_extra": {
+    "expiry_expired": " ⚠️CADUCADO el {date} (hace {days} d)",
+    "expiry_today": " 🔴CADUCA HOY ({date})",
+    "expiry_tomorrow": " 🔴CADUCA MAÑANA ({date})",
+    "expiry_soon_3": " 🔴caduca {date} (en {days} d)",
+    "expiry_soon_7": " 🟠caduca {date} (en {days} d)",
+    "expiry_later": " caduca {date} (en {days} d)",
+    "flag_opened": " [ABIERTO]",
+    "flag_frozen": " [❄️ CONGELADO — en el congelador, no fresco]",
+    "flag_freezer_long": " [congelador — caducidad larga, no urgente]",
+    "whole_pieces": " [usar PIEZAS ENTERAS — qty_number en pz, no gramos]",
+    "priority_headers": {
+      "expired": "CADUCADOS — usar ya (fechas reales abajo)",
+      "soon3": "CADUCIDAD ≤3 d — prioridad alta",
+      "soon7_open": "CADUCIDAD ≤7 d / ABIERTOS — usar pronto",
+      "dated": "OTROS CON CADUCIDAD",
+      "pantry": "DESPENSA"
+    },
+    "must_use_header": "\n\n⚠️ OBLIGATORIOS — del más urgente (DEBE usar al menos 1, mejor 2+; ignorar el congelador):\n",
+    "no_invent_dates": "\nNo inventes fechas: usa SOLO las fechas escritas arriba. Mismo nombre = lotes distintos → elige el lote con la fecha más cercana.",
+    "recommended_header": "\n\n🔶 RECOMENDADOS (abiertos/caducan ≤7 d):\n",
+    "sub_type_suffix": " — tipo: {hint}",
+    "sub_type_line": "\n\n🎨 SUBTIPO: {hint}. La receta DEBE ser de este tipo.",
+    "dietary_block": "\n\nRESTRICCIONES ALIMENTARIAS:\n{restrictions}\nSIEMPRE respetar estas restricciones.",
+    "matching_expired": " [CADUCADO]",
+    "matching_expires_in": " [caduca en {days} días]",
+    "recipe_ready": "✅ ¡Receta lista!",
+    "error_gemini_no_response": "Sin respuesta de Gemini ({label}) — comprueba la conexión del servidor o inténtalo de nuevo en un momento.",
+    "error_gemini_unavailable": "Servicio Gemini no disponible (503)",
+    "error_internal": "Error interno del servidor",
+    "storage_example": "nevera",
+    "meal_plan_types": {
+      "pasta": "Pasta (primer plato a base de pasta)",
+      "riso": "Arroz (risotto, ensalada de arroz, arroz salteado, etc.)",
+      "carne": "Carne (segundo plato a base de carne)",
+      "pesce": "Pescado (segundo plato a base de pescado o marisco)",
+      "legumi": "Legumbres (sopa, ensalada, hummus, pasta e fagioli, etc.)",
+      "uova": "Huevos (tortilla, huevos revueltos, quiche, etc.)",
+      "formaggio": "Queso (fondue, ñoquis al queso, tarta salada, etc.)",
+      "pizza": "Pizza o focaccia (masa casera o ingredientes similares)",
+      "affettati": "Embutidos (tabla mixta, piadina, bocadillo, etc.)",
+      "verdure": "Verduras (plato principal a base de verduras, guarnición abundante)",
+      "zuppa": "Sopa o crema (sopas, cremas, minestrone)",
+      "insalata": "Ensalada (ensalada mixta, ensalada de arroz o pasta, poke)",
+      "pane": "Pan / Sándwich (tostadas, tramezzino, bruschette)",
+      "dolce": "Postre o dulce",
+      "libero": ""
+    },
+    "prompt_template": "Eres un chef casero experto. Genera UNA receta para {{meal_label}} para {{persons}} persona(s) con los ingredientes disponibles abajo.\n{{extra_rules_text}}{{fuel_text}}{{appliances_text}}{{dietary_text}}{{sub_type_text}}{{meal_plan_text}}{{variety_text}}{{regen_text}}{{must_use_text}}\n\nREGLAS:\n{{meal_plan_rule}}1. PRIORIDAD: usa primero los ingredientes caducados/próximos a caducar (⚠️🔴🟠), luego los [ABIERTO], luego el resto. No inventes fechas de caducidad: usa SOLO las fechas escritas en DESPENSA (p. ej. «CADUCA MAÑANA (2026-07-27)»). Mismo nombre con fechas distintas = lotes distintos → usa el lote con la fecha más cercana.\n2. La receta debe poder hacerse AHORA con SOLO lo que hay en DESPENSA + agua/sal/pimienta/aceite. PROHIBIDO incluir ingredientes ausentes.\n3. Cantidades MÁXIMAS por {{persons}} persona(s) (nunca superar): pasta/arroz seco 90 g/pers, carne 150 g/pers, embutidos/salami/speck/jamón 70 g/pers, pescado 180 g/pers, legumbres secas 80 g/pers (cocidas 200 g/pers), verduras de guarnición 150 g/pers, verduras enteras grandes (pimientos/berenjenas/calabacines/hinojo) 1 pz/pers, cebolla grande 1 pz/pers (media basta para el sofrito), queso 70 g/pers, leche 200 ml/pers, harina para postres 200 g/pers, piadina/tortilla/wrap 1–2 pz/pers. Si un resto es inferior a estos límites, úsalo todo.\n4. \"qty_number\": valor NUMÉRICO en la MISMA unidad de la despensa (g/ml/pz/conf, NUNCA kg ni litros). IMPORTANTE: para unidad \"pz\" escribe PIEZAS (p. ej. 1 cebolla = 1, incluso ½ = 0.5).\n4b. COHERENCIA NUMÉRICA (vinculante): cada cantidad citada en `steps` DEBE coincidir al 100% con el valor de la lista `ingredients`. Si en `ingredients` hay «Pan Bauletto: 1 pz», el paso dice «1 rebanada de Pan Bauletto» y NUNCA «2 rebanadas». Si la preparación requiere más unidades, corrige `qty_number` en consecuencia: el texto no puede contradecir la tabla de ingredientes.\n5. \"name\": usa EXACTAMENTE el nombre de la lista (copiar-pegar).\n6. En `ingredients` pon SOLO productos presentes en DESPENSA (todos con from_pantry:true). Incluye todos los citados en los pasos (excepto agua/sal/pimienta/aceite y hierbas en pizca: perejil, orégano, albahaca — solo en los pasos, NO en ingredients).\n7. Si falta un carbohidrato (cuscús, pasta, arroz…), usa un carbohidrato PRESENTE en la lista (p. ej. arroz/pasta que tienes) o elige un plato sin ese componente. NO cites en los pasos ingredientes que no estén en DESPENSA.\n7b. {{coherence}}\n8. Regla de idioma: solo {{language_name}} para todos los campos textuales (`title`, `tags`, `expiry_note`, `ingredients.qty`, `steps`, `nutrition_note`, `fuel_why`, `tools_needed`, `zero_waste_tips`). Deja `meal` sin cambios.\n9. `tools_needed`: array de utensilios/electrodomésticos realmente necesarios (p. ej. [\"Horno\",\"Batidora\"]). Usa el mismo idioma que los demás campos. Array vacío [] si bastan fogones/cuchillo/olla.\n10. `zero_waste_tips`: array de consejos anti-desperdicio para pasos que generen restos reutilizables (peladuras, agua de cocción, claras, cortezas de queso, corteza de pan, hojas de verduras, etc.). Cada entrada: {\"step\": índice_paso_0_based, \"scrap\": \"nombre del resto\", \"tip\": \"consejo breve y práctico (máx. 20 palabras)\"}. Usa el mismo idioma que otros campos. Array vacío [] si no hay restos reutilizables.\n11. `steps`: array de CADENAS DE TEXTO PLANO — sin objetos, sin JSON, sin subcampos. Cada paso es una sola cadena legible. Si se usan electrodomésticos, incluye el aparato/modo directamente en el texto del paso (p. ej. «En el Cookeo, modo Dorar: añadir la cebolla…»). NUNCA devuelvas pasos como objetos tipo {\"instruction\":…, \"appliance_function\":…}.\n12. No confundas formas distintas del mismo ingrediente base: 'Tomates'/'Tomate cherry' (frescos, pz/g) ≠ 'Tomate triturado'/'Pulpa de tomate'/'Salsa de tomate' (elaborado, conf/g); 'Leche fresca' ≠ 'Leche UHT' ≠ 'Nata'; 'Harina 00' ≠ 'Harina integral'. Si la forma correcta NO está en la lista, elige otra receta con productos disponibles.\n13. `nutrition`: objeto con valores macro estimados POR PORCIÓN para el plato terminado: {\"kcal\":450,\"protein_g\":25,\"carbs_g\":40,\"fat_g\":15}. Todos los valores son enteros. Estima de forma realista según ingredientes y cantidades usadas.\n14. `storage`: objeto sobre cómo conservar las sobras: {\"where\":\"{{storage_example}}\",\"days\":3,\"tips\":\"…\"}. `where` = uno de: nevera / congelador / despensa / temperatura ambiente (en el idioma de la receta). `days` = entero máximo de días seguros. `tips` = una frase concisa en el idioma de la receta. Si el plato se come al momento, pon days=0 y ajusta tips.\n15. PROHIBIDO poner en `ingredients` algo que no esté en DESPENSA (sin from_pantry:false, sin ingredientes inventados). Agua, sal, pimienta y aceite NO van en ingredients (solo en los pasos).\n16. {{frozen_rule}}\n17. `fuel_why`: si MI RITMO está activo, cadena obligatoria (2–4 frases) que explique por qué elegiste esos ingredientes según objetivo/actividad/presupuesto; si no, \"\".\n\nDESPENSA:\n{{ingredients_text}}\n\n{{respond_json}}\n{{language_rule}}\n{\"title\":\"…\",\"meal\":\"{{meal_type}}\",\"persons\":{{persons}},\"prep_time\":\"…\",\"cook_time\":\"…\",\"tags\":[\"…\"],\"expiry_note\":\"…\",\"tools_needed\":[\"…\"],\"ingredients\":[{\"name\":\"…\",\"qty\":\"200 g\",\"qty_number\":200,\"from_pantry\":true}],\"steps\":[\"{{step_example}}\"],\"nutrition_note\":\"…\",\"fuel_why\":\"…\",\"zero_waste_tips\":[{\"step\":0,\"scrap\":\"…\",\"tip\":\"…\"}],\"nutrition\":{\"kcal\":450,\"protein_g\":25,\"carbs_g\":40,\"fat_g\":15},\"storage\":{\"where\":\"{{storage_example}}\",\"days\":3,\"tips\":\"…\"}}\n",
+    "status_429": "Cuota API agotada (429)",
+    "status_503": "Servicio Gemini no disponible (503)",
+    "status_401": "Clave API no válida (401)",
+    "status_403": "Clave API no autorizada (403)",
+    "status_500": "Error interno de Gemini (500)",
+    "from_ingredient_rule": "La receta DEBE usar «{name}» como ingrediente principal e incluirlo como primer ingrediente.",
+    "free_meal_label": "una comida"
+  },
+  "health": {
+    "labels": {
+      "equilibrio": "Equilibrio",
+      "equilibrio_limited": "Equilibrio (datos limitados)",
+      "no_health_data": "Sin datos de salud recientes: presupuesto estimado del perfil. Ingresa kcal/pasos o conecta Health Bridge.",
+      "ricarica": "Recarga post-actividad",
+      "high_activity": "Actividad elevada hoy → comida más energética y rica en proteínas.",
+      "leggero": "Día ligero",
+      "low_activity": "Poca actividad → densidad calórica moderada, más volumen de verduras.",
+      "comfort": "Confort inteligente",
+      "budget_exhausted": "Presupuesto diario agotado",
+      "near_target": "Cerca del objetivo diario"
+    },
+    "notes": {
+      "sleep_low": "Sueño bajo: prefiere un plato sencillo y caliente, máx. ~25 min.",
+      "option_pocafame": "Opción poco apetito activa: ración reducida.",
+      "option_salutare": "Extra saludable: prefiere verduras, cereales integrales, poca grasa saturada.",
+      "budget_exhausted": "Presupuesto kcal diario ya alcanzado/superado: propón una comida muy ligera (volumen de verduras, pocas kcal).",
+      "near_target": "Ya has consumido casi todo el presupuesto diario: comida ligera / volumen de verduras.",
+      "eaten_today": "Ya consumido hoy ~{kcal} kcal{macro} — presupuesto de esta comida recalculado sobre el resto ({remaining} kcal).",
+      "macro_part": " / ~{prot} g proteínas",
+      "today_prefix": "\n- hoy (actividad): ",
+      "daily_bits": {
+        "burned": "kcal quemadas ~{n}",
+        "active": "kcal activas ~{n}",
+        "steps": "{n} pasos",
+        "exercise_min": "{n} min de ejercicio",
+        "exercise_types": "tipos: {types}",
+        "distance": "{n} km",
+        "floors": "{n} pisos",
+        "sleep": "sueño {n}h",
+        "resting_hr": "FC reposo {n}"
+      },
+      "eaten_header": "\n- YA COMIDO HOY (recetas cocinadas + usos de despensa): ~{kcal} kcal, proteínas ~{prot} g, carbos ~{carbs} g, grasas ~{fat} g ({count} entradas)",
+      "eaten_details": "\n- detalles de consumo: {items}",
+      "eaten_remaining": "\n- restante del día: {kcal} kcal{prot}",
+      "remaining_protein": " / proteínas restantes ~{prot} g",
+      "usage_title": "Uso de despensa"
+    },
+    "goal_lines": {
+      "lose": "objetivo perfil: PÉRDIDA DE PESO (déficit controlado, priorizar proteínas y volumen de verduras)",
+      "gain": "objetivo perfil: GANANCIA MUSCULAR (superávit ligero, proteínas altas, carbohidratos suficientes)",
+      "maintain": "objetivo perfil: MANTENIMIENTO (equilibrio kcal/macros)"
+    },
+    "fuel": {
+      "header": "MEAL BUDGET / MI RITMO (obligatorio: receta guiada por perfil biológico + objetivo + actividad de hoy + lo que YA HAS COMIDO HOY; respetar ±15% en kcal; no inventar datos de salud):",
+      "intent": "intención de comida hoy",
+      "target": "target_kcal para ESTA comida (ya descontado el consumo de hoy)",
+      "acceptable": "aceptable",
+      "tdee": "TDEE / presupuesto diario",
+      "build": "Construye el plato EXPLÍCITAMENTE para este presupuesto (no un plato genérico).",
+      "no_overload": "NO sobrecargar: si ya has consumido mucho hoy, haz una comida más ligera y equilibra los macros restantes.",
+      "fuel_why": "Obligatorio: campo `fuel_why` (2–4 frases en el idioma de la receta) explicando POR QUÉ elegiste ESOS ingredientes (objetivo perfil, actividad/sueño de hoy, ya comido, intención de comida, despensa/caducidad). Cita 2–4 ingredientes concretos y el motivo.",
+      "nutrition_note": "En nutrition_note una frase sobre el ajuste kcal/macros. Los valores en `nutrition` deben acercarse al objetivo."
+    },
+    "macros": {
+      "carbs": {
+        "medi": "medios",
+        "medi_alti": "medios-altos",
+        "moderati_bassi": "moderados-bajos",
+        "bassi": "bajos"
+      },
+      "fat": {
+        "moderati": "moderados",
+        "bassi": "bajos"
+      }
+    }
+  },
+  "weather": {
+    "labels": {
+      "hot": "muy caluroso",
+      "warm": "cálido",
+      "mild": "suave",
+      "chilly": "fresco",
+      "cold": "frío",
+      "rainy": "lluvioso",
+      "snowy": "nevado",
+      "foggy": "neblinoso",
+      "stormy": "tormentoso"
+    },
+    "hints": {
+      "hot": "Prefiere platos fríos/crudos o poco cocidos: ensaladas, gazpacho, pasta/arroz fríos, pescado/verduras a la parrilla, bowls de yogur. Evita guisos pesados, horno prolongado y fritos grasos.",
+      "warm": "Tiende a platos frescos y ligeros; poco horno; muchas verduras e ingredientes hidratantes.",
+      "mild": "La comida equilibrada está bien; sin preferencia meteorológica fuerte.",
+      "chilly": "Prefiere platos calientes y reconfortantes: sopas, risottos, guisos ligeros, platos al horno.",
+      "cold": "Prioriza comidas calientes: sopas, guisos, platos al horno, carbohidratos contundentes. Evita platos crudos/fríos como principal.",
+      "rainy": "Comida reconfortante bienvenida: sopas calientes, pastas cremosas, al horno. Cocina acogedora en casa.",
+      "snowy": "Comidas calientes y contundentes: guisos, pasta al horno, caldos reconfortantes.",
+      "foggy": "Los platos calientes y aromáticos (sopas, platos suavemente especiados) funcionan bien.",
+      "stormy": "Comida sencilla, caliente y reconfortante; evita asados al aire libre."
+    },
+    "prompt": {
+      "apparent": "sensación",
+      "header": "CLIMA LOCAL (Open-Meteo) — obligatorio para «Mi ritmo»:",
+      "zone": "Zona",
+      "conditions": "Condiciones",
+      "adapt": "Adaptar estilo y cocción",
+      "cite": "En `fuel_why` mencionar brevemente cómo el clima influyó en la elección (1 frase)."
+    }
+  },
+  "expiry_ocr": "Analiza esta imagen de un producto alimentario. Busca la fecha de caducidad (\"consumir antes de\", \"consumir preferentemente antes de\", \"cad.\", \"exp\", \"best before\", \"TMC\" o fechas impresas).\n\nResponde SOLO con un JSON en el formato: {\"found\": true, \"date\": \"YYYY-MM-DD\", \"raw_text\": \"texto leído\"}\nSi no encuentras una fecha: {\"found\": false, \"raw_text\": \"texto leído si existe\"}\n\nSi la fecha solo tiene mes y año (p. ej. 03/2027), usa el primer día del mes. Si solo tiene día y mes (p. ej. 15/04), asume el año actual o el siguiente si la fecha ya pasó.",
+  "smart_tip": {
+    "prompt": "Eres un chef experto. Tengo estos ingredientes{{location_hint}} que caducan pronto: {{ingredient_list}}. Propón UNA receta completa que use prioritariamente los que caducan pronto. Responde con: NOMBRE DE LA RECETA, luego INGREDIENTES (lista), luego PREPARACIÓN (pasos numerados). Respuesta concisa, máximo 300 palabras. Solo en español.",
+    "expiring_item": "{name} ({qty} {unit}, caduca {date})",
+    "others_available": ". Otros disponibles: {list}",
+    "location_all": " en despensa/nevera/congelador",
+    "location_in": " en {location}",
+    "location_names": {
+      "dispensa": "despensa",
+      "frigo": "nevera",
+      "freezer": "congelador",
+      "altro": "otro",
+      "surgelati": "congelado"
+    }
+  },
+  "category_guess": "Eres un clasificador de productos alimentarios y del hogar. Clasifica el producto \"{{name}}\" en UNA de estas categorías exactas: {{categories}}. Responde SOLO con la palabra clave de la categoría, sin explicaciones ni puntuación adicional.",
+  "server": {
+    "db_busy": "Base de datos temporalmente ocupada — inténtalo de nuevo en un momento.",
+    "unknown_product": "Producto desconocido",
+    "inventory_count": "{n} productos en inventario",
+    "inventory_count_zero": "0 productos en inventario"
+  },
+  "shopping_suggest": {
+    "prompt": "Eres un asistente útil para la compra del hogar. Hoy es {{month_name}} {{year}}.\nEl usuario ya tiene estos productos en stock: {{in_stock}}\nLos siguientes productos ya están en la lista de la compra: {{already}}\n{{dietary_line}}\nTarea: sugiere de 3 a 6 productos adicionales que el usuario debería comprar este mes.\nCéntrate en:\n  a) Frutas y verduras de temporada para {{month_name}}\n  b) Alimentos complementarios que combinen bien con lo que tiene el usuario\n  c) Cosas que se olvidan habitualmente pero se necesitan regularmente\nNO sugieras productos que ya estén en stock o en la lista de la compra.\nEscribe también un breve consejo de temporada (máx. 15 palabras) en español.\n\nResponde SOLO con JSON válido en este formato exacto (sin markdown):\n{\"seasonal_tip\":\"...\",\"suggestions\":[{\"name\":\"...\",\"reason\":\"...\",\"category\":\"...\",\"priority\":\"low\"}]}\nLa categoría debe ser una de: {{categories}}\nLa prioridad debe ser: low\nEl nombre y el motivo deben estar en español. Motivo máx. 8 palabras.",
+    "dietary_line": "- Preferencias alimentarias: {dietary}",
+    "low_stock_reason": "Existencias bajas",
+    "month_names": {
+      "1": "Enero",
+      "2": "Febrero",
+      "3": "Marzo",
+      "4": "Abril",
+      "5": "Mayo",
+      "6": "Junio",
+      "7": "Julio",
+      "8": "Agosto",
+      "9": "Septiembre",
+      "10": "Octubre",
+      "11": "Noviembre",
+      "12": "Diciembre"
+    },
+    "seasonal_tips": {
+      "1": "Enero: naranjas, mandarinas, kiwis, alcachofas y coles de temporada.",
+      "2": "Febrero: radicchio, hinojo, peras y cítricos que no te puedes perder.",
+      "3": "Marzo: ¡llegan los espárragos! Genial también con guisantes frescos y espinacas.",
+      "4": "Abril: temporada de espárragos, alcachofas, habas y fresas.",
+      "5": "Mayo: calabacines, fresas, cerezas — gran mes para frutas y verduras frescas.",
+      "6": "Junio: albaricoques, melocotones, tomates frescos, berenjenas — llega el verano.",
+      "7": "Julio: sandía, melocotones, berenjenas y tomates en su mejor momento.",
+      "8": "Agosto: ciruelas, higos, pimientos y albahaca fresca de temporada.",
+      "9": "Septiembre: uvas, higos, setas porcini, granada y moras.",
+      "10": "Octubre: granadas, castañas, setas, manzanas y peras de otoño.",
+      "11": "Noviembre: caquis, granadas, coles, brócoli y radicchio tardío.",
+      "12": "Diciembre: naranjas, mandarinas, caquis, coles y coliflores."
+    }
+  },
+  "appliances": {
+    "multi_keywords": [
+      "cookeo",
+      "bimby",
+      "thermomix",
+      "monsieur cuisine",
+      "bimby tm",
+      "vorwerk",
+      "instant pot",
+      "multicooker",
+      "robot da cucina",
+      "robot cucina",
+      "robot cuiseur",
+      "robot de cuisine",
+      "küchenmaschine",
+      "macchina del pane",
+      "bread machine",
+      "panificadora",
+      "面包机",
+      "厨师机"
+    ],
+    "capabilities": {
+      "cookeo": "dorar, guisar, cocinar a presión, vapor, saltear, recalentar",
+      "bimby": "picar, batir, cocinar, sofreír, vapor, amasar, pesar, emulsionar",
+      "thermomix": "picar, batir, cocinar, sofreír, vapor, amasar, pesar, emulsionar",
+      "monsieur cuisine": "picar, batir, cocinar, sofreír, vapor, amasar, pesar",
+      "instant pot": "dorar, cocinar a presión, guisar, vapor, slow cook, recalentar",
+      "multicooker": "dorar, cocinar a presión, guisar, vapor, slow cook",
+      "robot": "picar, batir, cocinar, mezclar, amasar",
+      "macchina del pane": "amasar, fermentar, hornear pan (orden: líquidos → harina → sal → azúcar → levadura arriba; elegir programa: Básico, Integral, Francés, Rápido, Dulce, Solo masa)",
+      "bread machine": "amasar, fermentar, hornear pan (orden: líquidos → harina → sal → azúcar → levadura arriba)",
+      "panificadora": "amasar, fermentar, hornear pan (orden: líquidos → harina → sal → azúcar → levadura arriba)",
+      "面包机": "amasar, fermentar, hornear pan (orden: líquidos → harina → sal → azúcar → levadura arriba)"
+    },
+    "and": " y ",
+    "compact_list": "\nElectrodomésticos disponibles: {{all}} (más fogones y horno siempre disponibles).",
+    "full_list": "\n\nELECTRODOMÉSTICOS: {{all}} (+ fogones y horno). Usa SOLO estos.",
+    "single_compact": "\nElectrodomésticos: {{all}}. Si la receta lo permite, prefiere usar {{single}} para el mayor número de pasos posible.",
+    "multiple_compact": "\nElectrodomésticos: {{all}}. Aparatos especializados disponibles: {{multi}}. Usa el más adecuado para la receta solicitada, respetando siempre la preferencia explícita del usuario.",
+    "others_suffix": ", {{others}} (accesorios de apoyo si hace falta)",
+    "full_template": "\n\nELECTRODOMÉSTICOS DISPONIBLES: {{all}} (+ fogones y horno si es imprescindible).\n⚠️  REGLA OBLIGATORIA APARATO MULTIFUNCIÓN:\n   Tienes un potente aparato multifunción. Debes usarlo para EL MAYOR NÚMERO DE PASOS POSIBLE.\n   Funciones disponibles:\n{{rule_lines}}{{others}}\n   → Cada paso que el aparato pueda hacer POR SÍ SOLO debe hacerse allí, NO en fogones/horno separados.\n   → Indica explícitamente en las instrucciones qué función/programa usar (p. ej. «modo Dorar», «Turbo 10 s», «Varoma 20 min»).\n   → Usa fogones/horno SOLO para operaciones que el aparato no pueda realizar físicamente.\n"
+  }
+}

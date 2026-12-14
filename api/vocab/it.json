@@ -2524,6 +2524,644 @@
       "questa"
     ]
   },
+  "category_descriptions": {
+    "altro": "prodotto generico varie altro miscellaneous",
+    "pasta": "spaghetti penne fusilli rigatoni linguine orecchiette farfalle pasta riso basmati carnaroli arborio gnocchi lasagne tagliatelle maccheroni bucatini pennette sedani tortiglioni calamarata spaghettini vermicelli farro orzo",
+    "pane": "pane bauletto fette biscottate grissini cracker toast piadina piadelle focaccia panini sandwich taralli pancarre pancarrè baguette ciabatta rosetta tramezzino tortilla pita pangrattato pane grattugiato pane carrè pane carré",
+    "latticini": "latte yogurt ygurt yaourt yougurt yoghurt formaggio mozzarella burro panna ricott mascarpone gorgonzola parmigiano grana uova uovo egg burrata scamorza provolone pecorino fontina taleggio stracchino crescenza brie camembert emmental asiago feta provola caciotta caprino philadelphia skyr kefir labneh",
+    "conserve": "passata pelati sugo sughi polpa di pomod marmellata miele zagara legumi ceci fagioli lenticchie olive tonno sgombro in scatola concentrato brodo dado besciamella passato di",
+    "condimenti": "olio aceto sale pepe zucchero zuccher farina maionese ketchup senape salsa paprika curry cannella noce moscata origano rosmarino timo basilico prezzemolo curcuma cumino cardamomo vaniglia lievito bicarbonato amido maizena semola pesto tahini miso colatura soia worcester tabasco aroma aromi arome estratto polenta semolino cacao amaro cacao purea pure purèe",
+    "bevande": "acqua birra vino succo spremuta coca cola aranciata caffè caffe kaffee kafè tè te tea tisana camomilla infuso energy drink bevanda limonata aranciate sprite pepsi fanta san pellegrino ciobar ovomaltine zuppalatte cioccolata latte",
+    "carne": "pollo manzo maiale vitello tacchino prosciutto salame bresaola mortadella wurstel speck pancetta nduja guanciale cotechino salsiccia agnello cinghiale polpette arrosto bistecca cotoletta lonza braciola schinken scamorza affumicat spianata",
+    "pesce": "tonno salmone merluzzo pesce sgombro gamberi acciughe baccalà baccala vongole cozze calamari surimi alici branzino orata sardine trota dentice seppia polpo filetto",
+    "frutta": "mela mele pera pere banan aranc mandarin clementin pompelm limon kiwi mango ananas melon anguri nettarin albicocc pesca pesche prugn susin fico fichi melogran papaya maracuj cocch dattero datteri lampon mirtill ribes uva fragol frutt",
+    "verdura": "insalat zucchin pomodor datterin ciliegin cipoll carot spinaci rucol peperon melanzan broccol patata patate finocch sedano porro scalogn cavol cavolfior asparag funghi courgette lattuga bietol radicchi carciof fagiolin pisell mais zucca aglio cetriol rapa barbabietol cime di rapa pak choi bok choy verza cavolo nero",
+    "surgelati": "surgelat frozen findus 4 salt gelato minestrone surgelato potato wedge",
+    "snack": "biscott cioccolat nutella merendine merendina patatine caramelle wafer cialda cialdine sfornatini torta pandoro panettone colomba cornetto brioche croissant dolc dessert tiramisù tiramisu cantucci amaretti savoiardi pralin confetti dolci chicchi cacao risofrolle sfogliatine ossi di morto canestrelli snack",
+    "cereali": "cereali muesli fiocchi granola porridge avena mix energia misto cereal quinoa",
+    "igiene": "sapone shampoo dentifricio deodorante carta igienica fazzoletti cotton fioc assorbente rasoio schiuma da barba gel doccia balsamo lozione",
+    "pulizia": "detersivo pulito sgrassatore candeggina ammorbidente anticalcare bucato piatti lavatrice lavastoviglie detergente",
+    "animali": "cibo per cani cibo per gatti cibo per animali cibo per pesci cibo per uccelli crocchette croccantini mangime umido per gatti umido per cani lettiera sabbia per gatti sabbia gatti snack per cani biscotti per cani biscotti per gatti pet food animali domestici"
+  },
+  "meal_plan_keywords": {
+    "riso": [
+      "arborio",
+      "avena",
+      "basmati",
+      "bucatini",
+      "calamarata",
+      "carnaroli",
+      "cereali",
+      "farfalle",
+      "farro",
+      "fiocchi",
+      "fusilli",
+      "gnocchi",
+      "granola",
+      "lasagne",
+      "linguine",
+      "maccheroni",
+      "misto cereal",
+      "mix energia",
+      "muesli",
+      "orecchiette",
+      "orzo",
+      "pasta",
+      "penne",
+      "pennette",
+      "porridge",
+      "quinoa",
+      "rigatoni",
+      "riso",
+      "risotto",
+      "sedani",
+      "spaghetti",
+      "spaghettini",
+      "tagliatelle",
+      "tortiglioni",
+      "vermicelli"
+    ],
+    "legumi": [
+      "ceci",
+      "fagioli",
+      "legumi",
+      "lenticchie",
+      "piselli"
+    ],
+    "uova": [
+      "asiago",
+      "brie",
+      "burrata",
+      "burro",
+      "caciotta",
+      "camembert",
+      "caprino",
+      "crescenza",
+      "egg",
+      "emmental",
+      "feta",
+      "fontina",
+      "formaggio",
+      "frittata",
+      "gorgonzola",
+      "grana",
+      "kefir",
+      "labneh",
+      "latte",
+      "mascarpone",
+      "mozzarella",
+      "panna",
+      "parmigiano",
+      "pecorino",
+      "philadelphia",
+      "provola",
+      "provolone",
+      "ricott",
+      "scamorza",
+      "skyr",
+      "stracchino",
+      "taleggio",
+      "uova",
+      "uovo",
+      "yaourt",
+      "ygurt",
+      "yoghurt",
+      "yogurt",
+      "yougurt"
+    ],
+    "pizza": [
+      "farina",
+      "focaccia",
+      "impasto",
+      "lievito",
+      "pizza"
+    ],
+    "affettati": [
+      "affettati",
+      "bresaola",
+      "mortadella",
+      "prosciutto",
+      "salame",
+      "speck"
+    ],
+    "zuppa": [
+      "brodo",
+      "minestra",
+      "minestrone",
+      "vellutata",
+      "zuppa"
+    ],
+    "insalata": [
+      "insalata",
+      "lattuga",
+      "misticanza",
+      "rucola"
+    ],
+    "dolce": [
+      "biscotti",
+      "cioccolato",
+      "dessert",
+      "dolce",
+      "marmellata",
+      "miele",
+      "panna",
+      "zucchero"
+    ],
+    "pesce": [
+      "acciughe",
+      "alici",
+      "baccala",
+      "baccalà",
+      "branzino",
+      "calamari",
+      "cozze",
+      "dentice",
+      "gamberi",
+      "merluzzo",
+      "orata",
+      "pesce",
+      "polpo",
+      "salmone",
+      "sardine",
+      "seppia",
+      "sgombro",
+      "surimi",
+      "tonno",
+      "trota",
+      "vongole"
+    ],
+    "carne": [
+      "agnello",
+      "arrosto",
+      "bistecca",
+      "braciola",
+      "bresaola",
+      "cinghiale",
+      "cotechino",
+      "cotoletta",
+      "guanciale",
+      "lonza",
+      "maiale",
+      "manzo",
+      "mortadella",
+      "nduja",
+      "pancetta",
+      "pollo",
+      "polpette",
+      "prosciutto",
+      "salame",
+      "salsiccia",
+      "scamorza affumicat",
+      "schinken",
+      "speck",
+      "spianata",
+      "tacchino",
+      "vitello",
+      "wurstel"
+    ],
+    "pasta": [
+      "arborio",
+      "basmati",
+      "bucatini",
+      "calamarata",
+      "carnaroli",
+      "farfalle",
+      "farro",
+      "fusilli",
+      "gnocchi",
+      "lasagne",
+      "linguine",
+      "maccheroni",
+      "orecchiette",
+      "orzo",
+      "pasta",
+      "penne",
+      "pennette",
+      "rigatoni",
+      "riso",
+      "sedani",
+      "spaghetti",
+      "spaghettini",
+      "tagliatelle",
+      "tortiglioni",
+      "vermicelli"
+    ],
+    "verdure": [
+      "aglio",
+      "asparag",
+      "barbabietol",
+      "bietol",
+      "bok choy",
+      "broccol",
+      "carciof",
+      "carot",
+      "cavol",
+      "cavolfior",
+      "cavolo nero",
+      "cetriol",
+      "ciliegin",
+      "cime di rapa",
+      "cipoll",
+      "courgette",
+      "datterin",
+      "fagiolin",
+      "finocch",
+      "funghi",
+      "insalat",
+      "lattuga",
+      "mais",
+      "melanzan",
+      "pak choi",
+      "patata",
+      "patate",
+      "peperon",
+      "pisell",
+      "pomodor",
+      "porro",
+      "radicchi",
+      "rapa",
+      "rucol",
+      "scalogn",
+      "sedano",
+      "spinaci",
+      "verza",
+      "zucca",
+      "zucchin"
+    ],
+    "pane": [
+      "baguette",
+      "bauletto",
+      "ciabatta",
+      "cracker",
+      "fette biscottate",
+      "focaccia",
+      "grissini",
+      "pancarre",
+      "pancarrè",
+      "pane",
+      "pane carrè",
+      "pane carré",
+      "pane grattugiato",
+      "pangrattato",
+      "panini",
+      "piadelle",
+      "piadina",
+      "pita",
+      "rosetta",
+      "sandwich",
+      "taralli",
+      "toast",
+      "tortilla",
+      "tramezzino"
+    ],
+    "formaggio": [
+      "asiago",
+      "brie",
+      "burrata",
+      "burro",
+      "caciotta",
+      "camembert",
+      "caprino",
+      "crescenza",
+      "egg",
+      "emmental",
+      "feta",
+      "fontina",
+      "formaggio",
+      "gorgonzola",
+      "grana",
+      "kefir",
+      "labneh",
+      "latte",
+      "mascarpone",
+      "mozzarella",
+      "panna",
+      "parmigiano",
+      "pecorino",
+      "philadelphia",
+      "provola",
+      "provolone",
+      "ricott",
+      "scamorza",
+      "skyr",
+      "stracchino",
+      "taleggio",
+      "uova",
+      "uovo",
+      "yaourt",
+      "ygurt",
+      "yoghurt",
+      "yogurt",
+      "yougurt"
+    ]
+  },
+  "shopping_name_phrases": [
+    [
+      "passata di pomodoro",
+      "passata"
+    ],
+    [
+      "passata pomodoro",
+      "passata"
+    ],
+    [
+      "polpa di pomodoro",
+      "polpa di pomodoro"
+    ],
+    [
+      "polpa pomodoro",
+      "polpa di pomodoro"
+    ],
+    [
+      "sugo al pomodoro",
+      "sugo"
+    ],
+    [
+      "sugo di pomodoro",
+      "sugo"
+    ],
+    [
+      "salsa di pomodoro",
+      "sugo"
+    ],
+    [
+      "datterini pelati",
+      "pelati"
+    ],
+    [
+      "pomodori pelati",
+      "pelati"
+    ],
+    [
+      "pomodoro pelato",
+      "pelati"
+    ],
+    [
+      "pelati",
+      "pelati"
+    ],
+    [
+      "passata",
+      "passata"
+    ],
+    [
+      "tè al limone",
+      "tè al limone"
+    ],
+    [
+      "te al limone",
+      "tè al limone"
+    ],
+    [
+      "panna da cucina",
+      "panna da cucina"
+    ],
+    [
+      "pomodorini",
+      "pomodorini"
+    ],
+    [
+      "pomodoro",
+      "pomodori"
+    ],
+    [
+      "pomodori",
+      "pomodori"
+    ]
+  ],
+  "recipe_match_stop_tokens": [
+    "di",
+    "del",
+    "della",
+    "dello",
+    "dei",
+    "degli",
+    "delle",
+    "e",
+    "ed",
+    "con",
+    "al",
+    "alla",
+    "allo",
+    "ai",
+    "agli",
+    "alle",
+    "un",
+    "uno",
+    "una",
+    "da",
+    "in",
+    "per",
+    "dop",
+    "igp",
+    "igt",
+    "bio",
+    "pz",
+    "g",
+    "ml",
+    "kg",
+    "conf",
+    "gr"
+  ],
+  "kitchen_tools": [
+    {
+      "re": "\\bforn[oi]\\b|oven|backofen|four|horno|烤箱",
+      "label": "Forno"
+    },
+    {
+      "re": "\\bmicroond[ea]\\b|microwave|mikrowelle|micro-ondes|microondas|微波炉",
+      "label": "Microonde"
+    },
+    {
+      "re": "\\bfrullator[ei]\\b|blender|mixer\\b|pimer|frullatore a immersione|stabmixer|mixeur|batidora|licuadora|搅拌机|料理机",
+      "label": "Frullatore"
+    },
+    {
+      "re": "\\bfritteuse\\b|friggitrici[ae]\\b|air\\s*fry|friggitric[ae]\\b|friggi\\b|friteuse|airfryer|freidora de aire|空气炸锅",
+      "label": "Friggitrice"
+    },
+    {
+      "re": "\\bpentola\\s+a\\s+pressione\\b|pressure\\s*cook|schnellkochtopf|cookeo|instant\\s*pot|autocuiseur|olla a presión|高压锅",
+      "label": "Pentola a pressione"
+    },
+    {
+      "re": "\\bbimby\\b|thermomix\\b|monsieur\\s+cuisine|美善品",
+      "label": "Bimby/Thermomix"
+    },
+    {
+      "re": "\\bimpastatric[ae]\\b|planetari[ao]\\b|stand\\s*mixer|knetmaschine|pétrin|amassadora|厨师机",
+      "label": "Impastatrice"
+    },
+    {
+      "re": "\\bvapore\\b|steamer\\b|dampfgarer\\b|cuit-vapeur|vaporera|蒸锅",
+      "label": "Vaporiera"
+    },
+    {
+      "re": "\\bslow\\s*cook|cottura\\s+lenta\\b|schongarer|mijoteuse|olla lenta|慢炖锅",
+      "label": "Slow cooker"
+    },
+    {
+      "re": "\\bgrill[eo]?\\b|griglia\\b|grillpfanne|gril|parrilla|烤架",
+      "label": "Griglia"
+    },
+    {
+      "re": "\\bmacchina\\s+del\\s+pane\\b|bread\\s*machine|brotbackautomat|machine à pain|panificadora|面包机",
+      "label": "Macchina del pane"
+    },
+    {
+      "re": "\\bessiccator[ei]\\b|dehydrator\\b|dörrgerät|déshydrateur|deshidratador|烘干机",
+      "label": "Essiccatore"
+    }
+  ],
+  "appliance_keys": {
+    "forno": "oven",
+    "microonde": "microwave",
+    "friggitrice ad aria": "air_fryer",
+    "macchina del pane": "bread_maker",
+    "macchina pane": "bread_maker",
+    "bimby/moulinex cookeo": "bimby",
+    "moulinex cookeo": "bimby",
+    "bimby/cookeo": "bimby",
+    "bimby": "bimby",
+    "thermomix": "bimby",
+    "thermomix/cookeo": "bimby",
+    "planetaria": "mixer",
+    "vaporiera": "steamer",
+    "pentola a pressione": "pressure_cooker",
+    "pentola pressione": "pressure_cooker",
+    "tostapane": "toaster",
+    "frullatore/mixer": "blender",
+    "frullatore": "blender"
+  },
+  "prepared_salad_title": "Insalata di riso"
+,
+  "timer_fillers": [
+    "il",
+    "la",
+    "lo",
+    "le",
+    "gli",
+    "i",
+    "dell",
+    "della",
+    "dello",
+    "delle",
+    "degli",
+    "dei",
+    "un",
+    "una",
+    "uno",
+    "del",
+    "al",
+    "alla",
+    "allo",
+    "alle",
+    "agli",
+    "ai",
+    "nel",
+    "nella",
+    "nello",
+    "nelle",
+    "negli",
+    "nei",
+    "per",
+    "con",
+    "che",
+    "poi",
+    "e",
+    "o",
+    "non",
+    "se",
+    "in",
+    "di",
+    "a",
+    "da",
+    "fino",
+    "mentre",
+    "quando",
+    "dopo",
+    "prima",
+    "circa",
+    "bene",
+    "ancora",
+    "subito",
+    "su",
+    "ad",
+    "ed",
+    "piu",
+    "meno",
+    "tutto",
+    "tutta"
+  ],
+  "timer_time_patterns": [
+    "mezz['’]?\\s*ora",
+    "\\bor[ae]\\b",
+    "\\bmin(?:ut[oi])?\\b",
+    "\\bsecond[oi]\\b",
+    "\\bquarto\\s+d['’]?\\s*ora"
+  ],
+  "timer_leading_verbs": [
+    "fai",
+    "lascia",
+    "metti",
+    "porta",
+    "tieni",
+    "poi",
+    "quindi",
+    "allora",
+    "infine"
+  ],
+  "timer_context_words": [
+    "nel",
+    "nella",
+    "nello",
+    "nei",
+    "negli",
+    "in",
+    "su",
+    "sul",
+    "sulla",
+    "dentro",
+    "con"
+  ],
+  "timer_actions": [
+    {
+      "re": "\\b(rosolatur\\w*|rosola\\w*|soffrigg\\w*|sear\\w*|brown\\w*|anbrat\\w*|faire revenir|sofr[ie]e?\\w*|rehogar\\w*|翻炒|煎)\\b",
+      "key": "cooking.timer_action_sear"
+    },
+    {
+      "re": "\\b(stuf\\w*|stew\\w*|schmor\\w*|mijot\\w*|guis\\w*|炖)\\b",
+      "key": "cooking.timer_action_stew"
+    },
+    {
+      "re": "\\b(boll\\w*|sobboll\\w*|boil\\w*|koch\\w*|kochen|bouill\\w*|ébullition|hervor|hervir\\w*|煮沸)\\b",
+      "key": "cooking.timer_action_boil"
+    },
+    {
+      "re": "\\b(cuoc\\w*|cottur\\w*|cook\\w*|gar\\w*|cuisson|cocci[oó]n|cocer|烹饪)\\b",
+      "key": "cooking.timer_action_cook"
+    },
+    {
+      "re": "\\b(tost\\w*|toast\\w*|röst\\w*|grill\\w*|tostad\\w*|烘烤)\\b",
+      "key": "cooking.timer_action_toast"
+    },
+    {
+      "re": "\\b(mescol\\w*|mischi\\w*|mix\\w*|misch\\w*|mélang\\w*|mezcl\\w*|搅拌)\\b",
+      "key": "cooking.timer_action_mix"
+    },
+    {
+      "re": "\\b(ripos\\w*|rest\\w*|ruh\\w*|repos\\w*|静置)\\b",
+      "key": "cooking.timer_action_rest"
+    },
+    {
+      "re": "\\b(marin\\w*|marinier\\w*|marinade|marinad\\w*|腌制)\\b",
+      "key": "cooking.timer_action_marinate"
+    },
+    {
+      "re": "\\b(preriscald\\w*|accend\\w*|scald\\w*|preheat\\w*|vorheiz\\w*|préchauff\\w*|precalent\\w*|预热)\\b",
+      "key": "cooking.timer_action_preheat"
+    }
+  ],
   "locale": {
     "name": "Italiano",
     "collation": "it-IT",

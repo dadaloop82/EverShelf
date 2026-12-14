@@ -1396,7 +1396,16 @@
     "finish_confirm": "✓ 确认并扣减",
     "finish_skip": "不，只退出",
     "finish_close": "关闭",
-    "timer_label_appliance": "启动{name}：{time}"
+    "timer_label_appliance": "启动{name}：{time}",
+    "timer_action_sear": "煎炒",
+    "timer_action_stew": "炖煮",
+    "timer_action_boil": "煮沸",
+    "timer_action_cook": "烹饪",
+    "timer_action_toast": "烘烤",
+    "timer_action_mix": "搅拌",
+    "timer_action_rest": "静置",
+    "timer_action_marinate": "腌制",
+    "timer_action_preheat": "预热"
   },
   "settings": {
     "search_kw": {
@@ -3738,5 +3747,44 @@
     "use_cancelled": "已取消。",
     "use_ok": "✅ Used {qty} of {name}",
     "error_generic": "出了点问题。"
-  }
+  },
+  "common_products": [
+    "全脂牛奶",
+    "半脱脂牛奶",
+    "原味酸奶",
+    "希腊酸奶",
+    "马苏里拉奶酪",
+    "帕玛森干酪",
+    "里科塔奶酪",
+    "黄油",
+    "鸡蛋",
+    "熟火腿",
+    "萨拉米",
+    "鸡胸肉",
+    "牛肉末",
+    "新鲜三文鱼",
+    "金枪鱼罐头",
+    "意大利面",
+    "通心粉",
+    "米饭",
+    "巴斯马蒂米",
+    "00面粉",
+    "新鲜面包",
+    "番茄酱",
+    "去皮番茄",
+    "特级初榨橄榄油",
+    "巴萨米克醋",
+    "咖啡粉",
+    "饼干",
+    "果酱",
+    "蜂蜜",
+    "扁豆",
+    "鹰嘴豆",
+    "混合沙拉",
+    "番茄",
+    "西葫芦",
+    "土豆",
+    "苹果",
+    "香蕉"
+  ]
 }

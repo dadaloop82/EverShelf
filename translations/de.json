@@ -1396,7 +1396,16 @@
     "finish_confirm": "✓ Bestätigen und abziehen",
     "finish_skip": "Nein, nur schließen",
     "finish_close": "Schließen",
-    "timer_label_appliance": "{name} starten: {time}"
+    "timer_label_appliance": "{name} starten: {time}",
+    "timer_action_sear": "Anbraten",
+    "timer_action_stew": "Schmoren",
+    "timer_action_boil": "Kochen",
+    "timer_action_cook": "Garen",
+    "timer_action_toast": "Rösten",
+    "timer_action_mix": "Mischen",
+    "timer_action_rest": "Ruhen",
+    "timer_action_marinate": "Marinieren",
+    "timer_action_preheat": "Vorheizen"
   },
   "settings": {
     "search_kw": {
@@ -3738,5 +3747,44 @@
     "use_cancelled": "Abgebrochen.",
     "use_ok": "✅ Used {qty} of {name}",
     "error_generic": "Etwas ist schiefgelaufen."
-  }
+  },
+  "common_products": [
+    "Vollmilch",
+    "Fettarme Milch",
+    "Naturjoghurt",
+    "Griechischer Joghurt",
+    "Mozzarella",
+    "Parmigiano Reggiano",
+    "Ricotta",
+    "Butter",
+    "Eier",
+    "Kochschinken",
+    "Salami",
+    "Hähnchenbrust",
+    "Rinderhack",
+    "Frischer Lachs",
+    "Thunfisch in Dose",
+    "Spaghetti",
+    "Penne",
+    "Reis",
+    "Basmatireis",
+    "Mehl 00",
+    "Frisches Brot",
+    "Passierte Tomaten",
+    "Geschälte Tomaten",
+    "Natives Olivenöl extra",
+    "Balsamicoessig",
+    "Gemahlener Kaffee",
+    "Kekse",
+    "Marmelade",
+    "Honig",
+    "Linsen",
+    "Kichererbsen",
+    "Gemischter Salat",
+    "Tomaten",
+    "Zucchini",
+    "Kartoffeln",
+    "Äpfel",
+    "Bananen"
+  ]
 }

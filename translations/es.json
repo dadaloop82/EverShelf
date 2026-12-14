@@ -1396,7 +1396,16 @@
     "finish_confirm": "✓ Confirmar y descontar",
     "finish_skip": "No, solo salir",
     "finish_close": "Cerrar",
-    "timer_label_appliance": "Iniciar {name}: {time}"
+    "timer_label_appliance": "Iniciar {name}: {time}",
+    "timer_action_sear": "Sofrito",
+    "timer_action_stew": "Guisar",
+    "timer_action_boil": "Hervor",
+    "timer_action_cook": "Cocción",
+    "timer_action_toast": "Tostado",
+    "timer_action_mix": "Mezclar",
+    "timer_action_rest": "Reposo",
+    "timer_action_marinate": "Marinado",
+    "timer_action_preheat": "Precalentar"
   },
   "settings": {
     "search_kw": {
@@ -3738,5 +3747,44 @@
     "use_cancelled": "Cancelado.",
     "use_ok": "✅ Used {qty} of {name}",
     "error_generic": "Algo salió mal."
-  }
+  },
+  "common_products": [
+    "Leche entera",
+    "Leche semidesnatada",
+    "Yogur natural",
+    "Yogur griego",
+    "Mozzarella",
+    "Parmigiano Reggiano",
+    "Ricotta",
+    "Mantequilla",
+    "Huevos",
+    "Jamón cocido",
+    "Salami",
+    "Pechuga de pollo",
+    "Carne picada de ternera",
+    "Salmón fresco",
+    "Atún en lata",
+    "Espaguetis",
+    "Penne",
+    "Arroz",
+    "Arroz basmati",
+    "Harina 00",
+    "Pan fresco",
+    "Tomate triturado",
+    "Tomates pelados",
+    "Aceite de oliva virgen extra",
+    "Vinagre balsámico",
+    "Café molido",
+    "Galletas",
+    "Mermelada",
+    "Miel",
+    "Lentejas",
+    "Garbanzos",
+    "Ensalada mixta",
+    "Tomates",
+    "Calabacines",
+    "Patatas",
+    "Manzanas",
+    "Plátanos"
+  ]
 }

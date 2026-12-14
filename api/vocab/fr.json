@@ -1417,6 +1417,536 @@
       "cette"
     ]
   },
+  "category_descriptions": {
+    "altro": "produit générique divers autre miscellaneous",
+    "pasta": "spaghetti penne fusilli rigatoni linguine orecchiette farfalle pâtes riz basmati carnaroli arborio gnocchi lasagnes tagliatelles macaronis bucatini pennette sedani tortiglioni calamarata spaghettini vermicelles épeautre orge",
+    "pane": "pain pain de mie biscottes grissinis crackers toast piadina piadelle focaccia petits pains sandwich taralli baguette ciabatta rosetta tramezzino tortilla pita chapelure",
+    "latticini": "lait yaourt fromage mozzarella beurre crème ricott mascarpone gorgonzola parmigiano grana œufs œuf burrata scamorza provolone pecorino fontina taleggio stracchino crescenza brie camembert emmental asiago feta provola caciotta fromage de chèvre philadelphia skyr kéfir labneh",
+    "conserve": "purée de tomates tomates pelées sauce sauces chair de tomat confiture miel fleur d'oranger légumes secs pois chiches haricots lentilles olives thon maquereau en boîte concentré bouillon bouillon cube béchamel soupe de",
+    "condimenti": "huile vinaigre sel poivre sucre sucr farine mayonnaise ketchup moutarde sauce paprika curry cannelle noix de muscade origan romarin thym basilic persil curcuma cumin cardamome vanille levure bicarbonate amidon fécule de maïs semoule pesto tahini miso colatura soja worcester tabasco arôme arômes extrait polenta cacao amer cacao purée",
+    "bevande": "eau bière vin jus jus pressé coca cola orangeade café thé tisane camomille infusion boisson énergétique boisson limonade orangeades sprite pepsi fanta san pellegrino ciobar ovomaltine zuppalatte chocolat lait",
+    "carne": "poulet bœuf porc veau dinde jambon salami bresaola mortadelle saucisse de strasbourg speck poitrine fumée nduja guanciale cotechino saucisse agneau sanglier boulettes de viande rôti steak escalope échine côtelette scamorza fumé spianata",
+    "pesce": "thon saumon cabillaud poisson maquereau crevettes anchois morue palourdes moules calamars surimi bar dorade sardines truite dentex seiche poulpe filet",
+    "frutta": "pomme pommes poire poires banan orang mandarin clementin pamplemouss citron kiwi mangue ananas melon pastèq nectarin abricot pêche pêches prun figue figues grenad papaye maracuj noix de coc datte dattes frambois myrtill groseille raisin frais fruit",
+    "verdura": "salad courgett tomat datterin tomat* ceris oignon carot épinards roquette poivron aubergin brocoli pomme de terre pommes de terre fenouil céleri poireau échalot chou chou-fleur asperg champignons courgette laitue biellette radicchio artichaut haricot* vert petits pois maïs courge ail concombr navet betterav pousses de navet pak choi bok choy chou frisé chou noir",
+    "surgelati": "surgelé findus 4 salt glace minestrone surgelé quartier* de pomme de terre",
+    "snack": "biscuit chocolat nutella viennoiseries viennoiserie chips bonbons gaufrette gaufrettes sfornatini gâteau pandoro panettone colomba croissant brioche douceur dessert tiramisù tiramisu cantucci amaretti boudoirs pralin dragées fèves cacao risofrolle feuilletés ossi di morto canestrelli snack",
+    "cereali": "céréales muesli flocons granola porridge avoine mélange énergie mélange céréal quinoa",
+    "igiene": "savon shampooing dentifrice déodorant papier toilette mouchoirs cotons-tiges serviette hygiénique rasoir mousse à raser gel douche après-shampooing lotion",
+    "pulizia": "lessive propre dégraissant eau de javel adoucissant anticalcaire linge vaisselle lave-linge lave-vaisselle détergent",
+    "animali": "nourriture pour animaux croquettes aliment pour chiens aliment pour chats litière litière pour chat nourriture pour chiens nourriture pour chats friandises pour chiens friandises pour chats nourriture pour poissons nourriture pour oiseaux animaux"
+  },
+  "meal_plan_keywords": {
+    "riso": [
+      "arborio",
+      "avoine",
+      "basmati",
+      "bucatini",
+      "calamarata",
+      "carnaroli",
+      "céréales",
+      "farfalle",
+      "flocons",
+      "fusilli",
+      "gnocchi",
+      "granola",
+      "lasagnes",
+      "linguine",
+      "macaronis",
+      "muesli",
+      "mélange céréal",
+      "mélange énergie",
+      "orecchiette",
+      "orge",
+      "penne",
+      "pennette",
+      "porridge",
+      "pâtes",
+      "quinoa",
+      "rigatoni",
+      "risotto",
+      "riz",
+      "riz complet",
+      "sedani",
+      "spaghetti",
+      "spaghettini",
+      "tagliatelles",
+      "tortiglioni",
+      "vermicelles",
+      "épeautre"
+    ],
+    "legumi": [
+      "haricots",
+      "lentilles",
+      "légumineuses",
+      "petits pois",
+      "pois chiches"
+    ],
+    "uova": [
+      "asiago",
+      "beurre",
+      "brie",
+      "burrata",
+      "caciotta",
+      "camembert",
+      "crescenza",
+      "crème",
+      "emmental",
+      "feta",
+      "fontina",
+      "fromage",
+      "fromage de chèvre",
+      "gorgonzola",
+      "grana",
+      "kéfir",
+      "labneh",
+      "lait",
+      "mascarpone",
+      "mozzarella",
+      "omelette",
+      "parmigiano",
+      "pecorino",
+      "philadelphia",
+      "provola",
+      "provolone",
+      "ricott",
+      "scamorza",
+      "skyr",
+      "stracchino",
+      "taleggio",
+      "yaourt",
+      "œuf",
+      "œufs"
+    ],
+    "pizza": [
+      "farine",
+      "focaccia",
+      "levure",
+      "pizza",
+      "pâte"
+    ],
+    "affettati": [
+      "bresaola",
+      "charcuterie",
+      "jambon",
+      "mortadelle",
+      "salami",
+      "speck"
+    ],
+    "zuppa": [
+      "bouillon",
+      "minestrone",
+      "orge",
+      "soupe",
+      "velouté"
+    ],
+    "insalata": [
+      "laitue",
+      "roquette",
+      "salade",
+      "épinards"
+    ],
+    "dolce": [
+      "biscuits",
+      "cacao",
+      "chocolat",
+      "confiture",
+      "crème",
+      "dessert",
+      "miel",
+      "sucre"
+    ],
+    "pesce": [
+      "anchois",
+      "bar",
+      "cabillaud",
+      "calamars",
+      "crevettes",
+      "dentex",
+      "dorade",
+      "maquereau",
+      "morue",
+      "moules",
+      "palourdes",
+      "poisson",
+      "poulpe",
+      "sardines",
+      "saumon",
+      "seiche",
+      "surimi",
+      "thon",
+      "truite"
+    ],
+    "carne": [
+      "agneau",
+      "boulettes de viande",
+      "bresaola",
+      "bœuf",
+      "cotechino",
+      "côtelette",
+      "dinde",
+      "escalope",
+      "guanciale",
+      "jambon",
+      "mortadelle",
+      "nduja",
+      "poitrine fumée",
+      "porc",
+      "poulet",
+      "rôti",
+      "salami",
+      "sanglier",
+      "saucisse",
+      "saucisse de strasbourg",
+      "scamorza fumé",
+      "speck",
+      "spianata",
+      "steak",
+      "veau",
+      "échine"
+    ],
+    "pasta": [
+      "arborio",
+      "basmati",
+      "bucatini",
+      "calamarata",
+      "carnaroli",
+      "farfalle",
+      "fusilli",
+      "gnocchi",
+      "lasagnes",
+      "linguine",
+      "macaronis",
+      "orecchiette",
+      "orge",
+      "penne",
+      "pennette",
+      "pâtes",
+      "rigatoni",
+      "riz",
+      "sedani",
+      "spaghetti",
+      "spaghettini",
+      "tagliatelles",
+      "tortiglioni",
+      "vermicelles",
+      "épeautre"
+    ],
+    "verdure": [
+      "ail",
+      "artichaut",
+      "asperg",
+      "aubergin",
+      "betterav",
+      "biellette",
+      "bok choy",
+      "brocoli",
+      "carot",
+      "champignons",
+      "chou",
+      "chou frisé",
+      "chou noir",
+      "chou-fleur",
+      "concombr",
+      "courge",
+      "courgett",
+      "courgette",
+      "céleri",
+      "datterin",
+      "fenouil",
+      "haricot* vert",
+      "laitue",
+      "maïs",
+      "navet",
+      "oignon",
+      "pak choi",
+      "petits pois",
+      "poireau",
+      "poivron",
+      "pomme de terre",
+      "pommes de terre",
+      "pousses de navet",
+      "radicchio",
+      "roquette",
+      "salad",
+      "tomat",
+      "tomat* ceris",
+      "échalot",
+      "épinards"
+    ],
+    "pane": [
+      "baguette",
+      "biscottes",
+      "chapelure",
+      "ciabatta",
+      "crackers",
+      "focaccia",
+      "grissinis",
+      "pain",
+      "pain de mie",
+      "petits pains",
+      "piadelle",
+      "piadina",
+      "pita",
+      "rosetta",
+      "sandwich",
+      "taralli",
+      "toast",
+      "tortilla",
+      "tramezzino"
+    ],
+    "formaggio": [
+      "asiago",
+      "beurre",
+      "brie",
+      "burrata",
+      "caciotta",
+      "camembert",
+      "crescenza",
+      "crème",
+      "emmental",
+      "feta",
+      "fontina",
+      "fromage",
+      "fromage de chèvre",
+      "gorgonzola",
+      "grana",
+      "kéfir",
+      "labneh",
+      "lait",
+      "mascarpone",
+      "mozzarella",
+      "parmigiano",
+      "pecorino",
+      "philadelphia",
+      "provola",
+      "provolone",
+      "ricott",
+      "scamorza",
+      "skyr",
+      "stracchino",
+      "taleggio",
+      "yaourt",
+      "œuf",
+      "œufs"
+    ]
+  },
+  "shopping_name_phrases": [
+    [
+      "coulis de tomate",
+      "passata"
+    ],
+    [
+      "pulpe de tomate",
+      "pulpe de tomate"
+    ],
+    [
+      "sauce tomate",
+      "sauce"
+    ],
+    [
+      "tomates pelées",
+      "tomates pelées"
+    ],
+    [
+      "tomates cerises",
+      "tomates cerises"
+    ],
+    [
+      "thé au citron",
+      "thé au citron"
+    ],
+    [
+      "crème de cuisson",
+      "crème de cuisson"
+    ],
+    [
+      "tomate",
+      "tomates"
+    ],
+    [
+      "tomates",
+      "tomates"
+    ]
+  ],
+  "recipe_match_stop_tokens": [
+    "le",
+    "la",
+    "les",
+    "de",
+    "du",
+    "des",
+    "et",
+    "avec",
+    "pour",
+    "dans",
+    "un",
+    "une",
+    "dop",
+    "igp",
+    "igt",
+    "bio",
+    "pz",
+    "g",
+    "ml",
+    "kg",
+    "conf",
+    "gr"
+  ],
+  "kitchen_tools": [
+    {
+      "re": "\\bforn[oi]\\b|oven|backofen|four|horno|烤箱",
+      "label": "Four"
+    },
+    {
+      "re": "\\bmicroond[ea]\\b|microwave|mikrowelle|micro-ondes|microondas|微波炉",
+      "label": "Micro-ondes"
+    },
+    {
+      "re": "\\bfrullator[ei]\\b|blender|mixer\\b|pimer|frullatore a immersione|stabmixer|mixeur|batidora|licuadora|搅拌机|料理机",
+      "label": "Mixeur"
+    },
+    {
+      "re": "\\bfritteuse\\b|friggitrici[ae]\\b|air\\s*fry|friggitric[ae]\\b|friggi\\b|friteuse|airfryer|freidora de aire|空气炸锅",
+      "label": "Friteuse à air"
+    },
+    {
+      "re": "\\bpentola\\s+a\\s+pressione\\b|pressure\\s*cook|schnellkochtopf|cookeo|instant\\s*pot|autocuiseur|olla a presión|高压锅",
+      "label": "Autocuiseur"
+    },
+    {
+      "re": "\\bbimby\\b|thermomix\\b|monsieur\\s+cuisine|美善品",
+      "label": "Thermomix"
+    },
+    {
+      "re": "\\bimpastatric[ae]\\b|planetari[ao]\\b|stand\\s*mixer|knetmaschine|pétrin|amassadora|厨师机",
+      "label": "Pétrin"
+    },
+    {
+      "re": "\\bvapore\\b|steamer\\b|dampfgarer\\b|cuit-vapeur|vaporera|蒸锅",
+      "label": "Cuiseur vapeur"
+    },
+    {
+      "re": "\\bslow\\s*cook|cottura\\s+lenta\\b|schongarer|mijoteuse|olla lenta|慢炖锅",
+      "label": "Mijoteuse"
+    },
+    {
+      "re": "\\bgrill[eo]?\\b|griglia\\b|grillpfanne|gril|parrilla|烤架",
+      "label": "Grill"
+    },
+    {
+      "re": "\\bmacchina\\s+del\\s+pane\\b|bread\\s*machine|brotbackautomat|machine à pain|panificadora|面包机",
+      "label": "Machine à pain"
+    },
+    {
+      "re": "\\bessiccator[ei]\\b|dehydrator\\b|dörrgerät|déshydrateur|deshidratador|烘干机",
+      "label": "Déshydrateur"
+    }
+  ],
+  "appliance_keys": {
+    "four": "oven",
+    "micro-ondes": "microwave",
+    "friteuse à air": "air_fryer",
+    "machine à pain": "bread_maker",
+    "thermomix": "bimby",
+    "cookeo": "bimby",
+    "robot pâtissier": "mixer",
+    "cuiseur vapeur": "steamer",
+    "autocuiseur": "pressure_cooker",
+    "grille-pain": "toaster",
+    "mixeur": "blender",
+    "blender": "blender"
+  },
+  "prepared_salad_title": "Salade de riz"
+,
+  "timer_fillers": [
+    "le",
+    "la",
+    "les",
+    "un",
+    "une",
+    "des",
+    "du",
+    "de",
+    "et",
+    "ou",
+    "avec",
+    "puis",
+    "alors",
+    "jusqu",
+    "pendant",
+    "quand",
+    "apres",
+    "avant",
+    "environ",
+    "bien",
+    "encore",
+    "tout",
+    "toute",
+    "sur",
+    "dans",
+    "pour",
+    "a"
+  ],
+  "timer_time_patterns": [
+    "demi[-\\s]?heure",
+    "\\bheures?\\b",
+    "\\bmin(?:ute)?s?\\b",
+    "\\bsecondes?\\b",
+    "quart\\s+d['’]?\\s*heure"
+  ],
+  "timer_leading_verbs": [
+    "puis",
+    "ensuite",
+    "alors",
+    "laisse",
+    "mets",
+    "ajoute"
+  ],
+  "timer_context_words": [
+    "dans",
+    "sur",
+    "avec",
+    "au"
+  ],
+  "timer_actions": [
+    {
+      "re": "\\b(rosolatur\\w*|rosola\\w*|soffrigg\\w*|sear\\w*|brown\\w*|anbrat\\w*|faire revenir|sofr[ie]e?\\w*|rehogar\\w*|翻炒|煎)\\b",
+      "key": "cooking.timer_action_sear"
+    },
+    {
+      "re": "\\b(stuf\\w*|stew\\w*|schmor\\w*|mijot\\w*|guis\\w*|炖)\\b",
+      "key": "cooking.timer_action_stew"
+    },
+    {
+      "re": "\\b(boll\\w*|sobboll\\w*|boil\\w*|koch\\w*|kochen|bouill\\w*|ébullition|hervor|hervir\\w*|煮沸)\\b",
+      "key": "cooking.timer_action_boil"
+    },
+    {
+      "re": "\\b(cuoc\\w*|cottur\\w*|cook\\w*|gar\\w*|cuisson|cocci[oó]n|cocer|烹饪)\\b",
+      "key": "cooking.timer_action_cook"
+    },
+    {
+      "re": "\\b(tost\\w*|toast\\w*|röst\\w*|grill\\w*|tostad\\w*|烘烤)\\b",
+      "key": "cooking.timer_action_toast"
+    },
+    {
+      "re": "\\b(mescol\\w*|mischi\\w*|mix\\w*|misch\\w*|mélang\\w*|mezcl\\w*|搅拌)\\b",
+      "key": "cooking.timer_action_mix"
+    },
+    {
+      "re": "\\b(ripos\\w*|rest\\w*|ruh\\w*|repos\\w*|静置)\\b",
+      "key": "cooking.timer_action_rest"
+    },
+    {
+      "re": "\\b(marin\\w*|marinier\\w*|marinade|marinad\\w*|腌制)\\b",
+      "key": "cooking.timer_action_marinate"
+    },
+    {
+      "re": "\\b(preriscald\\w*|accend\\w*|scald\\w*|preheat\\w*|vorheiz\\w*|préchauff\\w*|precalent\\w*|预热)\\b",
+      "key": "cooking.timer_action_preheat"
+    }
+  ],
   "locale": {
     "name": "Français",
     "collation": "fr-FR",

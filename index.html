@@ -12,29 +12,29 @@
     <title>EverShelf</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="assets/img/logo/logo_icon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261214d">
-    <link rel="stylesheet" href="assets/css/corporate.css?v=20261214d">
-    <link rel="stylesheet" href="assets/css/elegant.css?v=20261214d">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261214e">
+    <link rel="stylesheet" href="assets/css/corporate.css?v=20261214e">
+    <link rel="stylesheet" href="assets/css/elegant.css?v=20261214e">
     <!-- Calm surfaces: neutral card chrome + one semantic tone per block. Loaded
          after the themes and BEFORE mobile.css, which must stay last (geometry). -->
-    <link rel="stylesheet" href="assets/css/surfaces.css?v=20261214d">
+    <link rel="stylesheet" href="assets/css/surfaces.css?v=20261214e">
     <!-- Tablet/kiosk type + denser lists (html.is-kiosk / is-touch-tablet). Before mobile.css. -->
-    <link rel="stylesheet" href="assets/css/tablet.css?v=20261214d">
-    <link rel="stylesheet" href="assets/css/mobile.css?v=20261214d">
+    <link rel="stylesheet" href="assets/css/tablet.css?v=20261214e">
+    <link rel="stylesheet" href="assets/css/mobile.css?v=20261214e">
     <!-- Core modules (auth, DOM helpers, the country-NEUTRAL medicine scanner) -->
-    <script src="assets/js/core/dom.js?v=20261214d"></script>
-    <script src="assets/js/core/auth.js?v=20261214d"></script>
-    <script src="assets/js/core/med.js?v=20261214d"></script>
+    <script src="assets/js/core/dom.js?v=20261214e"></script>
+    <script src="assets/js/core/auth.js?v=20261214e"></script>
+    <script src="assets/js/core/med.js?v=20261214e"></script>
     <!-- Medicine COUNTRY MODULES: one file per country, registered by the slug the schema
          declares ("module": "italy" in data/medical_code_schemas.json). The core above knows
          only the GS1 standard and the data file; everything national — Italy's printed AIC,
          the packaging codes to throw away, the AIFA columns — lives here. -->
-    <script src="assets/js/med/italy.js?v=20261214d"></script>
+    <script src="assets/js/med/italy.js?v=20261214e"></script>
     <!-- Optional support layer: the one-off donation question (see
          api/lib/support.php). Loaded before app.js so it can be kept out of that
          file; it only defines functions there. Advertising is not part of it: the
          banner slots are parked and commented out further down this file. -->
-    <script src="assets/js/core/support.js?v=20261214d"></script>
+    <script src="assets/js/core/support.js?v=20261214e"></script>
     <!-- ZBar WASM — loaded asynchronously (no document.write); skipped on kiosk WebView (OOM).
          Barcode scanning is only needed on user action, so app.js guards with typeof checks. -->
     <script>
@@ -42,7 +42,7 @@
         var kioskWv = /; wv\)/.test(navigator.userAgent);
         if (kioskWv) return;
         var s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261214d';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261214e';
         s1.async = false;
         s1.onload = function () {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
@@ -51,13 +51,13 @@
         };
         document.head.appendChild(s1);
         var s2 = document.createElement('script');
-        s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214d';
+        s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214e';
         s2.async = false;
         document.head.appendChild(s2);
     })();
     </script>
     <!-- QuaggaJS — legacy last-resort only (bundled locally, no CDN fallback) -->
-    <script src="assets/vendor/quagga/quagga.min.js?v=20261214d"></script>
+    <script src="assets/vendor/quagga/quagga.min.js?v=20261214e"></script>
     <!-- @xenova/transformers: ES-module bootstrap that exposes a lazy category-classifier as window._categoryPipelinePromise -->
     <script type="module">
         // Lazy-load the embedding pipeline only when first needed.
@@ -122,7 +122,7 @@
             <!-- Version chip: the splash is where the version gets read out on a bug report -->
             <span class="app-preloader-verchip">
                 <span class="app-preloader-verchip-label" data-i18n="startup.version">Versione</span>
-                <span class="app-preloader-verchip-value" id="preloader-version">v2.2.41</span>
+                <span class="app-preloader-verchip-value" id="preloader-version">v2.2.42</span>
                 <!-- Which line of work a work-in-progress build came from, in small. Empty on a
                      release: `scripts/bump-version.sh` fills it from git only for a feature branch. -->
                 <span class="app-preloader-verchip-branch" id="preloader-branch"></span>
@@ -223,7 +223,7 @@
         <!-- Title — left-aligned; grows to fill space -->
         <div class="header-title-wrap">
             <h1 class="header-title" onclick="showPage('dashboard')">
-                <img src="assets/img/logo/logo_icon.png" alt="" class="header-logo-icon" aria-hidden="true" /><span class="header-name" data-i18n="nav.title">EverShelf</span><span class="header-version">v2.2.41</span><span class="header-kiosk-version" id="header-kiosk-version" hidden></span><span class="header-branch" id="header-branch"></span>
+                <img src="assets/img/logo/logo_icon.png" alt="" class="header-logo-icon" aria-hidden="true" /><span class="header-name" data-i18n="nav.title">EverShelf</span><span class="header-version">v2.2.42</span><span class="header-kiosk-version" id="header-kiosk-version" hidden></span><span class="header-branch" id="header-branch"></span>
             </h1>
             <!-- Update badge — shown alongside title, never replaces it -->
             <span class="header-update-badge" id="header-update-badge" style="display:none"></span>
@@ -887,68 +887,7 @@
                 <!-- Shown only in medicine mode: the name is the official AIFA one and the field is
                      read-only (`_medFormSetMode()`), because a medicine is never typed by hand. -->
                 <p class="form-hint" id="pf-med-name-hint" hidden data-i18n="medical.name_from_catalogue">Il nome arriva dal catalogo AIFA: non si scrive a mano.</p>
-                <datalist id="common-products">
-                    <option value="Latte intero">
-                    <option value="Latte parzialmente scremato">
-                    <option value="Latte scremato">
-                    <option value="Yogurt bianco">
-                    <option value="Yogurt greco">
-                    <option value="Mozzarella">
-                    <option value="Burrata">
-                    <option value="Parmigiano Reggiano">
-                    <option value="Grana Padano">
-                    <option value="Ricotta">
-                    <option value="Mascarpone">
-                    <option value="Burro">
-                    <option value="Panna fresca">
-                    <option value="Uova">
-                    <option value="Prosciutto cotto">
-                    <option value="Prosciutto crudo">
-                    <option value="Bresaola">
-                    <option value="Salame">
-                    <option value="Mortadella">
-                    <option value="Petto di pollo">
-                    <option value="Macinato di manzo">
-                    <option value="Salmone fresco">
-                    <option value="Tonno in scatola">
-                    <option value="Sgombro in scatola">
-                    <option value="Pasta spaghetti">
-                    <option value="Pasta penne rigate">
-                    <option value="Pasta fusilli">
-                    <option value="Riso">
-                    <option value="Riso basmati">
-                    <option value="Farina 00">
-                    <option value="Pane fresco">
-                    <option value="Pan carrè">
-                    <option value="Fette biscottate">
-                    <option value="Passata di pomodoro">
-                    <option value="Pomodori pelati">
-                    <option value="Olio extravergine d'oliva">
-                    <option value="Aceto balsamico">
-                    <option value="Sale fino">
-                    <option value="Zucchero">
-                    <option value="Caffè macinato">
-                    <option value="Biscotti">
-                    <option value="Nutella">
-                    <option value="Marmellata">
-                    <option value="Miele">
-                    <option value="Cereali">
-                    <option value="Lenticchie">
-                    <option value="Ceci">
-                    <option value="Fagioli">
-                    <option value="Insalata mista">
-                    <option value="Pomodori">
-                    <option value="Zucchine">
-                    <option value="Patate">
-                    <option value="Cipolle">
-                    <option value="Mele">
-                    <option value="Banane">
-                    <option value="Arance">
-                    <option value="Acqua naturale">
-                    <option value="Succo d'arancia">
-                    <option value="Birra">
-                    <option value="Vino rosso">
-                </datalist>
+                <datalist id="common-products"></datalist>
             </div>
             <div class="form-row" id="pf-brand-category-row">
                 <div class="form-group flex-1">
@@ -3869,19 +3808,19 @@
     </div>
 </div>
 
-<script src="assets/js/vocab.generated.js?v=20261214d"></script>
-<script src="assets/js/food_facts.generated.js?v=20261214d"></script>
-<script src="assets/js/free_apis.generated.js?v=20261214d"></script>
-<script src="assets/js/storage_actions.generated.js?v=20261214d"></script>
-<script src="assets/js/off_categories.generated.js?v=20261214d"></script>
-<script src="assets/js/core/vocab.js?v=20261214d"></script>
-<script src="assets/js/app.js?v=20261214d"></script>
-<script src="assets/js/audit.js?v=20261214d"></script>
-<script src="assets/js/receipt.js?v=20261214d"></script>
-<script src="assets/js/settings.schema.generated.js?v=20261214d"></script>
-<script src="assets/js/settings_search.js?v=20261214d"></script>
+<script src="assets/js/vocab.generated.js?v=20261214e"></script>
+<script src="assets/js/food_facts.generated.js?v=20261214e"></script>
+<script src="assets/js/free_apis.generated.js?v=20261214e"></script>
+<script src="assets/js/storage_actions.generated.js?v=20261214e"></script>
+<script src="assets/js/off_categories.generated.js?v=20261214e"></script>
+<script src="assets/js/core/vocab.js?v=20261214e"></script>
+<script src="assets/js/app.js?v=20261214e"></script>
+<script src="assets/js/audit.js?v=20261214e"></script>
+<script src="assets/js/receipt.js?v=20261214e"></script>
+<script src="assets/js/settings.schema.generated.js?v=20261214e"></script>
+<script src="assets/js/settings_search.js?v=20261214e"></script>
     <!-- The idle screen: an ambient kitchen dashboard (its own file, like audit.js). -->
-    <script src="assets/js/screensaver.js?v=20261214d"></script>
+    <script src="assets/js/screensaver.js?v=20261214e"></script>
 <div id="audit-overlay" class="audit-overlay" hidden></div>
 <div id="receipt-overlay" class="audit-overlay" hidden></div>
 </body>
