@@ -2505,6 +2505,7 @@
     "copy_failed": "Copia negli appunti non riuscita",
     "invalid_quantity": "Quantità non valida",
     "invalid_location": "Quel posto non esiste più: scegli un luogo e riprova.",
+    "invalid_package": "Inserisci un formato maggiore di zero e scegli un’unità di peso o volume.",
     "quantity_below_min": "Quantità troppo bassa: aggiungi almeno {min} {unit} — sotto quella soglia il prodotto risulterebbe già finito.",
     "unit_mismatch": "Questo prodotto è già contato in {unit} sullo scaffale: aggiungi la quantità in {unit} (oppure svuota prima la scorta).",
     "invalid_token": "🔒 Token non valido o mancante",

@@ -2504,6 +2504,7 @@
     "copy_failed": "Error al copiar al portapapeles",
     "invalid_quantity": "Cantidad no válida",
     "invalid_location": "Ese lugar ya no existe: elige otro e inténtalo de nuevo.",
+    "invalid_package": "Introduce una cantidad positiva por envase y elige una unidad de peso o volumen.",
     "quantity_below_min": "Cantidad demasiado pequeña: añade al menos {min} {unit} — por debajo, el producto se consideraría ya terminado.",
     "unit_mismatch": "Este producto ya se cuenta en {unit} en el estante: añade la cantidad en {unit} (o vacía antes las existencias).",
     "no_recipe_engine": "Configura Gemini o Mealie en los ajustes de recetas",

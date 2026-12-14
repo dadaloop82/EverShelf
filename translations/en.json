@@ -2505,6 +2505,7 @@
     "copy_failed": "Copy to clipboard failed",
     "invalid_quantity": "Invalid quantity",
     "invalid_location": "That place no longer exists: pick one and try again.",
+    "invalid_package": "Enter a positive package size and choose a weight or volume unit.",
     "quantity_below_min": "Quantity too small: add at least {min} {unit} — below that the product would count as already finished.",
     "unit_mismatch": "This product is already counted in {unit} on the shelf: add the amount in {unit} (or empty the stock first).",
     "invalid_token": "🔒 Invalid or missing token",

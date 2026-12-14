@@ -2504,6 +2504,7 @@
     "copy_failed": "Échec de la copie dans le presse-papiers",
     "invalid_quantity": "Quantité invalide",
     "invalid_location": "Cet emplacement n'existe plus : choisis-en un autre et réessaie.",
+    "invalid_package": "Indiquez une quantité positive par emballage et choisissez une unité de poids ou de volume.",
     "quantity_below_min": "Quantité trop petite : ajoutez au moins {min} {unit} — en dessous, le produit serait compté comme déjà terminé.",
     "unit_mismatch": "Ce produit est déjà compté en {unit} sur l'étagère : ajoutez la quantité en {unit} (ou videz d'abord le stock).",
     "no_recipe_engine": "Configurez Gemini ou Mealie dans les réglages de recettes",
