@@ -5,6 +5,31 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.44] - 2026-12-14
+
+### Mealie sidecar catalog, full-screen cooking UI and tiered substitutions
+
+- **Merged #353 — Mealie sidecar SQLite catalog:** rebuildable `data/mealie_index.db`
+  (WAL + FTS5 + indexed facets + materialized pantry scores), paginated/searchable
+  `mealie_catalog` / `mealie_recipe` APIs with exact cookable/one-away/two-away tabs,
+  memoized ingredient matching and an authenticated disk-cached WebP thumbnail proxy
+  (`api/mealie_thumb.php`, `scripts/check-mealie-catalog.php` 21 checks). `evershelf.db`
+  schema is unchanged.
+- **Merged #354 — Mealie catalog UI, cooking view and Finish & Deduct:** modular
+  `assets/js/recipes/catalog.js` + `detail.js`, dedicated Mealie launch card, search/filter/
+  tag chips, lazy thumbnails, full-screen cooking view and a Finish & Deduct panel
+  (`scripts/check-recipe-deduct.mjs`).
+- **Merged #355 — tiered culinary substitutions + unit translator:** six-locale substitution
+  tiers (`critical` / `possible_alt` / `optional` / `free_staple`) with baking-chemistry
+  and title-hero guards (`api/lib/recipe_substitutions.php`), and
+  `assets/js/core/recipe_units.js` for tbsp/tsp/cup/oz/lb to pantry units
+  (`scripts/check-recipe-substitutions.php`, `scripts/check-recipe-units.mjs`).
+- **CI / release:** Health Bridge APK published at v2.1.1 (versionCode 25) with the
+  in-place update guard green; workflow-only edits no longer trigger APK release builds.
+- **Validation:** all PHP/JS lint, i18n audit, settings coverage, upgrade migration check,
+  and all test scripts (inventory owner, package size, product identity, recipe matching,
+  quantity parser, scan cancel, Mealie catalog, deduct, recipe units, substitutions) pass.
+
 ## [2.2.43] - 2026-12-14
 
 ### Contributor fixes merged, dependency bumps and hardened tests
