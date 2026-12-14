@@ -560,6 +560,19 @@ runtime/binary files — if a task truly needs one, ask first.
   from (`recipes.source_ai` / `recipes.source_mealie`) and, for the ricettario, that every
   ingredient is on a shelf (`recipes.coverage_all`). Never a silent engine switch: no match in the
   book comes back with the question again, not with an AI recipe.
+- **A Mealie ingredient is its parsed FOOD, and free staples are multilingual data.**
+  `mealieNormalizeRecipe()` read `title` (a section heading) / `display` (the whole line, «2
+  tablespoons curry powder») because Mealie has no `name` key on an ingredient, so the pantry
+  matcher demanded words like «tablespoons» and almost no recipe linked: 2.5 % of 17,000 lines on
+  the field install against ~15 % with `food.name` (issue #335). It now prefers
+  `mealieLinkedName($ing['food'])` for `name` and keeps `display` as `raw` (fallback: display/note
+  for unparsed ingredients); `mealieRecipeFromCacheEntry()` re-normalizes cached recipes from their
+  stored raw payload so existing caches heal without a sync. `recipeIsFreeStaple()` was an
+  Italian-only regex: the words live in `api/vocab/<lang>.json` → `recipe_free_staples` (six
+  locales) and `evershelfVocabAllTerms()` reads every shipped vocabulary, because a recipe can be
+  English while the UI is Italian. It is anchored to the first token and allows up to two trailing
+  qualifiers («sale grosso», «olive oil»), so «salt» is skipped while «Salt free seafood seasoning»
+  is not; `recipeIsWeakFoodToken()` reads the same all-language list.
 - **An ingredient's NAME never carries the reply's commentary.** A recipe transferred from the
   chat stores the reply's OWN list (`chat_to_recipe`, `verbatim: true`), and the parser used to
   keep its remarks inside the name — `"Riso Ribes (o Basmati"`, `"Spinaci surgelati: (circa 3-4

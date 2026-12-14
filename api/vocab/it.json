@@ -1935,6 +1935,22 @@
     "gran",
     "grande"
   ],
+  "recipe_free_staples": [
+    "acqua",
+    "sale",
+    "pepe",
+    "pepe nero",
+    "pepe bianco",
+    "olio",
+    "olio d'oliva",
+    "olio di oliva",
+    "olio di semi",
+    "olio extravergine",
+    "olio extravergine di oliva",
+    "olio extravergine d'oliva",
+    "extraverg*",
+    "evoo"
+  ],
   "prepared_salad": {
     "phrases": [
       [

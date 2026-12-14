@@ -52,6 +52,32 @@ function evershelfVocab(?string $lang = null): array {
     return $cache[$lang];
 }
 
+/**
+ * Terms for one data key across EVERY shipped vocabulary (multilingual by data).
+ *
+ * A recipe can be written in a different language than the UI (an English Mealie recipe on
+ * an Italian household), so ingredient classification cannot read only the active vocabulary.
+ *
+ * @return list<string>
+ */
+function evershelfVocabAllTerms(string $key): array {
+    static $cache = [];
+    if (isset($cache[$key])) {
+        return $cache[$key];
+    }
+    $seen = [];
+    foreach (glob(__DIR__ . '/../vocab/*.json') ?: [] as $file) {
+        $data = json_decode((string)file_get_contents($file), true);
+        foreach ((array)($data[$key] ?? []) as $term) {
+            $term = trim((string)$term);
+            if ($term !== '' && !isset($seen[$term])) {
+                $seen[$term] = true;
+            }
+        }
+    }
+    return $cache[$key] = array_keys($seen);
+}
+
 /** True when the character is one the tokenizer keeps INSIDE a word (data, not code). */
 function vocabIsSeparator(string $char): bool {
     static $seps = null;

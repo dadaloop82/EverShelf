@@ -949,6 +949,18 @@
     "grand",
     "grand"
   ],
+  "recipe_free_staples": [
+    "eau",
+    "sel",
+    "poivre",
+    "poivre noir",
+    "poivre blanc",
+    "huile",
+    "huile d'olive",
+    "huile d’olive",
+    "huile de tournesol",
+    "evoo"
+  ],
   "prepared_salad": {
     "phrases": [
       [

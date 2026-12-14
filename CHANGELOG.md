@@ -5,6 +5,28 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.40] - 2026-12-14
+
+### Mealie recipes link to the pantry again
+
+Reported: on a real Mealie install (1,502 recipes, ~17,000 ingredient lines, 153 products in
+stock) only ~2.5 % of ingredient lines matched a pantry product, and `salt` linked to a
+product called «Salt free seafood seasoning». Issue #335.
+
+- **The parsed food is the ingredient name.** `mealieNormalizeRecipe()` read `title` (a section
+  heading) / `display` (the whole line, «2 tablespoons curry powder»), because Mealie has no
+  `name` key; it now prefers `food.name` («Curry powder») and keeps `display` as `raw`, falling
+  back to display/note only for an unparsed ingredient. Cached recipes are re-normalized from
+  their stored raw payload on read (`mealieRecipeFromCacheEntry()`), so existing caches heal
+  without waiting for a sync.
+- **Free staples are multilingual data.** `recipeIsFreeStaple()` was an Italian-only regex;
+  `api/vocab/<lang>.json` now carries `recipe_free_staples` for all six locales and
+  `evershelfVocabAllTerms()` reads every shipped vocabulary (an English Mealie recipe works on
+  an Italian UI too). A line starting with salt / pepper / water / oil is skipped (with up to
+  two qualifiers, so «olive oil» and «sale grosso» count, «Salt free seafood seasoning» does
+  not). `recipeIsWeakFoodToken()` reads the same all-language list.
+- **Vocabulary regenerated:** `assets/js/vocab.generated.js`.
+
 ## [2.2.39] - 2026-12-14
 
 ### Newly scanned products follow the household's language

@@ -953,6 +953,26 @@
     "grand",
     "large"
   ],
+  "recipe_free_staples": [
+    "water",
+    "salt",
+    "sea salt",
+    "table salt",
+    "kosher salt",
+    "pepper",
+    "black pepper",
+    "white pepper",
+    "ground black pepper",
+    "freshly ground black pepper",
+    "oil",
+    "olive oil",
+    "extra virgin olive oil",
+    "extra-virgin olive oil",
+    "vegetable oil",
+    "sunflower oil",
+    "canola oil",
+    "evoo"
+  ],
   "prepared_salad": {
     "phrases": [
       [

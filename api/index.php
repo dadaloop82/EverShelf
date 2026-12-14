@@ -15198,9 +15198,39 @@ function recipePantryLineExtraFlags(array $item, ?int $expiryGroup = null): stri
     return $flags;
 }
 
-/** Always-available staples — never link to a pantry product row. */
+/**
+ * Always-available staples — never link to a pantry product row.
+ *
+ * The words are data (`api/vocab/<lang>.json` → `recipe_free_staples`) and read across every
+ * shipped language, because a recipe can be English while the household's UI is Italian
+ * (issue #335): a line starting with "salt", "black pepper", "olive oil" or "water" is a free
+ * staple exactly like "sale", "pepe", "olio" and "acqua". Anchored at the first token so a
+ * preparation that merely mentions oil is not skipped.
+ */
 function recipeIsFreeStaple(string $name): bool {
     $n = recipeNormalizeName($name);
+    if ($n === '') {
+        return false;
+    }
+    $terms = function_exists('evershelfVocabAllTerms')
+        ? evershelfVocabAllTerms('recipe_free_staples')
+        : [];
+    $tokens = function_exists('vocabTokens') ? vocabTokens($n) : [];
+    if ($terms !== [] && $tokens !== []) {
+        foreach ($terms as $term) {
+            $score = vocabTermMatchScore($tokens, (string)$term);
+            if ($score === null || $score[0] !== 0) {
+                continue;
+            }
+            // Allow up to two trailing qualifiers ("sale grosso", "organic olive oil") but not a
+            // different article that merely opens with the word ("Salt free seafood seasoning").
+            $extra = count($tokens) - $score[1];
+            if ($extra <= 2) {
+                return true;
+            }
+        }
+        return false;
+    }
     return (bool)preg_match('/^(acqua|sale|pepe|peper|olio(\s|$|e)|extraverg|evoo)\b/u', $n);
 }
 
@@ -15220,7 +15250,12 @@ function recipeIsWeakFoodToken(string $t): bool {
     static $weak = null;
     if ($weak === null) {
         $weak = [];
-        foreach ((array)(evershelfVocab()['recipe_weak_tokens'] ?? []) as $word) {
+        // Every shipped vocabulary, for the same reason as the free staples: an English recipe
+        // must lose its generic words on an Italian UI too.
+        $words = function_exists('evershelfVocabAllTerms')
+            ? evershelfVocabAllTerms('recipe_weak_tokens')
+            : (array)(evershelfVocab()['recipe_weak_tokens'] ?? []);
+        foreach ($words as $word) {
             $weak[vocabFold((string)$word)] = true;
         }
     }

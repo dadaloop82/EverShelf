@@ -940,6 +940,18 @@
     "grand",
     "large"
   ],
+  "recipe_free_staples": [
+    "水",
+    "盐",
+    "食盐",
+    "胡椒",
+    "黑胡椒",
+    "白胡椒",
+    "油",
+    "橄榄油",
+    "食用油",
+    "evoo"
+  ],
   "prepared_salad": {
     "phrases": [
       [
