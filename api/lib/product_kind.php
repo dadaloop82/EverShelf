@@ -614,11 +614,11 @@ function productKindCacheStore(array $cache, string $signature, string $kind, st
  * data/shopping_name_cache.json and honours GEMINI_CLASSIFY_DAILY_MAX, so the whole
  * label family costs at most one request.
  */
-function productKindFromAi(string $name, string $brand, string $category): string {
+function productKindFromAi(string $name, string $brand, string $category, string $lang = ''): string {
     if (!function_exists('_geminiClassifyProduct') || !function_exists('aiIsEnabled') || !aiIsEnabled()) {
         return '';
     }
-    $kind = _geminiClassifyProduct($name, $brand, $category);
+    $kind = _geminiClassifyProduct($name, $brand, $category, $lang);
     $kind = is_string($kind) ? trim($kind) : '';
     return productKindIsPlausibleGenre($kind) ? $kind : '';
 }
@@ -927,16 +927,20 @@ function resolveProductKind(string $name, string $brand = '', string $category =
     }
 
     // 2. Cache first: a similar product already paid for the AI call.
-    $signature = productKindSignature($name, $brand);
+    // Scope non-Italian keys by language so legacy Italian cache entries never
+    // leak into English (or other) installs while Italian caches stay warm.
+    $normLang  = productKindNormalizeLang($lang);
+    $baseSig   = productKindSignature($name, $brand);
+    $signature = $baseSig !== '' ? ($normLang === 'it' ? $baseSig : ($normLang . ':' . $baseSig)) : '';
     $cache     = productKindCacheLoad();
     $cached    = productKindCacheLookup($cache, $signature);
     if ($cached !== null && productKindIsPlausibleGenre((string)($cached['v'] ?? ''))) {
         return ['kind' => $cached['v'], 'source' => 'cache:' . $cached['src']];
     }
 
-    // 3. One-word AI classification (cached per name+brand, daily capped).
+    // 3. One-word AI classification (cached per lang+name+brand, daily capped).
     if ($allowAi) {
-        $ai = productKindFromAi($name, $brand, $category);
+        $ai = productKindFromAi($name, $brand, $category, $normLang);
         // The AI's word is a GENRE or nothing: a class («Integratore alimentare», «Farmaco») is
         // never prefixed to a title and is never written to the cache, or the answer would be
         // replayed for every supplement that looks like this one.

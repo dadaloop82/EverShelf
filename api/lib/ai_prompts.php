@@ -158,3 +158,64 @@ function evershelfIdentifyPromptFragments(string $lang): array {
 
     return $strings[$lang] ?? $strings['en'];
 }
+
+/**
+ * Localized prompt for single-genre shopping/pantry classification (_geminiClassifyProduct).
+ * Keeps Italian strictly in the `it` branch so non-Italian installs never prepend
+ * Italian genre words (e.g. "Uova", "Burro", "Cipolla") onto local product titles.
+ */
+function evershelfProductKindClassifyPrompt(string $lang, string $name, string $brand, string $category): string {
+    $lang = strtolower(trim($lang));
+    $templates = [
+        'it' => [
+            'intro'    => 'Classifica questo prodotto alimentare per una lista della spesa italiana.',
+            'rule'     => 'Rispondi con UNA sola parola (o al massimo due) in italiano, tipo: Pane, Latte, Formaggio, Yogurt, Pasta, Riso, Olio, Biscotti, Succo, Marmellata, Salsa, Farina, Uova, Burro, Cipolla, Tonno.',
+            'fmt'      => 'Niente punteggiatura, niente spiegazioni.',
+            'product'  => 'Prodotto',
+            'brand'    => 'Marca',
+            'category' => 'Categoria',
+        ],
+        'en' => [
+            'intro'    => 'Classify this grocery product for an English shopping list.',
+            'rule'     => 'Reply with ONE word (or at most two) in English, e.g.: Bread, Milk, Cheese, Yogurt, Pasta, Rice, Oil, Cookies, Juice, Jam, Sauce, Flour, Eggs, Butter, Onion, Tuna.',
+            'fmt'      => 'No punctuation, no explanations.',
+            'product'  => 'Product',
+            'brand'    => 'Brand',
+            'category' => 'Category',
+        ],
+        'de' => [
+            'intro'    => 'Klassifiziere dieses Lebensmittelprodukt für eine deutsche Einkaufsliste.',
+            'rule'     => 'Antworte mit EINEM Wort (oder höchstens zwei) auf Deutsch, z. B.: Brot, Milch, Käse, Joghurt, Pasta, Reis, Öl, Kekse, Saft, Marmelade, Soße, Mehl, Eier, Butter, Zwiebel, Thunfisch.',
+            'fmt'      => 'Keine Satzzeichen, keine Erklärungen.',
+            'product'  => 'Produkt',
+            'brand'    => 'Marke',
+            'category' => 'Kategorie',
+        ],
+        'fr' => [
+            'intro'    => 'Classe ce produit alimentaire pour une liste de courses en français.',
+            'rule'     => 'Réponds par UN seul mot (ou deux au maximum) en français, ex. : Pain, Lait, Fromage, Yaourt, Pâtes, Riz, Huile, Biscuits, Jus, Confiture, Sauce, Farine, Œufs, Beurre, Oignon, Thon.',
+            'fmt'      => 'Pas de ponctuation, pas d’explications.',
+            'product'  => 'Produit',
+            'brand'    => 'Marque',
+            'category' => 'Catégorie',
+        ],
+        'es' => [
+            'intro'    => 'Clasifica este producto alimentario para una lista de la compra en español.',
+            'rule'     => 'Responde con UNA sola palabra (o como máximo dos) en español, p. ej.: Pan, Leche, Queso, Yogur, Pasta, Arroz, Aceite, Galletas, Zumo, Mermelada, Salsa, Harina, Huevos, Mantequilla, Cebolla, Atún.',
+            'fmt'      => 'Sin puntuación, sin explicaciones.',
+            'product'  => 'Producto',
+            'brand'    => 'Marca',
+            'category' => 'Categoría',
+        ],
+        'zh' => [
+            'intro'    => '为中文购物清单分类这个食品产品。',
+            'rule'     => '只用简体中文回复一个简短的品类词，例如：面包、牛奶、奶酪、酸奶、意面、大米、食用油、饼干、果汁、果酱、酱料、面粉、鸡蛋、黄油、洋葱、金枪鱼。',
+            'fmt'      => '不要标点符号，不要解释。',
+            'product'  => '产品',
+            'brand'    => '品牌',
+            'category' => '分类',
+        ],
+    ];
+    $t = $templates[$lang] ?? $templates['en'];
+    return "{$t['intro']}\n{$t['rule']}\n{$t['fmt']}\n\n{$t['product']}: \"{$name}\"\n{$t['brand']}: \"{$brand}\"\n{$t['category']}: \"{$category}\"";
+}

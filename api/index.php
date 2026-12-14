@@ -17910,14 +17910,19 @@ function _classifyDailyBump(): void {
     @file_put_contents(GEMINI_CLASSIFY_DAY_PATH, json_encode($d), LOCK_EX);
 }
 
-function _geminiClassifyProduct(string $name, string $brand, string $category): ?string {
+function _geminiClassifyProduct(string $name, string $brand, string $category, string $lang = ''): ?string {
     EverLog::debug('_geminiClassifyProduct');
     $apiKey = aiCredential();
     if (empty($apiKey)) {
         return null;
     }
 
-    $cacheKey = md5(mb_strtolower(trim($name) . '|' . trim($brand)));
+    $normLang = function_exists('productKindNormalizeLang')
+        ? productKindNormalizeLang($lang !== '' ? $lang : (string)env('APP_LANG', 'en'))
+        : strtolower(trim($lang !== '' ? $lang : (string)env('APP_LANG', 'en')));
+    $cacheKey = $normLang === 'it'
+        ? md5(mb_strtolower(trim($name) . '|' . trim($brand)))
+        : md5($normLang . '|' . mb_strtolower(trim($name) . '|' . trim($brand)));
     $cache = _shoppingNameCacheLoad();
     $hit = isset($cache[$cacheKey]) ? _shoppingNameCacheEntry($cache[$cacheKey]) : null;
     if ($hit !== null) {
@@ -17929,15 +17934,9 @@ function _geminiClassifyProduct(string $name, string $brand, string $category): 
         return null;
     }
 
-    $prompt = <<<PROMPT
-Classifica questo prodotto alimentare per una lista della spesa italiana.
-Rispondi con UNA sola parola (o al massimo due) in italiano, tipo: Pane, Latte, Formaggio, Yogurt, Pasta, Riso, Olio, Biscotti, Succo, Marmellata, Salsa, Farina, Uova, Burro, Cipolla, Tonno.
-Niente punteggiatura, niente spiegazioni.
-
-Prodotto: "{$name}"
-Marca: "{$brand}"
-Categoria: "{$category}"
-PROMPT;
+    $prompt = function_exists('evershelfProductKindClassifyPrompt')
+        ? evershelfProductKindClassifyPrompt($normLang, $name, $brand, $category)
+        : "Classify this grocery product for a shopping list in one or two words.\nProduct: \"{$name}\"\nBrand: \"{$brand}\"\nCategory: \"{$category}\"";
 
     $payload = [
         'contents' => [['parts' => [['text' => $prompt]]]],
