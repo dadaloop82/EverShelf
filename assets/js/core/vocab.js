@@ -262,14 +262,15 @@ function vocabSameLemmaWord(a, b) {
     const agreements = vocabAgreementIndex();
     if (agreements[fa] !== undefined && agreements[fb] !== undefined && agreements[fa] === agreements[fb]) return true;
     const minLen = Math.min(Array.from(fa).length, Array.from(fb).length);
-    if (minLen < 4) return false;
+    if (minLen < 3) return false;
     const endsWith = (word, suffix) => {
-        if (!suffix) return false;
+        if (!suffix) return true;
         const w = Array.from(word);
         const s = Array.from(suffix);
         return w.length >= s.length && w.slice(w.length - s.length).join('') === s.join('');
     };
     const drop = (word, suffix) => {
+        if (!suffix) return word;
         const w = Array.from(word);
         const s = Array.from(suffix);
         return w.length >= s.length ? w.slice(0, w.length - s.length).join('') : '';
@@ -277,7 +278,8 @@ function vocabSameLemmaWord(a, b) {
     for (const pair of (_vocabData().plural_pairs || [])) {
         const sa = String(pair[0] || '');
         const sb = String(pair[1] || '');
-        if (sa === '' || sb === '') continue;
+        if (sa === '' && sb === '') continue;
+        if (sa !== '' && sb !== '' && minLen < 4) continue;
         if (endsWith(fa, sa) && endsWith(fb, sb) && drop(fa, sa) === drop(fb, sb)) return true;
         if (endsWith(fa, sb) && endsWith(fb, sa) && drop(fa, sb) === drop(fb, sa)) return true;
     }

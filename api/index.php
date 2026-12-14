@@ -15137,13 +15137,13 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
     if (empty($strongQuery)) {
         $queryCover = count($inter) / max(1, count($awSet));
         $productCover = count($inter) / max(1, count($bwSet));
-        if ($queryCover >= 1.0 && $productCover >= 0.66 && mb_strlen($a) >= 4) {
+        if ($queryCover >= 1.0 && $productCover >= 0.66 && mb_strlen($a) >= 3) {
             return 82;
         }
         // A generic that LEADS the product name («Aglio» → «Aglio rosso», «Vino» → «Vino bianco
         // Trebbiano»): the product is that food with a qualifier, which is what the household has.
         // It is not a licence to grab a preparation that merely mentions it («noci» → «bauletto …»).
-        if (mb_strlen($a) >= 4 && count($inter) === count($awSet)
+        if (mb_strlen($a) >= 3 && count($inter) === count($awSet)
             && str_starts_with($b, $a) && (!isset($b[mb_strlen($a)]) || $b[mb_strlen($a)] === ' ')) {
             return 86;
         }

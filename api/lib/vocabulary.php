@@ -488,27 +488,40 @@ function vocabSameLemmaWord(string $a, string $b): bool {
         return true;
     }
     $len = min(mb_strlen($fa, 'UTF-8'), mb_strlen($fb, 'UTF-8'));
-    if ($len < 4) {
+    if ($len < 3) {
         return false;
     }
+    $endsWith = static function (string $word, string $suffix): bool {
+        if ($suffix === '') {
+            return true;
+        }
+        $sl = mb_strlen($suffix, 'UTF-8');
+        return mb_strlen($word, 'UTF-8') >= $sl
+            && mb_substr($word, -$sl, null, 'UTF-8') === $suffix;
+    };
+    $dropSuffix = static function (string $word, string $suffix): string {
+        if ($suffix === '') {
+            return $word;
+        }
+        return mb_substr($word, 0, mb_strlen($word, 'UTF-8') - mb_strlen($suffix, 'UTF-8'), 'UTF-8');
+    };
     foreach ((array)(evershelfVocab()['plural_pairs'] ?? []) as $pair) {
         $suffixA = (string)($pair[0] ?? '');
         $suffixB = (string)($pair[1] ?? '');
-        if ($suffixA === '' || $suffixB === '') {
+        if ($suffixA === '' && $suffixB === '') {
             continue;
         }
-        $aEndsA = mb_substr($fa, -mb_strlen($suffixA, 'UTF-8'), null, 'UTF-8') === $suffixA;
-        $bEndsB = mb_substr($fb, -mb_strlen($suffixB, 'UTF-8'), null, 'UTF-8') === $suffixB;
-        $aEndsB = mb_substr($fa, -mb_strlen($suffixB, 'UTF-8'), null, 'UTF-8') === $suffixB;
-        $bEndsA = mb_substr($fb, -mb_strlen($suffixA, 'UTF-8'), null, 'UTF-8') === $suffixA;
-        $cutA = mb_substr($fa, 0, mb_strlen($fa, 'UTF-8') - mb_strlen($suffixA, 'UTF-8'), 'UTF-8');
-        $cutB = mb_substr($fb, 0, mb_strlen($fb, 'UTF-8') - mb_strlen($suffixB, 'UTF-8'), 'UTF-8');
-        if ($aEndsA && $bEndsB && $cutA === $cutB) {
+        // Stem-replacing pairs (e.g. a/e, o/i, ies/y) stay >= 4 chars; additive pairs
+        // (e.g. s/'', es/'') allow 3-letter words like egg/eggs, pea/peas, nut/nuts.
+        if ($suffixA !== '' && $suffixB !== '' && $len < 4) {
+            continue;
+        }
+        if ($endsWith($fa, $suffixA) && $endsWith($fb, $suffixB)
+            && $dropSuffix($fa, $suffixA) === $dropSuffix($fb, $suffixB)) {
             return true;
         }
-        $cutA2 = mb_substr($fa, 0, mb_strlen($fa, 'UTF-8') - mb_strlen($suffixB, 'UTF-8'), 'UTF-8');
-        $cutB2 = mb_substr($fb, 0, mb_strlen($fb, 'UTF-8') - mb_strlen($suffixA, 'UTF-8'), 'UTF-8');
-        if ($aEndsB && $bEndsA && $cutA2 === $cutB2) {
+        if ($endsWith($fa, $suffixB) && $endsWith($fb, $suffixA)
+            && $dropSuffix($fa, $suffixB) === $dropSuffix($fb, $suffixA)) {
             return true;
         }
     }
