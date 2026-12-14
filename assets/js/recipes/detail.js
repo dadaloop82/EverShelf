@@ -21,6 +21,11 @@
         wakeLock: null,
         checkedSteps: new Set(),
         confirmedAlts: new Set(),
+        uncheckedPantry: new Set(),
+        deductedKeys: new Set(),
+        finishPanelOpen: false,
+        finishSaveToBook: true,
+        deductOverrides: {},
         seq: 0,
         abort: null,
         heroBlobUrl: null,
@@ -142,6 +147,128 @@
         }
     }
 
+    function collectDeductibles() {
+        if (!state.recipe) return [];
+        const r = state.recipe;
+        const factor = state.servings / Math.max(1, r.servings || 4);
+        const out = [];
+        for (const i of (r.ingredients || [])) {
+            if (i.in_pantry && i.tier !== 'free_staple' && i.product_id) {
+                const key = `pantry:${i.product_id}:${i.food_name}`;
+                if (state.uncheckedPantry.has(key) || state.deductedKeys.has(key)) continue;
+                const defaultAmt = computeDefaultDeductQty(i.qty, i.unit, i.stock_unit, i.stock_qty, factor);
+                out.push({
+                    key,
+                    label: i.food_name,
+                    product_id: i.product_id,
+                    product_name: i.product_name,
+                    location: i.location || 'dispensa',
+                    unit: i.stock_unit || 'pz',
+                    stock_qty: i.stock_qty,
+                    amount: state.deductOverrides[key] !== undefined ? state.deductOverrides[key] : defaultAmt,
+                    isAlt: false,
+                });
+            } else if (!i.in_pantry && i.tier === 'possible_alt' && i.alternative && state.confirmedAlts.has(i.food_name)) {
+                const alt = i.alternative;
+                const key = `alt:${alt.product_id}:${i.food_name}`;
+                if (state.deductedKeys.has(key)) continue;
+                const defaultAmt = computeDefaultDeductQty(i.qty, i.unit, '', null, factor);
+                out.push({
+                    key,
+                    label: `${i.food_name} ⇄ ${alt.product_name}`,
+                    product_id: alt.product_id,
+                    product_name: alt.product_name,
+                    location: alt.location || 'dispensa',
+                    unit: i.unit || 'pz',
+                    stock_qty: null,
+                    amount: state.deductOverrides[key] !== undefined ? state.deductOverrides[key] : defaultAmt,
+                    isAlt: true,
+                });
+            }
+        }
+        return out;
+    }
+
+    function computeDefaultDeductQty(rawQty, ingUnit, stockUnit, stockQty, factor) {
+        const parsed = parseFloat(String(rawQty || '').replace(',', '.'));
+        const su = String(stockUnit || '').toLowerCase();
+        const iu = String(ingUnit || '').toLowerCase();
+        let val = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * factor * 100) / 100 : 1;
+        // Convert simple metric pairs (kg->g, l->ml) when units align; otherwise default safely
+        if (su === 'g' && iu === 'kg') val = Math.round(val * 1000);
+        else if (su === 'ml' && (iu === 'l' || iu === 'lt')) val = Math.round(val * 1000);
+        else if (su === 'conf' && iu !== 'conf') val = 1;
+        if (typeof stockQty === 'number' && stockQty > 0 && val > stockQty) {
+            val = Math.round(stockQty * 100) / 100;
+        }
+        return val > 0 ? val : 1;
+    }
+
+    async function executeFinish(shouldDeduct, btn) {
+        if (state.submitting || !state.recipe) return;
+        state.submitting = true;
+        if (btn) btn.disabled = true;
+        let deducted = 0;
+        let failed = 0;
+        try {
+            if (shouldDeduct) {
+                const items = collectDeductibles();
+                for (const item of items) {
+                    const qty = parseFloat(String(item.amount || '').replace(',', '.'));
+                    if (!Number.isFinite(qty) || qty <= 0) continue;
+                    try {
+                        const res = await root.api('inventory_use', {}, 'POST', {
+                            product_id: item.product_id,
+                            quantity: qty,
+                            location: item.location || 'dispensa',
+                            notes: `Recipe: ${state.recipe.title || state.recipe.slug}`,
+                        }, {}, 20000);
+                        if (res && res.success) {
+                            deducted++;
+                            state.deductedKeys.add(item.key);
+                        } else {
+                            failed++;
+                        }
+                    } catch (_) {
+                        failed++;
+                    }
+                }
+            }
+
+            if (state.finishSaveToBook) {
+                try {
+                    const imp = await root.api('mealie_import', {}, 'POST', { slug: state.recipe.slug }, {}, 60000);
+                    if (imp && imp.success && typeof root.loadRecipeArchive === 'function') {
+                        root._recipeArchiveCache = null;
+                        root.loadRecipeArchive();
+                    }
+                } catch (_) {}
+            }
+
+            if (typeof root.showToast === 'function') {
+                if (shouldDeduct) {
+                    const msg = failed > 0
+                        ? `Deducted ${deducted} item(s) (${failed} skipped)`
+                        : `Finished! Deducted ${deducted} item(s) from pantry`;
+                    root.showToast(msg, deducted > 0 ? 'success' : 'info');
+                } else {
+                    root.showToast(
+                        state.finishSaveToBook ? 'Finished & saved to Recipe Book' : 'Cooking finished',
+                        'success'
+                    );
+                }
+            }
+
+            if (deducted > 0 && typeof root._rcCatalogFilter === 'function' && root._rcState && root._rcState.open) {
+                root._rcCatalogFilter({});
+            }
+            state.finishPanelOpen = false;
+            closeMealieRecipeDetail();
+        } finally {
+            state.submitting = false;
+            if (btn) btn.disabled = false;
+        }
+    }
     async function importRecipeToBook(btn) {
         if (state.submitting || !state.recipe) return;
         state.submitting = true;
@@ -161,6 +288,40 @@
             state.submitting = false;
             if (btn) btn.disabled = false;
         }
+    }
+
+    function renderFinishPanel() {
+        if (!state.finishPanelOpen) return '';
+        const items = collectDeductibles();
+        return `
+            <div style="margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--brand-primary,#10b981);background:var(--bg,#0f172a);display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong style="font-size:0.84rem;">Finish &amp; Deduct Options</strong>
+                    <button type="button" class="recipe-filter-chip" onclick="window._rcDetailToggleFinish()">✕</button>
+                </div>
+                ${items.length ? `
+                    <div style="font-size:0.76rem;color:var(--text-muted);">Review amounts to deduct from your pantry:</div>
+                    <ul class="rc-ing-list">
+                        ${items.map(it => `
+                            <li class="rc-ing-item" style="background:var(--bg-card,#1e293b);">
+                                <div class="rc-ing-main" style="align-items:center;">
+                                    <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(it.label)}</span>
+                                    <span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+                                        <input type="number" step="any" min="0" data-rc-deduct-key="${esc(it.key)}" value="${esc(it.amount)}" style="width:68px;padding:4px 6px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,#f8fafc);font-size:0.8rem;text-align:right;">
+                                        <span style="font-size:0.76rem;color:var(--text-muted);">${esc(it.unit)}</span>
+                                    </span>
+                                </div>
+                            </li>`).join('')}
+                    </ul>` : '<p class="settings-hint" style="margin:0;">No pantry items selected for deduction.</p>'}
+                <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;">
+                    <input type="checkbox" ${state.finishSaveToBook ? 'checked' : ''} onchange="window._rcDetailToggleSaveOpt(this)">
+                    <span>Also save cooked recipe to Recipe Book</span>
+                </label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary" style="flex:1 1 auto;" ${!items.length ? 'disabled' : ''} onclick="window._rcDetailConfirmDeduct(this)">✓ Confirm &amp; Deduct (${items.length})</button>
+                    <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFinishNoDeduct(this)">Finish without deducting</button>
+                </div>
+            </div>`;
     }
 
     function render() {
@@ -240,7 +401,20 @@
                         ${missingHtml}
                         <strong style="font-size:0.82rem;color:#10b981;display:block;margin-bottom:6px;">In Your Pantry (${inPantry.length})</strong>
                         <ul class="rc-ing-list">
-                            ${inPantry.map(i => `<li class="rc-ing-item"><div class="rc-ing-main"><span>✓ <strong>${esc(i.food_name)}</strong> <span style="color:var(--text-muted)">→ ${esc(i.product_name)}</span></span><span style="color:var(--text-muted)">${esc(`${scaleQty(i.qty, factor)} ${i.unit || ''}`.trim())}</span></div></li>`).join('')}
+                            ${inPantry.map(i => {
+                                const pKey = `pantry:${i.product_id}:${i.food_name}`;
+                                const checked = !state.uncheckedPantry.has(pKey);
+                                const used = state.deductedKeys.has(pKey);
+                                return `<li class="rc-ing-item" ${used ? 'style="opacity:0.5;text-decoration:line-through;"' : ''}>
+                                    <div class="rc-ing-main">
+                                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;min-width:0;">
+                                            <input type="checkbox" data-rc-pantry-key="${esc(pKey)}" ${checked ? 'checked' : ''} ${used ? 'disabled' : ''}>
+                                            <span><strong>${esc(i.food_name)}</strong> <span style="color:var(--text-muted)">→ ${esc(i.product_name)}</span></span>
+                                        </label>
+                                        <span style="color:var(--text-muted);flex-shrink:0;">${esc(`${scaleQty(i.qty, factor)} ${i.unit || ''}`.trim())}</span>
+                                    </div>
+                                </li>`;
+                            }).join('')}
                         </ul>
                     </div>
                     <div>
@@ -251,8 +425,11 @@
                                 return `<li class="rc-step-item ${done ? 'is-done' : ''}" onclick="window._rcDetailStep(${idx})"><span class="rc-step-num">${done ? '✓' : idx + 1}</span><span>${esc(st)}</span></li>`;
                             }).join('')}
                         </ol>
+                        ${renderFinishPanel()}
                         <div class="rc-actions">
-                            <button type="button" class="btn btn-primary" style="flex:1 1 auto;" onclick="window._rcDetailSave(this)">📖 Save to Recipe Book</button>
+                            <button type="button" class="btn btn-primary" style="flex:1 1 auto;" onclick="window._rcDetailToggleFinish()">🍳 Finish &amp; Deduct (${collectDeductibles().length})</button>
+                            <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFinishNoDeduct(this)">✓ Finish (no deduct)</button>
+                            <button type="button" class="recipe-filter-chip" onclick="window._rcDetailSave(this)">📖 Save to Book</button>
                         </div>
                     </div>
                 </div>
@@ -268,6 +445,11 @@
         state.recipe = null;
         state.checkedSteps = new Set();
         state.confirmedAlts = new Set();
+        state.uncheckedPantry = new Set();
+        state.deductedKeys = new Set();
+        state.finishPanelOpen = false;
+        state.finishSaveToBook = true;
+        state.deductOverrides = {};
         state.fullScreen = typeof window !== 'undefined' && window.innerWidth < 640;
 
         let backdrop = document.getElementById('rc-detail-backdrop');
@@ -283,8 +465,22 @@
                     if (state.confirmedAlts.has(food)) state.confirmedAlts.delete(food);
                     else state.confirmedAlts.add(food);
                     render();
+                    return;
+                }
+                const pCb = e.target && e.target.closest ? e.target.closest('input[data-rc-pantry-key]') : null;
+                if (pCb) {
+                    const k = pCb.dataset.rcPantryKey;
+                    if (pCb.checked) state.uncheckedPantry.delete(k);
+                    else state.uncheckedPantry.add(k);
+                    render();
                 }
             };
+            backdrop.addEventListener('input', (e) => {
+                const inp = e.target && e.target.closest ? e.target.closest('input[data-rc-deduct-key]') : null;
+                if (inp) {
+                    state.deductOverrides[inp.dataset.rcDeductKey] = inp.value;
+                }
+            });
             backdrop.innerHTML = '<div id="rc-detail-card" class="rc-detail-card" role="dialog" aria-modal="true"></div>';
             document.body.appendChild(backdrop);
         }
@@ -320,6 +516,10 @@
     root._rcDetailToggleAlt = (name) => { state.confirmedAlts.has(name) ? state.confirmedAlts.delete(name) : state.confirmedAlts.add(name); render(); };
     root._rcDetailAddShop = addRequiredToShopping;
     root._rcDetailSave = importRecipeToBook;
+    root._rcDetailToggleFinish = () => { state.finishPanelOpen = !state.finishPanelOpen; render(); };
+    root._rcDetailToggleSaveOpt = (el) => { state.finishSaveToBook = !!(el && el.checked); };
+    root._rcDetailConfirmDeduct = (btn) => executeFinish(true, btn);
+    root._rcDetailFinishNoDeduct = (btn) => executeFinish(false, btn);
     root.openMealieRecipeDetail = openMealieRecipeDetail;
     root.closeMealieRecipeDetail = closeMealieRecipeDetail;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
