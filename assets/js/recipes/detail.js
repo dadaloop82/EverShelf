@@ -54,8 +54,8 @@
 
     function imageUrl(id, token) {
         const base = typeof root.API_BASE === 'string' ? root.API_BASE : 'api/index.php';
-        const sep = base.includes('?') ? '&' : '?';
-        return `${base}${sep}action=mealie_image&id=${encodeURIComponent(id)}&size=full&v=${encodeURIComponent(token || '')}`;
+        const thumbBase = base.replace(/index\.php(\?.*)?$/i, 'mealie_thumb.php');
+        return `${thumbBase}?id=${encodeURIComponent(id)}&size=full&v=${encodeURIComponent(token || '')}`;
     }
 
     async function releaseWakeLock() {
@@ -496,6 +496,9 @@
 
             if (deducted > 0 || alreadyEmpty > 0) {
                 state.pantryOptions = null;
+                if (typeof root._rcCatalogInvalidate === 'function') {
+                    root._rcCatalogInvalidate();
+                }
                 if (typeof root.loadInventory === 'function') {
                     try { root.loadInventory(); } catch (_) {}
                 }

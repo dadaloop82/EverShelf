@@ -17,7 +17,7 @@
  */
 
 if (!defined('MEALIE_INDEX_SCHEMA_VERSION')) {
-    define('MEALIE_INDEX_SCHEMA_VERSION', '2');
+    define('MEALIE_INDEX_SCHEMA_VERSION', '3');
 }
 
 function mealieIndexPath(): string {
@@ -101,6 +101,7 @@ function mealieIndexDb(): PDO {
             if ($curVer !== MEALIE_INDEX_SCHEMA_VERSION) {
                 $pdo->exec('BEGIN IMMEDIATE');
                 $pdo->exec('DROP TABLE IF EXISTS mealie_recipes_fts');
+                $pdo->exec('DROP TABLE IF EXISTS mealie_recipe_scores');
                 $pdo->exec('DROP TABLE IF EXISTS mealie_recipe_facets');
                 $pdo->exec('DROP TABLE IF EXISTS mealie_recipe_ingredients');
                 $pdo->exec('DROP TABLE IF EXISTS mealie_recipes');
@@ -177,6 +178,17 @@ function mealieIndexDb(): PDO {
                         alt_note       TEXT NOT NULL DEFAULT ""
                     )'
                 );
+
+                $pdo->exec(
+                    'CREATE TABLE mealie_recipe_scores (
+                        recipe_slug   TEXT PRIMARY KEY REFERENCES mealie_recipes(slug) ON DELETE CASCADE,
+                        matched_ing   INTEGER NOT NULL DEFAULT 0,
+                        missing_ing   INTEGER NOT NULL DEFAULT 0,
+                        alt_ing       INTEGER NOT NULL DEFAULT 0,
+                        expiring_hits INTEGER NOT NULL DEFAULT 0
+                    )'
+                );
+                $pdo->exec('CREATE INDEX idx_mrs_missing ON mealie_recipe_scores(missing_ing, alt_ing, matched_ing)');
 
                 $stmt = $pdo->prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)');
                 $stmt->execute(['schema_version', MEALIE_INDEX_SCHEMA_VERSION]);

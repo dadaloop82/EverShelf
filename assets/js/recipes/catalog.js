@@ -44,7 +44,15 @@
         blobUrls: new Map(),
         imgObserver: null,
         debounceTimer: null,
+        respCache: new Map(),
     };
+
+    const CACHE_TTL_MS = 45000;
+    const CACHE_MAX = 30;
+
+    function clearRespCache() {
+        state.respCache.clear();
+    }
 
     function esc(s) {
         return typeof root.escapeHtml === 'function'
@@ -62,9 +70,9 @@
 
     function imageUrl(id, size, token) {
         const base = typeof root.API_BASE === 'string' ? root.API_BASE : 'api/index.php';
-        const sep = base.includes('?') ? '&' : '?';
-        const qs = `action=mealie_image&id=${encodeURIComponent(id)}&size=${encodeURIComponent(size)}&v=${encodeURIComponent(token || '')}`;
-        return `${base}${sep}${qs}`;
+        const thumbBase = base.replace(/index\.php(\?.*)?$/i, 'mealie_thumb.php');
+        const qs = `id=${encodeURIComponent(id)}&size=${encodeURIComponent(size)}&v=${encodeURIComponent(token || '')}`;
+        return `${thumbBase}?${qs}`;
     }
 
     function revokeBlobUrls() {
@@ -278,6 +286,7 @@
         clearTimeout(state.debounceTimer);
         state.open = false;
         state.facetsLoaded = false;
+        clearRespCache();
         const el = document.getElementById('rc-catalog-overlay');
         if (el) el.remove();
     }
@@ -303,6 +312,28 @@
             per_page: state.perPage,
         };
 
+        const cacheKey = JSON.stringify({
+            q: params.q,
+            filter: params.filter,
+            expiring_first: params.expiring_first,
+            max_time: params.max_time,
+            category: params.category,
+            tags: params.tags,
+            sort: params.sort,
+            page: params.page,
+            per_page: params.per_page,
+        });
+        const cached = state.facetsLoaded ? state.respCache.get(cacheKey) : null;
+        if (cached && (Date.now() - cached.at) < CACHE_TTL_MS) {
+            state.loading = false;
+            state.recipes = cached.recipes;
+            state.total = cached.total;
+            state.counts = cached.counts;
+            state.durationMs = 0;
+            renderShell();
+            return;
+        }
+
         try {
             const opts = state.abort ? { signal: state.abort.signal } : {};
             const res = await root.api('mealie_catalog', params, 'GET', null, opts, 25000);
@@ -320,6 +351,16 @@
                     state.facetsLoaded = true;
                 }
                 state.durationMs = Number(res.duration_ms || 0);
+                if (state.respCache.size >= CACHE_MAX) {
+                    const firstKey = state.respCache.keys().next().value;
+                    if (firstKey !== undefined) state.respCache.delete(firstKey);
+                }
+                state.respCache.set(cacheKey, {
+                    at: Date.now(),
+                    recipes: state.recipes,
+                    total: state.total,
+                    counts: state.counts,
+                });
             } else {
                 state.recipes = [];
                 state.total = 0;
@@ -374,6 +415,7 @@
             }
             if (res && res.success) {
                 state.facetsLoaded = false;
+                clearRespCache();
                 fetchCatalog();
             }
         } catch (e) {
@@ -729,6 +771,7 @@
         }
     };
     root._rcCatalogSync = syncMealie;
+    root._rcCatalogInvalidate = () => { clearRespCache(); };
     root._rcCatalogView = (mode) => { state.viewMode = mode; renderShell(); };
     root._rcCatalogPage = (delta) => {
         state.page = Math.max(1, state.page + delta);
