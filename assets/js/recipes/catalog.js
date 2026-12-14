@@ -23,6 +23,7 @@
         tag: '',
         sort: 'missing',
         facets: { categories: [], tags: [] },
+        facetsLoaded: false,
         facetsDrawerOpen: false,
         facetsFilterQ: '',
         viewMode: 'grid',
@@ -264,6 +265,7 @@
         revokeBlobUrls();
         clearTimeout(state.debounceTimer);
         state.open = false;
+        state.facetsLoaded = false;
         const el = document.getElementById('rc-catalog-overlay');
         if (el) el.remove();
     }
@@ -285,6 +287,7 @@
             category: state.category || '',
             tag: state.tag || '',
             sort: state.sort || 'missing',
+            include_facets: state.facetsLoaded ? 0 : 1,
             page: state.page,
             per_page: state.perPage,
         };
@@ -303,6 +306,7 @@
                         categories: Array.isArray(res.facets.categories) ? res.facets.categories : [],
                         tags: Array.isArray(res.facets.tags) ? res.facets.tags : [],
                     };
+                    state.facetsLoaded = true;
                 }
                 state.durationMs = Number(res.duration_ms || 0);
             } else {
@@ -356,6 +360,7 @@
                 root.showToast(msg, res && res.success ? 'success' : 'error');
             }
             if (res && res.success) {
+                state.facetsLoaded = false;
                 fetchCatalog();
             }
         } catch (e) {
@@ -472,13 +477,17 @@
         if (state.facetsDrawerOpen) {
             const fq = state.facetsFilterQ.trim().toLowerCase();
             const matching = fq ? combined.filter(it => it.name.toLowerCase().includes(fq)) : combined;
+            const MAX_VISIBLE = 48;
+            const visible = matching.slice(0, MAX_VISIBLE);
+            const extraCount = matching.length - visible.length;
             drawerHtml = `
                 <div class="rc-facets-drawer">
                     <input type="search" class="rc-facets-drawer-search" id="rc-facets-search"
                         value="${esc(state.facetsFilterQ)}"
                         placeholder="${esc(tr('recipes.filter_tags', 'Filter categories & tags…'))}"
                         oninput="window._rcCatalogFacetSearch(this.value)" />
-                    ${matching.length ? matching.map(pillHtml).join('') : `<span class="settings-hint">${esc(tr('recipes.no_tags_match', 'No matching tags'))}</span>`}
+                    ${visible.length ? visible.map(pillHtml).join('') : `<span class="settings-hint">${esc(tr('recipes.no_tags_match', 'No matching tags'))}</span>`}
+                    ${extraCount > 0 ? `<span class="settings-hint" style="width:100%;margin-top:2px;">+${extraCount} more — type above to narrow</span>` : ''}
                 </div>`;
         }
 

@@ -17,7 +17,7 @@
  */
 
 if (!defined('MEALIE_INDEX_SCHEMA_VERSION')) {
-    define('MEALIE_INDEX_SCHEMA_VERSION', '1');
+    define('MEALIE_INDEX_SCHEMA_VERSION', '2');
 }
 
 function mealieIndexPath(): string {
@@ -101,6 +101,7 @@ function mealieIndexDb(): PDO {
             if ($curVer !== MEALIE_INDEX_SCHEMA_VERSION) {
                 $pdo->exec('BEGIN IMMEDIATE');
                 $pdo->exec('DROP TABLE IF EXISTS mealie_recipes_fts');
+                $pdo->exec('DROP TABLE IF EXISTS mealie_recipe_facets');
                 $pdo->exec('DROP TABLE IF EXISTS mealie_recipe_ingredients');
                 $pdo->exec('DROP TABLE IF EXISTS mealie_recipes');
                 $pdo->exec('DROP TABLE IF EXISTS pantry_food_matches');
@@ -141,6 +142,17 @@ function mealieIndexDb(): PDO {
                 );
                 $pdo->exec('CREATE INDEX idx_mri_slug ON mealie_recipe_ingredients(recipe_slug)');
                 $pdo->exec('CREATE INDEX idx_mri_food ON mealie_recipe_ingredients(food_norm)');
+
+                $pdo->exec(
+                    'CREATE TABLE mealie_recipe_facets (
+                        recipe_slug TEXT NOT NULL REFERENCES mealie_recipes(slug) ON DELETE CASCADE,
+                        kind        TEXT NOT NULL,
+                        name        TEXT NOT NULL,
+                        name_norm   TEXT NOT NULL,
+                        PRIMARY KEY (recipe_slug, kind, name_norm)
+                    )'
+                );
+                $pdo->exec('CREATE INDEX idx_mrf_lookup ON mealie_recipe_facets(kind, name_norm, recipe_slug)');
 
                 $pdo->exec(
                     'CREATE VIRTUAL TABLE mealie_recipes_fts USING fts5(
@@ -373,6 +385,28 @@ function mealieIndexUpsertRecipe(PDO $idx, array $recipe, array $raw = []): void
         );
         foreach ($ingRows as $row) {
             $insIng->execute($row);
+        }
+    }
+
+    $idx->prepare('DELETE FROM mealie_recipe_facets WHERE recipe_slug = ?')->execute([$slug]);
+    if ($categories || $tags) {
+        $insFacet = $idx->prepare(
+            'INSERT OR IGNORE INTO mealie_recipe_facets (recipe_slug, kind, name, name_norm)
+             VALUES (?, ?, ?, ?)'
+        );
+        foreach ($categories as $c) {
+            $label = trim((string)$c);
+            $norm = mb_strtolower($label, 'UTF-8');
+            if ($norm !== '') {
+                $insFacet->execute([$slug, 'category', $label, $norm]);
+            }
+        }
+        foreach ($tags as $t) {
+            $label = trim((string)$t);
+            $norm = mb_strtolower($label, 'UTF-8');
+            if ($norm !== '') {
+                $insFacet->execute([$slug, 'tag', $label, $norm]);
+            }
         }
     }
 

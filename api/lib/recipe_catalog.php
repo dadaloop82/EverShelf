@@ -212,60 +212,49 @@ function recipeCatalogBuildFtsQuery(string $raw): string {
 }
 
 /**
- * Collect top categories and tags across indexed recipes for one-tap browsing pills.
+ * Collect categories and tags across indexed recipes via the indexed `mealie_recipe_facets`
+ * table, cached in `meta` per sync stamp so repeated browse/search requests do 0 extra work.
  *
  * @return array{categories:array<int,array{name:string,count:int}>,tags:array<int,array{name:string,count:int}>}
  */
 function recipeCatalogBuildFacets(PDO $idx): array {
-    $catCounts = [];
-    $catLabels = [];
-    $tagCounts = [];
-    $tagLabels = [];
+    $rc = (int)$idx->query('SELECT COUNT(*) FROM mealie_recipes WHERE non_staple_count > 0')->fetchColumn();
+    $ls = mealieIndexMetaGet($idx, 'last_synced_at', '0');
+    $stamp = $rc . ':' . $ls;
 
-    $stmt = $idx->query('SELECT categories_json, tags_json FROM mealie_recipes WHERE non_staple_count > 0');
-    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        $cats = json_decode((string)($row['categories_json'] ?? '[]'), true);
-        if (is_array($cats)) {
-            $seen = [];
-            foreach ($cats as $c) {
-                $label = trim((string)$c);
-                $k = mb_strtolower($label, 'UTF-8');
-                if ($k === '' || isset($seen[$k])) continue;
-                $seen[$k] = true;
-                $catCounts[$k] = ($catCounts[$k] ?? 0) + 1;
-                if (!isset($catLabels[$k])) $catLabels[$k] = $label;
-            }
-        }
-        $tags = json_decode((string)($row['tags_json'] ?? '[]'), true);
-        if (is_array($tags)) {
-            $seen = [];
-            foreach ($tags as $t) {
-                $label = trim((string)$t);
-                $k = mb_strtolower($label, 'UTF-8');
-                if ($k === '' || isset($seen[$k])) continue;
-                $seen[$k] = true;
-                $tagCounts[$k] = ($tagCounts[$k] ?? 0) + 1;
-                if (!isset($tagLabels[$k])) $tagLabels[$k] = $label;
-            }
+    if (mealieIndexMetaGet($idx, 'facets_cache_stamp') === $stamp) {
+        $cached = json_decode(mealieIndexMetaGet($idx, 'facets_cache_json', ''), true);
+        if (is_array($cached) && isset($cached['categories'], $cached['tags'])) {
+            return $cached;
         }
     }
 
-    $rank = static function (array $counts, array $labels, int $limit): array {
-        $out = [];
-        foreach ($counts as $k => $cnt) {
-            $out[] = ['name' => $labels[$k], 'count' => $cnt];
+    $stmt = $idx->query(
+        'SELECT f.kind, MIN(f.name) AS name, COUNT(DISTINCT f.recipe_slug) AS cnt
+         FROM mealie_recipe_facets f
+         JOIN mealie_recipes r ON r.slug = f.recipe_slug
+         WHERE r.non_staple_count > 0
+         GROUP BY f.kind, f.name_norm
+         ORDER BY cnt DESC, name COLLATE NOCASE ASC'
+    );
+    $categories = [];
+    $tags = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $entry = ['name' => (string)$row['name'], 'count' => (int)$row['cnt']];
+        if ($row['kind'] === 'category' && count($categories) < 200) {
+            $categories[] = $entry;
+        } elseif ($row['kind'] === 'tag' && count($tags) < 500) {
+            $tags[] = $entry;
         }
-        usort($out, static function (array $a, array $b): int {
-            if ($b['count'] !== $a['count']) return $b['count'] <=> $a['count'];
-            return strcasecmp($a['name'], $b['name']);
-        });
-        return array_slice($out, 0, $limit);
-    };
-
-    return [
-        'categories' => $rank($catCounts, $catLabels, 30),
-        'tags'       => $rank($tagCounts, $tagLabels, 40),
-    ];
+    }
+    $facets = ['categories' => $categories, 'tags' => $tags];
+    try {
+        mealieIndexMetaSet($idx, 'facets_cache_stamp', $stamp);
+        mealieIndexMetaSet($idx, 'facets_cache_json', json_encode($facets, JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) {
+        // Non-fatal if read-only or busy; return computed facets directly.
+    }
+    return $facets;
 }
 
 /**
@@ -301,12 +290,12 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
         $bind[] = $maxTime;
     }
     if ($category !== '' && strtolower($category) !== 'all') {
-        $where[] = 'LOWER(r.categories_json) LIKE ?';
-        $bind[] = '%"' . mb_strtolower($category, 'UTF-8') . '"%';
+        $where[] = "r.slug IN (SELECT recipe_slug FROM mealie_recipe_facets WHERE kind = 'category' AND name_norm = ?)";
+        $bind[] = mb_strtolower($category, 'UTF-8');
     }
     if ($tag !== '' && strtolower($tag) !== 'all') {
-        $where[] = 'LOWER(r.tags_json) LIKE ?';
-        $bind[] = '%"' . mb_strtolower($tag, 'UTF-8') . '"%';
+        $where[] = "r.slug IN (SELECT recipe_slug FROM mealie_recipe_facets WHERE kind = 'tag' AND name_norm = ?)";
+        $bind[] = mb_strtolower($tag, 'UTF-8');
     }
     $whereSql = implode(' AND ', $where);
 
@@ -447,7 +436,9 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
         ];
     }
 
-    return [
+    $includeFacets = !isset($params['include_facets']) || (string)$params['include_facets'] !== '0';
+
+    $out = [
         'success'     => true,
         'total'       => $filteredTotal,
         'page'        => $page,
@@ -460,9 +451,12 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
             'with_alts' => (int)($cntRow['with_alts_cnt'] ?? 0),
         ],
         'recipes'     => $recipes,
-        'facets'      => recipeCatalogBuildFacets($idx),
         'duration_ms' => (int)round((microtime(true) - $t0) * 1000),
     ];
+    if ($includeFacets) {
+        $out['facets'] = recipeCatalogBuildFacets($idx);
+    }
+    return $out;
 }
 
 /**
