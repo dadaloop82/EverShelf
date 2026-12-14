@@ -6391,6 +6391,8 @@ function _applySyncedSettings(serverSettings) {
     _serverSettings = serverSettings;   // state source for the Settings checklist
     _geminiAvailable = !!(serverSettings.ai_configured);
     _mealieAvailable = !!(serverSettings.mealie_usable);
+    const mealieEntry = document.getElementById('recipe-mealie-entry');
+    if (mealieEntry) mealieEntry.hidden = !_mealieAvailable;
     _demoMode = !!serverSettings.demo_mode;
     _updateGeminiButtonState();
     _applyDemoModeUI();
@@ -38028,17 +38030,16 @@ function _renderRecipeFilterBar() {
             { id: 'rating4', icon: '⭐', label: '4+' },
             { id: 'rating3', icon: '⭐', label: '3+' },
         ]);
-    // Mealie lives at the end of the same row: a way IN to the other ricettario, not a filter.
-    const mealieChip = _mealieAvailable
-        ? `<button type="button" class="recipe-filter-chip recipe-mealie-chip" onclick="_mealieOpen()">📚 ${escapeHtml(t('recipes.mealie_title'))}</button>`
-        : '';
+    // Dedicated Mealie Recipes card lives in its own section above the filter bar.
+    const mealieEntry = document.getElementById('recipe-mealie-entry');
+    if (mealieEntry) mealieEntry.hidden = !_mealieAvailable;
     bar.innerHTML = filters.map(f => {
         const on = f.id === _recipeArchiveFilter ? ' is-active' : '';
         const label = `${f.icon ? f.icon + ' ' : ''}${f.label}`;
         return `<button type="button" class="recipe-filter-chip${on}" data-recipe-filter="${escapeAttr(f.id)}"`
             + ` aria-pressed="${f.id === _recipeArchiveFilter ? 'true' : 'false'}"`
             + ` onclick="_setRecipeArchiveFilter('${escapeHtml(f.id)}')">${escapeHtml(label)}</button>`;
-    }).join('') + mealieChip;
+    }).join('');
 }
 
 function _setRecipeArchiveFilter(id) {
@@ -38063,6 +38064,10 @@ function _mealieClose() {
 }
 
 async function _mealieOpen() {
+    if (typeof window.openMealieCatalog === 'function') {
+        window.openMealieCatalog();
+        return;
+    }
     if (document.getElementById('mealie-panel')) return;
     const el = document.createElement('div');
     el.className = 'modal-overlay mealie-overlay';
