@@ -118,6 +118,25 @@
 
     "plant-based-foods": null,
     "plant-based-foods-and-beverages": null,
-    "farming-products": null
+    "farming-products": null,
+    "pet-food": "animali",
+    "pet-foods": "animali",
+    "dog-food": "animali",
+    "dog-foods": "animali",
+    "cat-food": "animali",
+    "cat-foods": "animali",
+    "pet-food-treats": "animali",
+    "dog-treats": "animali",
+    "cat-treats": "animali",
+    "pet-supplies": "animali",
+    "pet-accessories": "animali",
+    "cat-litter": "animali",
+    "kitty-litter": "animali",
+    "bird-food": "animali",
+    "fish-food": "animali",
+    "small-animal-food": "animali",
+    "animal-feed": "animali",
+    "petfood": "animali",
+    "pet": "animali"
   }
 }

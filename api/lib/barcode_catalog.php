@@ -51,11 +51,16 @@ function barcodeCatalogGet(PDO $db, string $barcode): ?array {
         }
         $payload = json_decode((string)($row['payload_json'] ?? ''), true);
         if (is_array($payload) && !empty($payload['product'])) {
-            return [
+            $out = [
                 'found'   => true,
                 'source'  => ($row['source'] ?? 'offline') . '_offline',
                 'product' => $payload['product'],
             ];
+            // Which language the cached title/ingredients were fetched in (issue #346).
+            if (isset($payload['_lang'])) {
+                $out['_lang'] = (string)$payload['_lang'];
+            }
+            return $out;
         }
         return [
             'found'   => true,
