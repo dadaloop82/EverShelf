@@ -5,6 +5,89 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.41] - 2026-12-14
+
+### Built-in Pets category (🐾)
+
+Issue #349: households keep pet food, treats and litter, and the fixed category list ended in
+Hygiene, Household and Other — so pet supplies had to go under Other, mixed with everything
+else unclassified. EverShelf already looks barcodes up in Open Pet Food Facts, but there was no
+category to put them in.
+
+- **New category `animali` (🐾, «Animali» / «Pets»)** in `validProductCategories()`,
+  `#pf-category`, `CATEGORY_ICONS`, `CATEGORY_LABELS`, `mapToLocalCategory()` (via the icon
+  table), `CATEGORY_LOCATION`, `_CATEGORY_DESCRIPTIONS`, `suggestCategoryUnitQty()`,
+  `EXPIRY_DAYS`, the AI prompts and the six locale translations.
+- **Open Pet Food Facts products default to it:** `barcodeResolveExternal()` sets
+  `category = 'animali'` on the `opff` result, and `data/off_categories.json` maps pet slugs
+  (`pet-food`, `dog-food`, `cat-food`, `cat-litter`, …) to `animali`; generated assets updated.
+- **Name guessing and data tables:** each `api/vocab/<lang>.json` gets pet terms in
+  `categories`, `SHOPPING_SECTIONS` gets its own 🐾 shelf, `data/storage_actions.json` /
+  `data/opened_shelf_life.json` / `api/database.php` map the new slug, and the seasonal radar
+  excludes it.
+
+## [2.2.40] - 2026-12-14
+
+### Mealie recipes link to the pantry again
+
+Reported: on a real Mealie install (1,502 recipes, ~17,000 ingredient lines, 153 products in
+stock) only ~2.5 % of ingredient lines matched a pantry product, and `salt` linked to a
+product called «Salt free seafood seasoning». Issue #335.
+
+- **The parsed food is the ingredient name.** `mealieNormalizeRecipe()` read `title` (a section
+  heading) / `display` (the whole line, «2 tablespoons curry powder»), because Mealie has no
+  `name` key; it now prefers `food.name` («Curry powder») and keeps `display` as `raw`, falling
+  back to display/note only for an unparsed ingredient. Cached recipes are re-normalized from
+  their stored raw payload on read (`mealieRecipeFromCacheEntry()`), so existing caches heal
+  without waiting for a sync.
+- **Free staples are multilingual data.** `recipeIsFreeStaple()` was an Italian-only regex;
+  `api/vocab/<lang>.json` now carries `recipe_free_staples` for all six locales and
+  `evershelfVocabAllTerms()` reads every shipped vocabulary (an English Mealie recipe works on
+  an Italian UI too). A line starting with salt / pepper / water / oil is skipped (with up to
+  two qualifiers, so «olive oil» and «sale grosso» count, «Salt free seafood seasoning» does
+  not). `recipeIsWeakFoodToken()` reads the same all-language list.
+- **Vocabulary regenerated:** `assets/js/vocab.generated.js`.
+
+## [2.2.39] - 2026-12-14
+
+### Newly scanned products follow the household's language
+
+Reported: an English-speaking household outside Italy got Italian text on scanned products —
+`Salsa pesce premium fish sauce`, `Tonno tuna`, `Spezie ground sumac` — and Italian shopping
+names. Issue #346.
+
+- **The classification prompt is localized.** `_geminiClassifyProduct()` now builds its prompt
+  per locale (`evershelfClassifyPromptFragments()` in `api/lib/ai_prompts.php`, six locales) and
+  its cache key includes the language, so an Italian answer can no longer be replayed once the
+  prompt is fixed. The language travels from `productKindApply()` / `computeShoppingName()`.
+- **Barcode lookups ask Open Food Facts in the right language.** `barcodeResolveExternal()` uses
+  the localized mirror/lc, requests `product_name_<lang>`, `generic_name_<lang>`,
+  `ingredients_text_<lang>`… and parses the requested locale first (then English, Italian, base
+  fields). Cached and offline rows remember which language they were fetched in (`_lang`), so a
+  language switch does not keep replaying the old one. The optional AI barcode fallback uses the
+  same language.
+- **`APP_LANG` empty means the client's language.** `evershelfEffectiveLang()` resolves
+  `APP_LANG` → the request's `X-EverShelf-Lang` (sent by the PWA on every call), `?lang=` or
+  `Accept-Language` → English; `evershelfVocab()` no longer hardcodes `it`. Italian households
+  keep Italian through `APP_LANG=it` or their own browser language.
+
+## [2.2.38] - 2026-12-14
+
+### A barcode saved by hand resolves immediately
+
+Reported: scanning an unknown barcode, adding the product manually with that code, and scanning
+it again still answered «not found» until a reload — even though the server resolves it locally.
+
+- **A miss is not cached for the session.** `_resolveBarcodeLookup()` stored every answer,
+  including `{found: false}`, in `_barcodeSessionCache` (issue #348). Only a hit is remembered
+  now; a repeat scan of an unknown code asks the server again, which keeps its own 30-minute
+  negative cache in `barcode_cache`.
+- **The manual form teaches the device.** `submitProduct()` calls `_barcodeRememberProduct()`
+  after a successful save, forgets the previous code when it changed or was removed, and
+  remembers the owner when the server answers `barcode_already_used`.
+- This is the same device resolve table `_barcodeVerifyStart()` already used from the product
+  sheet, now shared by the add/edit form.
+
 ## [2.2.37] - 2026-12-11
 
 ### Shopping list stops asking for what is already on the shelf

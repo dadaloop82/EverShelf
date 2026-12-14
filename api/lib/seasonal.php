@@ -743,7 +743,7 @@ function staleInventoryItems(PDO $db, int $limit = 3, int $minDays = 21): array 
         FROM inventory i
         JOIN products p ON p.id = i.product_id
         WHERE i.quantity > 0.001
-          AND LOWER(IFNULL(p.category, '')) NOT IN ('igiene', 'pulizia', 'hygiene', 'cleaning')
+          AND LOWER(IFNULL(p.category, '')) NOT IN ('igiene', 'pulizia', 'hygiene', 'cleaning', 'animali', 'pets')
     ";
     $rows = $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 
@@ -885,7 +885,7 @@ function forgottenExpiringItems(PDO $db, int $limit = 5, int $minDays = 21): arr
         JOIN products p ON p.id = i.product_id
         WHERE i.quantity > 0.001
           AND IFNULL(i.expiry_date, '') <> ''
-          AND LOWER(IFNULL(p.category, '')) NOT IN ('igiene', 'pulizia', 'hygiene', 'cleaning')
+          AND LOWER(IFNULL(p.category, '')) NOT IN ('igiene', 'pulizia', 'hygiene', 'cleaning', 'animali', 'pets')
         ORDER BY date(i.expiry_date) ASC
     ";
     $rows = $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);

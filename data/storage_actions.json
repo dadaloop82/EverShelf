@@ -21,6 +21,7 @@
     "cereali": { "freeze": false, "vacuum": true },
     "igiene": { "freeze": false, "vacuum": false },
     "pulizia": { "freeze": false, "vacuum": false },
+    "animali": { "freeze": false, "vacuum": false },
     "altro": { "freeze": false, "vacuum": false }
   }
 }
