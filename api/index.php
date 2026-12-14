@@ -5092,6 +5092,11 @@ function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = f
             } elseif ($key === 'opff') {
                 $product = _parseAltFactsProductJson($body, $lang);
                 $source = 'openpetfoodfacts';
+                // Open Pet Food Facts is pet supplies by definition: the built-in Pets category
+                // is selected by default whatever tag the product carries (issue #349).
+                if ($product) {
+                    $product['category'] = 'animali';
+                }
             } elseif ($key === 'upc') {
                 $product = _parseUpcItemDbJson($body);
                 $source = 'upcitemdb';
@@ -8374,7 +8379,7 @@ function normalizeProductBarcode($barcode): ?string {
 
 function validProductCategories(): array {
     return ['latticini', 'carne', 'pesce', 'frutta', 'verdura', 'pasta', 'pane', 'surgelati',
-        'bevande', 'condimenti', 'snack', 'conserve', 'cereali', 'igiene', 'pulizia', 'altro'];
+        'bevande', 'condimenti', 'snack', 'conserve', 'cereali', 'igiene', 'pulizia', 'animali', 'altro'];
 }
 
 /** The two categories that hold fresh, loose produce. */
@@ -26057,7 +26062,7 @@ function geminiBarcodeVisual(): void {
                            "- brand: the brand/manufacturer, or empty string if not visible\n" .
                            "- category: one of: latticini, pasta, bevande, snack, carne, pesce, " .
                            "frutta, verdura, surgelati, condimenti, conserve, cereali, pane, " .
-                           "igiene, pulizia, altro\n" .
+                           "igiene, pulizia, animali, altro\n" .
                            "- unit: how a pantry counts ONE purchase of this product, exactly one of: " .
                            "pz (countable pieces: 2 tomatoes, 1 melon), g (weighed: cheese at the counter), " .
                            "ml (poured liquids), conf (sealed pack: jar, bag, bottle)\n" .
@@ -26676,7 +26681,7 @@ function guessCategoryFromAI(): void {
     $apiKey = aiCredential();
     if ($apiKey === '') { echo json_encode(['category' => 'altro']); return; }
 
-    $cats   = 'latticini, carne, pesce, frutta, verdura, pasta, pane, surgelati, bevande, condimenti, snack, conserve, cereali, igiene, pulizia, altro';
+    $cats   = 'latticini, carne, pesce, frutta, verdura, pasta, pane, surgelati, bevande, condimenti, snack, conserve, cereali, igiene, pulizia, animali, altro';
     $prompt = "Sei un classificatore di prodotti alimentari e domestici italiani.\n"
             . "Classifica il prodotto \"" . addslashes($name) . "\" in UNA di queste categorie esatte: $cats.\n"
             . "Rispondi con SOLO la parola chiave della categoria, senza spiegazioni né punteggiatura aggiuntiva.";
@@ -26695,8 +26700,7 @@ function guessCategoryFromAI(): void {
     $raw    = preg_replace('/[^a-z_ ]/', '', $raw);
     $raw    = trim($raw);
 
-    $valid  = ['latticini','carne','pesce','frutta','verdura','pasta','pane','surgelati',
-               'bevande','condimenti','snack','conserve','cereali','igiene','pulizia','altro'];
+    $valid  = validProductCategories();
     $cat    = in_array($raw, $valid, true) ? $raw : 'altro';
 
     // Persist to cache

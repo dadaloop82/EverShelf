@@ -1642,6 +1642,29 @@
         "lavastoviglie",
         "detergente"
       ]
+    },
+    {
+      "cat": "animali",
+      "terms": [
+        "cibo per cani",
+        "cibo per gatti",
+        "cibo per animali",
+        "cibo per pesci",
+        "cibo per uccelli",
+        "crocchette",
+        "croccantini",
+        "mangime",
+        "umido per gatti",
+        "umido per cani",
+        "lettiera",
+        "sabbia per gatti",
+        "sabbia gatti",
+        "snack per cani",
+        "biscotti per cani",
+        "biscotti per gatti",
+        "pet food",
+        "animali domestici"
+      ]
     }
   ],
   "brands": [

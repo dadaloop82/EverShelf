@@ -1625,6 +1625,7 @@ function estimateSealedExpiryDaysPHP(string $name, string $category, string $loc
             'latticini' => 7, 'carne' => 4, 'pesce' => 3, 'frutta' => 7, 'verdura' => 7,
             'pasta' => 730, 'pane' => 4, 'surgelati' => 180, 'bevande' => 365, 'condimenti' => 365,
             'snack' => 180, 'conserve' => 730, 'cereali' => 365, 'igiene' => 1095, 'pulizia' => 1095,
+            'animali' => 365,
         ];
         $days = 180;
         foreach ($catMap as $key => $d) {

@@ -67,7 +67,7 @@ function evershelfRecipePromptLabels(): array {
 }
 
 function evershelfIdentifyPromptFragments(string $lang): array {
-    $categories = 'latticini, pasta, bevande, snack, carne, pesce, frutta, verdura, surgelati, condimenti, conserve, cereali, pane, igiene, pulizia, altro';
+    $categories = 'latticini, pasta, bevande, snack, carne, pesce, frutta, verdura, surgelati, condimenti, conserve, cereali, pane, igiene, pulizia, animali, altro';
 
     $strings = [
         'it' => [

@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261214c'; // bump when translations change
+const _I18N_VERSION = '20261214d'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -3695,7 +3695,7 @@ const CATEGORY_ICONS = {
     'latticini': '🥛', 'carne': '🥩', 'pesce': '🐟', 'frutta': '🍎',
     'verdura': '🥬', 'pasta': '🍝', 'pane': '🍞', 'surgelati': '🧊',
     'bevande': '🥤', 'condimenti': '🧂', 'snack': '🍪', 'conserve': '🥫',
-    'cereali': '🌾', 'igiene': '🧴', 'pulizia': '🧹', 'altro': '📦'
+    'cereali': '🌾', 'igiene': '🧴', 'pulizia': '🧹', 'animali': '🐾', 'altro': '📦'
 };
 
 /**
@@ -3772,7 +3772,7 @@ const CATEGORY_LOCATION = {
     'frutta': 'frigo', 'verdura': 'frigo', 'surgelati': 'freezer',
     'pasta': 'dispensa', 'pane': 'dispensa', 'bevande': 'dispensa',
     'condimenti': 'dispensa', 'snack': 'dispensa', 'conserve': 'dispensa',
-    'cereali': 'dispensa', 'igiene': 'altro', 'pulizia': 'altro', 'altro': 'dispensa'
+    'cereali': 'dispensa', 'igiene': 'altro', 'pulizia': 'altro', 'animali': 'dispensa', 'altro': 'dispensa'
 };
 
 // Shopping section (reparto) map — groups categories into grocery departments
@@ -3786,6 +3786,7 @@ const SHOPPING_SECTIONS = [
     { key: 'surgelati',      icon: '❄️',  label: t('shopping_sections.surgelati'),      cats: new Set(['surgelati']) },
     { key: 'bevande',        icon: '🥤', label: t('shopping_sections.bevande'),        cats: new Set(['bevande']) },
     { key: 'pulizia_igiene', icon: '🧴', label: t('shopping_sections.pulizia_igiene'), cats: new Set(['igiene','pulizia']) },
+    { key: 'animali',        icon: '🐾', label: t('shopping_sections.animali'),        cats: new Set(['animali']) },
     // A medicine is never a tomato: its own shelf in the list, right after the household goods
     // and before «Altro», wearing the indigo tint of the alert cards (`.shop-row.is-medical`).
     { key: 'medicinali',     icon: '💊', label: t('shopping_sections.medicinali'),     cats: new Set(['farmaci']) },
@@ -3917,6 +3918,7 @@ const _CATEGORY_DESCRIPTIONS = {
     cereali:    'cereali muesli granola fiocchi d\'avena oat breakfast cereal',
     igiene:     'sapone shampoo dentifricio deodorante igiene personale hygiene',
     pulizia:    'detersivo detergente pulizia casa sgrassatore cleaning',
+    animali:    'animali domestici cibo per cani gatti crocchette lettiera pet food dog cat',
     altro:      'prodotto generico varie altro miscellaneous',
 };
 
@@ -4235,7 +4237,7 @@ const CATEGORY_LABELS = {
     'pane': categoryLabel('pane'), 'surgelati': categoryLabel('surgelati'), 'bevande': categoryLabel('bevande'),
     'condimenti': categoryLabel('condimenti'), 'snack': categoryLabel('snack'), 'conserve': categoryLabel('conserve'),
     'cereali': categoryLabel('cereali'), 'igiene': categoryLabel('igiene'), 'pulizia': categoryLabel('pulizia'),
-    'altro': categoryLabel('altro')
+    'animali': categoryLabel('animali'), 'altro': categoryLabel('altro')
 };
 
 // Detect best unit/quantity from Open Food Facts quantity_info string
@@ -4299,6 +4301,7 @@ function suggestCategoryUnitQty(category, name) {
         'cereali': { unit: 'g', qty: 500 },
         'igiene': { unit: 'pz', qty: 1 },
         'pulizia': { unit: 'pz', qty: 1 },
+        'animali': { unit: 'conf', qty: 1 },
     };
     // The piece-default words live in the vocabulary (data), not here.
     if (vocabIsClassicPiece(name || '')) {
@@ -4311,7 +4314,7 @@ function suggestCategoryUnitQty(category, name) {
 const EXPIRY_DAYS = {
     'latticini': 7, 'carne': 4, 'pesce': 3, 'frutta': 7, 'verdura': 7,
     'pasta': 730, 'pane': 4, 'surgelati': 180, 'bevande': 365, 'condimenti': 365,
-    'snack': 180, 'conserve': 730, 'cereali': 365, 'igiene': 1095, 'pulizia': 1095, 'altro': 180
+    'snack': 180, 'conserve': 730, 'cereali': 365, 'igiene': 1095, 'pulizia': 1095, 'animali': 365, 'altro': 180
 };
 
 // More specific expiry by product name keywords
@@ -10666,7 +10669,7 @@ const _NUTR_COLORS = {
     'pane':      '#fb923c', 'cereali':   '#f472b6',
     'bevande':   '#34d399', 'condimenti':'#94a3b8',
     'surgelati': '#818cf8', 'conserve':  '#e879f9',
-    'snack':     '#fcd34d', 'altro':     '#64748b',
+    'snack':     '#fcd34d', 'animali':   '#a3e635', 'altro':     '#64748b',
 };
 
 let _nutriData = null;      // cached result from last inventory fetch
@@ -23024,7 +23027,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214c';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214d';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23034,7 +23037,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261214c';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261214d';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });

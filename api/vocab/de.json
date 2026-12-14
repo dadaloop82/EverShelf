@@ -664,6 +664,23 @@
         "spülmaschine",
         "reinigungsmittel"
       ]
+    },
+    {
+      "cat": "animali",
+      "terms": [
+        "tierfutter",
+        "hundefutter",
+        "katzenfutter",
+        "katzenstreu",
+        "vogelfutter",
+        "fischfutter",
+        "leckerli",
+        "tierstreu",
+        "haustierfutter",
+        "nassfutter",
+        "trockenfutter",
+        "haustiere"
+      ]
     }
   ],
   "brands": [

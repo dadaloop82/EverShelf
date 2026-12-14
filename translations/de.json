@@ -209,6 +209,7 @@
     "cereali": "Getreide & Hülsenfrüchte",
     "igiene": "Hygiene",
     "pulizia": "Reinigung",
+    "animali": "Haustiere",
     "altro": "Sonstiges",
     "select": "-- Auswählen --"
   },
@@ -235,6 +236,7 @@
     "bevande": "Getränke",
     "pulizia_igiene": "Reinigung & Hygiene",
     "medicinali": "Medikamente",
+    "animali": "Haustiere",
     "altro": "Sonstiges"
   },
   "pao": {
