@@ -115,8 +115,35 @@
     "醋",
     "酵母"
   ],
-  "phrase_connectors": ["di", "del", "dello", "della", "dei", "degli", "delle", "d'"],
-    "shopping_container_heads": ["frutta", "frutta fresca", "verdura", "verdure", "latticini", "condimenti", "bevande", "surgelati", "snack", "conserve", "carne", "pesce", "cereali", "colazione", "misto", "ver", "conserva"],
+  "phrase_connectors": [
+    "di",
+    "del",
+    "dello",
+    "della",
+    "dei",
+    "degli",
+    "delle",
+    "d'"
+  ],
+  "shopping_container_heads": [
+    "frutta",
+    "frutta fresca",
+    "verdura",
+    "verdure",
+    "latticini",
+    "condimenti",
+    "bevande",
+    "surgelati",
+    "snack",
+    "conserve",
+    "carne",
+    "pesce",
+    "cereali",
+    "colazione",
+    "misto",
+    "ver",
+    "conserva"
+  ],
   "umbrella_labels": [
     "snacks & sweets",
     "snack & dolci",
@@ -894,6 +921,42 @@
     "饮料",
     "饮料*"
   ],
+  "recipe_match": {
+    "noun_head": "",
+    "head_breaks": [],
+    "modifiers_distinguish": false,
+    "elision": false,
+    "prep_words": [
+      "新鲜",
+      "切碎",
+      "切丁",
+      "切片",
+      "切丝",
+      "去皮",
+      "去核",
+      "去骨",
+      "去皮去骨",
+      "洗净",
+      "沥干",
+      "有机",
+      "优质",
+      "精选",
+      "特级",
+      "纯正",
+      "天然",
+      "冷冻",
+      "速冻",
+      "整粒",
+      "整颗",
+      "磨碎",
+      "捣碎",
+      "大号",
+      "中号",
+      "小号"
+    ],
+    "form_words": [],
+    "preparation_heads": []
+  },
   "recipe_weak_tokens": [
     "rice",
     "pasta",
@@ -952,7 +1015,9 @@
     "red",
     "red",
     "grand",
-    "large"
+    "large",
+    "迷你",
+    "生"
   ],
   "recipe_free_staples": [
     "水",
@@ -1034,8 +1099,31 @@
   },
   "translated_from": "it",
   "translated_with": "ai:gemini",
-  "company_stop_words": ["制药", "药业", "医药", "公司", "集团", "有限公司", "化学", "生物", "科技"],
-  "cooking_voice": {"next": ["下一步", "继续"], "prev": ["上一步", "返回"], "replay": ["再读一遍", "重复"]},
+  "company_stop_words": [
+    "制药",
+    "药业",
+    "医药",
+    "公司",
+    "集团",
+    "有限公司",
+    "化学",
+    "生物",
+    "科技"
+  ],
+  "cooking_voice": {
+    "next": [
+      "下一步",
+      "继续"
+    ],
+    "prev": [
+      "上一步",
+      "返回"
+    ],
+    "replay": [
+      "再读一遍",
+      "重复"
+    ]
+  },
   "capture": {
     "intent": {
       "recipe": [
