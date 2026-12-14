@@ -656,6 +656,24 @@
         "lave-vaisselle",
         "détergent"
       ]
+    },
+    {
+      "cat": "animali",
+      "terms": [
+        "nourriture pour animaux",
+        "croquettes",
+        "aliment pour chiens",
+        "aliment pour chats",
+        "litière",
+        "litière pour chat",
+        "nourriture pour chiens",
+        "nourriture pour chats",
+        "friandises pour chiens",
+        "friandises pour chats",
+        "nourriture pour poissons",
+        "nourriture pour oiseaux",
+        "animaux"
+      ]
     }
   ],
   "brands": [
@@ -948,6 +966,18 @@
     "rouge",
     "grand",
     "grand"
+  ],
+  "recipe_free_staples": [
+    "eau",
+    "sel",
+    "poivre",
+    "poivre noir",
+    "poivre blanc",
+    "huile",
+    "huile d'olive",
+    "huile d’olive",
+    "huile de tournesol",
+    "evoo"
   ],
   "prepared_salad": {
     "phrases": [

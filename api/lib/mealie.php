@@ -216,6 +216,24 @@ function mealieStoreInCache(array &$cache, array $normalized, ?array $raw = null
     ];
 }
 
+/**
+ * The recipe of a cache entry, re-normalized from its stored RAW payload when available.
+ *
+ * A cached recipe used to store ingredient `name` as the whole display line ("2 ½ tablespoons
+ * cornstarch"), so a fix to `mealieNormalizeRecipe()` alone would only apply after the next
+ * sync. Re-reading the raw Mealie payload heals the cache immediately (issue #335).
+ */
+function mealieRecipeFromCacheEntry(array $entry): array {
+    $raw = $entry['raw'] ?? null;
+    if (is_array($raw)) {
+        $recipe = mealieNormalizeRecipe($raw);
+        if (!empty($recipe['mealie_slug']) || !empty($recipe['mealie_id'])) {
+            return $recipe;
+        }
+    }
+    return is_array($entry['recipe'] ?? null) ? $entry['recipe'] : [];
+}
+
 function mealieGetFromCache(string $slugOrId): ?array {
     $key = trim($slugOrId);
     if ($key === '') {
@@ -223,10 +241,11 @@ function mealieGetFromCache(string $slugOrId): ?array {
     }
     $cache = mealieLoadCache();
     if (isset($cache['recipes'][$key])) {
-        return $cache['recipes'][$key]['recipe'] ?? null;
+        $recipe = mealieRecipeFromCacheEntry($cache['recipes'][$key]);
+        return $recipe ?: null;
     }
     foreach ($cache['recipes'] as $entry) {
-        $r = $entry['recipe'] ?? [];
+        $r = mealieRecipeFromCacheEntry($entry);
         if (($r['mealie_slug'] ?? '') === $key || ($r['mealie_id'] ?? '') === $key) {
             return $r;
         }
@@ -345,7 +364,7 @@ function mealieListRecipes(string $query = '', int $limit = 20): array {
 
     $cache = mealieLoadCache();
     foreach ($cache['recipes'] as $entry) {
-        $r = $entry['recipe'] ?? [];
+        $r = mealieRecipeFromCacheEntry($entry);
         $name = mb_strtolower($r['title'] ?? '');
         if ($q !== '' && !str_contains($name, $q)) {
             $match = false;
@@ -408,9 +427,21 @@ function mealieNormalizeRecipe(array $r): array {
         if (is_string($ing)) {
             $ingredients[] = ['raw' => $ing, 'name' => $ing, 'qty' => '', 'unit' => ''];
         } elseif (is_array($ing)) {
+            // Mealie's parsed ingredient carries the FOOD apart from the display line: `food.name`
+            // is "cornstarch", while `display` is "2 ½ tablespoons cornstarch" and `title` is a
+            // section heading. The pantry matcher needs the food word, not the whole line
+            // (issue #335); an unparsed recipe has no food and keeps its display/note.
+            $foodName = mealieLinkedName($ing['food'] ?? '');
+            $rawLine = trim((string)($ing['display'] ?? $ing['note'] ?? $ing['title'] ?? $ing['name'] ?? ''));
+            if ($rawLine === '' && $foodName !== '') {
+                $rawLine = $foodName;
+            }
+            $name = $foodName !== ''
+                ? $foodName
+                : (trim((string)($ing['name'] ?? '')) ?: $rawLine);
             $ingredients[] = [
-                'raw'  => $ing['display'] ?? $ing['title'] ?? json_encode($ing),
-                'name' => $ing['title'] ?? $ing['name'] ?? ($ing['display'] ?? ''),
+                'raw'  => $rawLine !== '' ? $rawLine : json_encode($ing),
+                'name' => $name,
                 'qty'  => (string)($ing['quantity'] ?? $ing['amount'] ?? ''),
                 'unit' => mealieLinkedName($ing['unit'] ?? ''),
             ];
@@ -632,7 +663,7 @@ function mealiePickRecipe(array $pantryItems, int $persons, string $mustInclude 
     $skipped = 0;   // candidates thrown away because the pantry cannot cook them
 
     foreach ($cache['recipes'] as $entry) {
-        $recipe = $entry['recipe'] ?? null;
+        $recipe = mealieRecipeFromCacheEntry($entry);
         if (!$recipe) {
             continue;
         }

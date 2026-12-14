@@ -209,6 +209,7 @@
     "cereali": "Cereales y Legumbres",
     "igiene": "Higiene",
     "pulizia": "Limpieza",
+    "animali": "Mascotas",
     "altro": "Otro",
     "select": "-- Seleccionar --"
   },
@@ -235,6 +236,7 @@
     "bevande": "Bebidas",
     "pulizia_igiene": "Limpieza e Higiene",
     "medicinali": "Medicamentos",
+    "animali": "Mascotas",
     "altro": "Otro"
   },
   "pao": {

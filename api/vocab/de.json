@@ -664,6 +664,23 @@
         "spülmaschine",
         "reinigungsmittel"
       ]
+    },
+    {
+      "cat": "animali",
+      "terms": [
+        "tierfutter",
+        "hundefutter",
+        "katzenfutter",
+        "katzenstreu",
+        "vogelfutter",
+        "fischfutter",
+        "leckerli",
+        "tierstreu",
+        "haustierfutter",
+        "nassfutter",
+        "trockenfutter",
+        "haustiere"
+      ]
     }
   ],
   "brands": [
@@ -956,6 +973,19 @@
     "rot",
     "groß",
     "groß"
+  ],
+  "recipe_free_staples": [
+    "wasser",
+    "salz",
+    "meersalz",
+    "pfeffer",
+    "schwarzer pfeffer",
+    "weißer pfeffer",
+    "öl",
+    "olivenöl",
+    "rapsöl",
+    "sonnenblumenöl",
+    "evoo"
   ],
   "prepared_salad": {
     "phrases": [
