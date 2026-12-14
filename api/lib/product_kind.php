@@ -614,11 +614,11 @@ function productKindCacheStore(array $cache, string $signature, string $kind, st
  * data/shopping_name_cache.json and honours GEMINI_CLASSIFY_DAILY_MAX, so the whole
  * label family costs at most one request.
  */
-function productKindFromAi(string $name, string $brand, string $category): string {
+function productKindFromAi(string $name, string $brand, string $category, string $lang = ''): string {
     if (!function_exists('_geminiClassifyProduct') || !function_exists('aiIsEnabled') || !aiIsEnabled()) {
         return '';
     }
-    $kind = _geminiClassifyProduct($name, $brand, $category);
+    $kind = _geminiClassifyProduct($name, $brand, $category, $lang !== '' ? $lang : null);
     $kind = is_string($kind) ? trim($kind) : '';
     return productKindIsPlausibleGenre($kind) ? $kind : '';
 }
@@ -936,7 +936,7 @@ function resolveProductKind(string $name, string $brand = '', string $category =
 
     // 3. One-word AI classification (cached per name+brand, daily capped).
     if ($allowAi) {
-        $ai = productKindFromAi($name, $brand, $category);
+        $ai = productKindFromAi($name, $brand, $category, $lang);
         // The AI's word is a GENRE or nothing: a class («Integratore alimentare», «Farmaco») is
         // never prefixed to a title and is never written to the cache, or the answer would be
         // replayed for every supplement that looks like this one.

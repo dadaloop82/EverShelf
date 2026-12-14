@@ -26,6 +26,7 @@
         "pasta": "dry",
         "igiene": "non_food",
         "pulizia": "non_food",
+        "animali": "non_food",
         "altro": "other"
     },
     "families": [

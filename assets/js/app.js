@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261211a'; // bump when translations change
+const _I18N_VERSION = '20261214d'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -3695,7 +3695,7 @@ const CATEGORY_ICONS = {
     'latticini': '🥛', 'carne': '🥩', 'pesce': '🐟', 'frutta': '🍎',
     'verdura': '🥬', 'pasta': '🍝', 'pane': '🍞', 'surgelati': '🧊',
     'bevande': '🥤', 'condimenti': '🧂', 'snack': '🍪', 'conserve': '🥫',
-    'cereali': '🌾', 'igiene': '🧴', 'pulizia': '🧹', 'altro': '📦'
+    'cereali': '🌾', 'igiene': '🧴', 'pulizia': '🧹', 'animali': '🐾', 'altro': '📦'
 };
 
 /**
@@ -3772,7 +3772,7 @@ const CATEGORY_LOCATION = {
     'frutta': 'frigo', 'verdura': 'frigo', 'surgelati': 'freezer',
     'pasta': 'dispensa', 'pane': 'dispensa', 'bevande': 'dispensa',
     'condimenti': 'dispensa', 'snack': 'dispensa', 'conserve': 'dispensa',
-    'cereali': 'dispensa', 'igiene': 'altro', 'pulizia': 'altro', 'altro': 'dispensa'
+    'cereali': 'dispensa', 'igiene': 'altro', 'pulizia': 'altro', 'animali': 'dispensa', 'altro': 'dispensa'
 };
 
 // Shopping section (reparto) map — groups categories into grocery departments
@@ -3786,6 +3786,7 @@ const SHOPPING_SECTIONS = [
     { key: 'surgelati',      icon: '❄️',  label: t('shopping_sections.surgelati'),      cats: new Set(['surgelati']) },
     { key: 'bevande',        icon: '🥤', label: t('shopping_sections.bevande'),        cats: new Set(['bevande']) },
     { key: 'pulizia_igiene', icon: '🧴', label: t('shopping_sections.pulizia_igiene'), cats: new Set(['igiene','pulizia']) },
+    { key: 'animali',        icon: '🐾', label: t('shopping_sections.animali'),        cats: new Set(['animali']) },
     // A medicine is never a tomato: its own shelf in the list, right after the household goods
     // and before «Altro», wearing the indigo tint of the alert cards (`.shop-row.is-medical`).
     { key: 'medicinali',     icon: '💊', label: t('shopping_sections.medicinali'),     cats: new Set(['farmaci']) },
@@ -3917,6 +3918,7 @@ const _CATEGORY_DESCRIPTIONS = {
     cereali:    'cereali muesli granola fiocchi d\'avena oat breakfast cereal',
     igiene:     'sapone shampoo dentifricio deodorante igiene personale hygiene',
     pulizia:    'detersivo detergente pulizia casa sgrassatore cleaning',
+    animali:    'animali domestici cibo per cani gatti crocchette lettiera pet food dog cat',
     altro:      'prodotto generico varie altro miscellaneous',
 };
 
@@ -4235,7 +4237,7 @@ const CATEGORY_LABELS = {
     'pane': categoryLabel('pane'), 'surgelati': categoryLabel('surgelati'), 'bevande': categoryLabel('bevande'),
     'condimenti': categoryLabel('condimenti'), 'snack': categoryLabel('snack'), 'conserve': categoryLabel('conserve'),
     'cereali': categoryLabel('cereali'), 'igiene': categoryLabel('igiene'), 'pulizia': categoryLabel('pulizia'),
-    'altro': categoryLabel('altro')
+    'animali': categoryLabel('animali'), 'altro': categoryLabel('altro')
 };
 
 // Detect best unit/quantity from Open Food Facts quantity_info string
@@ -4299,6 +4301,7 @@ function suggestCategoryUnitQty(category, name) {
         'cereali': { unit: 'g', qty: 500 },
         'igiene': { unit: 'pz', qty: 1 },
         'pulizia': { unit: 'pz', qty: 1 },
+        'animali': { unit: 'conf', qty: 1 },
     };
     // The piece-default words live in the vocabulary (data), not here.
     if (vocabIsClassicPiece(name || '')) {
@@ -4311,7 +4314,7 @@ function suggestCategoryUnitQty(category, name) {
 const EXPIRY_DAYS = {
     'latticini': 7, 'carne': 4, 'pesce': 3, 'frutta': 7, 'verdura': 7,
     'pasta': 730, 'pane': 4, 'surgelati': 180, 'bevande': 365, 'condimenti': 365,
-    'snack': 180, 'conserve': 730, 'cereali': 365, 'igiene': 1095, 'pulizia': 1095, 'altro': 180
+    'snack': 180, 'conserve': 730, 'cereali': 365, 'igiene': 1095, 'pulizia': 1095, 'animali': 365, 'altro': 180
 };
 
 // More specific expiry by product name keywords
@@ -9707,15 +9710,18 @@ async function _apiFetchJson(action, params = {}, method = 'GET', body = null, e
     }
     const opts = { method, cache: 'no-store' };
     const authHdrs = typeof apiAuthHeaders === 'function' ? apiAuthHeaders() : {};
+    // The UI language travels with EVERY call: the server uses it for AI text, product genres
+    // and barcode lookups when APP_LANG is empty (issue #346). It is a preference, never auth.
+    const langHdrs = { 'X-EverShelf-Lang': _currentLang || 'en' };
     if (body) {
-        opts.headers = { 'Content-Type': 'application/json', 'X-EverShelf-Request': '1', ...authHdrs, ...extraHeaders };
+        opts.headers = { 'Content-Type': 'application/json', 'X-EverShelf-Request': '1', ...authHdrs, ...langHdrs, ...extraHeaders };
         opts.body = JSON.stringify(body);
     } else if (method !== 'GET') {
         // The API's CSRF guard requires this header on every POST, including the
         // few calls that carry no body (e.g. chat_clear).
-        opts.headers = { 'X-EverShelf-Request': '1', ...authHdrs, ...extraHeaders };
+        opts.headers = { 'X-EverShelf-Request': '1', ...authHdrs, ...langHdrs, ...extraHeaders };
     } else {
-        opts.headers = { ...authHdrs, ...extraHeaders };
+        opts.headers = { ...authHdrs, ...langHdrs, ...extraHeaders };
     }
     if (timeoutMs > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
         opts.signal = AbortSignal.timeout(timeoutMs);
@@ -10663,7 +10669,7 @@ const _NUTR_COLORS = {
     'pane':      '#fb923c', 'cereali':   '#f472b6',
     'bevande':   '#34d399', 'condimenti':'#94a3b8',
     'surgelati': '#818cf8', 'conserve':  '#e879f9',
-    'snack':     '#fcd34d', 'altro':     '#64748b',
+    'snack':     '#fcd34d', 'animali':   '#a3e635', 'altro':     '#64748b',
 };
 
 let _nutriData = null;      // cached result from last inventory fetch
@@ -23021,7 +23027,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261211a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214d';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23031,7 +23037,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261211a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261214d';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -26591,8 +26597,15 @@ async function _resolveBarcodeLookup(barcode) {
         }
     }
     const result = await api('resolve_barcode', { barcode: key });
-    _barcodeSessionCache.set(key, result);
-    if (!isInStore && result?.found) _barcodePersistSet(key, result);
+    // Only a HIT is remembered. A miss used to stay in the session map for the whole visit,
+    // so a code the household typed onto a product by hand kept answering «not found» until a
+    // reload even though the server resolves it locally now (issue #348). The server keeps its
+    // own 30-minute negative cache (`barcode_cache`), so a repeat scan of an unknown code does
+    // not hammer the external catalogues.
+    if (result?.found) {
+        _barcodeSessionCache.set(key, result);
+        if (!isInStore) _barcodePersistSet(key, result);
+    }
     return result;
 }
 
@@ -28053,6 +28066,12 @@ async function submitProduct(e) {
     showLoading(true);
     
     const pfUnit = document.getElementById('pf-unit').value;
+    // The code this article had before the form opened: when the household changes or clears
+    // it, the device's resolve table must forget the old one instead of pointing at this row
+    // through a code that is no longer its own.
+    const previousBarcode = pfId && currentProduct && String(currentProduct.id) === pfId
+        ? String(currentProduct.barcode || '')
+        : '';
     const productData = {
         id: document.getElementById('pf-id').value || null,
         name: document.getElementById('pf-name').value,
@@ -28100,6 +28119,18 @@ async function submitProduct(e) {
                 productData.med_atc = medPayload.atc || '';
             }
             currentProduct = { ...productData, id: result.id };
+            // A manually added/edited article is all the server resolves, but the browser read
+            // its resolve table first: without teaching it here, scanning the very pack just
+            // saved answered «not found» until a reload (issue #348). A code that changed also
+            // forgets the old mapping; a removed code drops it.
+            if (!isMedicine) {
+                const savedBarcode = productData.barcode ? _barcodeCacheKey(productData.barcode) : '';
+                const oldBarcode = previousBarcode ? _barcodeCacheKey(previousBarcode) : '';
+                if (oldBarcode && oldBarcode !== savedBarcode) _barcodeForgetCode(oldBarcode);
+                if (savedBarcode) {
+                    _barcodeRememberProduct(savedBarcode, { ...currentProduct, barcode: savedBarcode });
+                }
+            }
             // The answers of this form ARE the box (quantity, printed date, sealed/opened): they
             // stay here as the fallback of a refused write.
             _medFormStock = medStock;
@@ -28132,6 +28163,11 @@ async function submitProduct(e) {
             const full = await api('product_get', { id: result.existing_id }).catch(() => null);
             if (full?.product) {
                 currentProduct = full.product;
+                // The server just said this code belongs to that article: drop any stale miss
+                // and remember the hit, so the next scan opens it straight away.
+                if (full.product.barcode || productData.barcode) {
+                    _barcodeRememberProduct(full.product.barcode || productData.barcode, full.product);
+                }
                 showLoading(false);
                 showToast(t('scan.ai_match_merged_existing'), 'info');
                 showProductAction();

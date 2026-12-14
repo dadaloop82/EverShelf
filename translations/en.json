@@ -209,6 +209,7 @@
     "cereali": "Cereals & Legumes",
     "igiene": "Hygiene",
     "pulizia": "Household",
+    "animali": "Pets",
     "altro": "Other",
     "select": "-- Select --"
   },
@@ -235,6 +236,7 @@
     "bevande": "Beverages",
     "pulizia_igiene": "Cleaning & Hygiene",
     "medicinali": "Medicines",
+    "animali": "Pets",
     "altro": "Other"
   },
   "pao": {

@@ -28,12 +28,21 @@ function evershelfVocabPath(string $lang): string {
     return $dir . 'it.json';
 }
 
-/** The vocabulary of a language (cached). */
+/**
+ * The vocabulary of a language (cached).
+ *
+ * An explicit language wins; otherwise the effective server language is used (APP_LANG, then
+ * the client's declared language, then English — see evershelfEffectiveLang()). The old
+ * hardcoded `it` fallback is what put Italian genres on an English household's products
+ * (issue #346).
+ */
 function evershelfVocab(?string $lang = null): array {
     static $cache = [];
-    $lang = strtolower(trim((string)($lang ?? env('APP_LANG', 'it'))));
+    $lang = function_exists('evershelfEffectiveLang')
+        ? evershelfEffectiveLang($lang)
+        : strtolower(trim((string)($lang ?? env('APP_LANG', 'en'))));
     if ($lang === '') {
-        $lang = 'it';
+        $lang = 'en';
     }
     if (!isset($cache[$lang])) {
         $path = evershelfVocabPath($lang);
@@ -41,6 +50,32 @@ function evershelfVocab(?string $lang = null): array {
         $cache[$lang] = is_array($data) ? $data : [];
     }
     return $cache[$lang];
+}
+
+/**
+ * Terms for one data key across EVERY shipped vocabulary (multilingual by data).
+ *
+ * A recipe can be written in a different language than the UI (an English Mealie recipe on
+ * an Italian household), so ingredient classification cannot read only the active vocabulary.
+ *
+ * @return list<string>
+ */
+function evershelfVocabAllTerms(string $key): array {
+    static $cache = [];
+    if (isset($cache[$key])) {
+        return $cache[$key];
+    }
+    $seen = [];
+    foreach (glob(__DIR__ . '/../vocab/*.json') ?: [] as $file) {
+        $data = json_decode((string)file_get_contents($file), true);
+        foreach ((array)($data[$key] ?? []) as $term) {
+            $term = trim((string)$term);
+            if ($term !== '' && !isset($seen[$term])) {
+                $seen[$term] = true;
+            }
+        }
+    }
+    return $cache[$key] = array_keys($seen);
 }
 
 /** True when the character is one the tokenizer keeps INSIDE a word (data, not code). */

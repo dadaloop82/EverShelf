@@ -296,6 +296,67 @@ function env(string $key, string $default = ''): string {
     return $vars[$key] ?? $default;
 }
 
+/** Normalize a language tag to one of the six shipped locales; null when unsupported. */
+function evershelfLangCode($lang): ?string {
+    $lang = strtolower(trim((string)$lang));
+    if ($lang === '') {
+        return null;
+    }
+    if (str_starts_with($lang, 'zh')) {
+        return 'zh';
+    }
+    $lang = substr($lang, 0, 2);
+    return in_array($lang, ['it', 'en', 'de', 'fr', 'es', 'zh'], true) ? $lang : null;
+}
+
+/**
+ * The language the requesting client declares, if it is one of the shipped locales.
+ *
+ * The PWA sends `X-EverShelf-Lang` with every call (its UI language, `?lang=` or the
+ * Settings choice), and falls back to the browser's own `Accept-Language` for raw calls.
+ * Returns '' when the request carries no usable language (cron, CLI, unknown locale).
+ */
+function evershelfRequestLang(): string {
+    foreach ([
+        $_GET['lang'] ?? '',
+        $_SERVER['HTTP_X_EVERSHELF_LANG'] ?? '',
+    ] as $candidate) {
+        $code = evershelfLangCode($candidate);
+        if ($code !== null) {
+            return $code;
+        }
+    }
+    $accept = (string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
+    if ($accept !== '') {
+        foreach (explode(',', $accept) as $part) {
+            $tag = trim(explode(';', (string)$part)[0] ?? '');
+            $code = evershelfLangCode($tag);
+            if ($code !== null) {
+                return $code;
+            }
+        }
+    }
+    return '';
+}
+
+/**
+ * The effective server-side language: explicit argument → APP_LANG → client request → fallback.
+ *
+ * `.env.example` has always said an empty APP_LANG means "the browser's language", but the
+ * server used to fall back to Italian (issue #346). An Italian household keeps `it` through
+ * APP_LANG or its own browser, while an English one gets English without having to configure
+ * anything; cron and CLI have no request and settle on English unless APP_LANG says otherwise.
+ */
+function evershelfEffectiveLang(?string $explicit = null, string $fallback = 'en'): string {
+    foreach ([$explicit, env('APP_LANG', ''), evershelfRequestLang()] as $candidate) {
+        $code = evershelfLangCode($candidate);
+        if ($code !== null) {
+            return $code;
+        }
+    }
+    return evershelfLangCode($fallback) ?? 'en';
+}
+
 /**
  * Clean a value that is about to be written into a .env line.
  * Removes CR/LF/NUL so a value can never inject extra keys or comment out lines.

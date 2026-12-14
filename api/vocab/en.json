@@ -691,6 +691,29 @@
         "dishwasher",
         "cleaner"
       ]
+    },
+    {
+      "cat": "animali",
+      "terms": [
+        "pet food",
+        "dog food",
+        "cat food",
+        "pet foods",
+        "kibble",
+        "cat litter",
+        "kitty litter",
+        "litter",
+        "dog treats",
+        "cat treats",
+        "pet treats",
+        "bird food",
+        "fish food",
+        "small animal food",
+        "dog biscuits",
+        "cat biscuits",
+        "pet supplies",
+        "pets"
+      ]
     }
   ],
   "brands": [
@@ -1125,6 +1148,26 @@
     "petite",
     "raw",
     "virgin"
+  ],
+  "recipe_free_staples": [
+    "water",
+    "salt",
+    "sea salt",
+    "table salt",
+    "kosher salt",
+    "pepper",
+    "black pepper",
+    "white pepper",
+    "ground black pepper",
+    "freshly ground black pepper",
+    "oil",
+    "olive oil",
+    "extra virgin olive oil",
+    "extra-virgin olive oil",
+    "vegetable oil",
+    "sunflower oil",
+    "canola oil",
+    "evoo"
   ],
   "prepared_salad": {
     "phrases": [

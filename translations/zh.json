@@ -209,6 +209,7 @@
     "cereali": "谷物与豆类",
     "igiene": "个人卫生",
     "pulizia": "家居清洁",
+    "animali": "宠物",
     "altro": "其他",
     "select": "-- 请选择 --"
   },
@@ -235,6 +236,7 @@
     "bevande": "饮料",
     "pulizia_igiene": "清洁与卫生",
     "medicinali": "药品",
+    "animali": "宠物",
     "altro": "其他"
   },
   "pao": {

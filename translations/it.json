@@ -209,6 +209,7 @@
     "cereali": "Cereali & Legumi",
     "igiene": "Igiene",
     "pulizia": "Pulizia Casa",
+    "animali": "Animali",
     "altro": "Altro",
     "select": "-- Seleziona --"
   },
@@ -235,6 +236,7 @@
     "bevande": "Bevande",
     "pulizia_igiene": "Pulizia & Igiene",
     "medicinali": "Medicinali",
+    "animali": "Animali",
     "altro": "Altro"
   },
   "pao": {
