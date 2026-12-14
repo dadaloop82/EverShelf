@@ -30,6 +30,10 @@
         syncing: false,
         seq: 0,
         abort: null,
+        barcodeSeq: 0,
+        barcodeAbort: null,
+        scanStream: null,
+        scanRaf: 0,
         imgAbort: null,
         blobUrls: new Map(),
         imgObserver: null,
@@ -117,7 +121,136 @@
         }
     }
 
+    function stopBarcodeScan() {
+        if (state.scanRaf) {
+            cancelAnimationFrame(state.scanRaf);
+            state.scanRaf = 0;
+        }
+        if (state.scanStream) {
+            try { state.scanStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+            state.scanStream = null;
+        }
+        const ov = document.getElementById('rc-barcode-scan');
+        if (ov) ov.remove();
+    }
+
+    function extractRecipeSearchTerm(product) {
+        if (!product) return '';
+        const shop = String(product.shopping_name || '').trim();
+        if (shop && shop.length >= 3) return shop;
+        const rawName = String(product.name || '').replace(/\([^)]*\)/g, ' ').trim();
+        if (typeof root.vocabNounHead === 'function' && rawName) {
+            const head = String(root.vocabNounHead(rawName) || '').trim();
+            if (head && head.length >= 3) return head;
+        }
+        return rawName;
+    }
+
+    async function lookupBarcodeForSearch(digits) {
+        if (state.barcodeAbort) state.barcodeAbort.abort();
+        state.barcodeAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const mySeq = ++state.barcodeSeq;
+        if (typeof root.showToast === 'function') root.showToast(`🔍 Looking up barcode ${digits}…`, 'info');
+
+        try {
+            const opts = state.barcodeAbort ? { signal: state.barcodeAbort.signal } : {};
+            const res = await root.api('barcode_lookup', { barcode: digits }, 'GET', null, opts, 15000);
+            if (mySeq !== state.barcodeSeq || !state.open) return;
+            const prod = (res && res.product) ? res.product : (res && res.local_product ? res.local_product : null);
+            const term = extractRecipeSearchTerm(prod);
+            if (!term) {
+                if (typeof root.showToast === 'function') root.showToast(`Barcode ${digits} not found`, 'info');
+                return;
+            }
+            state.q = term;
+            state.page = 1;
+            const inp = document.getElementById('rc-catalog-search');
+            if (inp) inp.value = term;
+            if (typeof root.showToast === 'function') {
+                root.showToast(`📷 ${prod.name || term} → searching "${term}"`, 'success');
+            }
+            fetchCatalog();
+        } catch (err) {
+            if (mySeq !== state.barcodeSeq || !state.open) return;
+            if (err && err.name === 'AbortError') return;
+            if (typeof root.showToast === 'function') root.showToast('Barcode lookup failed', 'error');
+        }
+    }
+
+    async function startBarcodeScan() {
+        stopBarcodeScan();
+        const Detector = typeof root.BarcodeDetector === 'function' ? root.BarcodeDetector : null;
+        if (!Detector || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            if (typeof root.showToast === 'function') {
+                root.showToast('Camera barcode scan unavailable here — type or paste barcode in search', 'info');
+            }
+            return;
+        }
+
+        const ov = document.createElement('div');
+        ov.id = 'rc-barcode-scan';
+        ov.className = 'rc-detail-backdrop';
+        ov.innerHTML = `
+            <div class="rc-detail-card" style="max-width:420px;overflow:hidden;">
+                <div class="rc-topbar">
+                    <strong style="font-size:0.9rem;">📷 Scan Barcode to Find Recipes</strong>
+                    <button type="button" class="recipe-filter-chip" onclick="window._rcCatalogStopScan()">✕ Cancel</button>
+                </div>
+                <div style="position:relative;background:#000;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;">
+                    <video id="rc-scan-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+                </div>
+                <p class="settings-hint" style="text-align:center;padding:10px;margin:0;">Point camera at any grocery barcode</p>
+            </div>`;
+        ov.onclick = (e) => { if (e.target === ov) stopBarcodeScan(); };
+        document.body.appendChild(ov);
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: 'environment' } },
+                audio: false,
+            });
+            if (!document.getElementById('rc-barcode-scan')) {
+                stream.getTracks().forEach(t => t.stop());
+                return;
+            }
+            state.scanStream = stream;
+            const video = document.getElementById('rc-scan-video');
+            if (video) {
+                video.srcObject = stream;
+                await video.play().catch(() => {});
+            }
+            const detector = new Detector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+            const tick = async () => {
+                if (!state.scanStream || !video || !document.getElementById('rc-barcode-scan')) return;
+                try {
+                    if (video.readyState >= 2) {
+                        const codes = await detector.detect(video);
+                        const hit = codes && codes.find(c => /^\d{8,14}$/.test(String(c.rawValue || '').trim()));
+                        if (hit) {
+                            const digits = String(hit.rawValue).trim();
+                            stopBarcodeScan();
+                            lookupBarcodeForSearch(digits);
+                            return;
+                        }
+                    }
+                } catch (_) {}
+                state.scanRaf = requestAnimationFrame(tick);
+            };
+            state.scanRaf = requestAnimationFrame(tick);
+        } catch (_) {
+            stopBarcodeScan();
+            if (typeof root.showToast === 'function') {
+                root.showToast('Camera permission denied — type or paste barcode in search', 'info');
+            }
+        }
+    }
+
     function closeMealieCatalog() {
+        stopBarcodeScan();
+        if (state.barcodeAbort) {
+            state.barcodeAbort.abort();
+            state.barcodeAbort = null;
+        }
         if (state.abort) {
             state.abort.abort();
             state.abort = null;
@@ -172,9 +305,18 @@
     }
 
     function scheduleSearch(val) {
-        state.q = String(val || '').trim();
+        const trimmed = String(val || '').trim();
+        state.q = trimmed;
         state.page = 1;
         clearTimeout(state.debounceTimer);
+        if (/^\d{8,14}$/.test(trimmed)) {
+            state.debounceTimer = setTimeout(() => lookupBarcodeForSearch(trimmed), 200);
+            return;
+        }
+        if (state.barcodeAbort) {
+            state.barcodeAbort.abort();
+            state.barcodeAbort = null;
+        }
         state.debounceTimer = setTimeout(fetchCatalog, 250);
     }
 
@@ -318,11 +460,12 @@
                 <button type="button" class="recipe-filter-chip" onclick="window._rcCatalogSync(this)">↻ Sync</button>
             </div>
             <div class="rc-body">
-                <div class="rc-search-wrap">
+                <div class="rc-search-wrap" style="display:flex;gap:6px;align-items:center;">
                     <input type="search" class="rc-search" id="rc-catalog-search"
                         value="${esc(state.q)}"
-                        placeholder="Search titles, tags, or ingredients…"
+                        placeholder="Search titles, ingredients, or barcode…"
                         oninput="window._rcCatalogSearch(this.value)" />
+                    <button type="button" class="recipe-filter-chip" onclick="window._rcCatalogStartScan()" title="Scan barcode to find recipes" style="padding:10px 12px;">📷</button>
                 </div>
                 <div class="rc-chips" id="rc-catalog-chips"></div>
                 <div class="rc-util">
@@ -353,6 +496,8 @@
 
     root._rcState = state;
     root._rcCatalogSearch = scheduleSearch;
+    root._rcCatalogStartScan = startBarcodeScan;
+    root._rcCatalogStopScan = stopBarcodeScan;
     root._rcCatalogFilter = setFilter;
     root._rcCatalogSync = syncMealie;
     root._rcCatalogView = (mode) => { state.viewMode = mode; renderShell(); };
