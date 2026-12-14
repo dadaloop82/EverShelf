@@ -322,6 +322,92 @@ function recipeCatalogBuildFacets(PDO $idx): array {
 }
 
 /**
+ * Parse a comma-separated query parameter into deduplicated, lowercased items.
+ *
+ * @return list<string>
+ */
+function recipeCatalogParseCsvParam(array $params, string $key, int $max = 12): array {
+    $raw = trim((string)($params[$key] ?? ''));
+    if ($raw === '' || strtolower($raw) === 'all') {
+        return [];
+    }
+    $out = [];
+    foreach (explode(',', $raw) as $part) {
+        $clean = mb_strtolower(trim($part), 'UTF-8');
+        if ($clean !== '' && !in_array($clean, $out, true)) {
+            $out[] = $clean;
+            if (count($out) >= $max) {
+                break;
+            }
+        }
+    }
+    return $out;
+}
+
+/**
+ * Prepare normalized `extra_ingredients` tokens for in-memory hypothetical matching.
+ *
+ * @param list<string> $rawTerms
+ * @return list<array{raw:string,norm:string,tokens:list<string>}>
+ */
+function recipeCatalogPrepareExtraIngredients(array $rawTerms): array {
+    $prepared = [];
+    foreach ($rawTerms as $term) {
+        $norm = function_exists('mealieIndexNormalizeFood')
+            ? mealieIndexNormalizeFood($term)
+            : mb_strtolower(trim($term), 'UTF-8');
+        if ($norm === '') {
+            continue;
+        }
+        $tokens = function_exists('recipeMatchTokens') ? recipeMatchTokens($norm) : preg_split('/\s+/u', $norm, -1, PREG_SPLIT_NO_EMPTY);
+        $prepared[] = [
+            'raw'    => $term,
+            'norm'   => $norm,
+            'tokens' => is_array($tokens) ? $tokens : [],
+        ];
+    }
+    return $prepared;
+}
+
+/**
+ * Return the matched hypothetical ingredient label if `$foodNorm` / `$foodName`
+ * is satisfied by any entry in `$extraTerms`, or null otherwise.
+ */
+function recipeCatalogMatchExtraIngredient(string $foodNorm, string $foodName, array $extraTerms): ?string {
+    if (!$extraTerms) {
+        return null;
+    }
+    $fnNorm = mb_strtolower(trim($foodNorm), 'UTF-8');
+    $fnRaw = mb_strtolower(trim($foodName), 'UTF-8');
+    $ingTokens = null;
+
+    foreach ($extraTerms as $term) {
+        $tn = $term['norm'];
+        if ($tn === '') {
+            continue;
+        }
+        if ($fnNorm === $tn || $fnRaw === $tn) {
+            return $term['raw'];
+        }
+        if (mb_strlen($tn, 'UTF-8') >= 4 && ($fnNorm !== '' && (str_contains($fnNorm, $tn) || str_contains($tn, $fnNorm)))) {
+            return $term['raw'];
+        }
+        if ($fnRaw !== '' && mb_strlen($tn, 'UTF-8') >= 4 && (str_contains($fnRaw, $tn) || str_contains($tn, $fnRaw))) {
+            return $term['raw'];
+        }
+        if (function_exists('recipeMatchTokens') && function_exists('recipeTokensMatch') && !empty($term['tokens'])) {
+            if ($ingTokens === null) {
+                $ingTokens = recipeMatchTokens($fnNorm !== '' ? $fnNorm : $fnRaw);
+            }
+            if (!empty($ingTokens) && recipeTokensMatch($ingTokens, $term['tokens'])) {
+                return $term['raw'];
+            }
+        }
+    }
+    return null;
+}
+
+/**
  * Paginated, filterable, coverage-sorted Mealie recipe catalog (`GET ?action=mealie_catalog`).
  */
 function recipeCatalogQuery(PDO $db, array $params = []): array {
@@ -329,28 +415,26 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
     $idx = mealieIndexEnsurePopulated();
     recipeCatalogEnsureMatchesFresh($db, $idx);
 
-    $q             = trim((string)($params['q'] ?? ''));
-    $filterMode    = strtolower(trim((string)($params['filter'] ?? '')));
-    $maxMissingRaw = strtolower(trim((string)($params['max_missing'] ?? 'any')));
-    $includeAlts   = !empty($params['include_alts']);
-    $expiringFirst = !empty($params['expiring_first']);
-    $maxTime       = (int)($params['max_time'] ?? 0);
-    $category      = trim((string)($params['category'] ?? ''));
-    $tagRaw        = trim((string)($params['tags'] ?? ($params['tag'] ?? '')));
-    $tagsFilter    = [];
-    if ($tagRaw !== '' && strtolower($tagRaw) !== 'all') {
-        foreach (explode(',', $tagRaw) as $tPart) {
-            $tClean = mb_strtolower(trim($tPart), 'UTF-8');
-            if ($tClean !== '' && !in_array($tClean, $tagsFilter, true)) {
-                $tagsFilter[] = $tClean;
-                if (count($tagsFilter) >= 4) break;
-            }
-        }
-    }
-    $sort          = strtolower(trim((string)($params['sort'] ?? 'missing')));
-    $page          = max(1, (int)($params['page'] ?? 1));
-    $perPage       = max(1, min(60, (int)($params['per_page'] ?? 24)));
-    $offset        = ($page - 1) * $perPage;
+    $q                = trim((string)($params['q'] ?? ''));
+    $filterMode       = strtolower(trim((string)($params['filter'] ?? '')));
+    $maxMissingRaw    = strtolower(trim((string)($params['max_missing'] ?? 'any')));
+    $includeAlts      = !empty($params['include_alts']);
+    $expiringFirst    = !empty($params['expiring_first']);
+    $maxTime          = (int)($params['max_time'] ?? 0);
+    $category         = trim((string)($params['category'] ?? ''));
+    $tagParamKey      = isset($params['tags']) ? 'tags' : 'tag';
+    $tagsFilter       = recipeCatalogParseCsvParam($params, $tagParamKey, 8);
+    $tagMode          = strtolower(trim((string)($params['tag_mode'] ?? 'all'))) === 'any' ? 'any' : 'all';
+    $excludeTags      = recipeCatalogParseCsvParam($params, 'exclude_tags', 8);
+    $ingredientFilter = recipeCatalogParseCsvParam($params, 'ingredient', 6);
+    $extraRaw         = recipeCatalogParseCsvParam($params, 'extra_ingredients', 12);
+    $extraPrepared    = recipeCatalogPrepareExtraIngredients($extraRaw);
+    $includeAllMissing = strtolower(trim((string)($params['include_missing'] ?? ''))) === 'all';
+    $sort             = strtolower(trim((string)($params['sort'] ?? 'missing')));
+    $page             = max(1, (int)($params['page'] ?? 1));
+    $perPageRaw       = isset($params['per_page']) ? (int)$params['per_page'] : (isset($params['limit']) ? (int)$params['limit'] : 24);
+    $perPage          = max(1, min(60, $perPageRaw));
+    $offset           = ($page - 1) * $perPage;
 
     $where = ['r.non_staple_count > 0'];
     $bind = [];
@@ -368,9 +452,32 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
         $where[] = "r.slug IN (SELECT recipe_slug FROM mealie_recipe_facets WHERE kind = 'category' AND name_norm = ?)";
         $bind[] = mb_strtolower($category, 'UTF-8');
     }
-    foreach ($tagsFilter as $tf) {
-        $where[] = "r.slug IN (SELECT recipe_slug FROM mealie_recipe_facets WHERE kind = 'tag' AND name_norm = ?)";
-        $bind[] = $tf;
+    if ($tagsFilter) {
+        if ($tagMode === 'any' && count($tagsFilter) > 1) {
+            $ph = implode(',', array_fill(0, count($tagsFilter), '?'));
+            $where[] = "r.slug IN (SELECT recipe_slug FROM mealie_recipe_facets WHERE kind = 'tag' AND name_norm IN ({$ph}))";
+            foreach ($tagsFilter as $tf) {
+                $bind[] = $tf;
+            }
+        } else {
+            foreach ($tagsFilter as $tf) {
+                $where[] = "r.slug IN (SELECT recipe_slug FROM mealie_recipe_facets WHERE kind = 'tag' AND name_norm = ?)";
+                $bind[] = $tf;
+            }
+        }
+    }
+    if ($excludeTags) {
+        $ph = implode(',', array_fill(0, count($excludeTags), '?'));
+        $where[] = "r.slug NOT IN (SELECT recipe_slug FROM mealie_recipe_facets WHERE kind = 'tag' AND name_norm IN ({$ph}))";
+        foreach ($excludeTags as $et) {
+            $bind[] = $et;
+        }
+    }
+    foreach ($ingredientFilter as $ing) {
+        $like = '%' . $ing . '%';
+        $where[] = 'r.slug IN (SELECT recipe_slug FROM mealie_recipe_ingredients WHERE food_norm LIKE ? OR LOWER(food_name) LIKE ?)';
+        $bind[] = $like;
+        $bind[] = $like;
     }
     $whereSql = implode(' AND ', $where);
 
@@ -397,90 +504,190 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
         )
     ";
 
-    // Tab counts (always reflect current search/category/time filter)
-    $countStmt = $idx->prepare(
-        $cteSql . "
-        SELECT
-            COUNT(*) AS all_cnt,
-            SUM(CASE WHEN missing_ing = 0 THEN 1 ELSE 0 END) AS cookable_cnt,
-            SUM(CASE WHEN missing_ing = 1 THEN 1 ELSE 0 END) AS one_away_cnt,
-            SUM(CASE WHEN missing_ing = 2 THEN 1 ELSE 0 END) AS two_away_cnt,
-            SUM(CASE WHEN missing_ing > 0 AND (missing_ing - alt_ing) = 0 THEN 1 ELSE 0 END) AS with_alts_cnt
-        FROM scored"
-    );
-    $countStmt->execute($bind);
-    $cntRow = $countStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    if ($extraPrepared) {
+        // Hypothetical / on-the-counter ingredients overlay: score filtered candidates in memory
+        // without mutating SQLite.
+        $allStmt = $idx->prepare($cteSql . ' SELECT * FROM scored');
+        $allStmt->execute($bind);
+        $allRows = $allStmt->fetchAll(PDO::FETCH_ASSOC);
 
-    $filterCond = '1=1';
-    if ($filterMode === 'cookable') {
-        $filterCond = 'missing_ing = 0';
-    } elseif ($filterMode === 'with_alts') {
-        $filterCond = 'missing_ing > 0 AND (missing_ing - alt_ing) = 0';
-    } elseif ($filterMode === 'one_away') {
-        $filterCond = 'missing_ing = 1';
-    } elseif ($filterMode === 'two_away') {
-        $filterCond = 'missing_ing = 2';
-    } elseif ($filterMode === 'all') {
+        $extraCoveredCount = [];
+        if ($allRows) {
+            $candSlugs = array_map(static fn($r) => (string)$r['slug'], $allRows);
+            foreach (array_chunk($candSlugs, 250) as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '?'));
+                $eStmt = $idx->prepare(
+                    "SELECT i.recipe_slug, i.food_norm, i.food_name
+                     FROM mealie_recipe_ingredients i
+                     LEFT JOIN pantry_food_matches m ON m.food_norm = i.food_norm
+                     WHERE i.recipe_slug IN ({$ph}) AND i.is_free_staple = 0 AND m.product_id IS NULL"
+                );
+                $eStmt->execute($chunk);
+                foreach ($eStmt->fetchAll(PDO::FETCH_ASSOC) as $mr) {
+                    if (recipeCatalogMatchExtraIngredient((string)$mr['food_norm'], (string)$mr['food_name'], $extraPrepared) !== null) {
+                        $s = (string)$mr['recipe_slug'];
+                        $extraCoveredCount[$s] = ($extraCoveredCount[$s] ?? 0) + 1;
+                    }
+                }
+            }
+        }
+
+        $cntRow = ['all_cnt' => 0, 'cookable_cnt' => 0, 'one_away_cnt' => 0, 'two_away_cnt' => 0, 'with_alts_cnt' => 0];
+        $filteredRows = [];
+        $mmLimit = ($maxMissingRaw !== '' && $maxMissingRaw !== 'any' && ctype_digit($maxMissingRaw)) ? (int)$maxMissingRaw : null;
+
+        foreach ($allRows as $r) {
+            $slug = (string)$r['slug'];
+            $cov = (int)($extraCoveredCount[$slug] ?? 0);
+            $origMiss = (int)$r['missing_ing'];
+            $newMiss = max(0, $origMiss - $cov);
+            $newMatched = min((int)$r['total_ing'], (int)$r['matched_ing'] + ($origMiss - $newMiss));
+            $newAlt = min((int)$r['alt_ing'], $newMiss);
+            $r['matched_ing'] = $newMatched;
+            $r['missing_ing'] = $newMiss;
+            $r['alt_ing'] = $newAlt;
+
+            $cntRow['all_cnt']++;
+            if ($newMiss === 0) $cntRow['cookable_cnt']++;
+            elseif ($newMiss === 1) $cntRow['one_away_cnt']++;
+            elseif ($newMiss === 2) $cntRow['two_away_cnt']++;
+            if ($newMiss > 0 && ($newMiss - $newAlt) === 0) $cntRow['with_alts_cnt']++;
+
+            $keep = true;
+            if ($filterMode === 'cookable') $keep = ($newMiss === 0);
+            elseif ($filterMode === 'with_alts') $keep = ($newMiss > 0 && ($newMiss - $newAlt) === 0);
+            elseif ($filterMode === 'one_away') $keep = ($newMiss === 1);
+            elseif ($filterMode === 'two_away') $keep = ($newMiss === 2);
+            elseif ($filterMode !== 'all' && $mmLimit !== null) {
+                $eff = $includeAlts ? ($newMiss - $newAlt) : $newMiss;
+                $keep = ($eff <= $mmLimit);
+            }
+            if ($keep) {
+                $filteredRows[] = $r;
+            }
+        }
+
+        usort($filteredRows, static function (array $a, array $b) use ($sort, $includeAlts, $expiringFirst): int {
+            if ($expiringFirst) {
+                $ea = (int)$a['expiring_hits'];
+                $eb = (int)$b['expiring_hits'];
+                if (($eb > 0) !== ($ea > 0)) return ($eb > 0) <=> ($ea > 0);
+                if ($eb !== $ea) return $eb <=> $ea;
+            }
+            $effA = $includeAlts ? ((int)$a['missing_ing'] - (int)$a['alt_ing']) : (int)$a['missing_ing'];
+            $effB = $includeAlts ? ((int)$b['missing_ing'] - (int)$b['alt_ing']) : (int)$b['missing_ing'];
+            switch ($sort) {
+                case 'title':
+                    return strcasecmp((string)$a['title'], (string)$b['title']);
+                case 'time':
+                    $na = $a['total_minutes'] === null ? 1 : 0;
+                    $nb = $b['total_minutes'] === null ? 1 : 0;
+                    if ($na !== $nb) return $na <=> $nb;
+                    if ((int)$a['total_minutes'] !== (int)$b['total_minutes']) return (int)$a['total_minutes'] <=> (int)$b['total_minutes'];
+                    return $effA <=> $effB;
+                case 'coverage':
+                    $ca = (int)$a['matched_ing'] / max(1, (int)$a['total_ing']);
+                    $cb = (int)$b['matched_ing'] / max(1, (int)$b['total_ing']);
+                    if ($cb !== $ca) return $cb <=> $ca;
+                    return $effA <=> $effB;
+                case 'expiring':
+                    if ((int)$b['expiring_hits'] !== (int)$a['expiring_hits']) return (int)$b['expiring_hits'] <=> (int)$a['expiring_hits'];
+                    return $effA <=> $effB;
+                default:
+                    if ($effA !== $effB) return $effA <=> $effB;
+                    if ((int)$b['matched_ing'] !== (int)$a['matched_ing']) return (int)$b['matched_ing'] <=> (int)$a['matched_ing'];
+                    return strcasecmp((string)$a['title'], (string)$b['title']);
+            }
+        });
+
+        $filteredTotal = count($filteredRows);
+        $rows = array_slice($filteredRows, $offset, $perPage);
+    } else {
+        // Tab counts (always reflect current search/category/time filter)
+        $countStmt = $idx->prepare(
+            $cteSql . "
+            SELECT
+                COUNT(*) AS all_cnt,
+                SUM(CASE WHEN missing_ing = 0 THEN 1 ELSE 0 END) AS cookable_cnt,
+                SUM(CASE WHEN missing_ing = 1 THEN 1 ELSE 0 END) AS one_away_cnt,
+                SUM(CASE WHEN missing_ing = 2 THEN 1 ELSE 0 END) AS two_away_cnt,
+                SUM(CASE WHEN missing_ing > 0 AND (missing_ing - alt_ing) = 0 THEN 1 ELSE 0 END) AS with_alts_cnt
+            FROM scored"
+        );
+        $countStmt->execute($bind);
+        $cntRow = $countStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
         $filterCond = '1=1';
-    } elseif ($maxMissingRaw !== '' && $maxMissingRaw !== 'any' && ctype_digit($maxMissingRaw)) {
-        $mm = (int)$maxMissingRaw;
-        $filterCond = $includeAlts
-            ? '(missing_ing - alt_ing) <= ' . $mm
-            : 'missing_ing <= ' . $mm;
-    }
+        if ($filterMode === 'cookable') {
+            $filterCond = 'missing_ing = 0';
+        } elseif ($filterMode === 'with_alts') {
+            $filterCond = 'missing_ing > 0 AND (missing_ing - alt_ing) = 0';
+        } elseif ($filterMode === 'one_away') {
+            $filterCond = 'missing_ing = 1';
+        } elseif ($filterMode === 'two_away') {
+            $filterCond = 'missing_ing = 2';
+        } elseif ($filterMode === 'all') {
+            $filterCond = '1=1';
+        } elseif ($maxMissingRaw !== '' && $maxMissingRaw !== 'any' && ctype_digit($maxMissingRaw)) {
+            $mm = (int)$maxMissingRaw;
+            $filterCond = $includeAlts
+                ? '(missing_ing - alt_ing) <= ' . $mm
+                : 'missing_ing <= ' . $mm;
+        }
 
-    $filteredTotalStmt = $idx->prepare($cteSql . " SELECT COUNT(*) FROM scored WHERE {$filterCond}");
-    $filteredTotalStmt->execute($bind);
-    $filteredTotal = (int)$filteredTotalStmt->fetchColumn();
+        $filteredTotalStmt = $idx->prepare($cteSql . " SELECT COUNT(*) FROM scored WHERE {$filterCond}");
+        $filteredTotalStmt->execute($bind);
+        $filteredTotal = (int)$filteredTotalStmt->fetchColumn();
 
-    $effectiveMiss = $includeAlts ? '(missing_ing - alt_ing)' : 'missing_ing';
-    $orderParts = [];
-    if ($expiringFirst) {
-        $orderParts[] = '(expiring_hits > 0) DESC';
-        $orderParts[] = 'expiring_hits DESC';
-    }
-    switch ($sort) {
-        case 'title':
-            $orderParts[] = 'title COLLATE NOCASE ASC';
-            break;
-        case 'time':
-            $orderParts[] = '(total_minutes IS NULL) ASC';
-            $orderParts[] = 'total_minutes ASC';
-            $orderParts[] = "{$effectiveMiss} ASC";
-            break;
-        case 'coverage':
-            $orderParts[] = '(CAST(matched_ing AS REAL) / MAX(1, total_ing)) DESC';
-            $orderParts[] = "{$effectiveMiss} ASC";
-            break;
-        case 'expiring':
+        $effectiveMiss = $includeAlts ? '(missing_ing - alt_ing)' : 'missing_ing';
+        $orderParts = [];
+        if ($expiringFirst) {
+            $orderParts[] = '(expiring_hits > 0) DESC';
             $orderParts[] = 'expiring_hits DESC';
-            $orderParts[] = "{$effectiveMiss} ASC";
-            break;
-        default: // 'missing'
-            $orderParts[] = "{$effectiveMiss} ASC";
-            $orderParts[] = 'matched_ing DESC';
-            $orderParts[] = 'title COLLATE NOCASE ASC';
-            break;
+        }
+        switch ($sort) {
+            case 'title':
+                $orderParts[] = 'title COLLATE NOCASE ASC';
+                break;
+            case 'time':
+                $orderParts[] = '(total_minutes IS NULL) ASC';
+                $orderParts[] = 'total_minutes ASC';
+                $orderParts[] = "{$effectiveMiss} ASC";
+                break;
+            case 'coverage':
+                $orderParts[] = '(CAST(matched_ing AS REAL) / MAX(1, total_ing)) DESC';
+                $orderParts[] = "{$effectiveMiss} ASC";
+                break;
+            case 'expiring':
+                $orderParts[] = 'expiring_hits DESC';
+                $orderParts[] = "{$effectiveMiss} ASC";
+                break;
+            default: // 'missing'
+                $orderParts[] = "{$effectiveMiss} ASC";
+                $orderParts[] = 'matched_ing DESC';
+                $orderParts[] = 'title COLLATE NOCASE ASC';
+                break;
+        }
+        $orderSql = implode(', ', $orderParts);
+
+        $rowsStmt = $idx->prepare(
+            $cteSql . "
+            SELECT * FROM scored
+            WHERE {$filterCond}
+            ORDER BY {$orderSql}
+            LIMIT ? OFFSET ?"
+        );
+        $rowsStmt->execute(array_merge($bind, [$perPage, $offset]));
+        $rows = $rowsStmt->fetchAll(PDO::FETCH_ASSOC);
     }
-    $orderSql = implode(', ', $orderParts);
 
-    $rowsStmt = $idx->prepare(
-        $cteSql . "
-        SELECT * FROM scored
-        WHERE {$filterCond}
-        ORDER BY {$orderSql}
-        LIMIT ? OFFSET ?"
-    );
-    $rowsStmt->execute(array_merge($bind, [$perPage, $offset]));
-    $rows = $rowsStmt->fetchAll(PDO::FETCH_ASSOC);
-
-    // Attach top 3 missing ingredient names per page card (1 batched query)
+    // Attach missing ingredient names per page card (1 batched query)
     $slugs = array_map(static fn($r) => (string)$r['slug'], $rows);
     $missingBySlug = [];
     if ($slugs) {
         $ph = implode(',', array_fill(0, count($slugs), '?'));
         $mStmt = $idx->prepare(
-            "SELECT i.recipe_slug, i.food_name
+            "SELECT i.recipe_slug, i.food_norm, i.food_name
              FROM mealie_recipe_ingredients i
              LEFT JOIN pantry_food_matches m ON m.food_norm = i.food_norm
              WHERE i.recipe_slug IN ({$ph}) AND i.is_free_staple = 0 AND m.product_id IS NULL
@@ -488,8 +695,11 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
         );
         $mStmt->execute($slugs);
         foreach ($mStmt->fetchAll(PDO::FETCH_ASSOC) as $mr) {
+            if ($extraPrepared && recipeCatalogMatchExtraIngredient((string)$mr['food_norm'], (string)$mr['food_name'], $extraPrepared) !== null) {
+                continue;
+            }
             $s = (string)$mr['recipe_slug'];
-            if (!isset($missingBySlug[$s]) || count($missingBySlug[$s]) < 3) {
+            if ($includeAllMissing || !isset($missingBySlug[$s]) || count($missingBySlug[$s]) < 3) {
                 $missingBySlug[$s][] = (string)$mr['food_name'];
             }
         }
@@ -546,7 +756,7 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
  * Full recipe detail with live pantry status and Phase 5 tiered missing classification
  * (`GET ?action=mealie_recipe&slug=...`).
  */
-function recipeCatalogGetDetail(PDO $db, string $slug): array {
+function recipeCatalogGetDetail(PDO $db, string $slug, array $params = []): array {
     $slug = trim($slug);
     if ($slug === '') {
         return ['success' => false, 'error' => 'missing_slug'];
@@ -563,6 +773,7 @@ function recipeCatalogGetDetail(PDO $db, string $slug): array {
 
     $stocked = recipeCatalogLoadStockedProducts($db);
     $rules = function_exists('recipeIntelligenceRules') ? recipeIntelligenceRules() : [];
+    $extraPrepared = recipeCatalogPrepareExtraIngredients(recipeCatalogParseCsvParam($params, 'extra_ingredients', 12));
 
     $iStmt = $idx->prepare(
         'SELECT i.*, m.product_id, m.product_name, m.score, m.expiring_soon
@@ -625,6 +836,32 @@ function recipeCatalogGetDetail(PDO $db, string $slug): array {
                 'reason'         => 'matched',
             ];
             continue;
+        }
+
+        if ($extraPrepared) {
+            $matchedExtra = recipeCatalogMatchExtraIngredient((string)($ir['food_norm'] ?? ''), (string)$ir['food_name'], $extraPrepared);
+            if ($matchedExtra !== null) {
+                $summary['in_pantry']++;
+                $summary['extra_ingredient'] = ($summary['extra_ingredient'] ?? 0) + 1;
+                $ingredients[] = [
+                    'food_name'      => (string)$ir['food_name'],
+                    'qty'            => (string)$ir['qty'],
+                    'unit'           => (string)$ir['unit'],
+                    'raw_line'       => (string)$ir['raw_line'],
+                    'status'         => 'extra_ingredient',
+                    'tier'           => 'in_pantry',
+                    'in_pantry'      => true,
+                    'product_id'     => null,
+                    'product_name'   => $matchedExtra,
+                    'location'       => '',
+                    'stock_qty'      => null,
+                    'stock_unit'     => '',
+                    'expiring_soon'  => false,
+                    'alternative'    => null,
+                    'reason'         => 'extra_ingredient',
+                ];
+                continue;
+            }
         }
 
         $classified = function_exists('recipeClassifyMissingIngredient')

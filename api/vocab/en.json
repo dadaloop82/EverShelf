@@ -2338,6 +2338,45 @@
           "note": ""
         }
       ],
+      "starch": [
+        {
+          "alt": "cornstarch",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "potato starch",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "tapioca starch",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "garlic": [
+        {
+          "alt": "garlic paste",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "ginger garlic paste",
+          "ratio": "1:1",
+          "note": "adds mild ginger note"
+        },
+        {
+          "alt": "freeze dried garlic",
+          "ratio": "1:1",
+          "note": "rehydrate briefly in liquid"
+        },
+        {
+          "alt": "garlic powder",
+          "ratio": "1/4 tsp per clove",
+          "note": ""
+        }
+      ],
       "cornstarch": [
         {
           "alt": "potato starch",

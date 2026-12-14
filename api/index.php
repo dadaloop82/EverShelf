@@ -1564,6 +1564,11 @@ try {
             break;
         }
 
+        case 'api_manifest':
+            require_once __DIR__ . '/lib/api_manifest.php';
+            echo json_encode(evershelfBuildApiManifest(), JSON_UNESCAPED_UNICODE);
+            break;
+
         case 'mealie_list':
             $q = trim($_GET['query'] ?? '');
             $limit = (int)($_GET['limit'] ?? 20);
@@ -1577,7 +1582,7 @@ try {
 
         case 'mealie_recipe':
             require_once __DIR__ . '/lib/recipe_catalog.php';
-            echo json_encode(recipeCatalogGetDetail($db, trim((string)($_GET['slug'] ?? ''))), JSON_UNESCAPED_UNICODE);
+            echo json_encode(recipeCatalogGetDetail($db, trim((string)($_GET['slug'] ?? '')), $_GET), JSON_UNESCAPED_UNICODE);
             break;
 
         case 'mealie_image': {
@@ -5871,10 +5876,15 @@ function listInventory(PDO $db): void {
         'location' => $location ?: 'all',
         'include_depleted' => $includeDepleted,
     ]);
-    // Custom tags (#97) ride along with every row so the client can draw the
-    // pills without a second round trip.
-    tagsAttachToRows($db, $rows);
-    familyAttachToRows($db, $rows);
+    require_once __DIR__ . '/lib/api_manifest.php';
+    $compact = strtolower(trim((string)($_GET['fields'] ?? ''))) === 'compact';
+    if (!$compact) {
+        // Custom tags (#97) ride along with every row so the client can draw the
+        // pills without a second round trip.
+        tagsAttachToRows($db, $rows);
+        familyAttachToRows($db, $rows);
+    }
+    $rows = inventoryFilterAndProject($rows, $_GET);
     echo json_encode(['inventory' => $rows]);
 }
 
