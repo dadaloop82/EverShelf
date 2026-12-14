@@ -3958,6 +3958,21 @@ function _meanPool(tensor) {
  * Returns null if the model is unavailable or similarity is too low.
  * THRESHOLD 0.30 — below this the regex fallback is more reliable.
  */
+let _embeddingCategoryClassifier = null;
+function _getEmbeddingCategoryClassifier() {
+    if (_embeddingCategoryClassifier) return _embeddingCategoryClassifier;
+    if (typeof createEmbeddingCategoryClassifier !== 'function') return null;
+    _embeddingCategoryClassifier = createEmbeddingCategoryClassifier({
+        getDescriptions: () => _CATEGORY_DESCRIPTIONS,
+        getPipeline: () => (typeof window._getCategoryPipeline === 'function' ? window._getCategoryPipeline() : Promise.resolve(null)),
+        meanPool: typeof _meanPool === 'function' ? _meanPool : null,
+        cosineSim: typeof _cosineSim === 'function' ? _cosineSim : null,
+        minScore: 0.30,
+        maxCache: 200,
+    });
+    return _embeddingCategoryClassifier;
+}
+
 async function classifyCategoryByEmbedding(productName) {
     if (!productName) return null;
     // A wall tablet never pays ~24 MB of model + ONNX WASM for a category guess: the two callers
@@ -3966,37 +3981,11 @@ async function classifyCategoryByEmbedding(productName) {
     // of the ways a low-RAM WebView renderer dies mid-sentence (the kiosk then recreates the
     // Activity, which the household sees as "the app restarted").
     if (_isKioskDevice()) return null;
-    const key = productName.toLowerCase().trim();
-    if (_embeddingCache.has(key)) return _embeddingCache.get(key);
 
-    if (typeof window._getCategoryPipeline !== 'function') return null;
-    const pipe = await window._getCategoryPipeline();
-    if (!pipe) return null;
-
+    const clf = _getEmbeddingCategoryClassifier();
+    if (!clf) return null;
     try {
-        const labels = Object.keys(_CATEGORY_DESCRIPTIONS);
-        const texts  = [key, ...labels.map(l => _CATEGORY_DESCRIPTIONS[l])];
-
-        // Embed all texts in one batched call for efficiency
-        const output  = await pipe(texts, { pooling: 'mean', normalize: true });
-        const vectors = labels.map((_, i) => {
-            const t = output[i + 1];
-            // output[i] may be a Tensor or already a plain array-like
-            return t.dims ? _meanPool(t) : new Float32Array(t.data ?? t);
-        });
-        const queryVec = output[0].dims
-            ? _meanPool(output[0])
-            : new Float32Array(output[0].data ?? output[0]);
-
-        let bestLabel = null, bestSim = 0;
-        for (let i = 0; i < labels.length; i++) {
-            const sim = _cosineSim(queryVec, vectors[i]);
-            if (sim > bestSim) { bestSim = sim; bestLabel = labels[i]; }
-        }
-
-        const result = (bestSim >= 0.30 && bestLabel !== 'altro') ? bestLabel : null;
-        _embeddingCache.set(key, result);
-        return result;
+        return await clf.classify(productName);
     } catch (e) {
         console.warn('[EverShelf] Embedding classify error:', e);
         return null;
@@ -27733,7 +27722,12 @@ function startManualEntry(barcode = '') {
 
     // Show barcode hint when no barcode was passed
     _updateBarcodeHint();
-    document.getElementById('pf-barcode').addEventListener('input', _updateBarcodeHint);
+    const barcodeInput = document.getElementById('pf-barcode');
+    if (barcodeInput) {
+        barcodeInput.removeEventListener('input', _updateBarcodeHint);
+        barcodeInput.addEventListener('input', _updateBarcodeHint);
+    }
+    if (_pfAutoDetectClassifier) _pfAutoDetectClassifier.cancel();
     
     // Remove datalist/autocomplete suggestions for new products (they cause confusion)
     document.getElementById('pf-name').removeAttribute('list');
@@ -27766,34 +27760,48 @@ function markQtyManuallySet() {
     document.getElementById('pf-defqty').dataset.manuallySet = 'true';
 }
 
+let _pfAutoDetectClassifier = null;
+function _getPfAutoDetectClassifier() {
+    if (_pfAutoDetectClassifier) return _pfAutoDetectClassifier;
+    if (typeof createDebouncedClassifier !== 'function') return null;
+    _pfAutoDetectClassifier = createDebouncedClassifier({
+        delayMs: 500,
+        minLen: 3,
+        syncClassify: (name, brand) => {
+            const cat = guessCategoryFromName(name, brand);
+            return (cat && cat !== 'altro') ? cat : null;
+        },
+        asyncClassify: (name) => (typeof classifyCategoryByEmbedding === 'function' ? classifyCategoryByEmbedding(name) : null),
+        onResult: (cat) => {
+            const sel = document.getElementById('pf-category');
+            if (!sel || sel.dataset.manuallySet === 'true') return;
+            sel.value = cat;
+            onCategoryChange(true);
+        },
+    });
+    return _pfAutoDetectClassifier;
+}
+
 function autoDetectCategory() {
     const nameEl = document.getElementById('pf-name');
     const brandEl = document.getElementById('pf-brand');
-    const name = String(nameEl?.value || '').trim();
-    if (name.length < 3) return;
-
     const catSelect = document.getElementById('pf-category');
-    // Don't override if user already manually selected something
-    if (catSelect.dataset.manuallySet === 'true') return;
-
-    // One vocabulary for every language — never a hardcoded keyword table.
+    if (!catSelect || catSelect.dataset.manuallySet === 'true') {
+        if (_pfAutoDetectClassifier) _pfAutoDetectClassifier.cancel();
+        return;
+    }
+    const name = String(nameEl?.value || '').trim();
     const brand = String(brandEl?.value || '').trim();
+    const deb = _getPfAutoDetectClassifier();
+    if (deb) {
+        deb.schedule(name, brand);
+        return;
+    }
+    if (name.length < 3) return;
     const cat = guessCategoryFromName(name, brand);
     if (cat && cat !== 'altro') {
         catSelect.value = cat;
         onCategoryChange(true);
-        return;
-    }
-
-    // Embedding fallback: async, only when the vocabulary named no genre.
-    if (typeof classifyCategoryByEmbedding === 'function') {
-        classifyCategoryByEmbedding(name).then(embCat => {
-            if (!embCat) return;
-            const sel = document.getElementById('pf-category');
-            if (!sel || sel.dataset.manuallySet === 'true') return;
-            sel.value = embCat;
-            onCategoryChange(true);
-        });
     }
 }
 
@@ -27802,9 +27810,9 @@ function onCategoryChange(fromAutoDetect = false) {
     const unitSelect = document.getElementById('pf-unit');
     const qtyInput = document.getElementById('pf-defqty');
     
-    // If user manually changed category via dropdown, don't auto-fill qty/unit
+    // If user manually changed category via dropdown, cancel any pending auto-detect & don't overwrite qty/unit
     if (!fromAutoDetect) {
-        // Mark qty as "set" so future auto-detects won't overwrite either
+        if (_pfAutoDetectClassifier) _pfAutoDetectClassifier.cancel();
         qtyInput.dataset.manuallySet = 'true';
         return;
     }
