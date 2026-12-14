@@ -54,7 +54,13 @@
         }
         if (typeof navigator !== 'undefined' && navigator.wakeLock && navigator.wakeLock.request) {
             try {
-                state.wakeLock = await navigator.wakeLock.request('screen');
+                const lock = await navigator.wakeLock.request('screen');
+                // Guard against close occurring while wakeLock.request() was pending
+                if (!state.open) {
+                    try { await lock.release(); } catch (_) {}
+                    return;
+                }
+                state.wakeLock = lock;
                 state.wakeLock.addEventListener('release', () => { state.wakeLock = null; render(); });
                 if (typeof root.showToast === 'function') root.showToast('🔒 Screen will stay awake', 'info');
             } catch (_) {

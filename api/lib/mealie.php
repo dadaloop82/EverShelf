@@ -784,15 +784,34 @@ function mealieImportToEverShelf(PDO $db, string $slugOrId): array {
 }
 
 function mealieStatus(): array {
-    $cache = mealieLoadCache();
+    $cacheCount = 0;
+    $syncedAt = null;
+    if (is_file(__DIR__ . '/mealie_index.php')) {
+        require_once __DIR__ . '/mealie_index.php';
+        if (is_file(mealieIndexPath())) {
+            try {
+                $idx = mealieIndexDb();
+                $cacheCount = (int)$idx->query('SELECT COUNT(*) FROM mealie_recipes')->fetchColumn();
+                $ts = (int)mealieIndexMetaGet($idx, 'last_synced_at', '0');
+                $syncedAt = $ts > 0 ? $ts : null;
+            } catch (Throwable $e) {
+                $cacheCount = 0;
+            }
+        }
+    }
+    if ($cacheCount === 0) {
+        $cache = mealieLoadCache();
+        $cacheCount = count($cache['recipes']);
+        $syncedAt = $cache['synced_at'] ?: null;
+    }
     return [
         'configured'      => mealieConfigured(),
         'usable'          => mealieUsable(),
         'url'             => mealieConfigured() ? mealieBaseUrl() : null,
         'recipe_source'   => recipeEffectiveSource(),
         'offline_mode'    => mealieOfflineMode(),
-        'cache_count'     => count($cache['recipes']),
-        'cache_synced_at' => $cache['synced_at'] ?: null,
+        'cache_count'     => $cacheCount,
+        'cache_synced_at' => $syncedAt,
         'cache_needs_sync'=> mealieCacheNeedsSync(),
     ];
 }

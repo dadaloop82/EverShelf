@@ -49,20 +49,44 @@ function mealieIndexDb(): PDO {
         @mkdir($dir, 0775, true);
     }
 
-    $pdo = new PDO('sqlite:' . $path);
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-    $pdo->exec('PRAGMA journal_mode = WAL');
-    $pdo->exec('PRAGMA synchronous = NORMAL');
-    $pdo->exec('PRAGMA busy_timeout = 5000');
-    $pdo->exec('PRAGMA foreign_keys = ON');
+    $openAndPrep = static function (string $dbPath): PDO {
+        $p = new PDO('sqlite:' . $dbPath);
+        $p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $p->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        $p->exec('PRAGMA journal_mode = WAL');
+        $p->exec('PRAGMA synchronous = NORMAL');
+        $p->exec('PRAGMA busy_timeout = 5000');
+        $p->exec('PRAGMA foreign_keys = ON');
+        $p->exec(
+            'CREATE TABLE IF NOT EXISTS meta (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )'
+        );
+        return $p;
+    };
 
-    $pdo->exec(
-        'CREATE TABLE IF NOT EXISTS meta (
-            key   TEXT PRIMARY KEY,
-            value TEXT NOT NULL
-        )'
-    );
+    try {
+        $pdo = $openAndPrep($path);
+    } catch (PDOException $e) {
+        // Disposable cache: if a power loss ever corrupted mealie_index.db,
+        // unlink and recreate cleanly under the index lock.
+        $healLock = @fopen(mealieIndexLockPath('mealie_index.lock'), 'c');
+        if ($healLock) {
+            flock($healLock, LOCK_EX);
+        }
+        try {
+            @unlink($path);
+            @unlink($path . '-wal');
+            @unlink($path . '-shm');
+            $pdo = $openAndPrep($path);
+        } finally {
+            if ($healLock) {
+                flock($healLock, LOCK_UN);
+                fclose($healLock);
+            }
+        }
+    }
 
     $curVer = (string)($pdo->query("SELECT value FROM meta WHERE key = 'schema_version'")->fetchColumn() ?: '');
     if ($curVer !== MEALIE_INDEX_SCHEMA_VERSION) {

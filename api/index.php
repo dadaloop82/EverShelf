@@ -196,6 +196,12 @@ function checkRateLimit(string $action): void {
         $limit = $paired ? 120 : 60;
         $window = 60;
         $bucket = 'boot_probe';
+    } elseif ($action === 'mealie_image') {
+        // Recipe thumbnails have their own bucket so scrolling photo grids never
+        // consumes the household's general pantry read/write quota.
+        $limit = $paired ? 600 : 180;
+        $window = 60;
+        $bucket = 'media';
     } elseif ($paired) {
         // A paired browser fires dozens of GETs per boot (settings, inventory,
         // stats, med, shopping…). 120/min was easy to trip with a few F5s and
