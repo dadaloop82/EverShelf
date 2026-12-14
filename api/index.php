@@ -197,6 +197,12 @@ function checkRateLimit(string $action): void {
         $limit = $paired ? 120 : 60;
         $window = 60;
         $bucket = 'boot_probe';
+    } elseif ($action === 'mealie_image') {
+        // Recipe thumbnails have their own bucket so scrolling photo grids never
+        // consumes the household's general pantry read/write quota.
+        $limit = $paired ? 600 : 180;
+        $window = 60;
+        $bucket = 'media';
     } elseif ($paired) {
         // A paired browser fires dozens of GETs per boot (settings, inventory,
         // stats, med, shopping…). 120/min was easy to trip with a few F5s and
@@ -1564,6 +1570,35 @@ try {
             echo json_encode(mealieListRecipes($q, $limit), JSON_UNESCAPED_UNICODE);
             break;
 
+        case 'mealie_catalog':
+            require_once __DIR__ . '/lib/recipe_catalog.php';
+            echo json_encode(recipeCatalogQuery($db, $_GET), JSON_UNESCAPED_UNICODE);
+            break;
+
+        case 'mealie_recipe':
+            require_once __DIR__ . '/lib/recipe_catalog.php';
+            echo json_encode(recipeCatalogGetDetail($db, trim((string)($_GET['slug'] ?? ''))), JSON_UNESCAPED_UNICODE);
+            break;
+
+        case 'mealie_image': {
+            require_once __DIR__ . '/lib/recipe_catalog.php';
+            $imgPath = recipeCatalogFetchAndCacheImage(
+                (string)($_GET['id'] ?? ''),
+                (string)($_GET['size'] ?? 'tiny'),
+                (string)($_GET['v'] ?? '')
+            );
+            if ($imgPath === null || !is_file($imgPath)) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'error' => 'image_not_found']);
+                break;
+            }
+            header('Content-Type: image/webp');
+            header('Cache-Control: private, max-age=31536000, immutable');
+            header('Content-Length: ' . filesize($imgPath));
+            readfile($imgPath);
+            exit;
+        }
+
         case 'mealie_import': {
             $input = json_decode(file_get_contents('php://input'), true) ?? [];
             $key = trim($input['slug'] ?? $input['id'] ?? '');
@@ -1572,7 +1607,8 @@ try {
         }
 
         case 'mealie_sync':
-            echo json_encode(mealieSyncCache(!empty($_GET['force'])), JSON_UNESCAPED_UNICODE);
+            require_once __DIR__ . '/lib/mealie_index.php';
+            echo json_encode(mealieIndexSyncIncremental(!empty($_GET['force'])), JSON_UNESCAPED_UNICODE);
             break;
 
         case 'mealie_push': {
