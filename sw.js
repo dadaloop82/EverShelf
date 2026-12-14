@@ -6,7 +6,7 @@
  * pin a stale app.js indefinitely. The cache below is only a safety net when the
  * server cannot be reached.
  */
-const CACHE = 'evershelf-v2.2.43f';
+const CACHE = 'evershelf-v2.2.44g';
 const BASE = (() => {
     const p = self.location.pathname || '/';
     return p.endsWith('sw.js') ? p.slice(0, -'sw.js'.length) : '/';
@@ -60,6 +60,7 @@ const SHELL = [
     BASE + 'assets/js/core/quantity.js',
     BASE + 'assets/js/core/support.js',
     BASE + 'assets/css/recipes_catalog.css',
+    BASE + 'assets/js/core/recipe_units.js',
     BASE + 'assets/js/recipes/catalog.js',
     BASE + 'assets/js/recipes/detail.js',
     // The medicine scanner: a country-neutral core + one module per country (Italy prints its

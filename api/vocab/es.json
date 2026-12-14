@@ -2021,8 +2021,7 @@
     "batidora": "blender",
     "licuadora": "blender"
   },
-  "prepared_salad_title": "Ensalada de arroz"
-,
+  "prepared_salad_title": "Ensalada de arroz",
   "timer_fillers": [
     "el",
     "la",
@@ -2116,5 +2115,82 @@
     "name": "Español",
     "collation": "es-ES",
     "speech_tag": "es-ES"
+  },
+  "recipe_intelligence": {
+    "optional_markers": [
+      "opcional",
+      "para decorar",
+      "para servir",
+      "al gusto"
+    ],
+    "optional_garnishes": [
+      "perejil",
+      "cilantro",
+      "cebollino",
+      "menta",
+      "eneldo",
+      "semillas de sésamo",
+      "piñones",
+      "ralladura de limón"
+    ],
+    "substitutions": {
+      "chalota": [
+        {
+          "alt": "cebolla roja",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "cebolla",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "vinagre de manzana": [
+        {
+          "alt": "vinagre de arroz",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "vinagre de vino blanco",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "maicena": [
+        {
+          "alt": "fécula de patata",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "jarabe de arce": [
+        {
+          "alt": "miel",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "yogur griego": [
+        {
+          "alt": "yogur natural",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "crema agria",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "lima": [
+        {
+          "alt": "limón",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ]
+    }
   }
 }

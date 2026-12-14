@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.43-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.44-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,12 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.2.44 — Mealie catalog, cooking view and smart substitutions.** A rebuildable Mealie sidecar
+catalog with full-text search, coverage tabs and authenticated thumbnails; modular catalog/cooking
+UI with Finish & Deduct; multilingual tiered ingredient substitutions and a culinary unit
+translator (tbsp/tsp/cup/oz/lb → pantry units). Health Bridge APK 2.1.1 published and release
+workflows no longer fail on workflow-only edits.
 
 **v2.2.43 — contributor fixes and dependency updates.** Language-aware recipe matching in all six
 locales, a modular metric/imperial quantity parser, scanner back/cancel/engine-fallback hardening,
