@@ -126,6 +126,14 @@ $check($catFts['total'] === 1 && $catFts['recipes'][0]['slug'] === 'teriyaki-chi
 $catAlts = recipeCatalogQuery($pantryDb, ['max_missing' => '0', 'include_alts' => 1]);
 $check($catAlts['total'] === 2, 'include_alts=1 surfaces teriyaki-chicken alongside sweet-milk');
 
+// Exact tab filter modes match their tab badge counts
+$catOneAway = recipeCatalogQuery($pantryDb, ['filter' => 'one_away']);
+$check($catOneAway['total'] === 1 && ($catOneAway['recipes'][0]['slug'] ?? '') === 'teriyaki-chicken', 'filter=one_away returns ONLY 1-missing recipes');
+$catWithAlts = recipeCatalogQuery($pantryDb, ['filter' => 'with_alts']);
+$check($catWithAlts['total'] === 1 && ($catWithAlts['recipes'][0]['slug'] ?? '') === 'teriyaki-chicken', 'filter=with_alts returns ONLY alt-solvable recipes');
+$catTwoAway = recipeCatalogQuery($pantryDb, ['filter' => 'two_away']);
+$check($catTwoAway['total'] === 0, 'filter=two_away returns ONLY 2-missing recipes (0 here)');
+
 // Facets & exact tag/category filtering
 $check(!empty($catAll['facets']['categories']) && !empty($catAll['facets']['tags']), 'catalog returns categories & tags facets');
 $catAsian = recipeCatalogQuery($pantryDb, ['max_missing' => 'any', 'tag' => 'asian']);

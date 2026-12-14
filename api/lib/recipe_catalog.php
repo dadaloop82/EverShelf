@@ -266,6 +266,7 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
     recipeCatalogEnsureMatchesFresh($db, $idx);
 
     $q             = trim((string)($params['q'] ?? ''));
+    $filterMode    = strtolower(trim((string)($params['filter'] ?? '')));
     $maxMissingRaw = strtolower(trim((string)($params['max_missing'] ?? 'any')));
     $includeAlts   = !empty($params['include_alts']);
     $expiringFirst = !empty($params['expiring_first']);
@@ -349,7 +350,17 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
     $cntRow = $countStmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
     $filterCond = '1=1';
-    if ($maxMissingRaw !== '' && $maxMissingRaw !== 'any' && ctype_digit($maxMissingRaw)) {
+    if ($filterMode === 'cookable') {
+        $filterCond = 'missing_ing = 0';
+    } elseif ($filterMode === 'with_alts') {
+        $filterCond = 'missing_ing > 0 AND (missing_ing - alt_ing) = 0';
+    } elseif ($filterMode === 'one_away') {
+        $filterCond = 'missing_ing = 1';
+    } elseif ($filterMode === 'two_away') {
+        $filterCond = 'missing_ing = 2';
+    } elseif ($filterMode === 'all') {
+        $filterCond = '1=1';
+    } elseif ($maxMissingRaw !== '' && $maxMissingRaw !== 'any' && ctype_digit($maxMissingRaw)) {
         $mm = (int)$maxMissingRaw;
         $filterCond = $includeAlts
             ? '(missing_ing - alt_ing) <= ' . $mm

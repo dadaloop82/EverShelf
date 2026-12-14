@@ -15,8 +15,7 @@
     const state = {
         open: false,
         q: '',
-        maxMissing: '0',
-        includeAlts: false,
+        coverage: 'cookable',
         expiringFirst: false,
         maxTime: 0,
         category: '',
@@ -293,8 +292,7 @@
 
         const params = {
             q: state.q,
-            max_missing: state.maxMissing,
-            include_alts: state.includeAlts ? 1 : 0,
+            filter: state.coverage || 'cookable',
             expiring_first: state.expiringFirst ? 1 : 0,
             max_time: state.maxTime || 0,
             category: state.category || '',
@@ -390,7 +388,7 @@
         if (r.missing_count === 0) {
             return `<span class="rc-badge rc-badge-ready">✓ ${r.matched}/${r.total}</span>`;
         }
-        if (state.includeAlts && r.possible_alts > 0 && r.missing_count <= r.possible_alts) {
+        if (r.possible_alts > 0 && r.missing_count <= r.possible_alts) {
             return `<span class="rc-badge rc-badge-alt">💡 ${r.possible_alts} possible alt</span>`;
         }
         const preview = (r.missing_preview && r.missing_preview[0]) ? `: ${esc(r.missing_preview[0])}` : '';
@@ -418,24 +416,26 @@
 
         if (!state.recipes.length) {
             const c = state.counts || {};
-            const hasMoreInFilter = state.maxMissing !== 'any' && (c.all || 0) > 0;
-            const hasActiveFilter = !!(state.category || (state.tags && state.tags.length) || state.q || state.maxTime || state.expiringFirst || state.includeAlts);
+            const hasMoreInFilter = state.coverage !== 'all' && (c.all || 0) > 0;
+            const hasActiveFilter = !!(state.category || (state.tags && state.tags.length) || state.q || state.maxTime || state.expiringFirst);
             const actions = [];
             if (hasMoreInFilter) {
-                if ((c.with_alts || 0) > 0 && !state.includeAlts) {
-                    actions.push(`<button type="button" class="recipe-filter-chip is-active" onclick="window._rcCatalogFilter({includeAlts:true})">💡 ${esc(tr('recipes.try_alts', 'Try with Possible alts'))} (${c.with_alts})</button>`);
+                if ((c.with_alts || 0) > 0 && state.coverage !== 'with_alts') {
+                    actions.push(`<button type="button" class="recipe-filter-chip is-active" onclick="window._rcCatalogFilter({coverage:'with_alts'})">💡 ${esc(tr('recipes.with_alts', 'With Alts'))} (${c.with_alts})</button>`);
                 }
-                const nearCnt = (c.one_away || 0) + (c.two_away || 0);
-                if (nearCnt > 0 && state.maxMissing === '0') {
-                    actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogFilter({maxMissing:'2'})">🟠 ${esc(tr('recipes.show_near', 'Show 1–2 Away'))} (${nearCnt})</button>`);
+                if ((c.one_away || 0) > 0 && state.coverage !== 'one_away') {
+                    actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogFilter({coverage:'one_away'})">🟡 ${esc(tr('recipes.one_away', '1 Away'))} (${c.one_away})</button>`);
                 }
-                actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogFilter({maxMissing:'any'})">📚 ${esc(tr('recipes.show_all_matching', 'Show all'))} (${c.all})</button>`);
+                if ((c.two_away || 0) > 0 && state.coverage !== 'two_away') {
+                    actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogFilter({coverage:'two_away'})">🟠 ${esc(tr('recipes.two_away', '2 Away'))} (${c.two_away})</button>`);
+                }
+                actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogFilter({coverage:'all'})">📚 ${esc(tr('recipes.show_all_matching', 'Show all'))} (${c.all})</button>`);
             }
             if (hasActiveFilter) {
                 actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogClearFilters()">✕ ${esc(tr('recipes.clear_filters', 'Clear filters'))}</button>`);
             }
             const msg = hasMoreInFilter
-                ? tr('recipes.none_cookable_hint', 'None are 100% cookable with current pantry, but matching recipes exist:')
+                ? tr('recipes.none_cookable_hint', 'No recipes in this tab, but matching recipes exist:')
                 : tr('recipes.mealie_empty', 'No recipes match these filters.');
             listEl.innerHTML = `
                 <div style="text-align:center;padding:28px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;">
@@ -531,7 +531,7 @@
             ...remTags.slice(0, tagTarget),
         ].slice(0, MAX_QUICK);
         const hasMore = combined.length > quickPills.length;
-        const hasAnyFilter = !!(state.category || activeTagsLower.size || state.q || state.maxTime || state.expiringFirst || state.includeAlts);
+        const hasAnyFilter = !!(state.category || activeTagsLower.size || state.q || state.maxTime || state.expiringFirst);
 
         const pillHtml = (it) => {
             const active = isActive(it);
@@ -580,11 +580,11 @@
         if (chipsEl) {
             const c = state.counts;
             chipsEl.innerHTML = `
-                <button type="button" class="recipe-filter-chip ${state.maxMissing === '0' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'0'})">✅ ${esc(tr('recipes.cookable', 'Cookable'))} (${c.cookable || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.maxMissing === '1' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'1'})">🟡 ${esc(tr('recipes.one_away', '1 Away'))} (${c.one_away || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.maxMissing === '2' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'2'})">🟠 ${esc(tr('recipes.two_away', '2 Away'))} (${c.two_away || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.maxMissing === 'any' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'any'})">📚 ${esc(tr('recipes.all', 'All'))} (${c.all || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.includeAlts ? 'is-active' : ''}" onclick="window._rcCatalogFilter({includeAlts:!window._rcState.includeAlts})">💡 ${esc(tr('recipes.possible_alts', 'Possible alts'))} (${c.with_alts || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.coverage === 'cookable' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'cookable'})">✅ ${esc(tr('recipes.cookable', 'Cookable'))} (${c.cookable || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.coverage === 'with_alts' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'with_alts'})">💡 ${esc(tr('recipes.with_alts', 'With Alts'))} (${c.with_alts || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.coverage === 'one_away' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'one_away'})">🟡 ${esc(tr('recipes.one_away', '1 Away'))} (${c.one_away || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.coverage === 'two_away' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'two_away'})">🟠 ${esc(tr('recipes.two_away', '2 Away'))} (${c.two_away || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.coverage === 'all' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'all'})">📚 ${esc(tr('recipes.all', 'All'))} (${c.all || 0})</button>
                 <button type="button" class="recipe-filter-chip ${state.expiringFirst ? 'is-active' : ''}" onclick="window._rcCatalogFilter({expiringFirst:!window._rcState.expiringFirst})">⏰ ${esc(tr('recipes.expiring', 'Expiring'))}</button>
                 <button type="button" class="recipe-filter-chip ${state.maxTime === 30 ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxTime:window._rcState.maxTime===30?0:30})">⚡ ${esc(tr('recipes.quick_30m', 'Quick (<30m)'))}</button>
             `;
@@ -694,7 +694,7 @@
         if (inp) inp.value = '';
         state.facetsDrawerOpen = false;
         state.facetsFilterQ = '';
-        setFilter({ q: '', category: '', tags: [], maxTime: 0, expiringFirst: false, includeAlts: false });
+        setFilter({ q: '', category: '', tags: [], maxTime: 0, expiringFirst: false });
     };
     root._rcCatalogToggleFacets = () => {
         state.facetsDrawerOpen = !state.facetsDrawerOpen;
