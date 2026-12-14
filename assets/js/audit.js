@@ -1435,16 +1435,18 @@ async function _auditScanHit(code) {
         product = null;
     }
     if (!_auditScanActive) return;
+    const name = (product && (product.display_name || product.name)) || '';
     if (!product || !product.id) {
         // A code no catalogue knows is not a dead end: the household is HOLDING the box, which is
         // the only moment the association can be made. The camera closes and the search of "Ti
         // dico io" opens with the code on its head; picking a product writes the code onto it.
-        _auditScanStatus(t('audit.scan_no_match'));
+        // An external catalogue may already NAME the box while the pantry has no row for it yet:
+        // the name travels with the code, so the search starts from it.
+        _auditScanStatus(name ? t('audit.scan_not_stocked', { name }) : t('audit.scan_no_match'));
         _auditScanStop(false);
-        _auditAssignView(clean);
+        _auditAssignView(clean, name);
         return;
     }
-    const name = product.display_name || product.name || '';
     const row = _auditRowForProduct(product);
     if (!row) {
         // The code IS known but no shelf holds it — and a toast that says so is a dead end (the
@@ -1729,7 +1731,23 @@ async function _auditAssignPick(invId) {
             _auditScanCard(row, { preferRowId: Number(row.id) });
             return;
         }
-        if (typeof _barcodeRememberProduct === 'function') _barcodeRememberProduct(code, row);
+        if (typeof _barcodeRememberProduct === 'function') {
+            // A resolve payload is a PRODUCT (`id` = the article's), never the inventory ROW the
+            // search returned: remembering the row resolved the next scan to the row's own id,
+            // so the home scanner then found no shelf for that "product" and showed the action
+            // page instead of the product sheet (and the stocktake logged a name fallback).
+            _barcodeRememberProduct(code, {
+                id: productId,
+                barcode: code,
+                name: row.name || '',
+                brand: row.brand || '',
+                category: row.category || '',
+                image_url: row.image_url || '',
+                unit: row.unit || 'pz',
+                default_quantity: row.default_quantity || 1,
+                package_unit: row.package_unit || '',
+            });
+        }
         showToast(t('audit.assign_done', { name: name || code }), 'success');
         _auditPendingCode = '';
         _auditScanCard(row, { preferRowId: Number(row.id) });
