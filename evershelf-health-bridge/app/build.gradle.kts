@@ -24,8 +24,8 @@ android {
         applicationId = "it.dadaloop.evershelf.health"
         minSdk = 28
         targetSdk = 35
-        versionCode = 24
-        versionName = "2.1.0"
+        versionCode = 25
+        versionName = "2.1.1"
 
         // OTA checks read this repository (Info panel + GitHub fallback).
         buildConfigField("String", "GITHUB_OWNER", "\"dadaloop82\"")
