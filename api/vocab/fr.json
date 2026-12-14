@@ -2055,8 +2055,7 @@
     "mixeur": "blender",
     "blender": "blender"
   },
-  "prepared_salad_title": "Salade de riz"
-,
+  "prepared_salad_title": "Salade de riz",
   "timer_fillers": [
     "le",
     "la",
@@ -2149,5 +2148,85 @@
     "name": "Français",
     "collation": "fr-FR",
     "speech_tag": "fr-FR"
+  },
+  "recipe_intelligence": {
+    "optional_markers": [
+      "facultatif",
+      "facultative",
+      "optionnel",
+      "pour décorer",
+      "pour garnir",
+      "pour servir",
+      "au goût"
+    ],
+    "optional_garnishes": [
+      "persil",
+      "coriandre",
+      "ciboulette",
+      "menthe",
+      "aneth",
+      "graines de sésame",
+      "pignons de pin",
+      "zeste de citron"
+    ],
+    "substitutions": {
+      "échalote": [
+        {
+          "alt": "oignon rouge",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "oignon",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "vinaigre de cidre": [
+        {
+          "alt": "vinaigre de riz",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "vinaigre de vin blanc",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "fécule de maïs": [
+        {
+          "alt": "fécule de pomme de terre",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "sirop d érable": [
+        {
+          "alt": "miel",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "yaourt grec": [
+        {
+          "alt": "yaourt nature",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "crème fraîche",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "citron vert": [
+        {
+          "alt": "citron",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ]
+    }
   }
 }

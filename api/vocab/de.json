@@ -1992,8 +1992,7 @@
     "mixer": "blender",
     "blender": "blender"
   },
-  "prepared_salad_title": "Reissalat"
-,
+  "prepared_salad_title": "Reissalat",
   "timer_fillers": [
     "der",
     "die",
@@ -2089,5 +2088,82 @@
     "name": "Deutsch",
     "collation": "de-DE",
     "speech_tag": "de-DE"
+  },
+  "recipe_intelligence": {
+    "optional_markers": [
+      "optional",
+      "nach geschmack",
+      "zum garnieren",
+      "zum servieren"
+    ],
+    "optional_garnishes": [
+      "petersilie",
+      "koriander",
+      "schnittlauch",
+      "minze",
+      "dill",
+      "sesam",
+      "pinienkerne",
+      "zitronenschale"
+    ],
+    "substitutions": {
+      "schalotte": [
+        {
+          "alt": "rote zwiebel",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "zwiebel",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "apfelessig": [
+        {
+          "alt": "reisessig",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "weißweinessig",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "speisestärke": [
+        {
+          "alt": "kartoffelstärke",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "ahornsirup": [
+        {
+          "alt": "honig",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "griechischer joghurt": [
+        {
+          "alt": "naturjoghurt",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "saure sahne",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "limette": [
+        {
+          "alt": "zitrone",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ]
+    }
   }
 }

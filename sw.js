@@ -60,6 +60,7 @@ const SHELL = [
     BASE + 'assets/js/core/quantity.js',
     BASE + 'assets/js/core/support.js',
     BASE + 'assets/css/recipes_catalog.css',
+    BASE + 'assets/js/core/recipe_units.js',
     BASE + 'assets/js/recipes/catalog.js',
     BASE + 'assets/js/recipes/detail.js',
     // The medicine scanner: a country-neutral core + one module per country (Italy prints its
