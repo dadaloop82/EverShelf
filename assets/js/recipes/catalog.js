@@ -128,7 +128,11 @@
         }
     }
 
-    function stopBarcodeScan() {
+    function stopBarcodeScan(fromHistory) {
+        if (!fromHistory && typeof history !== 'undefined' && history.state && history.state.rcView === 'scan') {
+            history.back();
+            return;
+        }
         if (state.scanRaf) {
             cancelAnimationFrame(state.scanRaf);
             state.scanRaf = 0;
@@ -185,7 +189,7 @@
     }
 
     async function startBarcodeScan() {
-        stopBarcodeScan();
+        stopBarcodeScan(true);
         const Detector = typeof root.BarcodeDetector === 'function' ? root.BarcodeDetector : null;
         if (!Detector || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             if (typeof root.showToast === 'function') {
@@ -210,6 +214,11 @@
             </div>`;
         ov.onclick = (e) => { if (e.target === ov) stopBarcodeScan(); };
         document.body.appendChild(ov);
+        try {
+            if (typeof history !== 'undefined' && (!history.state || history.state.rcView !== 'scan')) {
+                history.pushState({ rcView: 'scan' }, '');
+            }
+        } catch (_) {}
 
         try {
             const stream = await navigator.mediaDevices.getUserMedia({
@@ -252,8 +261,12 @@
         }
     }
 
-    function closeMealieCatalog() {
-        stopBarcodeScan();
+    function closeMealieCatalog(fromHistory) {
+        if (!fromHistory && typeof history !== 'undefined' && history.state && history.state.rcView === 'catalog') {
+            history.back();
+            return;
+        }
+        stopBarcodeScan(true);
         if (state.barcodeAbort) {
             state.barcodeAbort.abort();
             state.barcodeAbort = null;
@@ -342,6 +355,8 @@
     function setFilter(patch) {
         Object.assign(state, patch);
         if (!('page' in patch)) state.page = 1;
+        const body = document.querySelector('#rc-catalog-overlay .rc-body');
+        if (body) body.scrollTop = 0;
         fetchCatalog();
     }
 
@@ -584,9 +599,16 @@
         renderBody();
     }
 
-    function openMealieCatalog() {
+    function openMealieCatalog(fromHistory) {
         if (document.getElementById('rc-catalog-overlay')) return;
         state.open = true;
+        if (!fromHistory) {
+            try {
+                if (typeof history !== 'undefined' && (!history.state || history.state.rcView !== 'catalog')) {
+                    history.pushState({ rcView: 'catalog' }, '');
+                }
+            } catch (_) {}
+        }
         const el = document.createElement('div');
         el.id = 'rc-catalog-overlay';
         el.className = 'rc-overlay';
@@ -699,7 +721,64 @@
     };
     root._rcCatalogSync = syncMealie;
     root._rcCatalogView = (mode) => { state.viewMode = mode; renderShell(); };
-    root._rcCatalogPage = (delta) => { state.page = Math.max(1, state.page + delta); fetchCatalog(); };
+    root._rcCatalogPage = (delta) => {
+        state.page = Math.max(1, state.page + delta);
+        const body = document.querySelector('#rc-catalog-overlay .rc-body');
+        if (body) body.scrollTop = 0;
+        fetchCatalog();
+    };
     root.openMealieCatalog = openMealieCatalog;
     root.closeMealieCatalog = closeMealieCatalog;
+
+    // Browser Back / Forward + Escape key navigation across Scanner -> Detail -> Catalog -> App
+    if (typeof window !== 'undefined' && !window._rcNavBound) {
+        window._rcNavBound = true;
+        window.addEventListener('popstate', (e) => {
+            const st = (e && e.state) || {};
+            if (st.rcView === 'detail' && st.slug) {
+                stopBarcodeScan(true);
+                if (!state.open) openMealieCatalog(true);
+                if (typeof root.openMealieRecipeDetail === 'function') {
+                    root.openMealieRecipeDetail(st.slug, true);
+                }
+            } else if (st.rcView === 'catalog') {
+                stopBarcodeScan(true);
+                if (typeof root.closeMealieRecipeDetail === 'function') {
+                    root.closeMealieRecipeDetail(true);
+                }
+                if (!state.open) openMealieCatalog(true);
+            } else if (st.rcView !== 'scan') {
+                stopBarcodeScan(true);
+                if (typeof root.closeMealieRecipeDetail === 'function') {
+                    root.closeMealieRecipeDetail(true);
+                }
+                if (state.open) closeMealieCatalog(true);
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' && e.key !== 'Esc') return;
+            if (document.getElementById('rc-barcode-scan')) {
+                e.preventDefault();
+                stopBarcodeScan();
+                return;
+            }
+            if (document.getElementById('rc-detail-backdrop')) {
+                e.preventDefault();
+                if (typeof root.closeMealieRecipeDetail === 'function') {
+                    root.closeMealieRecipeDetail();
+                }
+                return;
+            }
+            if (state.open) {
+                e.preventDefault();
+                if (state.facetsDrawerOpen) {
+                    state.facetsDrawerOpen = false;
+                    state.facetsFilterQ = '';
+                    renderFacetsBar();
+                } else {
+                    closeMealieCatalog();
+                }
+            }
+        });
+    }
 })(typeof globalThis !== 'undefined' ? globalThis : window);

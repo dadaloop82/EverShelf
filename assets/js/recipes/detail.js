@@ -115,7 +115,11 @@
         } catch (_) {}
     }
 
-    function closeMealieRecipeDetail() {
+    function closeMealieRecipeDetail(fromHistory) {
+        if (!fromHistory && typeof history !== 'undefined' && history.state && history.state.rcView === 'detail') {
+            history.back();
+            return;
+        }
         if (state.abort) {
             state.abort.abort();
             state.abort = null;
@@ -708,8 +712,15 @@
             </div>`;
     }
 
-    async function openMealieRecipeDetail(slug) {
+    async function openMealieRecipeDetail(slug, fromHistory) {
         if (!slug) return;
+        if (!fromHistory) {
+            try {
+                if (typeof history !== 'undefined' && (!history.state || history.state.rcView !== 'detail' || history.state.slug !== slug)) {
+                    history.pushState({ rcView: 'detail', slug }, '');
+                }
+            } catch (_) {}
+        }
         if (state.abort) state.abort.abort();
         state.abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const mySeq = ++state.seq;
