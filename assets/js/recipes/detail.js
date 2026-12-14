@@ -342,9 +342,12 @@
 
         return `
             <div style="margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--brand-primary,#10b981);background:var(--bg,#0f172a);display:flex;flex-direction:column;gap:8px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                     <strong style="font-size:0.84rem;">Finish &amp; Deduct — Adjust What You Used</strong>
-                    <button type="button" class="recipe-filter-chip" onclick="window._rcDetailToggleFinish()">✕</button>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" class="recipe-filter-chip" onclick="window._rcDetailResetDeduct()" title="Reset to recipe defaults">↺ Reset</button>
+                        <button type="button" class="recipe-filter-chip" onclick="window._rcDetailToggleFinish()">✕</button>
+                    </div>
                 </div>
                 <div style="font-size:0.75rem;color:var(--text-muted);">Swap products, edit amounts, remove skipped items, or add extras you tossed in (never alters Mealie):</div>
                 ${items.length ? `
@@ -597,6 +600,14 @@
     root._rcDetailAddShop = addRequiredToShopping;
     root._rcDetailSave = importRecipeToBook;
     root._rcDetailToggleFinish = openFinishPanel;
+    root._rcDetailResetDeduct = () => {
+        state.uncheckedPantry = new Set();
+        state.deductRows = buildInitialDeductRows();
+        state.addProductId = '';
+        state.addAmount = '1';
+        if (typeof root.showToast === 'function') root.showToast('Deduction list reset to recipe defaults', 'info');
+        render();
+    };
     root._rcDetailToggleSaveOpt = (el) => { state.finishSaveToBook = !!(el && el.checked); };
     root._rcDetailAddRow = () => {
         const sel = document.getElementById('rc-add-pantry-select');
