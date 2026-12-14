@@ -783,6 +783,7 @@
     "reason_inventory_error": "🧾 Inventory mistake"
   },
   "product": {
+    "barcode_conflict": "This barcode conflicts with the current product record. Reload the product and check the code.",
     "title_new": "New Product",
     "title_edit": "Edit Product",
     "ai_fill": "📷 Take photo and identify with AI",

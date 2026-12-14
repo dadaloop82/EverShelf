@@ -783,6 +783,7 @@
     "reason_inventory_error": "🧾 Errore inventario"
   },
   "product": {
+    "barcode_conflict": "Il codice a barre non corrisponde al prodotto attuale. Ricarica il prodotto e verifica il codice.",
     "title_new": "Nuovo Prodotto",
     "title_edit": "Modifica Prodotto",
     "ai_fill": "📷 Scatta foto e identifica con AI",

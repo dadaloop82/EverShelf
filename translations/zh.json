@@ -783,6 +783,7 @@
     "reason_inventory_error": "🧾 库存错误"
   },
   "product": {
+    "barcode_conflict": "此条形码与当前商品记录冲突。请重新加载商品并检查条形码。",
     "title_new": "新建商品",
     "title_edit": "编辑商品",
     "ai_fill": "📷 拍照并使用 AI 识别",

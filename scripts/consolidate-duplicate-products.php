@@ -3,7 +3,7 @@
 /**
  * Consolidate catalog rows that carry the SAME name.
  *
- * The identity of a food in EverShelf is its NAME: the brand printed on the pack is a variant,
+ * Distinct barcodes keep packages separate. Otherwise the brand printed on the pack is a variant,
  * not a new product. `findDuplicateProductId()` and the consolidator now reuse a row across
  * brands, but the rows created BEFORE that rule still sit beside each other — one per label
  * ("Banane [SCB]" + "Banane [Iper Poli]", "Panna da cucina" x3, "Tonno all'olio d'oliva" x4) —
@@ -27,6 +27,7 @@
  */
 define('CRON_MODE', true);
 require_once __DIR__ . '/../api/bootstrap.php';
+require_once __DIR__ . '/../api/lib/product_identity.php';
 
 $args = array_slice($argv, 1);
 $options = ['dry_run' => false, 'backup' => true, 'limit' => 0];
@@ -84,7 +85,7 @@ $weigh = static function (PDO $db, int $id) use ($categorySaysSomething): array 
         $score += 50;
     }
     $score += $stock * 20 + $in * 5;
-    return ['score' => $score, 'stock' => $stock, 'in' => $in, 'unit' => (string)($row['unit'] ?? 'pz')];
+    return ['barcode' => $row['barcode'] ?? null, 'score' => $score, 'stock' => $stock, 'in' => $in, 'unit' => (string)($row['unit'] ?? 'pz')];
 };
 
 $groups = $db->query(
@@ -92,7 +93,7 @@ $groups = $db->query(
        FROM products
       WHERE parent_id IS NULL AND COALESCE(is_medical, 0) = 0
       GROUP BY lower(trim(name))
-     HAVING c > 1
+     HAVING c > 1 AND COUNT(DISTINCT NULLIF(trim(barcode), '')) < 2
       ORDER BY c DESC, n ASC"
 )->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
@@ -100,7 +101,7 @@ if ($options['limit'] > 0) {
     $groups = array_slice($groups, 0, $options['limit']);
 }
 if ($groups === []) {
-    echo "No same-name groups left: the catalog is consolidated.\n";
+    echo "No eligible same-name groups left.\n";
     exit(0);
 }
 
@@ -127,7 +128,7 @@ foreach ($groups as $g) {
     $rows = [];
     foreach (array_map('intval', explode(',', (string)$g['ids'])) as $id) {
         $w = $weigh($db, $id);
-        $rows[] = ['id' => $id, 'score' => $w['score'], 'stock' => $w['stock'], 'unit' => $w['unit']];
+        $rows[] = ['id' => $id, 'barcode' => $w['barcode'], 'score' => $w['score'], 'stock' => $w['stock'], 'unit' => $w['unit']];
     }
     $name = (string)$g['n'];
 
@@ -171,6 +172,10 @@ foreach ($groups as $g) {
             }
         }
     }
+    if (productWouldLoseBarcode($rows, $keep['id'])) {
+        echo "[skip] The proposed merge would discard a barcode.\n";
+        continue;
+    }
     $dropped = array_map(
         static fn(array $r): string => '#' . $r['id'] . ' (' . rtrim(rtrim(number_format((float)$r['stock'], 2, '.', ''), '0'), '.') . ' ' . $r['unit'] . ')',
         $rows
@@ -188,6 +193,18 @@ foreach ($groups as $g) {
 
     $db->beginTransaction();
     try {
+        // Recheck the group after the preview and backup, before moving any stock.
+        $current = $db->prepare("SELECT id, barcode FROM products
+            WHERE lower(trim(name)) = ? AND parent_id IS NULL AND COALESCE(is_medical, 0) = 0 ORDER BY id");
+        $current->execute([$name]);
+        $members = $current->fetchAll(PDO::FETCH_ASSOC);
+        $expected = array_map('intval', explode(',', $g['ids']));
+        sort($expected);
+        if (array_map('intval', array_column($members, 'id')) !== $expected || productWouldLoseBarcode($members, $keep['id'])) {
+            $db->rollBack();
+            echo "[skip] Group membership or barcode ownership changed.\n";
+            continue;
+        }
         foreach ($rows as $r) {
             $db->prepare('UPDATE inventory SET product_id = ? WHERE product_id = ?')->execute([$keep['id'], $r['id']]);
             $db->prepare('UPDATE transactions SET product_id = ? WHERE product_id = ?')->execute([$keep['id'], $r['id']]);
