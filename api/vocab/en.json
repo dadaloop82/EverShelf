@@ -971,7 +971,18 @@
       "spices",
       "dressing",
       "glaze",
-      "syrup"
+      "syrup",
+      "sauce",
+      "butter",
+      "flavor",
+      "flavour",
+      "jelly",
+      "jam",
+      "paste",
+      "spread",
+      "dip",
+      "broth",
+      "stock"
     ]
   },
   "recipe_weak_tokens": [

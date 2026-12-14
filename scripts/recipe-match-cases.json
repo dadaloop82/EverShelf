@@ -31,7 +31,11 @@
     ["baking powder", "Baking soda", false, "powder is asked for and absent"],
     ["onion", "Red onion", true, "a generic food with a qualifier", "server_only"],
     ["garlic", "Dried garlic powder", false, "a generic fresh food is not satisfied by its powder"],
-    ["sugar", "Sugar (granulated)", true, "identity once the parenthesis is a hint"]
+    ["sugar", "Sugar (granulated)", true, "identity once the parenthesis is a hint"],
+    ["lemon", "Lemon sauce", false, "English noun head is sauce, not lemon"],
+    ["unsalted peanuts", "Organic peanut butter", false, "English noun head is butter, not peanuts"],
+    ["peanut butter", "Organic peanut butter", true, "peanut butter matches Organic peanut butter"],
+    ["brown rice", "Rice jelly brown sugar flavor", false, "English noun head is flavor, not rice"]
   ],
   "it": [
     ["Pizza margherita", "Pizza alta regina", false, "a distinctive word is missing"],

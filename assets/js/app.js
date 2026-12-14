@@ -39363,9 +39363,9 @@ function _recipeIngredientMatchScore(ingName, productName) {
         return head && matchesAny(head, ta) && plain ? 85 : 0;
     }
     if (hit.length !== ta.length) return 0;
-    // One shared word in a long product name is that product only if it is its food word, where
-    // the words before the food tell products apart («peanut» is not «Spicy peanut sauce»).
-    if (rules.strict && productHead && !matchesAny(productHead, ta) && hit.length / tbCore.length < 0.34) return 0;
+    // Where the words before the food tell products apart (English), the product's noun head
+    // must appear in the ingredient («lemon» ≠ «Lemon sauce», «peanuts» ≠ «Organic peanut butter»).
+    if (rules.strict && productHead && !matchesAny(productHead, ta)) return 0;
     return 88;
 }
 

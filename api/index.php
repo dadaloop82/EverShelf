@@ -15333,6 +15333,13 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         return 0;
     }
 
+    // Where the words before the food tell products apart (English), the product's noun head
+    // must appear in the ingredient («lemon» is not «Lemon sauce», «unsalted peanuts» is not
+    // «Organic peanut butter», «brown rice» is not «Rice jelly brown sugar flavor»).
+    if ($rules['strict'] && $productHead !== '' && recipeTokensIntersect([$productHead], $awSet) === []) {
+        return 0;
+    }
+
     if ($productCover >= 0.5) {
         return !empty($hintHits) ? 97 : 95;
     }
@@ -15343,11 +15350,6 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
     $leadHead = $rules['head'] !== '' ? $productHead : ($bwCore[0] ?? '');
     if ($leadHead !== '' && recipeTokensIntersect([$leadHead], $strongInter) !== []) {
         return 93;
-    }
-    // One shared word in a long product name is that product only if it is its food word, where
-    // the words before the food tell products apart («peanut» is not «Spicy peanut sauce»).
-    if ($rules['strict'] && $productHead !== '' && recipeTokensIntersect([$productHead], $awSet) === []) {
-        return 0;
     }
     if (count($strongQuery) === 1 && count($strongInter) === 1) {
         return 91;
