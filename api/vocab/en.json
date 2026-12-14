@@ -1464,6 +1464,554 @@
       "then"
     ]
   },
+  "category_descriptions": {
+    "altro": "generic product various other miscellaneous",
+    "pasta": "spaghetti penne fusilli rigatoni linguine orecchiette farfalle pasta rice basmati carnaroli arborio gnocchi lasagna tagliatelle macaroni bucatini pennette sedani tortiglioni calamarata spaghettini vermicelli spelt barley",
+    "pane": "bread sandwich bread rusks breadsticks crackers toast flatbread piadelle focaccia buns sandwich taralli baguette ciabatta rosetta tortilla pita breadcrumbs",
+    "latticini": "milk yogurt ygurt yaourt yougurt yoghurt cheese mozzarella butter cream ricott mascarpone gorgonzola parmesan grana eggs egg burrata scamorza provolone pecorino fontina taleggio stracchino crescenza brie camembert emmental asiago feta provola caciotta goat cheese philadelphia skyr kefir labneh",
+    "conserve": "strained tomatoes peeled tomatoes sauce sauces tomato jam honey orange blossom legumes chickpeas beans lentils olives tuna canned mackerel concentrate broth stock cube béchamel strained",
+    "condimenti": "oil vinegar salt pepper sugar flour mayonnaise ketchup mustard sauce paprika curry cinnamon nutmeg oregano rosemary thyme basil parsley turmeric cumin cardamom vanilla yeast baking soda starch cornstarch semolina pesto tahini miso colatura soy worcester tabasco flavouring flavourings arome lemon polenta unsweetened cocoa cocoa purée",
+    "bevande": "water beer wine juice squeezed juice coca cola orange soda coffee kaffee kafè tea herbal tea chamomile infusion energy drink beverage lemonade orange sodas sprite pepsi fanta san pellegrino ciobar ovomaltine zuppalatte hot chocolate",
+    "carne": "chicken beef pork veal turkey ham salami bresaola mortadella frankfurter speck bacon nduja guanciale cotechino sausage lamb wild boar meatballs roast steak cutlet loin chop schinken smoked scamorza spianata",
+    "pesce": "tuna salmon cod fish mackerel shrimp anchovies salt cod clams mussels squid surimi sea bass sea bream sardines trout snapper cuttlefish octopus",
+    "frutta": "apple apples pear pears banan orang mandarin clementin grapefruit lemon kiwi mango pineapple melon watermelon nectarin apricot peach peaches plum fig figs pomegranat papaya passion fruit coconut date dates raspberr blueberr currant grape strawberr fruit",
+    "verdura": "salad zucchini tomato datterino cherry tomato onion carrot spinach arugula bell pepper eggplant broccoli potato potatoes fennel celery leek shallot cabbage cauliflower asparagus mushrooms courgette lettuce chard radicchio artichoke green bean pea corn pumpkin garlic cucumber turnip beetroot turnip greens pak choi bok choy savoy cabbage lacinato kale",
+    "surgelati": "frozen findus 4 salt ice cream frozen vegetable soup potato wedge",
+    "snack": "biscuit chocolat nutella snacks snack chips sweets wafer waffle wafers sfornatini cake pandoro panettone colomba croissant brioche sweet dessert tiramisù tiramisu cantucci amaretti ladyfingers praline sugared almonds cocoa shortbread biscuits puff pastry ossi di morto canestrelli",
+    "cereali": "cereals muesli flakes granola porridge oats energy mix mixed cereal quinoa",
+    "igiene": "soap shampoo toothpaste deodorant toilet paper tissues cotton buds sanitary pad razor shaving foam shower gel conditioner lotion",
+    "pulizia": "detergent cleaner degreaser bleach fabric softener limescale remover laundry dishes washing machine dishwasher",
+    "animali": "pet food dog food cat food pet foods kibble cat litter kitty litter litter dog treats cat treats pet treats bird food fish food small animal food dog biscuits cat biscuits pet supplies pets"
+  },
+  "meal_plan_keywords": {
+    "riso": [
+      "arborio",
+      "barley",
+      "basmati",
+      "brown rice",
+      "bucatini",
+      "calamarata",
+      "carnaroli",
+      "cereals",
+      "energy mix",
+      "farfalle",
+      "flakes",
+      "fusilli",
+      "gnocchi",
+      "granola",
+      "lasagna",
+      "linguine",
+      "macaroni",
+      "mixed cereal",
+      "muesli",
+      "oats",
+      "orecchiette",
+      "pasta",
+      "penne",
+      "pennette",
+      "porridge",
+      "quinoa",
+      "rice",
+      "rigatoni",
+      "risotto",
+      "sedani",
+      "spaghetti",
+      "spaghettini",
+      "spelt",
+      "tagliatelle",
+      "tortiglioni",
+      "vermicelli"
+    ],
+    "legumi": [
+      "beans",
+      "chickpeas",
+      "fava",
+      "legumes",
+      "lentils",
+      "peas",
+      "soy"
+    ],
+    "uova": [
+      "asiago",
+      "brie",
+      "burrata",
+      "butter",
+      "caciotta",
+      "camembert",
+      "cheese",
+      "cream",
+      "crescenza",
+      "egg",
+      "eggs",
+      "emmental",
+      "feta",
+      "fontina",
+      "goat cheese",
+      "gorgonzola",
+      "grana",
+      "kefir",
+      "labneh",
+      "mascarpone",
+      "milk",
+      "mozzarella",
+      "omelette",
+      "parmesan",
+      "pecorino",
+      "philadelphia",
+      "provola",
+      "provolone",
+      "ricott",
+      "scamorza",
+      "skyr",
+      "stracchino",
+      "taleggio",
+      "yaourt",
+      "ygurt",
+      "yoghurt",
+      "yogurt",
+      "yougurt"
+    ],
+    "pizza": [
+      "dough",
+      "flour",
+      "focaccia",
+      "pizza",
+      "yeast"
+    ],
+    "affettati": [
+      "bresaola",
+      "cold cuts",
+      "ham",
+      "mortadella",
+      "salami",
+      "speck"
+    ],
+    "zuppa": [
+      "barley",
+      "broth",
+      "minestrone",
+      "soup",
+      "velvety soup"
+    ],
+    "insalata": [
+      "arugula",
+      "lettuce",
+      "mixed greens",
+      "salad",
+      "spinach"
+    ],
+    "dolce": [
+      "biscuits",
+      "chocolate",
+      "cocoa",
+      "cookies",
+      "cream",
+      "dessert",
+      "honey",
+      "jam",
+      "sugar"
+    ],
+    "pesce": [
+      "anchovies",
+      "clams",
+      "cod",
+      "cuttlefish",
+      "fish",
+      "mackerel",
+      "mussels",
+      "octopus",
+      "salmon",
+      "salt cod",
+      "sardines",
+      "sea bass",
+      "sea bream",
+      "shrimp",
+      "snapper",
+      "squid",
+      "surimi",
+      "trout",
+      "tuna"
+    ],
+    "carne": [
+      "bacon",
+      "beef",
+      "bresaola",
+      "chicken",
+      "chop",
+      "cotechino",
+      "cutlet",
+      "frankfurter",
+      "guanciale",
+      "ham",
+      "lamb",
+      "loin",
+      "meatballs",
+      "mortadella",
+      "nduja",
+      "pork",
+      "roast",
+      "salami",
+      "sausage",
+      "schinken",
+      "smoked scamorza",
+      "speck",
+      "spianata",
+      "steak",
+      "turkey",
+      "veal",
+      "wild boar"
+    ],
+    "pasta": [
+      "arborio",
+      "barley",
+      "basmati",
+      "bucatini",
+      "calamarata",
+      "carnaroli",
+      "farfalle",
+      "fusilli",
+      "gnocchi",
+      "lasagna",
+      "linguine",
+      "macaroni",
+      "orecchiette",
+      "pasta",
+      "penne",
+      "pennette",
+      "rice",
+      "rigatoni",
+      "sedani",
+      "spaghetti",
+      "spaghettini",
+      "spelt",
+      "tagliatelle",
+      "tortiglioni",
+      "vermicelli"
+    ],
+    "verdure": [
+      "artichoke",
+      "arugula",
+      "asparagus",
+      "beetroot",
+      "bell pepper",
+      "bok choy",
+      "broccoli",
+      "cabbage",
+      "carrot",
+      "cauliflower",
+      "celery",
+      "chard",
+      "cherry tomato",
+      "corn",
+      "courgette",
+      "cucumber",
+      "datterino",
+      "eggplant",
+      "fennel",
+      "garlic",
+      "green bean",
+      "lacinato kale",
+      "leek",
+      "lettuce",
+      "mushrooms",
+      "onion",
+      "pak choi",
+      "pea",
+      "potato",
+      "potatoes",
+      "pumpkin",
+      "radicchio",
+      "salad",
+      "savoy cabbage",
+      "shallot",
+      "spinach",
+      "tomato",
+      "turnip",
+      "turnip greens",
+      "zucchini"
+    ],
+    "pane": [
+      "baguette",
+      "bread",
+      "breadcrumbs",
+      "breadsticks",
+      "buns",
+      "ciabatta",
+      "crackers",
+      "flatbread",
+      "focaccia",
+      "piadelle",
+      "pita",
+      "rosetta",
+      "rusks",
+      "sandwich",
+      "sandwich bread",
+      "taralli",
+      "toast",
+      "tortilla"
+    ],
+    "formaggio": [
+      "asiago",
+      "brie",
+      "burrata",
+      "butter",
+      "caciotta",
+      "camembert",
+      "cheese",
+      "cream",
+      "crescenza",
+      "egg",
+      "eggs",
+      "emmental",
+      "feta",
+      "fontina",
+      "goat cheese",
+      "gorgonzola",
+      "grana",
+      "kefir",
+      "labneh",
+      "mascarpone",
+      "milk",
+      "mozzarella",
+      "parmesan",
+      "pecorino",
+      "philadelphia",
+      "provola",
+      "provolone",
+      "ricott",
+      "scamorza",
+      "skyr",
+      "stracchino",
+      "taleggio",
+      "yaourt",
+      "ygurt",
+      "yoghurt",
+      "yogurt",
+      "yougurt"
+    ]
+  },
+  "shopping_name_phrases": [
+    [
+      "tomato passata",
+      "passata"
+    ],
+    [
+      "tomato puree",
+      "passata"
+    ],
+    [
+      "tomato pulp",
+      "tomato pulp"
+    ],
+    [
+      "tomato sauce",
+      "sauce"
+    ],
+    [
+      "peeled tomatoes",
+      "peeled tomatoes"
+    ],
+    [
+      "cherry tomatoes",
+      "cherry tomatoes"
+    ],
+    [
+      "lemon tea",
+      "lemon tea"
+    ],
+    [
+      "cooking cream",
+      "cooking cream"
+    ],
+    [
+      "tomato",
+      "tomatoes"
+    ],
+    [
+      "tomatoes",
+      "tomatoes"
+    ]
+  ],
+  "recipe_match_stop_tokens": [
+    "the",
+    "and",
+    "of",
+    "or",
+    "with",
+    "in",
+    "for",
+    "to",
+    "a",
+    "an",
+    "dop",
+    "igp",
+    "igt",
+    "bio",
+    "pz",
+    "g",
+    "ml",
+    "kg",
+    "conf",
+    "gr"
+  ],
+  "kitchen_tools": [
+    {
+      "re": "\\bforn[oi]\\b|oven|backofen|four|horno|烤箱",
+      "label": "Oven"
+    },
+    {
+      "re": "\\bmicroond[ea]\\b|microwave|mikrowelle|micro-ondes|microondas|微波炉",
+      "label": "Microwave"
+    },
+    {
+      "re": "\\bfrullator[ei]\\b|blender|mixer\\b|pimer|frullatore a immersione|stabmixer|mixeur|batidora|licuadora|搅拌机|料理机",
+      "label": "Blender"
+    },
+    {
+      "re": "\\bfritteuse\\b|friggitrici[ae]\\b|air\\s*fry|friggitric[ae]\\b|friggi\\b|friteuse|airfryer|freidora de aire|空气炸锅",
+      "label": "Air fryer"
+    },
+    {
+      "re": "\\bpentola\\s+a\\s+pressione\\b|pressure\\s*cook|schnellkochtopf|cookeo|instant\\s*pot|autocuiseur|olla a presión|高压锅",
+      "label": "Pressure cooker"
+    },
+    {
+      "re": "\\bbimby\\b|thermomix\\b|monsieur\\s+cuisine|美善品",
+      "label": "Thermomix"
+    },
+    {
+      "re": "\\bimpastatric[ae]\\b|planetari[ao]\\b|stand\\s*mixer|knetmaschine|pétrin|amassadora|厨师机",
+      "label": "Stand mixer"
+    },
+    {
+      "re": "\\bvapore\\b|steamer\\b|dampfgarer\\b|cuit-vapeur|vaporera|蒸锅",
+      "label": "Steamer"
+    },
+    {
+      "re": "\\bslow\\s*cook|cottura\\s+lenta\\b|schongarer|mijoteuse|olla lenta|慢炖锅",
+      "label": "Slow cooker"
+    },
+    {
+      "re": "\\bgrill[eo]?\\b|griglia\\b|grillpfanne|gril|parrilla|烤架",
+      "label": "Grill"
+    },
+    {
+      "re": "\\bmacchina\\s+del\\s+pane\\b|bread\\s*machine|brotbackautomat|machine à pain|panificadora|面包机",
+      "label": "Bread machine"
+    },
+    {
+      "re": "\\bessiccator[ei]\\b|dehydrator\\b|dörrgerät|déshydrateur|deshidratador|烘干机",
+      "label": "Dehydrator"
+    }
+  ],
+  "appliance_keys": {
+    "oven": "oven",
+    "microwave": "microwave",
+    "air fryer": "air_fryer",
+    "bread maker": "bread_maker",
+    "bread machine": "bread_maker",
+    "bimby/moulinex cookeo": "bimby",
+    "moulinex cookeo": "bimby",
+    "bimby/cookeo": "bimby",
+    "bimby": "bimby",
+    "thermomix": "bimby",
+    "thermomix/cookeo": "bimby",
+    "stand mixer": "mixer",
+    "steamer": "steamer",
+    "pressure cooker": "pressure_cooker",
+    "toaster": "toaster",
+    "blender": "blender",
+    "mixer": "blender"
+  },
+  "prepared_salad_title": "Rice salad"
+,
+  "timer_fillers": [
+    "the",
+    "a",
+    "an",
+    "and",
+    "or",
+    "for",
+    "with",
+    "then",
+    "now",
+    "until",
+    "while",
+    "when",
+    "after",
+    "before",
+    "about",
+    "well",
+    "still",
+    "immediately",
+    "on",
+    "in",
+    "of",
+    "to",
+    "from",
+    "all"
+  ],
+  "timer_time_patterns": [
+    "half\\s+an\\s+hour",
+    "\\bhours?\\b",
+    "\\bmin(?:ute)?s?\\b",
+    "\\bsec(?:ond)?s?\\b",
+    "quarter\\s+of\\s+an\\s+hour"
+  ],
+  "timer_leading_verbs": [
+    "put",
+    "leave",
+    "let",
+    "then",
+    "now",
+    "next",
+    "add"
+  ],
+  "timer_context_words": [
+    "in",
+    "on",
+    "into",
+    "with",
+    "inside"
+  ],
+  "timer_actions": [
+    {
+      "re": "\\b(rosolatur\\w*|rosola\\w*|soffrigg\\w*|sear\\w*|brown\\w*|anbrat\\w*|faire revenir|sofr[ie]e?\\w*|rehogar\\w*|翻炒|煎)\\b",
+      "key": "cooking.timer_action_sear"
+    },
+    {
+      "re": "\\b(stuf\\w*|stew\\w*|schmor\\w*|mijot\\w*|guis\\w*|炖)\\b",
+      "key": "cooking.timer_action_stew"
+    },
+    {
+      "re": "\\b(boll\\w*|sobboll\\w*|boil\\w*|koch\\w*|kochen|bouill\\w*|ébullition|hervor|hervir\\w*|煮沸)\\b",
+      "key": "cooking.timer_action_boil"
+    },
+    {
+      "re": "\\b(cuoc\\w*|cottur\\w*|cook\\w*|gar\\w*|cuisson|cocci[oó]n|cocer|烹饪)\\b",
+      "key": "cooking.timer_action_cook"
+    },
+    {
+      "re": "\\b(tost\\w*|toast\\w*|röst\\w*|grill\\w*|tostad\\w*|烘烤)\\b",
+      "key": "cooking.timer_action_toast"
+    },
+    {
+      "re": "\\b(mescol\\w*|mischi\\w*|mix\\w*|misch\\w*|mélang\\w*|mezcl\\w*|搅拌)\\b",
+      "key": "cooking.timer_action_mix"
+    },
+    {
+      "re": "\\b(ripos\\w*|rest\\w*|ruh\\w*|repos\\w*|静置)\\b",
+      "key": "cooking.timer_action_rest"
+    },
+    {
+      "re": "\\b(marin\\w*|marinier\\w*|marinade|marinad\\w*|腌制)\\b",
+      "key": "cooking.timer_action_marinate"
+    },
+    {
+      "re": "\\b(preriscald\\w*|accend\\w*|scald\\w*|preheat\\w*|vorheiz\\w*|préchauff\\w*|precalent\\w*|预热)\\b",
+      "key": "cooking.timer_action_preheat"
+    }
+  ],
   "locale": {
     "name": "English",
     "collation": "en-GB",

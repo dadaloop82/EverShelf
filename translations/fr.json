@@ -1396,7 +1396,16 @@
     "finish_confirm": "✓ Confirmer et décompter",
     "finish_skip": "Non, juste sortir",
     "finish_close": "Fermer",
-    "timer_label_appliance": "Lancer {name} : {time}"
+    "timer_label_appliance": "Lancer {name} : {time}",
+    "timer_action_sear": "Saisir",
+    "timer_action_stew": "Mijoter",
+    "timer_action_boil": "Ébullition",
+    "timer_action_cook": "Cuisson",
+    "timer_action_toast": "Griller",
+    "timer_action_mix": "Mélanger",
+    "timer_action_rest": "Repos",
+    "timer_action_marinate": "Marinade",
+    "timer_action_preheat": "Préchauffer"
   },
   "settings": {
     "search_kw": {
@@ -3738,5 +3747,44 @@
     "use_cancelled": "Annulé.",
     "use_ok": "✅ Used {qty} of {name}",
     "error_generic": "Un problème est survenu."
-  }
+  },
+  "common_products": [
+    "Lait entier",
+    "Lait demi-écrémé",
+    "Yaourt nature",
+    "Yaourt grec",
+    "Mozzarella",
+    "Parmigiano Reggiano",
+    "Ricotta",
+    "Beurre",
+    "Œufs",
+    "Jambon cuit",
+    "Salami",
+    "Blanc de poulet",
+    "Bœuf haché",
+    "Saumon frais",
+    "Thon en conserve",
+    "Spaghetti",
+    "Penne",
+    "Riz",
+    "Riz basmati",
+    "Farine 00",
+    "Pain frais",
+    "Coulis de tomate",
+    "Tomates pelées",
+    "Huile d'olive extra vierge",
+    "Vinaigre balsamique",
+    "Café moulu",
+    "Biscuits",
+    "Confiture",
+    "Miel",
+    "Lentilles",
+    "Pois chiches",
+    "Salade composée",
+    "Tomates",
+    "Courgettes",
+    "Pommes de terre",
+    "Pommes",
+    "Bananes"
+  ]
 }

@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261214d'; // bump when translations change
+const _I18N_VERSION = '20261214e'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -2389,9 +2389,20 @@ async function loadTranslations(lang) {
     }
 }
 
+/** Fill the product-name datalist with the active language's example products. */
+function _fillCommonProductsDatalist() {
+    const dl = document.getElementById('common-products');
+    if (!dl) return;
+    const list = (_i18nStrings && Array.isArray(_i18nStrings.common_products))
+        ? _i18nStrings.common_products
+        : ((_i18nFallback && Array.isArray(_i18nFallback.common_products)) ? _i18nFallback.common_products : []);
+    dl.innerHTML = list.map(name => `<option value="${escapeAttr(String(name))}">`).join('');
+}
+
 // Update LOCATIONS / SHOPPING_SECTIONS labels from translations
 function _applyI18nToLabels() {
     if (!_i18nStrings) return;
+    _fillCommonProductsDatalist();
     mergeCustomLocations(getSettings().custom_locations || []);
     for (const key of Object.keys(LOCATIONS)) {
         if (BUILTIN_LOCATIONS[key]) {
@@ -3902,25 +3913,8 @@ function guessCategoryFromName(name, brand = '') {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Canonical descriptions for each local category (used as embedding anchors).
-const _CATEGORY_DESCRIPTIONS = {
-    latticini:  'latte yogurt formaggio burro panna mozzarella latticini dairy',
-    carne:      'carne pollo manzo maiale vitello prosciutto salame bresaola meat',
-    pesce:      'pesce tonno salmone merluzzo gamberi seafood fish',
-    frutta:     'frutta mela banana arancia pera fragola uva kiwi fruit',
-    verdura:    'verdura insalata zucchina carota cipolla spinaci tomato vegetables',
-    pasta:      'pasta spaghetti penne fusilli riso risotto noodles rice',
-    pane:       'pane fette biscottate grissini cracker toast bread bakery',
-    surgelati:  'surgelati congelato frozen gelato ice cream',
-    bevande:    'acqua birra vino succo caffè tè bevande drinks beverages',
-    condimenti: 'olio aceto sale zucchero farina ketchup maionese senape spezie condiments',
-    snack:      'biscotti cioccolato patatine snack caramelle wafer merendine',
-    conserve:   'conserve pelati passata marmellata miele legumi ceci beans canned',
-    cereali:    'cereali muesli granola fiocchi d\'avena oat breakfast cereal',
-    igiene:     'sapone shampoo dentifricio deodorante igiene personale hygiene',
-    pulizia:    'detersivo detergente pulizia casa sgrassatore cleaning',
-    animali:    'animali domestici cibo per cani gatti crocchette lettiera pet food dog cat',
-    altro:      'prodotto generico varie altro miscellaneous',
-};
+// The strings are DATA: api/vocab/<lang>.json → category_descriptions (six locales).
+const _CATEGORY_DESCRIPTIONS = vocabCategoryDescriptions();
 
 // In-memory cache: productName → category (avoids re-embedding the same product)
 const _embeddingCache = new Map();
@@ -5866,7 +5860,7 @@ function _aiNameLooksProcessed(name) {
 }
 
 function _aiSignificantTokens(name) {
-    const stop = new Set(['di', 'del', 'della', 'dei', 'degli', 'delle', 'da', 'in', 'con', 'per', 'su', 'a', 'e', 'il', 'lo', 'la', 'i', 'gli', 'le', 'un', 'uno', 'una', 'the', 'and', 'of']);
+    const stop = new Set(vocabStopWords());
     return _normalizeAiMatchName(name).split(/\s+/).filter(t => t.length > 2 && !stop.has(t));
 }
 
@@ -8190,45 +8184,8 @@ function _injectKioskOverlay() {
     _paintKioskVersion();
 }
 
-const _APPLIANCE_KEY_MAP = {
-    'forno': 'settings.appliances.oven',
-    'oven': 'settings.appliances.oven',
-    'backofen': 'settings.appliances.oven',
-    'microonde': 'settings.appliances.microwave',
-    'microwave': 'settings.appliances.microwave',
-    'mikrowelle': 'settings.appliances.microwave',
-    'friggitrice ad aria': 'settings.appliances.air_fryer',
-    'air fryer': 'settings.appliances.air_fryer',
-    'heißluftfritteuse': 'settings.appliances.air_fryer',
-    'macchina del pane': 'settings.appliances.bread_maker',
-    'macchina pane': 'settings.appliances.bread_maker',
-    'bread maker': 'settings.appliances.bread_maker',
-    'bread machine': 'settings.appliances.bread_maker',
-    'brotbackmaschine': 'settings.appliances.bread_maker',
-    'brotbackautomat': 'settings.appliances.bread_maker',
-    'bimby/moulinex cookeo': 'settings.appliances.bimby',
-    'moulinex cookeo': 'settings.appliances.bimby',
-    'bimby/cookeo': 'settings.appliances.bimby',
-    'bimby': 'settings.appliances.bimby',
-    'thermomix': 'settings.appliances.bimby',
-    'thermomix/cookeo': 'settings.appliances.bimby',
-    'planetaria': 'settings.appliances.mixer',
-    'stand mixer': 'settings.appliances.mixer',
-    'küchenmaschine': 'settings.appliances.mixer',
-    'vaporiera': 'settings.appliances.steamer',
-    'steamer': 'settings.appliances.steamer',
-    'dampfgarer': 'settings.appliances.steamer',
-    'pentola a pressione': 'settings.appliances.pressure_cooker',
-    'pentola pressione': 'settings.appliances.pressure_cooker',
-    'pressure cooker': 'settings.appliances.pressure_cooker',
-    'schnellkochtopf': 'settings.appliances.pressure_cooker',
-    'tostapane': 'settings.appliances.toaster',
-    'toaster': 'settings.appliances.toaster',
-    'frullatore/mixer': 'settings.appliances.blender',
-    'frullatore': 'settings.appliances.blender',
-    'blender': 'settings.appliances.blender',
-    'mixer': 'settings.appliances.blender',
-};
+// Appliance aliases + i18n keys come from api/vocab/<lang>.json → appliance_keys.
+const _APPLIANCE_KEY_MAP = vocabApplianceKeys();
 
 function _applianceDisplayName(name) {
     const key = _APPLIANCE_KEY_MAP[name.toLowerCase().trim()];
@@ -22881,7 +22838,7 @@ async function initScanner() {
                         <button type="button" class="scan-result-sheet-close" onclick="_dismissAiMatchPanel()" aria-label="${escapeAttr(t('btn.close') || 'Close')}">✕</button>
                     </div>
                     <p>${escapeHtml(t('error.camera'))}</p>
-                    <button type="button" class="btn btn-primary btn-small" onclick="_cameraRetry()">${escapeHtml(t('btn.retry') || 'Riprova')}</button>
+                    <button type="button" class="btn btn-primary btn-small" onclick="_cameraRetry()">${escapeHtml(t('btn.retry'))}</button>
                 `;
                 box.style.display = 'block';
             }
@@ -23027,7 +22984,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214d';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214e';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23037,7 +22994,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261214d';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261214e';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -23234,11 +23191,11 @@ async function _scanApplyOwnLabel(label, method) {
     if (!label || !(label.productId > 0) || !(label.qty > 0)) return false;
     try {
         scanLog(`Own label (${method}): product=${label.productId} qty=${label.qty} ${label.unit}`);
-        _setScanStatus(t('scan.own_label_using') || 'Registro la porzione…', 'ok', method);
+        _setScanStatus(t('scan.own_label_using'), 'ok', method);
         const data = await api('inventory_list');
         const rows = (data.inventory || []).filter(i => Number(i.product_id) === label.productId && (parseFloat(i.quantity) || 0) > 0);
         if (!rows.length) {
-            showToast(t('scan.own_label_empty') || 'Niente in dispensa per questa etichetta', 'warn');
+            showToast(t('scan.own_label_empty'), 'warn');
             return true;
         }
         const loc = rows[0].location || 'dispensa';
@@ -23248,12 +23205,12 @@ async function _scanApplyOwnLabel(label, method) {
             location: loc,
             notes: 'label',
         });
-        showToast(t('scan.own_label_ok') || 'Porzione registrata', 'success');
+        showToast(t('scan.own_label_ok'), 'success');
         if (typeof loadInventory === 'function') loadInventory();
         if (typeof loadDashboard === 'function') loadDashboard();
         return true;
     } catch (e) {
-        showToast(t('scan.own_label_fail') || 'Non sono riuscito a registrare la porzione', 'error');
+        showToast(t('scan.own_label_fail'), 'error');
         return true;
     }
 }
@@ -23277,7 +23234,7 @@ function _tryConfirmBarcode(code, format, method, geo = null) {
         if (classified.raw === _scanRefuseEcho.raw && now - _scanRefuseEcho.at < 4000) return true;
         _scanRefuseEcho = { raw: classified.raw, at: now };
         scanLog(`Refused 2D payload (${method}): ${String(classified.raw).slice(0, 80)}`);
-        _setScanStatus(t('scan.status_not_product') || 'Questo codice non è un prodotto', 'invalid', method);
+        _setScanStatus(t('scan.status_not_product'), 'invalid', method);
         return true;
     }
 
@@ -34031,19 +33988,12 @@ function _shoppingFamilyInventoryRows(item, smartData, invItems) {
 /** Exclude mis-tagged products (e.g. passata stored under shopping_name "Pomodori"). */
 function _inferShoppingGeneric(name) {
     const lower = (name || '').toLowerCase();
-    const phrases = [
-        ['passata di pomodoro', 'passata'], ['passata pomodoro', 'passata'],
-        ['polpa di pomodoro', 'polpa di pomodoro'], ['polpa pomodoro', 'polpa di pomodoro'],
-        ['sugo al pomodoro', 'sugo'], ['sugo di pomodoro', 'sugo'], ['salsa di pomodoro', 'sugo'],
-        ['datterini pelati', 'pelati'], ['pomodori pelati', 'pelati'], ['pomodoro pelato', 'pelati'],
-        ['pelati', 'pelati'], ['passata', 'passata'],
-        ['tè al limone', 'tè al limone'], ['te al limone', 'tè al limone'],
-        ['panna da cucina', 'panna da cucina'],
-        ['pomodorini', 'pomodorini'],
-        ['pomodoro', 'pomodori'], ['pomodori', 'pomodori'],
-    ];
-    for (const [phrase, gen] of phrases) {
-        if (lower.includes(phrase)) return gen;
+    // Phrase → buyable generic lives in api/vocab/<lang>.json → shopping_name_phrases.
+    const phrases = vocabShoppingNamePhrases();
+    for (const entry of phrases) {
+        const phrase = String((entry && entry[0]) || '').toLowerCase();
+        const gen = String((entry && entry[1]) || '');
+        if (phrase && gen && lower.includes(phrase)) return gen;
     }
     return (_nameTokens(name)[0] || lower).toLowerCase();
 }
@@ -37016,7 +36966,7 @@ async function generateSuggestions() {
 function renderSuggestions() {
     const container = document.getElementById('suggestion-items');
     
-    const priorityOrder = { 'alta': 0, 'media': 1, 'bassa': 2 };
+    const priorityOrder = { 'high': 0, 'medium': 1, 'low': 2, 'alta': 0, 'media': 1, 'bassa': 2 };
     const sorted = [...suggestionItems].sort((a, b) => (priorityOrder[a.priority] || 2) - (priorityOrder[b.priority] || 2));
     
     container.innerHTML = sorted.map((item, idx) => {
@@ -37075,7 +37025,7 @@ async function _enrichSuggestionsWithAI() {
 }
 
 function toggleSuggestion(idx) {
-    const priorityOrder = { 'alta': 0, 'media': 1, 'bassa': 2 };
+    const priorityOrder = { 'high': 0, 'medium': 1, 'low': 2, 'alta': 0, 'media': 1, 'bassa': 2 };
     const sorted = [...suggestionItems].sort((a, b) => (priorityOrder[a.priority] || 2) - (priorityOrder[b.priority] || 2));
     const actualItem = sorted[idx];
     // Find in original array
@@ -37534,22 +37484,8 @@ async function _doUndoTransaction(id, type, name) {
  * Keywords to check in inventory names for each meal plan type.
  * Mirror of PHP $typeKeywords in api/index.php.
  */
-const MEAL_PLAN_TYPE_KEYWORDS = {
-    pesce:     ['tonno','salmone','merluzzo','branzino','orata','sardine','acciughe','alici','gamberi','cozze','vongole','polpo','calamari','seppia','sgombro','trota','baccalà','dentice','spigola','pesce'],
-    carne:     ['pollo','manzo','maiale','vitello','agnello','tacchino','salsiccia','hamburger','bistecca','cotoletta','pancetta','speck','carne','arrosto','filetto','lonza','braciola'],
-    pasta:     ['pasta','spaghetti','penne','rigatoni','fusilli','tagliatelle','lasagne','farfalle','orecchiette','bucatini','linguine','maccheroni','gnocchi','pennette','bavette'],
-    riso:      ['riso','basmati','arborio','carnaroli','parboiled'],
-    legumi:    ['fagioli','ceci','lenticchie','piselli','fave','lupini','soia','legumi','borlotti','cannellini','azuki'],
-    uova:      ['uova','uovo'],
-    formaggio: ['formaggio','parmigiano','mozzarella','ricotta','pecorino','grana','gorgonzola','scamorza','fontina','emmental','asiago','provola','provolone','taleggio','stracchino'],
-    pizza:     ['farina','lievito','pizza','focaccia'],
-    affettati: ['prosciutto','salame','bresaola','mortadella','speck','coppa','affettati','wurstel','piadina'],
-    verdure:   ['zucchine','zucchina','melanzane','peperoni','spinaci','cavolfiore','broccoli','carote','zucca','bietole','cavolo','carciofi','asparagi','lattuga','rucola','radicchio','finocchio','cipolla','porri','verdure'],
-    zuppa:     ['brodo','zuppa','minestra','minestrone','orzo','farro','fagioli','ceci','lenticchie'],
-    insalata:  ['insalata','lattuga','rucola','spinaci','radicchio','misticanza','valeriana','songino'],
-    pane:      ['pane','pancarrè','baguette','toast','tramezzino','crackers','grissini','ciabatta'],
-    dolce:     ['cioccolato','cacao','zucchero','miele','marmellata','nutella','savoiardi','biscotti','panna'],
-};
+// Keywords per meal plan type come from the vocabulary data (all shipped languages merged).
+const MEAL_PLAN_TYPE_KEYWORDS = vocabMealPlanKeywords();
 
 /**
  * Check if today's meal plan type has at least one ingredient in the inventory.
@@ -38941,7 +38877,7 @@ async function loadHealthSettingsTab() {
         if (st && res && res.success) {
             const d = res.daily;
             if (d) {
-                st.textContent = `${t('settings.health.today') || 'Oggi'}: 🔥 ${d.burned_kcal != null ? Math.round(d.burned_kcal) : '—'} kcal · 👟 ${d.steps ?? '—'} · ⏱ ${d.exercise_min != null ? Math.round(d.exercise_min) : '—'} min${d.distance_m ? ` · ${Math.round(d.distance_m/100)/10} km` : ''} · (${d.source || '?'})`;
+                st.textContent = `${t('settings.health.today')}: 🔥 ${d.burned_kcal != null ? Math.round(d.burned_kcal) : '—'} kcal · 👟 ${d.steps ?? '—'} · ⏱ ${d.exercise_min != null ? Math.round(d.exercise_min) : '—'} min${d.distance_m ? ` · ${Math.round(d.distance_m/100)/10} km` : ''} · (${d.source || '?'})`;
             } else {
                 st.textContent = t('recipes.fuel_no_daily');
             }
@@ -39313,11 +39249,7 @@ function _isDepletedForRecipe(row) {
  * The words a recipe matcher ignores: measures and DOP/IGP-style qualifications.
  * The twin of `recipeMatchStopTokens()` in api/index.php — port every change to both.
  */
-const _RECIPE_MATCH_STOP = new Set([
-    'di', 'del', 'della', 'dello', 'dei', 'degli', 'delle', 'e', 'ed', 'con', 'al', 'alla', 'allo',
-    'ai', 'agli', 'alle', 'un', 'uno', 'una', 'the', 'and', 'of', 'or', 'da', 'in', 'per',
-    'dop', 'igp', 'igt', 'bio', 'pz', 'g', 'ml', 'kg', 'conf', 'gr',
-]);
+const _RECIPE_MATCH_STOP = new Set(vocabRecipeMatchStopTokens());
 
 /** The generic food words of the vocabulary (`recipe_weak_tokens`), matched at any number. */
 function _recipeIsWeakToken(word) {
@@ -40317,28 +40249,15 @@ async function confirmRecipeMove(productId, fromLoc, toLoc, openedId, forcedVacu
  */
 function _extractToolsFromSteps(steps) {
     const text = (steps || []).join(' ').toLowerCase();
-    // Map: regex keyword → display name per language
-    const patterns = [
-        { re: /\bforn[oi]\b|oven|backofen/,            it: 'Forno',           en: 'Oven',              de: 'Backofen' },
-        { re: /\bmicroond[ea]\b|microwave|mikrowelle/,  it: 'Microonde',       en: 'Microwave',         de: 'Mikrowelle' },
-        { re: /\bfrullator[ei]\b|blender|mixer\b|pimer|frullatore a immersione|stabmixer/,
-                                                        it: 'Frullatore',      en: 'Blender',           de: 'Mixer' },
-        { re: /\bfritteuse\b|friggitrici[ae]\b|air\s*fry|friggitric[ae]\b|friggi\b/, it: 'Friggitrice', en: 'Air fryer', de: 'Fritteuse' },
-        { re: /\bpentola\s+a\s+pressione\b|pressure\s+cook|schnellkochtopf|cookeo|instant\s*pot/, it: 'Pentola a pressione', en: 'Pressure cooker', de: 'Schnellkochtopf' },
-        { re: /\bbimby\b|thermomix\b|monsieur\s+cuisine/,it: 'Bimby/Thermomix', en: 'Thermomix',        de: 'Thermomix' },
-        { re: /\bimpastatric[ae]\b|planetari[ao]\b|stand\s*mixer|knetmaschine/, it: 'Impastatrice', en: 'Stand mixer', de: 'Knetmaschine' },
-        { re: /\bvapore\b|steamer\b|dampfgarer\b/,      it: 'Vaporiera',       en: 'Steamer',           de: 'Dampfgarer' },
-        { re: /\bslow\s*cook|cottura\s+lenta\b|schongarer/, it: 'Slow cooker', en: 'Slow cooker',       de: 'Schongarer' },
-        { re: /\bgrill[eo]?\b|griglia\b|grillpfanne/,   it: 'Griglia',         en: 'Grill',             de: 'Grill' },
-        { re: /\bmacchina\s+del\s+pane\b|bread\s*machine|brotbackautomat/, it: 'Macchina del pane', en: 'Bread machine', de: 'Brotbackautomat' },
-        { re: /\bessiccator[ei]\b|dehydrator\b|dörrgerät/, it: 'Essiccatore',  en: 'Dehydrator',        de: 'Dörrgerät' },
-    ];
-    const lang = _currentLang || 'it';
+    // Patterns + localized labels come from api/vocab/<lang>.json → kitchen_tools.
     const found = [];
-    for (const p of patterns) {
-        if (p.re.test(text)) found.push(p[lang] || p.it);
-    }
-    return found;
+    vocabKitchenTools().forEach((tool) => {
+        if (!tool || !tool.re) return;
+        let re;
+        try { re = new RegExp(tool.re, 'i'); } catch (_) { return; }
+        if (re.test(text)) found.push(String(tool.label || ''));
+    });
+    return found.filter(Boolean);
 }
 
 // ===== RECIPE FAVORITES & PORTION RESCALER =====
@@ -41381,18 +41300,20 @@ const _stepAppliance = s => {
  */
 const _COOKING_APPLIANCE_NAMES = [
     { re: /\b(?:cookeo|moulinex)\b/i, name: 'Cookeo' },
-    { re: /\b(?:bimby|tm5|tm6)\b/i, name: 'Bimby' },
-    { re: /\b(?:forno|fornetto)\b/i, name: 'Forno' },
-    { re: /\b(?:microonde)\b/i, name: 'Microonde' },
-    { re: /\b(?:airfryer|friggitrice)\b/i, name: 'Friggitrice' },
-    { re: /\b(?:frullator\w*|mixer|minipimer)\b/i, name: 'Frullatore' },
-    { re: /\b(?:tostapane)\b/i, name: 'Tostapane' },
+    { re: /\b(?:bimby|tm5|tm6|thermomix)\b/i, name: 'Bimby' },
+    { re: /\b(?:forno|fornetto|oven|backofen|four|horno|烤箱)\b/i, key: 'settings.appliances.oven' },
+    { re: /\b(?:microonde|microondas|microwave|mikrowelle|micro-ondes|微波炉)\b/i, key: 'settings.appliances.microwave' },
+    { re: /\b(?:airfryer|friggitrice|air fryer|fritteuse|friteuse|freidora de aire|空气炸锅)\b/i, key: 'settings.appliances.air_fryer' },
+    { re: /\b(?:frullator\w*|mixer|minipimer|blender|mixeur|batidora|licuadora|搅拌机)\b/i, key: 'settings.appliances.blender' },
+    { re: /\b(?:tostapane|toaster|grille-pain|tostadora|烤面包机)\b/i, key: 'settings.appliances.toaster' },
 ];
 
 function _stepApplianceName(text) {
     const raw = String(text || '');
     for (const entry of _COOKING_APPLIANCE_NAMES) {
-        if (entry.re.test(raw)) return entry.name;
+        if (!entry.re.test(raw)) continue;
+        if (entry.key) return t(entry.key).replace(/^[^\p{L}]+/u, '').trim();
+        return entry.name || '';
     }
     return '';
 }
@@ -43780,11 +43701,7 @@ function _formatTimerDisplay(sec) {
 /** Extract a short 2-3 word label from the step text for the timer. */
 function _extractTimerLabel(text, stepNum, seconds) {
     const raw = String(text || '');
-    // An APPLIANCE in the sentence IS the name of the timer: "Nel Frullatore/Mixer: unire la
-    // confezione di tonno all'olio sgocciolato…" used to become "Frullatore/mixer unire confezi…",
-    // a string cut in the middle of a word. The chip now reads what a cook would say out loud:
-    // "Avvia Frullatore: 00:20". Falls back to the action-word derivation below when no
-    // appliance is named.
+    // An appliance named in the sentence IS the timer's short name (localized via i18n).
     if (seconds > 0) {
         const appliance = _stepApplianceName(raw);
         if (appliance) {
@@ -43794,13 +43711,15 @@ function _extractTimerLabel(text, stepNum, seconds) {
             });
         }
     }
-    const fillers = new Set(['il','la','lo','le','gli','i','dell','della','dello','delle','degli','dei',
-        'un','una','uno','del','al','alla','allo','alle','agli','ai','nel','nella','nello','nelle',
-        'negli','nei','per','con','che','poi','e','o','non','se','in','di','a','da','fino','mentre',
-        'quando','dopo','prima','circa','bene','ancora','subito','su','ad','ed','piu','meno','tutto','tutta',
-        'the','and','for','mit','und','zum','zur']);
-    const applianceWords = new Set(['moulinex','cookeo','bimby','forno','airfryer','friggitrice','microonde','tm5','tm6']);
-    const timePatterns = [/mezz['']?\s*ora/i, /\bor[ae]\b/i, /\bmin(?:ut[oi])?\b/i, /\bsecond[oi]\b/i, /\bquarto\s+d['']?\s*ora/i];
+    // Words, patterns and action labels are DATA: api/vocab/<lang>.json (timer_* keys).
+    const esc = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const fillers = new Set(vocabAllTerms('timer_fillers'));
+    const leadingVerbs = vocabAllTerms('timer_leading_verbs');
+    const contextWords = vocabAllTerms('timer_context_words');
+    const applianceWords = new Set(vocabKitchenTools().map(x => String(x.label || '').toLowerCase()).filter(Boolean));
+    const timePatterns = vocabAllTerms('timer_time_patterns').map(p => {
+        try { return new RegExp(p, 'i'); } catch (_) { return null; }
+    }).filter(Boolean);
 
     let timeIdx = raw.length;
     for (const p of timePatterns) {
@@ -43811,53 +43730,58 @@ function _extractTimerLabel(text, stepNum, seconds) {
     let beforeTime = (raw.slice(0, timeIdx).trim() || raw)
         .replace(/\([^)]*\)/g, ' ')
         .replace(/[.,!?;:'"\[\]]/g, ' ')
-        .replace(/^\s*(poi|quindi|allora|infine|then|dann)\s+/i, '')
         .replace(/\s+/g, ' ')
         .trim();
-
+    if (leadingVerbs.length) {
+        try {
+            beforeTime = beforeTime.replace(new RegExp('^\s*(?:' + leadingVerbs.map(esc).join('|') + ')\s+', 'i'), '');
+        } catch (_) { /* ignore malformed data */ }
+    }
     if (!beforeTime) return t('cooking.step_fallback').replace('{n}', stepNum + 1);
 
-    const actionRules = [
-        { re: /\b(rosolatur\w*|rosola\w*|soffrigg\w*)\b/i, label: 'Rosolatura' },
-        { re: /\b(stuf\w*)\b/i, label: 'Stufare' },
-        { re: /\b(boll\w*|sobboll\w*)\b/i, label: 'Bollitura' },
-        { re: /\b(cuoc\w*|cottur\w*)\b/i, label: 'Cottura' },
-        { re: /\b(tost\w*)\b/i, label: 'Tostatura' },
-        { re: /\b(mescol\w*|mischi\w*)\b/i, label: 'Mescola' },
-        { re: /\b(ripos\w*)\b/i, label: 'Riposo' },
-        { re: /\b(marin\w*)\b/i, label: 'Marinatura' },
-        { re: /\b(preriscald\w*|accend\w*|scald\w*)\b/i, label: 'Preriscalda' }
-    ];
+    const actions = (_vocabData().timer_actions || []).map(a => {
+        let re = null;
+        try { re = new RegExp(a.re, 'i'); } catch (_) { /* ignore */ }
+        return re ? { re, key: a.key, label: t(a.key) } : null;
+    }).filter(Boolean);
 
-    const hasAppliance = /\b(moulinex|cookeo|bimby|forno|airfryer|friggitrice|microonde|tm5|tm6)\b/i.test(beforeTime);
-    let actionLabel = '';
-    for (const rule of actionRules) {
-        if (rule.re.test(beforeTime)) {
-            actionLabel = rule.label;
-            break;
-        }
+    const hasAppliance = _stepApplianceName(beforeTime) !== '';
+    let action = null;
+    let actionMatch = null;
+    for (const rule of actions) {
+        const m = rule.re.exec(beforeTime);
+        if (m) { action = rule; actionMatch = m; break; }
     }
 
-    // Remove the leading verb chunk and appliance references, then keep only compact object words.
-    let objectPart = beforeTime
-        .replace(/^(?:fai|lascia|metti|porta|tieni|poi|quindi)\s+/i, '')
-        .replace(/^(?:rosola\w*|soffrigg\w*|stuf\w*|boll\w*|sobboll\w*|cuoc\w*|tost\w*|mescol\w*|mischi\w*|ripos\w*|marin\w*|preriscald\w*|accend\w*|scald\w*)\s+/i, '')
-        .replace(/\b(?:nel|nella|nello|nei|in|su|sul|sulla|dentro|con)\b\s+(?:il|lo|la|i|gli|le)?\s*(?:moulinex|cookeo|bimby|forno|airfryer|friggitrice|microonde|tm5|tm6)\b/gi, ' ')
-        .replace(/\b(moulinex|cookeo|bimby|forno|airfryer|friggitrice|microonde|tm5|tm6)\b/gi, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+    let objectPart = beforeTime;
+    if (actionMatch && actionMatch.index === 0) {
+        objectPart = objectPart.slice(actionMatch[0].length).trim();
+    }
+    if (contextWords.length) {
+        try {
+            objectPart = objectPart.replace(new RegExp('\b(?:' + contextWords.map(esc).join('|') + ')\b', 'gi'), ' ');
+        } catch (_) { /* ignore */ }
+    }
+    for (const entry of _COOKING_APPLIANCE_NAMES) {
+        try { objectPart = objectPart.replace(new RegExp(entry.re.source, 'gi'), ' '); } catch (_) { /* ignore */ }
+    }
+    vocabKitchenTools().forEach(tool => {
+        if (tool && tool.label) {
+            try { objectPart = objectPart.replace(new RegExp(esc(String(tool.label)), 'gi'), ' '); } catch (_) { /* ignore */ }
+        }
+    });
+    objectPart = objectPart.replace(/\s+/g, ' ').trim();
 
     const objectWords = objectPart
         .split(/\s+/)
         .map(w => w.toLowerCase())
         .filter(w => w.length > 2 && !/^\d+$/.test(w) && !fillers.has(w) && !applianceWords.has(w));
-
     const shortObject = objectWords.slice(0, 2).join(' ');
 
     let label = '';
-    if (actionLabel) {
-        label = shortObject ? `${actionLabel} ${shortObject}` : actionLabel;
-        if (actionLabel === 'Preriscalda' && hasAppliance) label = 'Preriscalda';
+    if (action) {
+        label = shortObject ? `${action.label} ${shortObject}` : action.label;
+        if (action.key === 'cooking.timer_action_preheat' && hasAppliance) label = action.label;
     } else {
         const fallback = beforeTime
             .split(/\s+/)
@@ -43870,8 +43794,6 @@ function _extractTimerLabel(text, stepNum, seconds) {
 
     label = label.replace(/\s+/g, ' ').trim();
     if (!label) return t('cooking.step_fallback').replace('{n}', stepNum + 1);
-
-    // Keep timer chips compact and readable.
     const maxLen = 30;
     if (label.length > maxLen) label = label.slice(0, maxLen).trim() + '…';
     return label.charAt(0).toUpperCase() + label.slice(1);
@@ -44666,8 +44588,7 @@ async function generateRecipe() {
     if (ask) ask.style.display = 'none';
     if (loading) loading.style.display = '';
     if (loadingMsg) {
-        loadingMsg.textContent = t('recipes.engine_probe_mealie')
-            || 'Cerco ricette compatibili nel ricettario…';
+        loadingMsg.textContent = t('recipes.engine_probe_mealie');
     }
     let hasMatch = false;
     try {

@@ -1396,7 +1396,16 @@
     "finish_confirm": "✓ Conferma e scala",
     "finish_skip": "No, solo esci",
     "finish_close": "Chiudi",
-    "timer_label_appliance": "Avvia {name}: {time}"
+    "timer_label_appliance": "Avvia {name}: {time}",
+    "timer_action_sear": "Rosolatura",
+    "timer_action_stew": "Stufare",
+    "timer_action_boil": "Bollitura",
+    "timer_action_cook": "Cottura",
+    "timer_action_toast": "Tostatura",
+    "timer_action_mix": "Mescola",
+    "timer_action_rest": "Riposo",
+    "timer_action_marinate": "Marinatura",
+    "timer_action_preheat": "Preriscalda"
   },
   "settings": {
     "search_kw": {
@@ -3738,5 +3747,44 @@
     "use_cancelled": "Annullato.",
     "use_ok": "✅ Usati {qty} di {name}",
     "error_generic": "Qualcosa è andato storto."
-  }
+  },
+  "common_products": [
+    "Latte intero",
+    "Latte parzialmente scremato",
+    "Yogurt bianco",
+    "Yogurt greco",
+    "Mozzarella",
+    "Parmigiano Reggiano",
+    "Ricotta",
+    "Burro",
+    "Uova",
+    "Prosciutto cotto",
+    "Salame",
+    "Petto di pollo",
+    "Macinato di manzo",
+    "Salmone fresco",
+    "Tonno in scatola",
+    "Pasta spaghetti",
+    "Pasta penne",
+    "Riso",
+    "Riso basmati",
+    "Farina 00",
+    "Pane fresco",
+    "Passata di pomodoro",
+    "Pomodori pelati",
+    "Olio extravergine d'oliva",
+    "Aceto balsamico",
+    "Caffè macinato",
+    "Biscotti",
+    "Marmellata",
+    "Miele",
+    "Lenticchie",
+    "Ceci",
+    "Insalata mista",
+    "Pomodori",
+    "Zucchine",
+    "Patate",
+    "Mele",
+    "Banane"
+  ]
 }

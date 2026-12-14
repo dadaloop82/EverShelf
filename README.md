@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.41-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.42-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,12 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.2.42 — prompts and labels live in six JSON packs.** Every server prompt, recipe status and
+label, health/weather guide, shopping suggestion and appliance/cooking-timer string now comes from
+`api/prompts/<lang>.json` (it, en, de, fr, es, zh) or `api/vocab/<lang>.json`, with the browser
+reading regenerated vocabulary data instead of hardcoded Italian. The product datalist and timer
+actions are translated in all six locales, and the old Italian-only fallbacks are gone.
 
 **v2.2.41 — built-in Pets category (🐾).** Pet food, treats and litter finally have their own
 category instead of «Other»; products resolved from Open Pet Food Facts are selected as Pets by

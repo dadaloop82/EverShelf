@@ -773,7 +773,7 @@ if (($_GET['action'] ?? '') === 'health_check') {
         $checks['db_integrity'] = ['ok' => true, 'fresh' => true];
         $checks['db_wal']       = ['ok' => true, 'fresh' => true, 'optional' => true];
         $checks['db_size']      = ['ok' => true, 'value' => '0 KB', 'optional' => true];
-        $checks['db_row_count'] = ['ok' => true, 'value' => '0 prodotti', 'optional' => true];
+        $checks['db_row_count'] = ['ok' => true, 'value' => evershelfPromptText(evershelfEffectiveLang(), 'server.inventory_count_zero'), 'optional' => true];
     } else {
         $pdo = null; $dbConnOk = false;
         try {
@@ -825,9 +825,9 @@ if (($_GET['action'] ?? '') === 'health_check') {
             $checks['db_size'] = ['ok' => true, 'value' => round(filesize($dbPath)/1024).' KB', 'optional' => true];
             if (empty($missing) || !in_array('inventory', $missing)) {
                 $cnt = $pdo->query("SELECT COUNT(*) FROM inventory WHERE quantity > 0")->fetchColumn();
-                $checks['db_row_count'] = ['ok' => true, 'value' => $cnt.' prodotti in inventario', 'optional' => true];
+                $checks['db_row_count'] = ['ok' => true, 'value' => evershelfPromptText(evershelfEffectiveLang(), 'server.inventory_count', ['n' => $cnt]), 'optional' => true];
             } else {
-                $checks['db_row_count'] = ['ok' => true, 'value' => '0 prodotti in inventario', 'optional' => true];
+                $checks['db_row_count'] = ['ok' => true, 'value' => evershelfPromptText(evershelfEffectiveLang(), 'server.inventory_count_zero'), 'optional' => true];
             }
         } else {
             foreach (['db_tables', 'db_integrity'] as $k)
@@ -3824,7 +3824,7 @@ function haRecipeMainIngredients(array $ingredients, int $limit = 6): array {
         $n = trim((string)($ing['name'] ?? ''));
         if ($n === '') continue;
         // Skip tiny seasonings if somehow present
-        if (preg_match('/^(sale|pepe|olio|acqua|sale fino|pepe nero)\b/iu', $n)) continue;
+        if (recipeIsFreeStaple($n)) continue;
         $names[] = $n;
         if (count($names) >= $limit) break;
     }
@@ -3962,6 +3962,7 @@ function haGenerateRecipe(PDO $db): void {
  */
 function haSuggestRecipe(PDO $db): void {
     header('Content-Type: application/json; charset=utf-8');
+    $lang = recipeNormalizeLang($_GET['lang'] ?? evershelfEffectiveLang());
     $apiKey = aiCredential();
     if (!$apiKey) {
         http_response_code(503);
@@ -3994,23 +3995,34 @@ function haSuggestRecipe(PDO $db): void {
             " ORDER BY p.name LIMIT 15"
         )->fetchAll(PDO::FETCH_ASSOC);
 
-        $expParts = array_map(fn($r) =>
-            "{$r['name']} ({$r['quantity']} {$r['unit']}, scade {$r['expiry_date']})",
-            $expiringRows
-        );
+        $tip = evershelfPromptGet($lang, 'smart_tip', []);
+        if (!is_array($tip)) {
+            $tip = [];
+        }
+        $expParts = array_map(fn($r) => strtr((string)($tip['expiring_item'] ?? ''), [
+            '{name}' => (string)$r['name'],
+            '{qty}' => (string)$r['quantity'],
+            '{unit}' => (string)$r['unit'],
+            '{date}' => (string)$r['expiry_date'],
+        ]), $expiringRows);
         $otherParts = array_map(fn($r) =>
             "{$r['name']} ({$r['quantity']} {$r['unit']})",
             $otherRows
         );
 
-        $locationHint = $location ? " nel $location" : " in dispensa/frigo/freezer";
+        $locNames = is_array($tip['location_names'] ?? null) ? $tip['location_names'] : [];
+        $locLabel = (string)($locNames[$location] ?? $location);
+        $locationHint = $location
+            ? str_replace('{location}', $locLabel, (string)($tip['location_in'] ?? ''))
+            : (string)($tip['location_all'] ?? '');
         $ingredientList = implode(', ', $expParts);
-        if ($otherParts) $ingredientList .= '. Altri disponibili: ' . implode(', ', $otherParts);
-
-        $prompt = "Sei uno chef italiano. Ho questi ingredienti$locationHint che scadono presto: $ingredientList. "
-            . "Proponi UNA ricetta completa che usa prioritariamente quelli in scadenza. "
-            . "Rispondi con: NOME RICETTA, poi INGREDIENTI (lista), poi PREPARAZIONE (passi numerati). "
-            . "Risposta concisa, massimo 300 parole. Solo italiano.";
+        if ($otherParts) {
+            $ingredientList .= str_replace('{list}', implode(', ', $otherParts), (string)($tip['others_available'] ?? ''));
+        }
+        $prompt = evershelfPromptFill((string)($tip['prompt'] ?? ''), [
+            'location_hint' => $locationHint,
+            'ingredient_list' => $ingredientList,
+        ]);
 
         $payload = [
             'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
@@ -4239,105 +4251,36 @@ function getFoodFacts(): void {
     $cacheFile = __DIR__ . '/../data/food_facts_cache.json';
     $maxAgeSeconds = 86400; // 24 hours
 
-    // Return valid cache if fresh
+    // Return a fresh cache only when it carries every shipped language; an older cache built
+    // before the six-locale data file would otherwise keep hiding fr/es/zh (i18n audit).
+    $requiredLangs = ['it', 'en', 'de', 'fr', 'es', 'zh'];
     if (file_exists($cacheFile)) {
-        $cached = @json_decode(file_get_contents($cacheFile), true);
-        if ($cached && !empty($cached['ts']) && (time() - $cached['ts']) < $maxAgeSeconds) {
+        $cached = @json_decode((string)file_get_contents($cacheFile), true);
+        $complete = is_array($cached);
+        foreach ($requiredLangs as $l) {
+            if ($complete && empty($cached[$l])) {
+                $complete = false;
+            }
+        }
+        if ($complete && !empty($cached['ts']) && (time() - (int)$cached['ts']) < $maxAgeSeconds) {
             echo json_encode($cached);
             return;
         }
     }
 
-    // Build facts dataset (sourced from UNEP Food Waste Index 2024, Waste Watcher IT 2024,
-    // ISPRA 2024, USDA 2021, Eurostat 2023, FAO 2024 — verified against public reports)
-    $facts = [
-        'it' => [
-            "Nel 2024 ogni italiano spreca ~554 g di cibo a settimana (Waste Watcher 2024)",
-            "Lo spreco domestico in Italia vale oltre €7,5 miliardi l'anno",
-            "La frutta fresca è l'alimento più sprecato in Italia: ~22g/persona/settimana",
-            "Nel mondo si sprecano ~1,05 miliardi di tonnellate di cibo ogni anno (UNEP 2024)",
-            "Il 19% del cibo globale disponibile al consumo viene buttato (UNEP 2024)",
-            "Le famiglie sono responsabili del 60% dello spreco alimentare totale",
-            "Lo spreco alimentare conta per l'8-10% delle emissioni globali di gas serra",
-            "Se fosse un Paese, lo spreco alimentare sarebbe il 3° emettitore di CO₂ al mondo",
-            "Lo spreco alimentare consuma il 25% dell'acqua dolce usata in agricoltura",
-            "Un'area grande quanto la Cina viene coltivata per cibo mai mangiato",
-            "Lo spreco alimentare costa al mondo ~€1.000 miliardi l'anno",
-            "Eliminare lo spreco potrebbe ridurre le emissioni globali del 10%",
-            "Il lunedì è il giorno in cui gli italiani buttano più cibo (residui del weekend)",
-            "Solo il 30% degli italiani sa distinguere 'da consumarsi entro' da 'preferibilmente entro'",
-            "Il ricorso al congelatore riduce lo spreco domestico del 20%",
-            "1 kg di pane sprecato = 1.300 litri d'acqua consumati inutilmente",
-            "Sprecare 1 hamburger = stessa acqua di una doccia da 90 minuti",
-            "Lo spreco alimentare pro capite in Italia è ~29 kg/anno (domestico)",
-            "Il 42% degli italiani dichiara di sprecare meno grazie all'aumento dei prezzi",
-            "La Gen Z spreca più dei Boomers per minori competenze in cucina",
-            "Le app anti-spreco come Too Good To Go hanno salvato milioni di pasti in Italia",
-            "Solo il 15% degli italiani chiede la 'doggy bag' al ristorante (per imbarazzo)",
-            "Un quarto del cibo sprecato basterebbe a sfamare tutti gli affamati del mondo",
-            "Il packaging intelligente potrebbe ridurre lo spreco del 15%",
-            "Educare i bambini a scuola riduce lo spreco familiare del 15%",
-            "La Legge Gadda (166/2016) è tra le norme anti-spreco più avanzate d'Europa",
-            "Il Sud Italia spreca in media l'8% in più rispetto al Nord",
-            "Le città metropolitane sprecano più dei piccoli centri rurali",
-            "Il 70% degli italiani cerca più offerte per via dell'inflazione",
-            "L'uso dei discount in Italia è cresciuto del 12% negli ultimi due anni",
-            "L'Italia è il 1° paese europeo per consumo di pasta: 23 kg pro capite/anno",
-            "Il consumo di carne rossa in Italia è calato del 5% rispetto al decennio scorso",
-            "Il biologico rappresenta ~4% della spesa alimentare totale italiana",
-            "L'85% degli italiani preferisce ancora il negozio fisico per i prodotti freschi",
-            "Nel 2024 oltre 780 milioni di persone hanno sofferto la fame nel mondo (FAO)",
-        ],
-        'de' => [
-            "Deutsche Haushalte werfen pro Person rund 82 kg Lebensmittel pro Jahr weg (Destatis 2024)",
-            "Weltweit werden ~1,05 Milliarden Tonnen Lebensmittel pro Jahr verschwendet (UNEP 2024)",
-            "19% des global verfügbaren Lebensmittelangebots landet im Müll (UNEP 2024)",
-            "Haushalte verursachen 60% der gesamten Lebensmittelverschwendung",
-            "Lebensmittelverschwendung ist für 8-10% der globalen Treibhausgase verantwortlich",
-            "Wäre Lebensmittelverschwendung ein Land, wäre es der 3. größte CO₂-Emittent weltweit",
-            "25% des in der Landwirtschaft genutzten Süßwassers wird für nie gegessenes Essen verbraucht",
-            "Die weltweiten Kosten der Lebensmittelverschwendung betragen ~€1 Billion jährlich",
-            "1 kg verschwendetes Rindfleisch ≈ 27 kg CO₂-Emissionen",
-            "Das Einfrieren von Lebensmitteln reduziert Haushaltsabfälle um bis zu 20%",
-            "Nur ein Viertel der weltweit verschwendeten Lebensmittel würde alle Hungernden ernähren",
-            "In Deutschland zeigt die Inflation: 60% der Verbraucher kaufen gezielter ein",
-            "Bio-Lebensmittel machen ~6% der deutschen Lebensmittelausgaben aus",
-            "Deutsche Familien geben im Schnitt ~€3.000/Jahr für Lebensmittel aus",
-            "Schlaue Verpackungen könnten den Lebensmittelabfall um 15% senken",
-        ],
-        'en' => [
-            "~1.05 billion tonnes of food are wasted globally every year (UNEP 2024)",
-            "19% of food available for human consumption is wasted globally (UNEP 2024)",
-            "Households account for 60% of all food waste globally",
-            "Food waste represents 8-10% of global greenhouse gas emissions",
-            "If food waste were a country, it would be the world's 3rd largest CO₂ emitter",
-            "25% of freshwater used in farming grows food that is never eaten",
-            "Food waste costs the world ~$1 trillion per year",
-            "Eliminating food waste could cut global emissions by up to 10%",
-            "30–40% of the US food supply is wasted each year (USDA 2021)",
-            "Americans spend ~$1,800/year on food they never eat",
-            "Using a freezer can reduce household food waste by 20%",
-            "Just a quarter of wasted food would be enough to feed all the world's hungry",
-            "Smart packaging that changes color near expiry could cut waste by 15%",
-            "Gen Z wastes more food than Boomers due to fewer cooking skills",
-            "In 2024, over 780 million people faced hunger despite global food abundance (FAO)",
-            "1 kg of wasted bread = 1,300 litres of water wasted",
-            "Wasting one hamburger uses as much water as a 90-minute shower",
-            "Food loss (field→store) and food waste (store→table) together waste ~30% of all food",
-            "Fruits & vegetables are the most wasted food category worldwide",
-            "Teaching children about food waste reduces household waste by 15%",
-        ],
-        'source' => 'UNEP Food Waste Index 2024 · Waste Watcher IT 2024 · USDA 2021 · FAO 2024 · Eurostat 2023',
-        'ts'     => time(),
-    ];
-
-    // Write cache
+    // The sentences are TEXT and live in the dedicated data file, one list per language.
+    $dataFile = __DIR__ . '/../data/food_facts_fallback.json';
+    $facts = is_file($dataFile) ? json_decode((string)file_get_contents($dataFile), true) : null;
+    if (!is_array($facts)) {
+        $facts = [];
+    }
+    unset($facts['note']);
+    $facts['source'] = 'UNEP Food Waste Index 2024 · Waste Watcher IT 2024 · USDA 2021 · FAO 2024 · Eurostat 2023';
+    $facts['ts'] = time();
     @file_put_contents($cacheFile, json_encode($facts), LOCK_EX);
-
     echo json_encode($facts);
 }
 
-// ===== EXPIRY HISTORY =====
 function getExpiryHistory($db): void {
     $productId = (int)($_GET['product_id'] ?? $_POST['product_id'] ?? 0);
     if (!$productId) {
@@ -4842,7 +4785,7 @@ function _parseOffProductJson(?string $json, ?string $lang = null): ?array {
                 }
             }
         }
-        $name = $latinName !== '' ? $latinName : (!empty($p['brands']) ? $p['brands'] : 'Prodotto sconosciuto');
+        $name = $latinName !== '' ? $latinName : (!empty($p['brands']) ? $p['brands'] : evershelfPromptText(evershelfEffectiveLang(), 'server.unknown_product'));
     }
 
     $ingredients = _offPickLocalized($p, 'ingredients_text', $langs);
@@ -8015,7 +7958,7 @@ function updateInventory(PDO $db): void {
             echo json_encode([
                 'success' => false,
                 'error'   => 'database_busy',
-                'message' => 'Database temporaneamente occupato — riprova tra un attimo.',
+                'message' => evershelfPromptText(evershelfEffectiveLang(), 'server.db_busy'),
             ], JSON_UNESCAPED_UNICODE);
             return;
         }
@@ -8122,7 +8065,7 @@ function deleteInventory(PDO $db): void {
             echo json_encode([
                 'success' => false,
                 'error'   => 'database_busy',
-                'message' => 'Database temporaneamente occupato — riprova tra un attimo.',
+                'message' => evershelfPromptText(evershelfEffectiveLang(), 'server.db_busy'),
             ], JSON_UNESCAPED_UNICODE);
             return;
         }
@@ -13808,6 +13751,7 @@ function tesseractReadExpiry(string $imageBase64): ?array {
 function geminiReadExpiry(): void {
     $input = json_decode(file_get_contents('php://input'), true);
     $imageBase64 = $input['image'] ?? '';
+    $lang = recipeNormalizeLang($input['lang'] ?? evershelfEffectiveLang());
 
     if (empty($imageBase64)) {
         EverLog::info('geminiReadExpiry');
@@ -13845,7 +13789,7 @@ function geminiReadExpiry(): void {
             [
                 'parts' => [
                     [
-                        'text' => "Analizza questa immagine di un prodotto alimentare. Cerca la data di scadenza (\"da consumarsi entro\", \"da consumarsi preferibilmente entro\", \"scad.\", \"exp\", \"best before\", \"TMC\", o date stampate).\n\nRispondi SOLO con un JSON nel formato: {\"found\": true, \"date\": \"YYYY-MM-DD\", \"raw_text\": \"testo letto\"}\nSe non trovi una data: {\"found\": false, \"raw_text\": \"testo letto se presente\"}\n\nSe la data ha solo mese e anno (es. 03/2027), usa il primo giorno del mese. Se ha solo giorno e mese (es. 15/04), assumi l'anno corrente o il prossimo se la data è già passata."
+                        'text' => evershelfPromptText($lang, 'expiry_ocr'),
                     ],
                     [
                         'inline_data' => [
@@ -13967,6 +13911,7 @@ function geminiChat(PDO $db): void {
     $dietaryRestrictions = $input['dietary_restrictions'] ?? '';
     $lang = recipeNormalizeLang($input['lang'] ?? 'en');
     $langName = recipeLangName($lang);
+    $extra = recipePromptExtra($lang);
     $mode = strtolower(trim((string)($input['mode'] ?? 'kitchen')));
     // A fresh recipe ask from SHELFY must not inherit yesterday's thread: empty history wins
     // even if the client still sent a stale array.
@@ -14024,21 +13969,21 @@ PROMPT;
             }
             $isOpen = !empty($item['opened_at']) ||
                       (floatval($item['quantity']) > 0 && floatval($item['quantity']) < 1 && $item['unit'] === 'conf');
-            if ($isOpen) $line .= ' [APERTO]';
+            if ($isOpen) $line .= (string)($extra['flag_opened'] ?? '');
             $loc = mb_strtolower(trim((string)($item['location'] ?? '')));
             $inFreezer = ($loc === 'freezer' || $loc === 'surgelati');
             if ($item['expiry_date'] && !$inFreezer) {
                 $daysLeft = (int)$item['days_left'];
-                $line .= recipeFormatExpiryLabel($daysLeft, (string)$item['expiry_date']);
+                $line .= recipeFormatExpiryLabel($daysLeft, (string)$item['expiry_date'], $lang);
             } elseif ($item['expiry_date'] && $inFreezer) {
-                $line .= ' [freezer — scadenza lunga, non urgente]';
+                $line .= (string)($extra['flag_freezer_long'] ?? '');
             }
             $line .= " (in {$item['location']})";
             $ingredientLines[] = $line;
         }
         $ingredientsText = implode("\n", $ingredientLines);
 
-        $appliancesText = _buildAppliancesPrompt($appliances, compact: true);
+        $appliancesText = _buildAppliancesPrompt($appliances, compact: true, lang: $lang);
 
         $dietaryText = '';
         if (!empty($dietaryRestrictions)) {
@@ -14052,9 +13997,9 @@ PROMPT;
         if ($recipeAsk) {
             $recipeStrictBlock = <<<STRICT
 
-RECIPE ASK — STRICT PANTRY RULES (vincolanti):
+RECIPE ASK — STRICT PANTRY RULES (binding):
 A. Propose ONLY a dish that is fully cookable RIGHT NOW from the pantry list above + water/salt/pepper/oil (and a pinch of herbs).
-B. Every ingredient you name in the Ingredienti section MUST be copied EXACTLY from the pantry list (same product name). VIETATO inventare burro, panna, uova, formaggio, farina, latte, yogurt, pasta, riso, carne, ecc. se non sono in lista.
+B. Every ingredient you name in the Ingredients section MUST be copied EXACTLY from the pantry list (same product name). FORBIDDEN to invent butter, cream, eggs, cheese, flour, milk, yogurt, pasta, rice, meat, etc. if they are not in the list.
 C. If the request cannot be fulfilled with what is in the pantry, say so honestly in 1–3 short sentences and do NOT write a recipe with missing ingredients. Suggest at most one alternative that IS cookable from the list.
 D. Do not pad the recipe with shopping items. The household will not buy for this answer.
 STRICT;
@@ -14070,7 +14015,7 @@ CONTEXT - AVAILABLE PANTRY INGREDIENTS:
 RULES:
 1. Always respond in {$langName}
 2. Use ONLY ingredients from the user's pantry (plus water, salt, pepper, oil which are assumed always available). NEVER invent an ingredient that is not in the list above.
-3. Prioritize ingredients that expire soonest (sorted at the top). Ignore freezer urgency. Never invent expiry dates — use only the dates written next to each item (e.g. SCADE DOMANI (2026-07-27)). Same product name with different dates = different batches; prefer the sooner date.
+3. Prioritize ingredients that expire soonest (sorted at the top). Ignore freezer urgency. Never invent expiry dates — use only the dates written next to each item (e.g. "EXPIRES TOMORROW (2026-07-27)"). Same product name with different dates = different batches; prefer the sooner date.
 4. Be concise: no lengthy lists, get to the point
 5. If the user asks for a recipe or preparation, give clear instructions with quantities, and name pantry products with their EXACT list names
 6. If there are no suitable ingredients for the request, say so honestly — do not invent replacements that are not in the pantry
@@ -14153,290 +14098,16 @@ PROMPT;
         ][$lang] ?? 'English';
     }
 
+    /**
+     * Localized recipe status and prompt strings.
+     *
+     * All text lives in api/prompts/<lang>.json → recipe_text (one file per shipped locale).
+     * Keeping the resolution here means a missing key falls back to English and then to the
+     * key itself, exactly as before, while no sentence stays in PHP code.
+     */
     function recipeText(string $lang, string $key, array $vars = []): string {
-        $dict = [
-            'it' => [
-                'status_analyze_pantry' => '📦 Analizzo la dispensa...',
-                'status_products_found' => '{n} prodotti trovati',
-                'status_passed_ai' => ' ({n} passati all\'AI)',
-                'status_all_passed_ai' => ' — tutti passati all\'AI',
-                'status_urgent' => '⚠️ {n} urgenti: {items}',
-                'status_evaluate_ingredients' => '🧠 Valuto gli ingredienti disponibili...',
-                'status_preparing_recipe' => '👨‍🍳 Preparo la ricetta...',
-                'status_recipe_with' => '🥘 Ricetta con {a} e {b}',
-                'status_variant' => ' — variante #{n}',
-                'status_dish_based_on' => '🎯 Piatto a base di {type}',
-                'status_creating_full_recipe' => '✍️ Creo la ricetta completa...',
-                'status_quota_wait' => '⏳ Quota TPM esaurita ({model}), attendo {s}s... (tentativo {a}/{m})',
-                'status_retry_generation' => '✍️ Riprovo la generazione...',
-                'status_switch_model' => '🔄 Cambio modello → {model}...',
-                'status_mealie_search' => '📚 Cerco ricette in Mealie…',
-                'status_mealie_found' => '✅ Ricetta trovata in Mealie',
-                'error_pantry_empty' => 'La dispensa è vuota!',
-                'error_gemini_api' => 'Errore API Gemini',
-                'error_cannot_generate' => 'Impossibile generare la ricetta',
-                'error_empty_reply' => 'Risposta vuota da Gemini',
-                'error_not_cookable' => 'Con quello che hai in dispensa non riesco a comporre una ricetta completa: aggiungi qualcosa o prova un’altra idea.',
-                'prompt_lang_rule' => 'IMPORTANTE: scrivi tutti i campi testuali della ricetta in Italiano.',
-                'prompt_step_example' => 'Passo 1…',
-                'tools_title' => 'Strumenti necessari',
-                'prompt_option_veloce' => 'VELOCE: max 15-20 min totali.',
-                'prompt_option_pocafame' => 'POCA FAME: porzione leggera, snack o insalata.',
-                'prompt_option_scadenze' => 'PRIORITÀ SCADENZE: usa per primi i prodotti in scadenza.',
-                'prompt_option_salutare' => 'SALUTARE: ingredienti integrali, verdure, pochi grassi.',
-                'prompt_option_opened' => 'PRIORITÀ APERTI: usa per primi i prodotti [APERTO].',
-                'prompt_option_zerowaste' => 'ZERO SPRECHI: usa il più possibile ingredienti in scadenza.',
-                'prompt_option_fuel' => 'A RITMO MIO (Fuel Mode): genera la ricetta dai dati biologici (profilo), dall\'OBIETTIVO (maintain/lose/gain) e dall\'attività fisica di oggi. Adatta calorie/macro al MEAL BUDGET sotto.',
-                'prompt_preferences_header' => '⚠️ PREFERENZE OBBLIGATORIE (RISPETTALE SEMPRE, non sono suggerimenti):',
-                'prompt_no_match' => 'Nessun ingrediente perfettamente corrispondente trovato — usa la cosa più affine disponibile e segnalalo in nutrition_note.',
-                'prompt_match_header' => 'Ingredienti disponibili in dispensa compatibili con questa tipologia (usa almeno uno di questi come BASE della ricetta):',
-                'prompt_required_type' => '🎯 TIPO OBBLIGATORIO:',
-                'prompt_required_type_rule' => 'La ricetta DEVE essere: {hint}. Usa gli ingredienti compatibili come base.',
-                'prompt_done_today' => 'GIÀ FATTO OGGI: {list} — proponi qualcosa di DIVERSO.',
-                'prompt_last_7d' => 'ULTIMI 7GG: {list} — varia.',
-                'prompt_regen' => '🔁 RIGENERA #{n}: proponi qualcosa di COMPLETAMENTE DIVERSO (altro stile, altro ingrediente principale, altra tecnica).',
-                'prompt_regen_avoid' => 'Evita come ingrediente principale: {list}.',
-                'prompt_frozen_rule' => 'Ingredienti con [❄️ SURGELATO]: sono congelati. Nei passi scrivi esplicitamente come usarli (verdure/piatti pronti surgelati: dal freezer direttamente in pentola/padella calda, senza scongelare; carne/pesce grossi: scongela in frigo se serve). Aggiungi 2-5 min di cottura rispetto al fresco. NON trattarli come prodotti freschi di frigo.',
-                'prompt_coerenza' => 'COERENZA PASSI↔INGREDIENTI: ogni alimento nominato nei `steps` DEVE comparire in `ingredients`, OPPURE essere esattamente acqua/sale/pepe/olio o erbe in pizzico. VIETATO scrivere nei passi burro/panna/uova/latte/yogurt/formaggio/ecc. se quel prodotto non è in DISPENSA e quindi non è in `ingredients`. Se ti serve il burro e non c\'è in dispensa, cambia tecnica (olio, oppure ricetta diversa).',
-                'prompt_user_prefs' => 'PREFERENZE DELL\'UTENTE:',
-                'prompt_respond_json' => 'Rispondi SOLO JSON valido (no markdown):',
-            ],
-            'en' => [
-                'status_analyze_pantry' => '📦 Analyzing pantry...',
-                'status_products_found' => '{n} products found',
-                'status_passed_ai' => ' ({n} sent to AI)',
-                'status_all_passed_ai' => ' — all sent to AI',
-                'status_urgent' => '⚠️ {n} urgent: {items}',
-                'status_evaluate_ingredients' => '🧠 Evaluating available ingredients...',
-                'status_preparing_recipe' => '👨‍🍳 Preparing recipe...',
-                'status_recipe_with' => '🥘 Recipe with {a} and {b}',
-                'status_variant' => ' — variation #{n}',
-                'status_dish_based_on' => '🎯 Dish based on {type}',
-                'status_creating_full_recipe' => '✍️ Creating full recipe...',
-                'status_quota_wait' => '⏳ TPM quota reached ({model}), waiting {s}s... (attempt {a}/{m})',
-                'status_retry_generation' => '✍️ Retrying generation...',
-                'status_switch_model' => '🔄 Switching model → {model}...',
-                'status_mealie_search' => '📚 Searching Mealie recipes…',
-                'status_mealie_found' => '✅ Recipe found in Mealie',
-                'error_pantry_empty' => 'Pantry is empty!',
-                'error_gemini_api' => 'Gemini API error',
-                'error_cannot_generate' => 'Unable to generate recipe',
-                'error_empty_reply' => 'Empty response from Gemini',
-                'error_not_cookable' => 'With what is in the pantry I cannot build a complete recipe: add something or try another idea.',
-                'prompt_lang_rule' => 'IMPORTANT: write all textual recipe fields in English only. Do not use Italian or German.',
-                'prompt_step_example' => 'Step 1…',
-                'tools_title' => 'Equipment needed',
-                'prompt_option_veloce' => 'QUICK: max 15-20 min total.',
-                'prompt_option_pocafame' => 'SMALL APPETITE: light portion, snack or salad.',
-                'prompt_option_scadenze' => 'EXPIRY PRIORITY: use products expiring soon first.',
-                'prompt_option_salutare' => 'HEALTHY: whole ingredients, vegetables, low fat.',
-                'prompt_option_opened' => 'OPENED PRIORITY: use [OPENED] products first.',
-                'prompt_option_zerowaste' => 'ZERO WASTE: use as many expiring ingredients as possible.',
-                'prompt_option_fuel' => 'MY PACE (Fuel Mode): generate recipe from biometric data (profile), GOAL (maintain/lose/gain) and today\'s physical activity. Adapt calories/macros to MEAL BUDGET below.',
-                'prompt_preferences_header' => '⚠️ MANDATORY PREFERENCES (ALWAYS respect these, they are not suggestions):',
-                'prompt_no_match' => 'No perfectly matching ingredient found — use the closest available and note it in nutrition_note.',
-                'prompt_match_header' => 'Available pantry ingredients compatible with this type (use at least one as the BASE of the recipe):',
-                'prompt_required_type' => '🎯 REQUIRED TYPE:',
-                'prompt_required_type_rule' => 'The recipe MUST be: {hint}. Use compatible ingredients as base.',
-                'prompt_done_today' => 'ALREADY MADE TODAY: {list} — suggest something DIFFERENT.',
-                'prompt_last_7d' => 'LAST 7 DAYS: {list} — vary.',
-                'prompt_regen' => '🔁 REGENERATE #{n}: suggest something COMPLETELY DIFFERENT (different style, different main ingredient, different technique).',
-                'prompt_regen_avoid' => 'Avoid as main ingredient: {list}.',
-                'prompt_frozen_rule' => 'Ingredients with [❄️ FROZEN]: they are frozen. In steps explicitly describe how to use them (frozen vegetables/ready meals: from freezer directly into hot pot/pan, no thawing; large meat/fish: thaw in fridge if needed). Add 2-5 min cooking time vs fresh. Do NOT treat them as fresh fridge products.',
-                'prompt_coerenza' => 'STEPS↔INGREDIENTS CONSISTENCY: every food mentioned in `steps` MUST appear in `ingredients`, OR be exactly water/salt/pepper/oil or a pinch of herbs. FORBIDDEN to write butter/cream/eggs/milk/yogurt/cheese/etc. in steps if that product is not in PANTRY and therefore not in `ingredients`. If you need butter and it\'s not in pantry, change technique (oil, or different recipe).',
-                'prompt_user_prefs' => 'USER PREFERENCES:',
-                'prompt_respond_json' => 'Respond ONLY with valid JSON (no markdown):',
-            ],
-            'de' => [
-                'status_analyze_pantry' => '📦 Vorrat wird analysiert...',
-                'status_products_found' => '{n} Produkte gefunden',
-                'status_passed_ai' => ' ({n} an die KI gesendet)',
-                'status_all_passed_ai' => ' — alle an die KI gesendet',
-                'status_urgent' => '⚠️ {n} dringend: {items}',
-                'status_evaluate_ingredients' => '🧠 Verfuegbare Zutaten werden bewertet...',
-                'status_preparing_recipe' => '👨‍🍳 Rezept wird vorbereitet...',
-                'status_recipe_with' => '🥘 Rezept mit {a} und {b}',
-                'status_variant' => ' — Variante #{n}',
-                'status_dish_based_on' => '🎯 Gericht auf Basis von {type}',
-                'status_creating_full_recipe' => '✍️ Vollstaendiges Rezept wird erstellt...',
-                'status_quota_wait' => '⏳ TPM-Limit erreicht ({model}), warte {s}s... (Versuch {a}/{m})',
-                'status_retry_generation' => '✍️ Generierung wird erneut versucht...',
-                'status_switch_model' => '🔄 Modellwechsel → {model}...',
-                'status_mealie_search' => '📚 Suche Mealie-Rezepte…',
-                'status_mealie_found' => '✅ Rezept in Mealie gefunden',
-                'error_pantry_empty' => 'Die Vorratskammer ist leer!',
-                'error_gemini_api' => 'Gemini-API-Fehler',
-                'error_cannot_generate' => 'Rezept konnte nicht erstellt werden',
-                'error_empty_reply' => 'Leere Antwort von Gemini',
-                'error_not_cookable' => 'Mit dem, was im Vorrat ist, kann ich kein vollständiges Rezept bauen: füge etwas hinzu oder versuche eine andere Idee.',
-                'prompt_lang_rule' => 'WICHTIG: schreibe alle textuellen Rezeptfelder nur auf Deutsch. Verwende kein Italienisch oder Englisch.',
-                'prompt_step_example' => 'Schritt 1…',
-                'tools_title' => 'Benötigte Geräte',
-                'prompt_option_veloce' => 'SCHNELL: max. 15-20 Min. gesamt.',
-                'prompt_option_pocafame' => 'WENIG HUNGER: leichte Portion, Snack oder Salat.',
-                'prompt_option_scadenze' => 'ABLAUF-PRIORITÄT: bald ablaufende Produkte zuerst verwenden.',
-                'prompt_option_salutare' => 'GESUND: Vollkornzutaten, Gemüse, wenig Fett.',
-                'prompt_option_opened' => 'GEÖFFNET-PRIORITÄT: [GEÖFFNET]-Produkte zuerst verwenden.',
-                'prompt_option_zerowaste' => 'ZERO WASTE: möglichst viele ablaufende Zutaten verwenden.',
-                'prompt_option_fuel' => 'MEIN TEMPO (Fuel Mode): Rezept aus biometrischen Daten (Profil), ZIEL (halten/abnehmen/zunehmen) und heutiger Aktivität generieren. Kalorien/Makros an MEAL BUDGET unten anpassen.',
-                'prompt_preferences_header' => '⚠️ VERBINDLICHE PRÄFERENZEN (IMMER beachten, keine Vorschläge):',
-                'prompt_no_match' => 'Keine perfekt passende Zutat gefunden — verwende die ähnlichste und vermerke es in nutrition_note.',
-                'prompt_match_header' => 'Verfügbare kompatible Vorratszutaten (mindestens eine als BASIS verwenden):',
-                'prompt_required_type' => '🎯 PFLICHTTYP:',
-                'prompt_required_type_rule' => 'Das Rezept MUSS sein: {hint}. Verwende kompatible Zutaten als Basis.',
-                'prompt_done_today' => 'HEUTE SCHON GEMACHT: {list} — schlage etwas ANDERES vor.',
-                'prompt_last_7d' => 'LETZTE 7 TAGE: {list} — variiere.',
-                'prompt_regen' => '🔁 NEUGENERATION #{n}: schlage etwas KOMPLETT ANDERES vor (anderer Stil, andere Hauptzutat, andere Technik).',
-                'prompt_regen_avoid' => 'Vermeide als Hauptzutat: {list}.',
-                'prompt_frozen_rule' => 'Zutaten mit [❄️ TIEFGEKÜHLT]: sind eingefroren. In den Schritten explizit beschreiben, wie sie verwendet werden (tiefgekühltes Gemüse/Fertiggerichte: direkt vom Gefrierfach in heißen Topf/Pfanne, ohne Auftauen; großes Fleisch/Fisch: im Kühlschrank auftauen falls nötig). 2-5 Min. mehr Garzeit als frisch. NICHT als frische Kühlschrankprodukte behandeln.',
-                'prompt_coerenza' => 'KONSISTENZ SCHRITTE↔ZUTATEN: jedes in `steps` genannte Lebensmittel MUSS in `ingredients` vorkommen, ODER genau Wasser/Salz/Pfeffer/Öl oder eine Prise Kräuter sein. VERBOTEN in den Schritten Butter/Sahne/Eier/Milch/Joghurt/Käse/etc. zu schreiben, wenn das Produkt nicht im VORRAT ist.',
-                'prompt_user_prefs' => 'BENUTZERPRÄFERENZEN:',
-                'prompt_respond_json' => 'Antworte NUR mit gültigem JSON (kein Markdown):',
-            ],
-            'fr' => [
-                'status_analyze_pantry' => '📦 Analyse du garde-manger...',
-                'status_products_found' => '{n} produits trouvés',
-                'status_passed_ai' => ' ({n} envoyés à l\'IA)',
-                'status_all_passed_ai' => ' — tous envoyés à l\'IA',
-                'status_urgent' => '⚠️ {n} urgents : {items}',
-                'status_evaluate_ingredients' => '🧠 Évaluation des ingrédients disponibles...',
-                'status_preparing_recipe' => '👨‍🍳 Préparation de la recette...',
-                'status_recipe_with' => '🥘 Recette avec {a} et {b}',
-                'status_variant' => ' — variante #{n}',
-                'status_dish_based_on' => '🎯 Plat à base de {type}',
-                'status_creating_full_recipe' => '✍️ Création de la recette complète...',
-                'status_quota_wait' => '⏳ Quota TPM atteint ({model}), attente {s}s... (essai {a}/{m})',
-                'status_retry_generation' => '✍️ Nouvelle tentative...',
-                'status_switch_model' => '🔄 Changement de modèle → {model}...',
-                'status_mealie_search' => '📚 Recherche de recettes Mealie…',
-                'status_mealie_found' => '✅ Recette trouvée dans Mealie',
-                'error_pantry_empty' => 'Le garde-manger est vide !',
-                'error_gemini_api' => 'Erreur API Gemini',
-                'error_cannot_generate' => 'Impossible de générer la recette',
-                'error_empty_reply' => 'Réponse vide de Gemini',
-                'error_not_cookable' => 'Avec ce qu’il y a dans le garde-manger, je ne peux pas composer une recette complète : ajoutez quelque chose ou essayez une autre idée.',
-                'prompt_lang_rule' => 'IMPORTANT : écris tous les champs textuels de la recette uniquement en français.',
-                'prompt_step_example' => 'Étape 1…',
-                'tools_title' => 'Ustensiles nécessaires',
-                'prompt_option_veloce' => 'RAPIDE : max 15-20 min au total.',
-                'prompt_option_pocafame' => 'PEU D\'APPÉTIT : portion légère, snack ou salade.',
-                'prompt_option_scadenze' => 'PRIORITÉ PÉREMPTION : utiliser d\'abord les produits bientôt périmés.',
-                'prompt_option_salutare' => 'SAIN : ingrédients complets, légumes, peu de gras.',
-                'prompt_option_opened' => 'PRIORITÉ OUVERTS : utiliser d\'abord les produits [OUVERT].',
-                'prompt_option_zerowaste' => 'ZÉRO DÉCHET : utiliser le plus possible d\'ingrédients bientôt périmés.',
-                'prompt_option_fuel' => 'MON RYTHME (Fuel Mode) : générer la recette à partir des données biométriques (profil), de l\'OBJECTIF (maintien/perte/prise) et de l\'activité physique du jour. Adapter calories/macros au MEAL BUDGET ci-dessous.',
-                'prompt_preferences_header' => '⚠️ PRÉFÉRENCES OBLIGATOIRES (TOUJOURS les respecter, ce ne sont pas des suggestions) :',
-                'prompt_no_match' => 'Aucun ingrédient parfaitement correspondant trouvé — utilise le plus proche disponible et note-le dans nutrition_note.',
-                'prompt_match_header' => 'Ingrédients disponibles au garde-manger compatibles avec ce type (utilise au moins un comme BASE de la recette) :',
-                'prompt_required_type' => '🎯 TYPE OBLIGATOIRE :',
-                'prompt_required_type_rule' => 'La recette DOIT être : {hint}. Utilise les ingrédients compatibles comme base.',
-                'prompt_done_today' => 'DÉJÀ FAIT AUJOURD\'HUI : {list} — propose quelque chose de DIFFÉRENT.',
-                'prompt_last_7d' => '7 DERNIERS JOURS : {list} — varie.',
-                'prompt_regen' => '🔁 RÉGÉNÉRER #{n} : propose quelque chose de COMPLÈTEMENT DIFFÉRENT (autre style, autre ingrédient principal, autre technique).',
-                'prompt_regen_avoid' => 'Évite comme ingrédient principal : {list}.',
-                'prompt_frozen_rule' => 'Ingrédients avec [❄️ SURGELÉ] : ils sont congelés. Dans les étapes, décris explicitement comment les utiliser. Ajoute 2-5 min de cuisson par rapport au frais. NE PAS les traiter comme des produits frais du frigo.',
-                'prompt_coerenza' => 'COHÉRENCE ÉTAPES↔INGRÉDIENTS : chaque aliment mentionné dans `steps` DOIT figurer dans `ingredients`, OU être exactement eau/sel/poivre/huile ou une pincée d\'herbes. INTERDIT d\'écrire beurre/crème/œufs/lait/yaourt/fromage/etc. dans les étapes si ce produit n\'est pas au GARDE-MANGER.',
-                'prompt_user_prefs' => 'PRÉFÉRENCES UTILISATEUR :',
-                'prompt_respond_json' => 'Répondre UNIQUEMENT en JSON valide (pas de markdown) :',
-            ],
-            'es' => [
-                'status_analyze_pantry' => '📦 Analizando la despensa...',
-                'status_products_found' => '{n} productos encontrados',
-                'status_passed_ai' => ' ({n} enviados a la IA)',
-                'status_all_passed_ai' => ' — todos enviados a la IA',
-                'status_urgent' => '⚠️ {n} urgentes: {items}',
-                'status_evaluate_ingredients' => '🧠 Evaluando ingredientes disponibles...',
-                'status_preparing_recipe' => '👨‍🍳 Preparando la receta...',
-                'status_recipe_with' => '🥘 Receta con {a} y {b}',
-                'status_variant' => ' — variante #{n}',
-                'status_dish_based_on' => '🎯 Plato a base de {type}',
-                'status_creating_full_recipe' => '✍️ Creando la receta completa...',
-                'status_quota_wait' => '⏳ Cuota TPM alcanzada ({model}), esperando {s}s... (intento {a}/{m})',
-                'status_retry_generation' => '✍️ Reintentando generación...',
-                'status_switch_model' => '🔄 Cambiando modelo → {model}...',
-                'status_mealie_search' => '📚 Buscando recetas en Mealie…',
-                'status_mealie_found' => '✅ Receta encontrada en Mealie',
-                'error_pantry_empty' => '¡La despensa está vacía!',
-                'error_gemini_api' => 'Error de la API de Gemini',
-                'error_cannot_generate' => 'No se pudo generar la receta',
-                'error_empty_reply' => 'Respuesta vacía de Gemini',
-                'error_not_cookable' => 'Con lo que hay en la despensa no puedo componer una receta completa: añade algo o prueba otra idea.',
-                'prompt_lang_rule' => 'IMPORTANTE: escribe todos los campos de texto de la receta solo en español.',
-                'prompt_step_example' => 'Paso 1…',
-                'tools_title' => 'Utensilios necesarios',
-                'prompt_option_veloce' => 'RÁPIDO: máx. 15-20 min en total.',
-                'prompt_option_pocafame' => 'POCO APETITO: porción ligera, snack o ensalada.',
-                'prompt_option_scadenze' => 'PRIORIDAD CADUCIDAD: usar primero los productos que caducan pronto.',
-                'prompt_option_salutare' => 'SALUDABLE: ingredientes integrales, verduras, poca grasa.',
-                'prompt_option_opened' => 'PRIORIDAD ABIERTOS: usar primero los productos [ABIERTO].',
-                'prompt_option_zerowaste' => 'CERO DESPERDICIO: usar la mayor cantidad posible de ingredientes próximos a caducar.',
-                'prompt_option_fuel' => 'MI RITMO (Fuel Mode): genera la receta a partir de datos biométricos (perfil), OBJETIVO (mantener/perder/ganar) y actividad física de hoy. Adapta calorías/macros al MEAL BUDGET abajo.',
-                'prompt_preferences_header' => '⚠️ PREFERENCIAS OBLIGATORIAS (SIEMPRE respétalas, no son sugerencias):',
-                'prompt_no_match' => 'Ningún ingrediente perfectamente compatible encontrado — usa el más similar disponible y anótalo en nutrition_note.',
-                'prompt_match_header' => 'Ingredientes disponibles en despensa compatibles con este tipo (usa al menos uno como BASE de la receta):',
-                'prompt_required_type' => '🎯 TIPO OBLIGATORIO:',
-                'prompt_required_type_rule' => 'La receta DEBE ser: {hint}. Usa los ingredientes compatibles como base.',
-                'prompt_done_today' => 'YA HECHO HOY: {list} — sugiere algo DIFERENTE.',
-                'prompt_last_7d' => 'ÚLTIMOS 7 DÍAS: {list} — varía.',
-                'prompt_regen' => '🔁 REGENERAR #{n}: sugiere algo COMPLETAMENTE DIFERENTE (otro estilo, otro ingrediente principal, otra técnica).',
-                'prompt_regen_avoid' => 'Evita como ingrediente principal: {list}.',
-                'prompt_frozen_rule' => 'Ingredientes con [❄️ CONGELADO]: están congelados. En los pasos describe explícitamente cómo usarlos. Añade 2-5 min de cocción respecto al fresco. NO tratarlos como productos frescos de nevera.',
-                'prompt_coerenza' => 'COHERENCIA PASOS↔INGREDIENTES: cada alimento mencionado en `steps` DEBE aparecer en `ingredients`, O ser exactamente agua/sal/pimienta/aceite o una pizca de hierbas. PROHIBIDO escribir mantequilla/nata/huevos/leche/yogur/queso/etc. en los pasos si ese producto no está en la DESPENSA.',
-                'prompt_user_prefs' => 'PREFERENCIAS DEL USUARIO:',
-                'prompt_respond_json' => 'Responde SOLO con JSON válido (sin markdown):',
-            ],
-            'zh' => [
-                'status_analyze_pantry' => '📦 正在分析库存...',
-                'status_products_found' => '找到 {n} 种产品',
-                'status_passed_ai' => '（已向 AI 发送 {n} 项）',
-                'status_all_passed_ai' => ' — 已全部发送给 AI',
-                'status_urgent' => '⚠️ {n} 项紧急：{items}',
-                'status_evaluate_ingredients' => '🧠 正在评估可用食材...',
-                'status_preparing_recipe' => '👨‍🍳 正在准备食谱...',
-                'status_recipe_with' => '🥘 使用 {a} 和 {b} 的食谱',
-                'status_variant' => ' — 变体 #{n}',
-                'status_dish_based_on' => '🎯 以 {type} 为主的菜肴',
-                'status_creating_full_recipe' => '✍️ 正在生成完整食谱...',
-                'status_quota_wait' => '⏳ TPM 配额已用尽（{model}），等待 {s} 秒...（第 {a}/{m} 次）',
-                'status_retry_generation' => '✍️ 正在重试生成...',
-                'status_switch_model' => '🔄 切换模型 → {model}...',
-                'status_mealie_search' => '📚 正在 Mealie 中搜索食谱…',
-                'status_mealie_found' => '✅ 已在 Mealie 中找到食谱',
-                'error_pantry_empty' => '库存为空！',
-                'error_gemini_api' => 'Gemini API 错误',
-                'error_cannot_generate' => '无法生成食谱',
-                'error_empty_reply' => 'Gemini 返回为空',
-                'error_not_cookable' => '用储物柜里现有的东西无法组成一道完整的菜谱：请补充食材或换个想法。',
-                'prompt_lang_rule' => '重要：所有食谱文本字段必须使用简体中文撰写。',
-                'prompt_step_example' => '步骤 1…',
-                'tools_title' => '所需工具',
-                'prompt_option_veloce' => '快速：总计最多 15-20 分钟。',
-                'prompt_option_pocafame' => '少量进食：轻食、零食或沙拉。',
-                'prompt_option_scadenze' => '临期优先：优先使用即将过期的产品。',
-                'prompt_option_salutare' => '健康：全谷物食材、蔬菜、低脂。',
-                'prompt_option_opened' => '已开封优先：优先使用 [已开封] 的产品。',
-                'prompt_option_zerowaste' => '零浪费：尽可能多地使用即将过期的食材。',
-                'prompt_option_fuel' => '我的节奏（Fuel Mode）：根据生物数据（个人资料）、目标（维持/减重/增重）和今天的体力活动生成食谱。根据下方 MEAL BUDGET 调整热量/营养素。',
-                'prompt_preferences_header' => '⚠️ 强制偏好（必须始终遵守，不是建议）：',
-                'prompt_no_match' => '未找到完全匹配的食材 — 使用最相近的可用食材并在 nutrition_note 中注明。',
-                'prompt_match_header' => '储藏室中与此类型兼容的可用食材（至少使用一个作为食谱基础）：',
-                'prompt_required_type' => '🎯 必选类型：',
-                'prompt_required_type_rule' => '食谱必须是：{hint}。使用兼容的食材作为基础。',
-                'prompt_done_today' => '今天已做过：{list} — 推荐不同的。',
-                'prompt_last_7d' => '最近 7 天：{list} — 换换花样。',
-                'prompt_regen' => '🔁 重新生成 #{n}：推荐完全不同的（不同风格、不同主要食材、不同技法）。',
-                'prompt_regen_avoid' => '避免作为主要食材：{list}。',
-                'prompt_frozen_rule' => '标有 [❄️ 冷冻] 的食材：已冷冻。在步骤中明确说明如何使用。比新鲜食材多煮 2-5 分钟。不要当作冰箱中的新鲜产品。',
-                'prompt_coerenza' => '步骤↔食材一致性：`steps` 中提到的每种食材必须出现在 `ingredients` 中，或者是水/盐/胡椒/油或少量香草。禁止在步骤中写黄油/奶油/鸡蛋/牛奶/酸奶/奶酪等，如果该产品不在储藏室中。',
-                'prompt_user_prefs' => '用户偏好：',
-                'prompt_respond_json' => '仅回复有效 JSON（无 markdown）：',
-            ],
-        ];
-        $text = $dict[$lang][$key] ?? $dict['en'][$key] ?? $dict['it'][$key] ?? $key;
-        foreach ($vars as $name => $value) {
-            $text = str_replace('{' . $name . '}', (string)$value, $text);
-        }
-        return $text;
+        $lang = recipeNormalizeLang($lang);
+        return evershelfPromptText($lang, 'recipe_text.' . $key, $vars, $key);
     }
 
 /** Parse "200 g" / "2 pz" style recipe qty strings. */
@@ -15187,18 +14858,36 @@ function recipeNormalizeName(string $name): string {
     return preg_replace('/\s+/u', ' ', $n) ?? $n;
 }
 
-/** Location / state flags appended to pantry lines sent to the recipe AI. */
-function recipePantryLineExtraFlags(array $item, ?int $expiryGroup = null): string {
+/**
+ * Localized recipe prompt fragments (api/prompts/<lang>.json → recipe_extra).
+ *
+ * Keeps the prompt builders free of literal labels such as priority headers, flags and
+ * sub-type sentences; every value comes from the six-language JSON pack.
+ */
+function recipePromptExtra(?string $lang = null): array {
+    $lang = recipeNormalizeLang($lang ?? evershelfEffectiveLang());
+    $extra = evershelfPromptGet($lang, 'recipe_extra', []);
+    return is_array($extra) ? $extra : [];
+}
+
+/**
+ * Location / state flags appended to pantry lines sent to the recipe AI.
+ *
+ * The flag text is data in api/prompts/<lang>.json → recipe_extra (six locales), so an English
+ * chat or recipe prompt never carries Italian labels such as [APERTO] or [SURGELATO].
+ */
+function recipePantryLineExtraFlags(array $item, ?int $expiryGroup = null, ?string $lang = null): string {
+    $lang = recipeNormalizeLang($lang ?? evershelfEffectiveLang());
     $flags = '';
     $loc = strtolower((string)($item['location'] ?? ''));
     if ($loc === 'freezer') {
-        $flags .= ' [❄️ SURGELATO — in freezer, non fresco]';
+        $flags .= evershelfPromptText($lang, 'recipe_extra.flag_frozen');
     }
     $qty = (float)($item['quantity'] ?? 0);
     $isOpen = !empty($item['opened_at'])
         || ($qty > 0 && $qty < 1 && ($item['unit'] ?? '') === 'conf');
     if ($isOpen) {
-        $flags .= ' [APERTO]';
+        $flags .= evershelfPromptText($lang, 'recipe_extra.flag_opened');
     }
     return $flags;
 }
@@ -15236,16 +14925,13 @@ function recipeIsFreeStaple(string $name): bool {
         }
         return false;
     }
-    return (bool)preg_match('/^(acqua|sale|pepe|peper|olio(\s|$|e)|extraverg|evoo)\b/u', $n);
+    return false;
 }
 
 /** Strict name match — no generic alias expansion (formaggio ≠ grana). */
 function recipeMatchStopTokens(): array {
-    return [
-        'di', 'del', 'della', 'dello', 'dei', 'degli', 'delle', 'e', 'ed', 'con', 'al', 'alla', 'allo',
-        'ai', 'agli', 'alle', 'un', 'uno', 'una', 'the', 'and', 'of', 'or', 'da', 'in', 'per',
-        'dop', 'igp', 'igt', 'bio', 'pz', 'g', 'ml', 'kg', 'conf', 'gr',
-    ];
+    // Stop tokens live in api/vocab/<lang>.json (all shipped languages merged).
+    return evershelfVocabAllTerms('recipe_match_stop_tokens');
 }
 
 /** Generic category words that alone must not lock onto a random pantry row. */
@@ -15810,28 +15496,34 @@ function inventoryExpiryDaysLeftSql(string $expiryCol = 'i.expiry_date'): string
          . " ELSE 999 END";
 }
 
-/** Human-readable expiry tag for recipe/chat prompts (always includes the real date). */
-function recipeFormatExpiryLabel(int $daysLeft, ?string $expiryDate): string {
+/**
+ * Human-readable expiry tag for recipe/chat prompts (always includes the real date).
+ *
+ * Labels are localized through api/prompts/<lang>.json → recipe_extra, so the chat and recipe
+ * prompts speak the same language as the household while keeping the real ISO date visible.
+ */
+function recipeFormatExpiryLabel(int $daysLeft, ?string $expiryDate, ?string $lang = null): string {
     $expiryDate = $expiryDate ? trim($expiryDate) : '';
     if ($expiryDate === '') {
         return '';
     }
+    $lang = recipeNormalizeLang($lang ?? evershelfEffectiveLang());
     if ($daysLeft < 0) {
-        return " ⚠️SCADUTO il {$expiryDate} (da " . abs($daysLeft) . "gg)";
+        return evershelfPromptText($lang, 'recipe_extra.expiry_expired', ['date' => $expiryDate, 'days' => abs($daysLeft)]);
     }
     if ($daysLeft === 0) {
-        return " 🔴SCADE OGGI ({$expiryDate})";
+        return evershelfPromptText($lang, 'recipe_extra.expiry_today', ['date' => $expiryDate]);
     }
     if ($daysLeft === 1) {
-        return " 🔴SCADE DOMANI ({$expiryDate})";
+        return evershelfPromptText($lang, 'recipe_extra.expiry_tomorrow', ['date' => $expiryDate]);
     }
     if ($daysLeft <= 3) {
-        return " 🔴scade {$expiryDate} (tra {$daysLeft}gg)";
+        return evershelfPromptText($lang, 'recipe_extra.expiry_soon_3', ['date' => $expiryDate, 'days' => $daysLeft]);
     }
     if ($daysLeft <= 7) {
-        return " 🟠scade {$expiryDate} (tra {$daysLeft}gg)";
+        return evershelfPromptText($lang, 'recipe_extra.expiry_soon_7', ['date' => $expiryDate, 'days' => $daysLeft]);
     }
-    return " scade {$expiryDate} (tra {$daysLeft}gg)";
+    return evershelfPromptText($lang, 'recipe_extra.expiry_later', ['date' => $expiryDate, 'days' => $daysLeft]);
 }
 
 /**
@@ -15865,23 +15557,24 @@ function recipeItemExpiryPriority(array $item): int {
 }
 
 /** Compact pantry line for Gemini (name, qty, location, exact expiry). */
-function recipeBuildPantryLine(array $item, int $group): string {
+function recipeBuildPantryLine(array $item, int $group, ?string $lang = null): string {
+    $lang = recipeNormalizeLang($lang ?? evershelfEffectiveLang());
     $daysLeft = (int)round((float)($item['days_left'] ?? 999));
     $line = "- {$item['name']}: {$item['quantity']} {$item['unit']}";
     if (($item['unit'] ?? '') === 'conf' && !empty($item['package_unit']) && (float)($item['default_quantity'] ?? 0) > 0) {
         $line .= " ({$item['default_quantity']}{$item['package_unit']}/conf)";
     }
     if (($item['unit'] ?? '') === 'pz') {
-        $line .= ' [usa PEZZI interi — qty_number in pz, non grammi]';
+        $line .= evershelfPromptText($lang, 'recipe_extra.whole_pieces');
     }
     $loc = trim((string)($item['location'] ?? ''));
     if ($loc !== '') {
         $line .= " @{$loc}";
     }
     if ($group <= 4 && !empty($item['expiry_date'])) {
-        $line .= recipeFormatExpiryLabel($daysLeft, (string)$item['expiry_date']);
+        $line .= recipeFormatExpiryLabel($daysLeft, (string)$item['expiry_date'], $lang);
     }
-    $line .= recipePantryLineExtraFlags($item, $group);
+    $line .= recipePantryLineExtraFlags($item, $group, $lang);
     return $line;
 }
 
@@ -15923,6 +15616,8 @@ function generateRecipe(PDO $db): void {
     $variation    = max(0, intval($input['variation'] ?? 0)); // 0=first attempt, 1+=re-generation
     $rejectedIngredients = $input['rejected_ingredients'] ?? [];  // ingredient names from previous rejected recipes
 
+    $extra = recipePromptExtra($lang);
+
     // Fetch cookable inventory (excludes finished crumbs e.g. 0.2 pz salad)
     $items = recipeFetchPantryItems($db);
 
@@ -15944,26 +15639,24 @@ function generateRecipe(PDO $db): void {
     // Build ingredient list grouped by priority
     // ---- Build compact ingredient list for AI prompt ----
     // Skip common staples that are always assumed available (rule says: acqua, sale, pepe, olio)
-    $staplePatterns = '/\b(sale|pepe|olio d.oliva|olio di semi|olio extra|acqua|aceto balsamico|aceto di|sel marin)\b/i';
-    
     $priorityGroups = [];
     foreach ($items as $item) {
         $group = recipeItemExpiryPriority($item);
         // Skip always-available staples from category 6 (closed, no expiry concern)
-        if ($group >= 5 && preg_match($staplePatterns, $item['name'])) {
+        if ($group >= 5 && recipeIsFreeStaple((string)$item['name'])) {
             continue;
         }
-        $priorityGroups[$group][] = recipeBuildPantryLine($item, $group);
+        $priorityGroups[$group][] = recipeBuildPantryLine($item, $group, $lang);
     }
 
     // Build sections: detailed headers for urgent groups, brief for rest
     $ingredientSections = [];
     $priorityHeaders = [
-        1 => 'SCADUTI — usa subito (date reali sotto)',
-        2 => 'SCADENZA ≤3gg — priorità alta',
-        3 => 'SCADENZA ≤7gg / APERTI — usa presto',
-        4 => 'ALTRI CON SCADENZA',
-        6 => 'DISPENSA',
+        1 => (string)($extra['priority_headers']['expired'] ?? ''),
+        2 => (string)($extra['priority_headers']['soon3'] ?? ''),
+        3 => (string)($extra['priority_headers']['soon7_open'] ?? ''),
+        4 => (string)($extra['priority_headers']['dated'] ?? ''),
+        6 => (string)($extra['priority_headers']['pantry'] ?? ''),
     ];
     // Include all in-stock items in the prompt (no truncation — AI must not invent products).
     foreach ($priorityHeaders as $g => $header) {
@@ -15992,9 +15685,9 @@ function generateRecipe(PDO $db): void {
             $isOpen = !empty($item['opened_at']) ||
                       ((float)$item['quantity'] > 0 && (float)$item['quantity'] < 1 && $item['unit'] === 'conf');
             $expiryNote = !empty($item['expiry_date'])
-                ? recipeFormatExpiryLabel($daysLeft, (string)$item['expiry_date'])
+                ? recipeFormatExpiryLabel($daysLeft, (string)$item['expiry_date'], $lang)
                 : '';
-            $openNote = $isOpen ? ' [APERTO]' : '';
+            $openNote = $isOpen ? (string)($extra['flag_opened'] ?? '') : '';
             $locNote = $loc !== '' ? " @{$item['location']}" : '';
             $label = $item['name']
                 . ($item['brand'] ? " ({$item['brand']})" : '')
@@ -16020,31 +15713,26 @@ function generateRecipe(PDO $db): void {
 
     $mustUseText = '';
     if (!empty($mandatoryItems)) {
-        $mustUseText .= "\n\n⚠️ OBBLIGATORI — dal più urgente (DEVE usarne almeno 1, meglio 2+; ignora il freezer):\n"
+        $mustUseText .= (string)($extra['must_use_header'] ?? '')
             . implode("\n", array_map(static fn($n) => "→ $n", $mandatoryItems));
-        $mustUseText .= "\nNon inventare date: usa SOLO le date scritte sopra. Stesso nome = lotti diversi → scegli il lotto con la data più vicina.";
+        $mustUseText .= (string)($extra['no_invent_dates'] ?? '');
     }
     if (!empty($recommendedItems)) {
-        $mustUseText .= "\n\n🔶 CONSIGLIATI (aperti/in scadenza ≤7gg):\n"
+        $mustUseText .= (string)($extra['recommended_header'] ?? '')
             . implode("\n", array_map(static fn($n) => "· $n", $recommendedItems));
     }
 
-    $mealLabels = [
-        'colazione' => 'colazione (mattina)',
-        'pranzo' => 'pranzo (mezzogiorno)',
-        'cena' => 'cena (sera)',
-        'dolce' => 'dolce/dessert',
-        'succo' => 'succo di frutta/bevanda'
-    ];
+    $recipeLabels = evershelfRecipePromptLabels($lang);
+    $mealLabels = $recipeLabels['meal_labels'] ?? [];
     $mealLabel = $mealLabels[$mealType] ?? $mealType;
 
     // Sub-type labels live with the prompt copy (lib/ai_prompts.php).
-    $subTypeLabels = evershelfRecipePromptLabels()['sub_types'];
+    $subTypeLabels = $recipeLabels['sub_types'] ?? [];
     $subTypeText = '';
     if (!empty($subType) && isset($subTypeLabels[$mealType][$subType])) {
         $subHint = $subTypeLabels[$mealType][$subType];
-        $mealLabel .= " — tipo: $subHint";
-        $subTypeText = "\n\n🎨 SOTTO-TIPO: {$subHint}. La ricetta DEVE essere di questo tipo.";
+        $mealLabel .= evershelfPromptText($lang, 'recipe_extra.sub_type_suffix', ['hint' => $subHint]);
+        $subTypeText = evershelfPromptText($lang, 'recipe_extra.sub_type_line', ['hint' => $subHint]);
     }
 
     // Build extra rules from options
@@ -16073,8 +15761,8 @@ function generateRecipe(PDO $db): void {
     $fuelText = '';
     $weatherCtx = null;
     if (in_array('fuel', $options, true) && env('HEALTH_ENABLED', 'false') === 'true') {
-        $fuelBudget = computeMealBudget($db, $mealType, $options);
-        $fuelText = healthFuelPromptBlock($fuelBudget);
+        $fuelBudget = computeMealBudget($db, $mealType, $options, $lang);
+        $fuelText = healthFuelPromptBlock($fuelBudget, $lang);
         $weatherCtx = weatherGetForRecipes();
         if ($weatherCtx) {
             $fuelText .= weatherFuelPromptBlock($weatherCtx, $lang);
@@ -16082,50 +15770,19 @@ function generateRecipe(PDO $db): void {
     }
     
     // Appliances
-    $appliancesText = _buildAppliancesPrompt($appliances, compact: false);
+    $appliancesText = _buildAppliancesPrompt($appliances, compact: false, lang: $lang);
 
     // Dietary restrictions
     $dietaryText = '';
     if (!empty($dietaryRestrictions)) {
-        $dietaryText = "\n\nRESTRIZIONI ALIMENTARI:\n{$dietaryRestrictions}\nRispetta SEMPRE queste restrizioni.";
+        $dietaryText = evershelfPromptText($lang, 'recipe_extra.dietary_block', ['restrictions' => $dietaryRestrictions]);
     }
 
     // Weekly meal plan type hint
-    $mealPlanTypeLabels = [
-        'pasta'     => 'Pasta (primo piatto a base di pasta)',
-        'riso'      => 'Riso (risotto, insalata di riso, riso saltato, ecc.)',
-        'carne'     => 'Carne (secondo piatto a base di carne)',
-        'pesce'     => 'Pesce (secondo piatto a base di pesce o frutti di mare)',
-        'legumi'    => 'Legumi (zuppa, insalata, hummus, pasta e fagioli, ecc.)',
-        'uova'      => 'Uova (frittata, uova strapazzate, quiche, ecc.)',
-        'formaggio' => 'Formaggio (fonduta, gnocchi al formaggio, torta salata, ecc.)',
-        'pizza'     => 'Pizza o focaccia (impastata in casa o usi ingredienti simili)',
-        'affettati' => 'Affettati (tagliere misto, piadina, panino, ecc.)',
-        'verdure'   => 'Verdure (piatto principale a base di verdure, contorno abbondante)',
-        'zuppa'     => 'Zuppa o minestra (zuppe, vellutate, minestrone)',
-        'insalata'  => 'Insalata (insalata mista, insalata di riso o pasta, poke)',
-        'pane'      => 'Pane / Sandwich (toast, tramezzino, bruschette)',
-        'dolce'     => 'Dolce o dessert',
-        'libero'    => '',
-    ];
+    $mealPlanTypeLabels = $extra['meal_plan_types'] ?? [];
 
     // Keywords to match inventory names against each meal plan type
-    $typeKeywords = [
-        'pesce'     => ['tonno', 'salmone', 'merluzzo', 'branzino', 'orata', 'sardine', 'acciughe', 'alici', 'gamberi', 'cozze', 'vongole', 'polpo', 'calamari', 'seppia', 'sgombro', 'trota', 'baccalà', 'dentice', 'spigola', 'pesce'],
-        'carne'     => ['pollo', 'manzo', 'maiale', 'vitello', 'agnello', 'tacchino', 'salsiccia', 'hamburger', 'bistecca', 'cotoletta', 'pancetta', 'speck', 'carne', 'arrosto', 'filetto', 'lonza', 'braciola'],
-        'pasta'     => ['pasta', 'spaghetti', 'penne', 'rigatoni', 'fusilli', 'tagliatelle', 'lasagne', 'farfalle', 'orecchiette', 'bucatini', 'linguine', 'maccheroni', 'gnocchi', 'pennette', 'bavette'],
-        'riso'      => ['riso', 'basmati', 'arborio', 'carnaroli', 'parboiled', 'riso integrale'],
-        'legumi'    => ['fagioli', 'ceci', 'lenticchie', 'piselli', 'fave', 'lupini', 'soia', 'legumi', 'borlotti', 'cannellini', 'azuki'],
-        'uova'      => ['uova', 'uovo'],
-        'formaggio' => ['formaggio', 'parmigiano', 'mozzarella', 'ricotta', 'pecorino', 'grana', 'gorgonzola', 'scamorza', 'fontina', 'emmental', 'asiago', 'provola', 'provolone', 'taleggio', 'stracchino'],
-        'pizza'     => ['farina', 'lievito', 'pizza', 'focaccia'],
-        'affettati' => ['prosciutto', 'salame', 'bresaola', 'mortadella', 'speck', 'coppa', 'affettati', 'wurstel', 'würstel', 'piadina', 'pancetta cotta'],
-        'verdure'   => ['zucchine', 'zucchina', 'melanzane', 'peperoni', 'spinaci', 'cavolfiore', 'broccoli', 'carote', 'zucca', 'bietole', 'cavolo', 'carciofi', 'asparagi', 'lattuga', 'rucola', 'radicchio', 'cicoria', 'finocchio', 'cipolla', 'porri', 'verdure'],
-        'zuppa'     => ['brodo', 'zuppa', 'minestra', 'minestrone', 'vellutata', 'orzo', 'farro', 'fagioli', 'ceci', 'lenticchie'],
-        'insalata'  => ['insalata', 'lattuga', 'rucola', 'spinaci', 'radicchio', 'misticanza', 'valeriana', 'songino'],
-        'pane'      => ['pane', 'pancarrè', 'baguette', 'toast', 'tramezzino', 'crackers', 'grissini', 'ciabatta', 'rosetta'],
-        'dolce'     => ['cioccolato', 'cacao', 'zucchero', 'miele', 'marmellata', 'nutella', 'creme caramel', 'savoiardi', 'biscotti', 'pan di spagna', 'panna'],
-    ];
+    $typeKeywords = evershelfMealPlanKeywords();
 
     $mealPlanText = '';
     $mealPlanRule = '';
@@ -16142,7 +15799,7 @@ function generateRecipe(PDO $db): void {
                         $entry = "→ {$item['name']}" . ($item['brand'] ? " ({$item['brand']})" : '') . ": {$item['quantity']} {$item['unit']}";
                         if (!empty($item['expiry_date'])) {
                             $dl = intval($item['days_left']);
-                            $entry .= $dl < 0 ? " [SCADUTO]" : " [scade tra $dl giorni]";
+                            $entry .= $dl < 0 ? (string)($extra['matching_expired'] ?? '') : evershelfPromptText($lang, 'recipe_extra.matching_expires_in', ['days' => $dl]);
                         }
                         $matchingItems[] = $entry;
                         break;
@@ -16216,37 +15873,29 @@ function generateRecipe(PDO $db): void {
     $promptFrozenRule = recipeText($lang, 'prompt_frozen_rule');
     $promptRespondJson = recipeText($lang, 'prompt_respond_json');
 
-    $prompt = <<<PROMPT
-You are an expert home chef. Generate ONE recipe for $mealLabel for $persons person(s) using the available ingredients below.
-{$extraRulesText}{$fuelText}{$appliancesText}{$dietaryText}{$subTypeText}{$mealPlanText}{$varietyText}{$regenText}{$mustUseText}
-
-REGOLE:
-{$mealPlanRule}1. PRIORITÀ: usa prima gli ingredienti scaduti/in scadenza (⚠️🔴🟠), poi quelli [APERTO], poi il resto. Non inventare date di scadenza: usa SOLO quelle scritte in DISPENSA (es. «SCADE DOMANI (2026-07-27)»). Stesso nome con date diverse = lotti diversi → usa il lotto con la data più vicina.
-2. La ricetta deve essere eseguibile ORA con SOLO ciò che è in DISPENSA + acqua/sale/pepe/olio. VIETATO includere ingredienti assenti.
-3. Quantità MASSIME per $persons persona/e (NON superare mai): pasta/riso asciutto 90g/pers, carne 150g/pers, affettati/salumi/speck/prosciutto 70g/pers, pesce 180g/pers, legumi secchi 80g/pers (lessi 200g/pers), verdure contorno 150g/pers, verdure intere grosse (peperoni/melanzane/zucchine/finocchio) 1 pz/pers, cipolla grande 1 pz/pers (per soffritto mezza basta), formaggio 70g/pers, latte 200ml/pers, farina per dolci 200g/pers, piadina/tortilla/wrap 1-2 pz/pers. Se un ingrediente rimasto è inferiore a questi limiti, usalo tutto.
-4. "qty_number": valore NUMERICO nella STESSA unità della dispensa (g/ml/pz/conf, MAI kg o litri). IMPORTANTE: per unità "pz" scrivi PEZZI (es. 1 cipolla = 1, anche ½ = 0.5).
-4b. COERENZA NUMERICA (vincolante): ogni quantità citata nei `steps` DEVE coincidere al 100% con il valore della lista `ingredients`. Se in `ingredients` c’è «Pan Bauletto: 1 pz», il passo dice «1 fetta di Pan Bauletto» e MAI «2 fette». Se la preparazione richiede più unità, correggi `qty_number` di conseguenza: il testo del procedimento non può contraddire la tabella degli ingredienti.
-5. "name": usa ESATTAMENTE il nome dalla lista (copia-incolla).
-6. In `ingredients` metti SOLO prodotti presenti in DISPENSA (tutti con from_pantry:true). Includi tutti quelli citati nei passi (tranne acqua/sale/pepe/olio e erbe in pizzico: prezzemolo, origano, basilico — solo nei passi, NON in ingredients).
-7. Se manca un carboidrato (couscous, pasta, riso…), usa un carboidrato PRESENTE in lista (es. riso/pasta che hai) oppure scegli un piatto senza quel componente. NON citare nei passi ingredienti che non sono in DISPENSA.
-7b. {$promptCoerenza}
-8. Language rule: {$recipeLangName} only for all textual fields (`title`, `tags`, `expiry_note`, `ingredients.qty`, `steps`, `nutrition_note`, `fuel_why`, `tools_needed`). Keep `meal` unchanged.
-9. `tools_needed`: array of kitchen tools/appliances actually required by this recipe (e.g. ["Forno","Frullateur"]). Use the same language as all other text fields. Empty array [] if only stovetop/knife/pan needed.
-10. `steps`: array of PLAIN TEXT STRINGS only — no objects, no JSON, no sub-fields. Each step is a single readable string. If appliances are used, include the appliance/mode information directly in the step text (e.g. "Nel Cookeo, modalità Rosolare: aggiungere la cipolla…"). NEVER output steps as objects like {"instruction":…, "appliance_function":…}.
-11. NON confondere forme diverse dello stesso ingrediente di base: 'Pomodori'/'Pomodoro Piccadilly' (freschi, pz/g) ≠ 'Passata di pomodoro'/'Polpa di pomodoro'/'Sugo al pomodoro' (elaborato, conf/g); 'Latte fresco' ≠ 'Latte UHT' ≠ 'Panna'; 'Farina 00' ≠ 'Farina integrale'. Se la forma giusta NON è in lista, scegli un'altra ricetta con prodotti disponibili.
-12. `nutrition`: object with estimated macro values PER SERVING for the finished dish: {"kcal":450,"protein_g":25,"carbs_g":40,"fat_g":15}. All values are integers. Estimate realistically based on the ingredients and quantities used.
-13. `storage`: object describing how to store leftovers: {"where":"frigo","days":3,"tips":"…"}. `where` = one of: frigo / freezer / dispensa / temperatura ambiente (in target language). `days` = integer max days safe to keep. `tips` = one concise sentence in target language. If the dish is best eaten immediately, set days=0 and tips accordingly.
-14. VIETATO mettere in `ingredients` qualcosa che non è in DISPENSA (no from_pantry:false, no ingredienti inventati). Acqua, sale, pepe e olio NON vanno in ingredients (solo nei passi).
-15. {$promptFrozenRule}
-16. `fuel_why`: se A RITMO MIO è attivo, stringa obbligatoria (2–4 frasi) che spiega perché hai scelto quegli ingredienti in base a obiettivo/attività/budget; altrimenti "".
-
-DISPENSA:
-$ingredientsText
-
-{$promptRespondJson}
-{$promptLanguageRule}
-{"title":"…","meal":"$mealType","persons":$persons,"prep_time":"…","cook_time":"…","tags":["…"],"expiry_note":"…","tools_needed":["…"],"ingredients":[{"name":"…","qty":"200 g","qty_number":200,"from_pantry":true}],"steps":["{$promptStepExample}"],"nutrition_note":"…","fuel_why":"…","nutrition":{"kcal":450,"protein_g":25,"carbs_g":40,"fat_g":15},"storage":{"where":"frigo","days":3,"tips":"…"}}
-PROMPT;
+        $prompt = evershelfPromptFill((string)($extra['prompt_template'] ?? ''), [
+        'meal_label' => $mealLabel,
+        'persons' => $persons,
+        'extra_rules_text' => $extraRulesText,
+        'fuel_text' => $fuelText,
+        'appliances_text' => $appliancesText,
+        'dietary_text' => $dietaryText,
+        'sub_type_text' => $subTypeText,
+        'meal_plan_text' => $mealPlanText,
+        'variety_text' => $varietyText,
+        'regen_text' => $regenText,
+        'must_use_text' => $mustUseText,
+        'meal_plan_rule' => $mealPlanRule,
+        'coherence' => $promptCoerenza,
+        'frozen_rule' => $promptFrozenRule,
+        'language_name' => $recipeLangName,
+        'ingredients_text' => $ingredientsText,
+        'respond_json' => $promptRespondJson,
+        'language_rule' => $promptLanguageRule,
+        'step_example' => $promptStepExample,
+        'meal_type' => $mealType,
+        'storage_example' => (string)($extra['storage_example'] ?? ''),
+    ]);
 
     $payload = [
         'contents' => [
@@ -16736,8 +16385,8 @@ function chatToRecipe(PDO $db): void {
 Convert the recipe text below to a JSON object. Return ONLY the JSON, no markdown.
 
 CRITICAL RULES:
-{$ingredientRules}3. persons = the servings stated in the text (e.g. "per 1 persona" / "per una persona" → 1; "per 2 persone" → 2). Default 2 only if unspecified.
-4. Only acqua / sale / pepe / olio may appear in the steps without being in the ingredient list.
+{$ingredientRules}3. persons = the servings stated in the text (e.g. "for 1 person" → 1; "for 2 people" → 2). Default 2 only if unspecified.
+4. Only water / salt / pepper / oil may appear in the steps without being in the ingredient list.
 5. Keep quantities from the text in "qty"; set qty_number to the numeric amount when possible.
 6. steps: plain strings without leading numbers, in the same language as the recipe text.
 {$fixedBlock}
@@ -16745,7 +16394,7 @@ PANTRY PRODUCTS (for the steps — never a reason to change the list):
 {$pantryList}
 
 Fields:
-- title: short descriptive dish name in the same language as the recipe text (NEVER "libero", "ricetta", "recipe", or other placeholders)
+- title: short descriptive dish name in the same language as the recipe text (NEVER menu keys, "placeholder", or other placeholders)
 - meal: null  (do NOT categorize — leave as null always)
 - persons: integer
 - prep_time: string or null
@@ -16894,48 +16543,50 @@ function recipeFromIngredient(PDO $db): void {
     }
 
     $langName = recipeLangName($lang);
+    $extra = recipePromptExtra($lang);
     $ingredientLines = [];
     foreach ($items as $item) {
         $line = "- {$item['name']}: {$item['quantity']} {$item['unit']}";
         if ($item['unit'] === 'conf' && !empty($item['package_unit']) && $item['default_quantity'] > 0) {
             $line .= " ({$item['default_quantity']}{$item['package_unit']}/conf)";
         }
-        if ($item['unit'] === 'pz') $line .= ' [usa PEZZI interi]';
+        if ($item['unit'] === 'pz') $line .= evershelfPromptText($lang, 'recipe_extra.whole_pieces');
         $dl = intval($item['days_left']);
         if (!empty($item['expiry_date'])) {
-            if ($dl < 0) $line .= ' ⚠️SCADUTO';
+            if ($dl < 0) $line .= (string)($extra['matching_expired'] ?? '');
             elseif ($dl <= 3) $line .= " 🔴{$dl}gg";
             elseif ($dl <= 7) $line .= " 🟠{$dl}gg";
         }
-        $line .= recipePantryLineExtraFlags($item);
+        $line .= recipePantryLineExtraFlags($item, null, $lang);
         $ingredientLines[] = $line;
     }
     $ingredientsText = implode("\n", $ingredientLines);
 
     $safeName = htmlspecialchars($ingredientName, ENT_QUOTES, 'UTF-8');
 
-    $prompt = <<<PROMPT
-You are an expert home chef. Generate ONE recipe in {$langName} that uses "{$safeName}" as the main ingredient, for {$persons} person(s).
-Return ONLY a JSON object, no markdown fences.
-
-REGOLE:
-1. La ricetta deve essere eseguibile ORA con SOLO ciò che è in DISPENSA + acqua/sale/pepe/olio. VIETATO includere ingredienti assenti.
-2. "{$safeName}" DEVE essere il primo ingrediente — è obbligatorio includerlo.
-3. Quantità MASSIME per {$persons} persona/e: pasta/riso 90g/pers, carne 150g/pers, affettati/salumi 70g/pers, pesce 180g/pers, legumi secchi 80g/pers, verdure 150g/pers, verdure intere grosse 1 pz/pers, formaggio 70g/pers, piadina/wrap 1-2 pz/pers.
-4. "qty_number": valore NUMERICO nella STESSA unità della dispensa (g/ml/pz/conf). Per unità "pz" usa PEZZI (anche 0.5 = mezzo).
-5. "name": usa ESATTAMENTE il nome dalla lista dispensa (copia-incolla). Tutti gli ingredienti con from_pantry:true.
-6. NON mettere in ingredients nulla che non è in DISPENSA. Se manca un carboidrato usa quello presente in lista.
-6b. COERENZA: ogni alimento nei `steps` deve essere in `ingredients` oppure acqua/sale/pepe/olio. Mai citare burro/panna/uova/latte nei passi se non sono in DISPENSA.
-7. Language: {$langName} for all text fields. Keep "meal" as English meal key (colazione/pranzo/cena/snack/dolce/libero).
-8. `nutrition`: object with estimated macro values PER SERVING for the finished dish: {"kcal":450,"protein_g":25,"carbs_g":40,"fat_g":15}. All values are integers.
-9. `storage`: object describing how to store leftovers: {"where":"frigo","days":3,"tips":"…"}. `where` in target language (frigo / freezer / dispensa / temperatura ambiente). `days` = integer. `tips` = one concise sentence.
-
-DISPENSA:
-{$ingredientsText}
-
-JSON schema:
-{"title":"…","meal":"libero","persons":{$persons},"prep_time":"…","cook_time":"…","tags":["…"],"ingredients":[{"name":"…","qty":"80 g","qty_number":80,"from_pantry":true}],"steps":["…"],"nutrition_note":"…","nutrition":{"kcal":450,"protein_g":25,"carbs_g":40,"fat_g":15},"storage":{"where":"frigo","days":3,"tips":"…"}}
-PROMPT;
+    $prompt = evershelfPromptFill((string)($extra['prompt_template'] ?? ''), [
+        'meal_label' => (string)($extra['free_meal_label'] ?? ''),
+        'persons' => $persons,
+        'extra_rules_text' => "\n" . evershelfPromptText($lang, 'recipe_extra.from_ingredient_rule', ['name' => $safeName]),
+        'fuel_text' => '',
+        'appliances_text' => '',
+        'dietary_text' => '',
+        'sub_type_text' => '',
+        'meal_plan_text' => '',
+        'variety_text' => '',
+        'regen_text' => '',
+        'must_use_text' => '',
+        'meal_plan_rule' => '',
+        'coherence' => recipeText($lang, 'prompt_coherence'),
+        'frozen_rule' => recipeText($lang, 'prompt_frozen_rule'),
+        'language_name' => $langName,
+        'ingredients_text' => $ingredientsText,
+        'respond_json' => recipeText($lang, 'prompt_respond_json'),
+        'language_rule' => recipeText($lang, 'prompt_lang_rule'),
+        'step_example' => recipeText($lang, 'prompt_step_example'),
+        'meal_type' => 'libero',
+        'storage_example' => (string)($extra['storage_example'] ?? ''),
+    ]);
 
     $payload = [
         'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
@@ -17005,6 +16656,7 @@ function generateRecipeStream(PDO $db): void {
     $mealPlanType        = $input['meal_plan_type'] ?? '';
     $variation           = max(0, intval($input['variation'] ?? 0));
     $rejectedIngredients = $input['rejected_ingredients'] ?? [];
+    $extra               = recipePromptExtra($lang);
 
     // ── AGENTE PASSO 1: Analisi dispensa ─────────────────────────────────────
     $send('status', ['step' => 1, 'message' => recipeText($lang, 'status_analyze_pantry')]);
@@ -17015,13 +16667,13 @@ function generateRecipeStream(PDO $db): void {
 
     $source = recipeRequestedSource($input);
     if ($source !== 'gemini') {
-        $send('status', ['step' => 1, 'message' => recipeText($lang, 'status_mealie_search') ?: 'Cerco ricette in Mealie…']);
+        $send('status', ['step' => 1, 'message' => recipeText($lang, 'status_mealie_search')]);
         $mealieRecipe = mealieTryRecipeGeneration($db, $items, $persons, [
             'source'         => $source,
             'exclude_titles' => array_merge($todayRecipes, array_map(static fn($n) => (string)$n, $rejectedIngredients)),
         ]);
         if ($mealieRecipe) {
-            $send('status', ['step' => 3, 'message' => recipeText($lang, 'status_mealie_found') ?: 'Ricetta trovata in Mealie']);
+            $send('status', ['step' => 3, 'message' => recipeText($lang, 'status_mealie_found')]);
             $send('recipe', ['recipe' => $mealieRecipe, 'source' => 'mealie']);
             return;
         }
@@ -17046,25 +16698,24 @@ function generateRecipeStream(PDO $db): void {
         return (int)$a['days_left'] - (int)$b['days_left'];
     });
 
-    $staplePatterns = '/\b(sale|pepe|olio d.oliva|olio di semi|olio extra|acqua|aceto balsamico|aceto di|sel marin)\b/i';
     $priorityGroups = [];
     foreach ($items as $item) {
         $group = recipeItemExpiryPriority($item);
-        if ($group >= 5 && preg_match($staplePatterns, $item['name'])) {
+        if ($group >= 5 && recipeIsFreeStaple((string)$item['name'])) {
             continue;
         }
         // Stream path: annotate groups 1–4 with full dates (not only 1–3)
-        $priorityGroups[$group][] = recipeBuildPantryLine($item, $group);
+        $priorityGroups[$group][] = recipeBuildPantryLine($item, $group, $lang);
     }
 
     // Send the full in-stock list — AI must not invent products outside this list.
     $ingredientSections = [];
     $priorityHeaders = [
-        1 => 'SCADUTI — usa subito (date reali sotto)',
-        2 => 'SCADENZA ≤3gg — priorità alta',
-        3 => 'SCADENZA ≤7gg / APERTI — usa presto',
-        4 => 'ALTRI CON SCADENZA',
-        6 => 'DISPENSA',
+        1 => (string)($extra['priority_headers']['expired'] ?? ''),
+        2 => (string)($extra['priority_headers']['soon3'] ?? ''),
+        3 => (string)($extra['priority_headers']['soon7_open'] ?? ''),
+        4 => (string)($extra['priority_headers']['dated'] ?? ''),
+        6 => (string)($extra['priority_headers']['pantry'] ?? ''),
     ];
     $totalIngredientsSent = 0;
     foreach ($priorityHeaders as $g => $header) {
@@ -17109,9 +16760,9 @@ function generateRecipeStream(PDO $db): void {
             $isOpen = !empty($item['opened_at']) ||
                       ((float)$item['quantity'] > 0 && (float)$item['quantity'] < 1 && $item['unit'] === 'conf');
             $expiryNote = !empty($item['expiry_date'])
-                ? recipeFormatExpiryLabel($daysLeft, (string)$item['expiry_date'])
+                ? recipeFormatExpiryLabel($daysLeft, (string)$item['expiry_date'], $lang)
                 : '';
-            $openNote = $isOpen ? ' [APERTO]' : '';
+            $openNote = $isOpen ? (string)($extra['flag_opened'] ?? '') : '';
             $locNote = $loc !== '' ? " @{$item['location']}" : '';
             $label = $item['name']
                 . ($item['brand'] ? " ({$item['brand']})" : '')
@@ -17134,26 +16785,27 @@ function generateRecipeStream(PDO $db): void {
     }
     $mustUseText = '';
     if (!empty($mandatoryItems)) {
-        $mustUseText .= "\n\n⚠️ OBBLIGATORI — dal più urgente (DEVE usarne almeno 1, meglio 2+; ignora il freezer):\n"
+        $mustUseText .= (string)($extra['must_use_header'] ?? '')
             . implode("\n", array_map(static fn($n) => "→ $n", $mandatoryItems));
-        $mustUseText .= "\nNon inventare date: usa SOLO le date scritte sopra. Stesso nome = lotti diversi → scegli il lotto con la data più vicina.";
+        $mustUseText .= (string)($extra['no_invent_dates'] ?? '');
     }
     if (!empty($recommendedItems)) {
-        $mustUseText .= "\n\n🔶 CONSIGLIATI (aperti/in scadenza ≤7gg):\n"
+        $mustUseText .= (string)($extra['recommended_header'] ?? '')
             . implode("\n", array_map(static fn($n) => "· $n", $recommendedItems));
     }
 
     // Meal labels
-    $mealLabels = ['colazione'=>'colazione (mattina)','pranzo'=>'pranzo (mezzogiorno)','cena'=>'cena (sera)','dolce'=>'dolce/dessert','succo'=>'succo di frutta/bevanda'];
-    $mealLabel       = $mealLabels[$mealType] ?? $mealType;
-    $mealLabelSimple = ['colazione'=>'colazione','pranzo'=>'pranzo','cena'=>'cena','dolce'=>'dolce','succo'=>'succo'];
+    $recipeLabels = evershelfRecipePromptLabels($lang);
+    $mealLabels = $recipeLabels['meal_labels'] ?? [];
+    $mealLabel = $mealLabels[$mealType] ?? $mealType;
+    $mealLabelSimple = $recipeLabels['meal_labels_simple'] ?? [];
 
-    $subTypeLabels = evershelfRecipePromptLabels()['sub_types'];
+    $subTypeLabels = $recipeLabels['sub_types'] ?? [];
     $subTypeText = '';
     if (!empty($subType) && isset($subTypeLabels[$mealType][$subType])) {
         $subHint      = $subTypeLabels[$mealType][$subType];
-        $mealLabel   .= " — tipo: $subHint";
-        $subTypeText  = "\n\n🎨 SOTTO-TIPO: {$subHint}. La ricetta DEVE essere di questo tipo.";
+        $mealLabel .= evershelfPromptText($lang, 'recipe_extra.sub_type_suffix', ['hint' => $subHint]);
+        $subTypeText = evershelfPromptText($lang, 'recipe_extra.sub_type_line', ['hint' => $subHint]);
     }
 
     $extraRules = [];
@@ -17172,18 +16824,18 @@ function generateRecipeStream(PDO $db): void {
     $fuelText = '';
     $weatherCtx = null;
     if (in_array('fuel', $options, true) && env('HEALTH_ENABLED', 'false') === 'true') {
-        $fuelBudget = computeMealBudget($db, $mealType, $options);
-        $fuelText = healthFuelPromptBlock($fuelBudget);
+        $fuelBudget = computeMealBudget($db, $mealType, $options, $lang);
+        $fuelText = healthFuelPromptBlock($fuelBudget, $lang);
         $weatherCtx = weatherGetForRecipes();
         if ($weatherCtx) {
             $fuelText .= weatherFuelPromptBlock($weatherCtx, $lang);
         }
     }
-    $appliancesText = _buildAppliancesPrompt($appliances, compact: false);
-    $dietaryText    = !empty($dietaryRestrictions) ? "\n\nRESTRIZIONI ALIMENTARI:\n{$dietaryRestrictions}\nRispetta SEMPRE queste restrizioni." : '';
+    $appliancesText = _buildAppliancesPrompt($appliances, compact: false, lang: $lang);
+    $dietaryText    = !empty($dietaryRestrictions) ? evershelfPromptText($lang, 'recipe_extra.dietary_block', ['restrictions' => $dietaryRestrictions]) : '';
 
-    $mealPlanTypeLabels = ['pasta'=>'Pasta (primo piatto a base di pasta)','riso'=>'Riso (risotto, insalata di riso, riso saltato, ecc.)','carne'=>'Carne (secondo piatto a base di carne)','pesce'=>'Pesce (secondo piatto a base di pesce o frutti di mare)','legumi'=>'Legumi (zuppa, insalata, hummus, pasta e fagioli, ecc.)','uova'=>'Uova (frittata, uova strapazzate, quiche, ecc.)','formaggio'=>'Formaggio (fonduta, gnocchi al formaggio, torta salata, ecc.)','pizza'=>'Pizza o focaccia (impastata in casa o usi ingredienti simili)','affettati'=>'Affettati (tagliere misto, piadina, panino, ecc.)','verdure'=>'Verdure (piatto principale a base di verdure, contorno abbondante)','zuppa'=>'Zuppa o minestra (zuppe, vellutate, minestrone)','insalata'=>'Insalata (insalata mista, insalata di riso o pasta, poke)','pane'=>'Pane / Sandwich (toast, tramezzino, bruschette)','dolce'=>'Dolce o dessert','libero'=>''];
-    $typeKeywords = ['pesce'=>['tonno','salmone','merluzzo','branzino','orata','sardine','acciughe','alici','gamberi','cozze','vongole','polpo','calamari','seppia','sgombro','trota','baccalà','dentice','spigola','pesce'],'carne'=>['pollo','manzo','maiale','vitello','agnello','tacchino','salsiccia','hamburger','bistecca','cotoletta','pancetta','speck','carne','arrosto','filetto','lonza','braciola'],'pasta'=>['pasta','spaghetti','penne','rigatoni','fusilli','tagliatelle','lasagne','farfalle','orecchiette','bucatini','linguine','maccheroni','gnocchi','pennette','bavette'],'riso'=>['riso','basmati','arborio','carnaroli','parboiled','riso integrale'],'legumi'=>['fagioli','ceci','lenticchie','piselli','fave','lupini','soia','legumi','borlotti','cannellini','azuki'],'uova'=>['uova','uovo'],'formaggio'=>['formaggio','parmigiano','mozzarella','ricotta','pecorino','grana','gorgonzola','scamorza','fontina','emmental','asiago','provola','provolone','taleggio','stracchino'],'pizza'=>['farina','lievito','pizza','focaccia'],'affettati'=>['prosciutto','salame','bresaola','mortadella','speck','coppa','affettati','wurstel','würstel','piadina','pancetta cotta'],'verdure'=>['zucchine','zucchina','melanzane','peperoni','spinaci','cavolfiore','broccoli','carote','zucca','bietole','cavolo','carciofi','asparagi','lattuga','rucola','radicchio','cicoria','finocchio','cipolla','porri','verdure'],'zuppa'=>['brodo','zuppa','minestra','minestrone','vellutata','orzo','farro','fagioli','ceci','lenticchie'],'insalata'=>['insalata','lattuga','rucola','spinaci','radicchio','misticanza','valeriana','songino'],'pane'=>['pane','pancarrè','baguette','toast','tramezzino','crackers','grissini','ciabatta','rosetta'],'dolce'=>['cioccolato','cacao','zucchero','miele','marmellata','nutella','creme caramel','savoiardi','biscotti','pan di spagna','panna']];
+    $mealPlanTypeLabels = $extra['meal_plan_types'] ?? [];
+    $typeKeywords = evershelfMealPlanKeywords();
 
     $mealPlanText = '';
     $mealPlanRule = '';
@@ -17196,7 +16848,7 @@ function generateRecipeStream(PDO $db): void {
                 foreach ($typeKeywords[$mealPlanType] as $kw) {
                     if (mb_strpos($nameLower, $kw) !== false) {
                         $entry = "→ {$item['name']}" . ($item['brand'] ? " ({$item['brand']})" : '') . ": {$item['quantity']} {$item['unit']}";
-                        if (!empty($item['expiry_date'])) { $dl = intval($item['days_left']); $entry .= $dl < 0 ? " [SCADUTO]" : " [scade tra $dl giorni]"; }
+                        if (!empty($item['expiry_date'])) { $dl = intval($item['days_left']); $entry .= $dl < 0 ? (string)($extra['matching_expired'] ?? '') : evershelfPromptText($lang, 'recipe_extra.matching_expires_in', ['days' => $dl]); }
                         $matchingItems[] = $entry;
                         break;
                     }
@@ -17293,37 +16945,29 @@ function generateRecipeStream(PDO $db): void {
     $promptFrozenRule = recipeText($lang, 'prompt_frozen_rule');
     $promptRespondJson = recipeText($lang, 'prompt_respond_json');
 
-    $prompt = <<<PROMPT
-You are an expert home chef. Generate ONE recipe for $mealLabel for $persons person(s) using the available ingredients below.{$extraRulesText}{$fuelText}{$appliancesText}{$dietaryText}{$subTypeText}{$mealPlanText}{$varietyText}{$regenText}{$mustUseText}
-
-REGOLE:
-{$mealPlanRule}1. PRIORITÀ: usa prima gli ingredienti scaduti/in scadenza (⚠️🔴🟠), poi quelli [APERTO], poi il resto. Non inventare date di scadenza: usa SOLO quelle scritte in DISPENSA (es. «SCADE DOMANI (2026-07-27)»). Stesso nome con date diverse = lotti diversi → usa il lotto con la data più vicina.
-2. La ricetta deve essere eseguibile ORA con SOLO ciò che è in DISPENSA + acqua/sale/pepe/olio. VIETATO includere ingredienti assenti.
-3. Quantità MASSIME per $persons persona/e (NON superare mai): pasta/riso asciutto 90g/pers, carne 150g/pers, affettati/salumi/speck/prosciutto 70g/pers, pesce 180g/pers, legumi secchi 80g/pers (lessi 200g/pers), verdure contorno 150g/pers, verdure intere grosse (peperoni/melanzane/zucchine/finocchio) 1 pz/pers, cipolla grande 1 pz/pers (per soffritto mezza basta), formaggio 70g/pers, latte 200ml/pers, farina per dolci 200g/pers, piadina/tortilla/wrap 1-2 pz/pers. Se un ingrediente rimasto è inferiore a questi limiti, usalo tutto.
-4. "qty_number": valore NUMERICO nella STESSA unità della dispensa (g/ml/pz/conf, MAI kg o litri). IMPORTANTE: per unità "pz" scrivi PEZZI (es. 1 cipolla = 1, anche ½ = 0.5).
-4b. COERENZA NUMERICA (vincolante): ogni quantità citata nei `steps` DEVE coincidere al 100% con il valore della lista `ingredients`. Se in `ingredients` c’è «Pan Bauletto: 1 pz», il passo dice «1 fetta di Pan Bauletto» e MAI «2 fette». Se la preparazione richiede più unità, correggi `qty_number` di conseguenza: il testo del procedimento non può contraddire la tabella degli ingredienti.
-5. "name": usa ESATTAMENTE il nome dalla lista (copia-incolla).
-6. In `ingredients` metti SOLO prodotti presenti in DISPENSA (tutti con from_pantry:true). Includi tutti quelli citati nei passi (tranne acqua/sale/pepe/olio e erbe in pizzico: prezzemolo, origano, basilico — solo nei passi, NON in ingredients).
-7. Se manca un carboidrato (couscous, pasta, riso…), usa un carboidrato PRESENTE in lista (es. riso/pasta che hai) oppure scegli un piatto senza quel componente. NON citare nei passi ingredienti che non sono in DISPENSA.
-7b. {$promptCoerenza}
-8. Language rule: {$recipeLangName} only for all textual fields (`title`, `tags`, `expiry_note`, `ingredients.qty`, `steps`, `nutrition_note`, `fuel_why`, `tools_needed`). Keep `meal` unchanged.
-9. `tools_needed`: array of kitchen tools/appliances actually required by this recipe (e.g. ["Forno","Frullatore"]). Use the same language as all other text fields. Empty array [] if only stovetop/knife/pan needed.
-10. `zero_waste_tips`: array of zero-waste tips for steps that generate reusable scraps (peels, leftover cooking water, egg whites, cheese rinds, bread crusts, vegetable tops, etc.). Each entry: {"step": 0-based_step_index, "scrap": "scrap name", "tip": "short practical reuse tip (max 20 words)"}. Use the same language as other text fields. Empty array [] if no reusable scraps are generated.
-11. `steps`: array of PLAIN TEXT STRINGS only — no objects, no JSON, no sub-fields. Each step is a single readable string. If appliances are used, include the appliance/mode information directly in the step text (e.g. "Nel Cookeo, modalità Rosolare: aggiungere la cipolla…"). NEVER output steps as objects like {"instruction":…, "appliance_function":…}.
-12. NON confondere forme diverse dello stesso ingrediente di base: 'Pomodori'/'Pomodoro Piccadilly' (freschi, pz/g) ≠ 'Passata di pomodoro'/'Polpa di pomodoro'/'Sugo al pomodoro' (elaborato, conf/g); 'Latte fresco' ≠ 'Latte UHT' ≠ 'Panna'; 'Farina 00' ≠ 'Farina integrale'. Se la forma giusta NON è in lista, scegli un'altra ricetta con prodotti disponibili.
-13. `nutrition`: object with estimated macro values PER SERVING for the finished dish: {"kcal":450,"protein_g":25,"carbs_g":40,"fat_g":15}. All values are integers. Estimate realistically based on the ingredients and quantities used.
-14. `storage`: object describing how to store leftovers: {"where":"frigo","days":3,"tips":"…"}. `where` = one of: frigo / freezer / dispensa / temperatura ambiente (in target language). `days` = integer max days safe to keep. `tips` = one concise sentence in target language. If the dish is best eaten immediately, set days=0 and tips accordingly.
-15. VIETATO mettere in `ingredients` qualcosa che non è in DISPENSA (no from_pantry:false, no ingredienti inventati). Acqua, sale, pepe e olio NON vanno in ingredients (solo nei passi).
-16. {$promptFrozenRule}
-17. `fuel_why`: se A RITMO MIO è attivo, stringa obbligatoria (2–4 frasi) che spiega perché hai scelto quegli ingredienti in base a obiettivo/attività/budget; altrimenti "".
-
-DISPENSA:
-$ingredientsText
-
-{$promptRespondJson}
-{$promptLanguageRule}
-{"title":"…","meal":"$mealType","persons":$persons,"prep_time":"…","cook_time":"…","tags":["…"],"expiry_note":"…","tools_needed":["…"],"ingredients":[{"name":"…","qty":"200 g","qty_number":200,"from_pantry":true}],"steps":["{$promptStepExample}"],"nutrition_note":"…","fuel_why":"…","zero_waste_tips":[{"step":0,"scrap":"…","tip":"…"}],"nutrition":{"kcal":450,"protein_g":25,"carbs_g":40,"fat_g":15},"storage":{"where":"frigo","days":3,"tips":"…"}}
-PROMPT;
+        $prompt = evershelfPromptFill((string)($extra['prompt_template'] ?? ''), [
+        'meal_label' => $mealLabel,
+        'persons' => $persons,
+        'extra_rules_text' => $extraRulesText,
+        'fuel_text' => $fuelText,
+        'appliances_text' => $appliancesText,
+        'dietary_text' => $dietaryText,
+        'sub_type_text' => $subTypeText,
+        'meal_plan_text' => $mealPlanText,
+        'variety_text' => $varietyText,
+        'regen_text' => $regenText,
+        'must_use_text' => $mustUseText,
+        'meal_plan_rule' => $mealPlanRule,
+        'coherence' => $promptCoerenza,
+        'frozen_rule' => $promptFrozenRule,
+        'language_name' => $recipeLangName,
+        'ingredients_text' => $ingredientsText,
+        'respond_json' => $promptRespondJson,
+        'language_rule' => $promptLanguageRule,
+        'step_example' => $promptStepExample,
+        'meal_type' => $mealType,
+        'storage_example' => (string)($extra['storage_example'] ?? ''),
+    ]);
 
     $genConfig = recipeGeminiGenerationConfig(min(1.4, 0.7 + $variation * 0.25), 4096);
     $payload   = ['contents' => [['parts' => [['text' => $prompt]]]], 'generationConfig' => $genConfig];
@@ -17368,7 +17012,7 @@ PROMPT;
             $send('error', ['error' => recipeText($lang, 'error_not_cookable')]);
             return;
         }
-        $send('status', ['step' => 4, 'message' => '✅ Ricetta pronta!']);
+        $send('status', ['step' => 4, 'message' => (string)($extra['recipe_ready'] ?? '')]);
         $send('recipe', ['recipe' => $recipe]);
         return;
     }
@@ -17464,10 +17108,10 @@ PROMPT;
         if ($httpCode === 0) {
             // cURL-level failure: timeout, DNS, network down
             $curlLabel = $curlErrMsg ?: "cURL errno {$curlErrno}";
-            $send('error', ['error' => recipeText($lang, 'error_gemini_api'), 'http_code' => 0, 'detail' => "Nessuna risposta da Gemini ({$curlLabel}) — verifica la connessione del server o riprova tra qualche istante."]);
+            $send('error', ['error' => recipeText($lang, 'error_gemini_api'), 'http_code' => 0, 'detail' => evershelfPromptText($lang, 'recipe_extra.error_gemini_no_response', ['label' => $curlLabel])]);
         } else {
             $errDetail = $result['data']['error']['message'] ?? substr($result['body'], 0, 300);
-            $statusLabels = [429 => 'Quota API esaurita (429)', 503 => 'Servizio Gemini non disponibile (503)', 401 => 'API key non valida (401)', 403 => 'API key non autorizzata (403)', 500 => 'Errore interno Gemini (500)'];
+            $statusLabels = [429 => (string)($extra['status_429'] ?? ''), 503 => (string)($extra['status_503'] ?? ''), 401 => (string)($extra['status_401'] ?? ''), 403 => (string)($extra['status_403'] ?? ''), 500 => (string)($extra['status_500'] ?? '')];
             $statusLabel  = $statusLabels[$httpCode] ?? "HTTP {$httpCode}";
             $send('error', ['error' => recipeText($lang, 'error_gemini_api'), 'http_code' => $httpCode, 'detail' => "{$statusLabel}" . ($errDetail ? ": {$errDetail}" : '')]);
         }
@@ -17505,13 +17149,13 @@ PROMPT;
         return;
     }
 
-    $send('status', ['step' => 4, 'message' => '✅ Ricetta pronta!']);
+    $send('status', ['step' => 4, 'message' => (string)($extra['recipe_ready'] ?? '')]);
     $send('recipe', ['recipe' => $recipe]);
 
     } catch (\Throwable $e) {
         EverLog::error('generateRecipeStream fatal: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
         $send('error', [
-            'error'  => 'Errore interno del server',
+            'error'  => (string)($extra['error_internal'] ?? ''),
             'detail' => $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')',
         ]);
     }
@@ -17699,93 +17343,77 @@ function searchOpenFoodFacts(string $searchTerms, string $name, string $brand, s
  * @param string[] $appliances  List of appliance names from user settings.
  * @param bool     $compact     True = one-line format (chat); False = multi-line (recipe gen).
  */
-function _buildAppliancesPrompt(array $appliances, bool $compact = false): string {
+function _buildAppliancesPrompt(array $appliances, bool $compact = false, ?string $lang = null): string {
     if (empty($appliances)) return '';
+    $lang = recipeNormalizeLang($lang ?? evershelfEffectiveLang());
+    $pack = evershelfPromptGet($lang, 'appliances', []);
+    if (!is_array($pack) || !$pack) return '';
 
-    // Multi-function all-in-one cookers: can sauté, boil, steam, pressure-cook, blend, etc.
-    $multiFunction = [
-        'cookeo', 'bimby', 'thermomix', 'monsieur cuisine',
-        'bimby tm', 'vorwerk', 'instant pot', 'multicooker',
-        'robot da cucina', 'robot cucina',
-        'macchina del pane', 'bread machine',
-    ];
-
+    // Multi-function cookers: keywords, capability copy and prompt wording all live in
+    // api/prompts/<lang>.json → appliances, so no localized sentence stays in PHP code.
+    $multiKeywords = array_map('strtolower', array_map('strval', (array)($pack['multi_keywords'] ?? [])));
     $detectedMulti = [];
     foreach ($appliances as $a) {
-        $aLow = mb_strtolower(trim($a));
-        foreach ($multiFunction as $kw) {
-            if (str_contains($aLow, $kw)) {
+        $aLow = mb_strtolower(trim((string)$a));
+        foreach ($multiKeywords as $kw) {
+            if ($kw !== '' && str_contains($aLow, $kw)) {
                 $detectedMulti[] = $a;
                 break;
             }
         }
     }
-
     $allList = implode(', ', $appliances);
+    $caps = (array)($pack['capabilities'] ?? []);
+    $capFor = static function (string $name) use ($caps): string {
+        $low = mb_strtolower(trim($name));
+        $best = '';
+        foreach ($caps as $kw => $text) {
+            $kw = (string)$kw;
+            if ($kw !== '' && str_contains($low, $kw) && mb_strlen($kw) > mb_strlen($best)) {
+                $best = $kw;
+            }
+        }
+        return $best !== '' ? (string)($caps[$best] ?? '') : '';
+    };
 
     if (empty($detectedMulti)) {
-        // No multi-function appliance: standard wording
-        return $compact
-            ? "\nElettrodomestici disponibili: {$allList} (più fornelli e forno sempre disponibili)."
-            : "\n\nELETTRODOMESTICI: {$allList} (+ fornelli e forno). Usa SOLO questi.";
+        $tpl = $compact ? 'compact_list' : 'full_list';
+        return evershelfPromptFill((string)($pack[$tpl] ?? ''), ['all' => $allList]);
     }
-
-    // Build capability hint per multi-function appliance
-    $capabilityMap = [
-        'cookeo'           => 'rosolare, stufare, cuocere a pressione, vapore, saltare, riscaldare',
-        'bimby'            => 'tritare, frullare, cuocere, soffriggere, vapore, impastare, pesare, emulsionare',
-        'thermomix'        => 'tritare, frullare, cuocere, soffriggere, vapore, impastare, pesare, emulsionare',
-        'monsieur cuisine' => 'tritare, frullare, cuocere, soffriggere, vapore, impastare, pesare',
-        'instant pot'      => 'rosolare, cuocere a pressione, stufare, vapore, slow cook, riscaldare',
-        'multicooker'      => 'rosolare, cuocere a pressione, stufare, vapore, slow cook',
-        'robot da cucina'  => 'tritare, frullare, cuocere, mescolare, impastare',
-        'robot cucina'     => 'tritare, frullare, cuocere, mescolare, impastare',
-        'macchina del pane'=> 'impastare, lievitare, cuocere pane (ordine ingredienti: liquidi → farina → sale → zucchero → lievito in cima; scegliere programma: Base, Integrale, Francese, Rapido, Dolce, Solo impasto)',
-        'bread machine'    => 'impastare, lievitare, cuocere pane (ordine: liquidi → farina → sale → zucchero → lievito in cima)',
-    ];
 
     $multiDetails = [];
     foreach ($detectedMulti as $a) {
-        $aLow = mb_strtolower(trim($a));
-        $cap = '';
-        foreach ($capabilityMap as $kw => $caps) {
-            if (str_contains($aLow, $kw)) { $cap = $caps; break; }
-        }
-        $multiDetails[] = $cap ? "{$a} ({$cap})" : $a;
+        $cap = $capFor((string)$a);
+        $multiDetails[] = $cap !== '' ? "{$a} ({$cap})" : (string)$a;
     }
-    $multiStr = implode(' e ', $multiDetails);
-
-    // The other (non-multi) appliances available as backup
-    $others = array_filter($appliances, fn($a) => !in_array($a, $detectedMulti));
-    $othersStr = !empty($others) ? ', ' . implode(', ', $others) . ' (accessori di supporto se serve)' : '';
+    $others = array_values(array_filter($appliances, static fn($a) => !in_array($a, $detectedMulti, true)));
+    $othersStr = '';
+    if ($others) {
+        $othersStr = evershelfPromptFill((string)($pack['others_suffix'] ?? ''), ['others' => implode(', ', $others)]);
+    }
 
     if ($compact) {
-        // When multiple specialized appliances are present, list each with capabilities.
-        // Do NOT force-prefer one over another — the user may explicitly ask for a specific one.
         if (count($detectedMulti) === 1) {
-            $single = $multiDetails[0];
-            return "\nElettrodomestici: {$allList}. Se la ricetta lo consente, preferisci usare {$single} per quanti più passaggi possibile.";
+            return evershelfPromptFill((string)($pack['single_compact'] ?? ''), [
+                'all' => $allList,
+                'single' => $multiDetails[0],
+            ]);
         }
-        // Multiple specialized appliances: describe each, let the user's request decide
-        $multiStr = implode('; ', $multiDetails);
-        return "\nElettrodomestici: {$allList}. Apparecchi specializzati disponibili: {$multiStr}. Usa quello più adatto alla ricetta richiesta dall'utente, rispettando sempre la sua preferenza esplicita.";
+        $multiStr = implode((string)($pack['and'] ?? ', '), $multiDetails);
+        return evershelfPromptFill((string)($pack['multiple_compact'] ?? ''), [
+            'all' => $allList,
+            'multi' => $multiStr,
+        ]);
     }
 
-    $ruleLines = implode("\n", array_map(fn($d) => "   → {$d}", $multiDetails));
-    return <<<APPL
-
-ELETTRODOMESTICI DISPONIBILI: {$allList} (+ fornelli e forno se indispensabile).
-⚠️  REGOLA OBBLIGATORIA APPARECCHI MULTIFUNZIONE:
-   Hai a disposizione un apparecchio multifunzione potente. Devi usarlo per QUANTI PIÙ PASSI POSSIBILE.
-   Funzioni disponibili:
-{$ruleLines}{$othersStr}
-   → Ogni passaggio che l'apparecchio può fare DA SOLO va fatto lì, NON su fornelli/forno separati.
-   → Indica esplicitamente nelle istruzioni quale funzione/programma usare (es. "modalità Rosolare", "Turbo 10 sec", "Varoma 20 min").
-   → Usa fornelli/forno SOLO per operazioni che l'apparecchio non supporta fisicamente.
-APPL;
+    $ruleLines = implode("
+", array_map(static fn($d) => "   → {$d}", $multiDetails));
+    return evershelfPromptFill((string)($pack['full_template'] ?? ''), [
+        'all' => $allList,
+        'rule_lines' => $ruleLines,
+        'others' => $othersStr,
+    ]);
 }
-
-// ===== BRING! SHOPPING LIST INTEGRATION =====
 
 function bringAuth(): ?array {
     // Hard gate: never contact getbring.com when shopping mode is internal,
@@ -18146,15 +17774,8 @@ function productMatchesShoppingFamily(string $productName, string $shoppingName)
 
 /** Rice/pasta prepared salads (Ponti etc.) — not fresh leafy salad. */
 function isPreparedSaladProduct(string $name, string $brand = ''): bool {
-    $n = mb_strtolower(trim($name));
-    $b = mb_strtolower(trim($brand));
-    if (preg_match('/insalata\s+di\s+(riso|pasta|farro|orzo|couscous|quinoa|bulgur|cereali|legumi)\b/u', $n)) {
-        return true;
-    }
-    if (preg_match('/\binsalata\b/u', $n) && preg_match('/\b(ponti|rio mare|orogel|findus|star)\b/u', $b)) {
-        return true;
-    }
-    return false;
+    // The rules (phrases, required words, brands) live in api/vocab/<lang>.json → prepared_salad.
+    return function_exists('vocabIsPreparedSalad') ? vocabIsPreparedSalad($name, $brand) : false;
 }
 
 /**
@@ -18172,8 +17793,14 @@ function computeShoppingName(string $name, string $category = '', string $brand 
 
 function computeShoppingNameBase(string $name, string $category = '', string $brand = '', bool $allowAi = false, ?string $lang = null): string {
     $lower = mb_strtolower(trim($name));
-    if (isPreparedSaladProduct($name, $brand) && !preg_match('/insalata\s+di\s+riso/u', $lower)) {
-        return 'Insalata di riso';
+    if (isPreparedSaladProduct($name, $brand)) {
+        $saladTitle = (string)(evershelfVocab($lang)['prepared_salad_title'] ?? '');
+        if ($saladTitle === '') {
+            $saladTitle = (string)(evershelfVocab('en')['prepared_salad_title'] ?? '');
+        }
+        if ($saladTitle !== '') {
+            return $saladTitle;
+        }
     }
     // Tokenizer + curated vocabulary live in api/lib/product_kind.php, shared with
     // resolveProductKind() so both read exactly the same dictionaries — through the
@@ -23651,6 +23278,12 @@ function bringSuggestItems(PDO $db): void {
         : 'internal-list';
 
     // 3. Convert smart shopping items → suggestions (alta/media priority only, skip on_bring)
+    $tipLang = recipeNormalizeLang(evershelfEffectiveLang());
+    $lang = $tipLang;
+    $shopPack = evershelfPromptGet($tipLang, 'shopping_suggest', []);
+    if (!is_array($shopPack)) {
+        $shopPack = [];
+    }
     $suggestions = [];
     $knownNames  = []; // names already in suggestion list (to deduplicate AI output)
 
@@ -23659,9 +23292,9 @@ function bringSuggestItems(PDO $db): void {
         $urgency = $item['urgency'] ?? 'low';
         if ($urgency === 'low') continue;
 
-        $priority = ($urgency === 'critical' || $urgency === 'high') ? 'alta' : 'media';
+        $priority = ($urgency === 'critical' || $urgency === 'high') ? 'high' : 'medium';
         $reasons  = $item['reasons'] ?? [];
-        $reason   = !empty($reasons) ? implode(', ', $reasons) : 'Scorte basse';
+        $reason   = !empty($reasons) ? implode(', ', $reasons) : (string)($shopPack['low_stock_reason'] ?? '');
 
         $suggestions[]  = [
             'name'          => $item['name'],
@@ -23676,97 +23309,9 @@ function bringSuggestItems(PDO $db): void {
         if (count($suggestions) >= 15) break;
     }
 
-    // 4. Seasonal tip (fallback static, overridden by Gemini below)
-    $lang = env('APP_LANG', 'en');
-    $monthTipsAll = [
-        'it' => [
-            1  => 'Gennaio: arance, mandarini, kiwi, carciofi e verze sono di stagione.',
-            2  => 'Febbraio: radicchio, finocchi, pere e agrumi da non perdere.',
-            3  => 'Marzo: arrivano gli asparagi! Ottimo anche con piselli freschi e spinaci.',
-            4  => 'Aprile: stagione di asparagi, carciofi, fave e fragole.',
-            5  => 'Maggio: zucchine, fragole, ciliegie — ottimo mese per frutta e verdura fresca.',
-            6  => 'Giugno: albicocche, pesche, pomodori freschi, melanzane — estate in arrivo.',
-            7  => 'Luglio: cocomero, pesche, melanzane e pomodori sono al loro meglio.',
-            8  => 'Agosto: prugne, fichi, peperoni e basilico fresco di stagione.',
-            9  => 'Settembre: uva, fichi, funghi porcini, melograno e more.',
-            10 => 'Ottobre: melograni, castagne, funghi, mele e pere autunnali.',
-            11 => 'Novembre: cachi, melograni, cavoli, broccoli e radicchio tardivo.',
-            12 => 'Dicembre: arance, mandarini, cachi, verze e cavolfiori.',
-        ],
-        'en' => [
-            1  => 'January: oranges, mandarins, kiwis, artichokes and cabbages are in season.',
-            2  => 'February: radicchio, fennel, pears and citrus fruits not to miss.',
-            3  => 'March: asparagus is here! Great with fresh peas and spinach too.',
-            4  => 'April: season for asparagus, artichokes, fava beans and strawberries.',
-            5  => 'May: zucchini, strawberries, cherries — great month for fresh produce.',
-            6  => 'June: apricots, peaches, fresh tomatoes, eggplant — summer is coming.',
-            7  => 'July: watermelon, peaches, eggplant and tomatoes at their best.',
-            8  => 'August: plums, figs, peppers and fresh basil in season.',
-            9  => 'September: grapes, figs, porcini mushrooms, pomegranate and blackberries.',
-            10 => 'October: pomegranates, chestnuts, mushrooms, apples and autumn pears.',
-            11 => 'November: persimmons, pomegranates, cabbages, broccoli and late radicchio.',
-            12 => 'December: oranges, mandarins, persimmons, cabbages and cauliflowers.',
-        ],
-        'de' => [
-            1  => 'Januar: Orangen, Mandarinen, Kiwis, Artischocken und Kohl haben Saison.',
-            2  => 'Februar: Radicchio, Fenchel, Birnen und Zitrusfrüchte nicht verpassen.',
-            3  => 'März: Spargel ist da! Auch toll mit frischen Erbsen und Spinat.',
-            4  => 'April: Saison für Spargel, Artischocken, Saubohnen und Erdbeeren.',
-            5  => 'Mai: Zucchini, Erdbeeren, Kirschen — toller Monat für frisches Obst und Gemüse.',
-            6  => 'Juni: Aprikosen, Pfirsiche, frische Tomaten, Auberginen — der Sommer kommt.',
-            7  => 'Juli: Wassermelone, Pfirsiche, Auberginen und Tomaten sind auf ihrem Höhepunkt.',
-            8  => 'August: Pflaumen, Feigen, Paprika und frisches Basilikum haben Saison.',
-            9  => 'September: Trauben, Feigen, Steinpilze, Granatapfel und Brombeeren.',
-            10 => 'Oktober: Granatäpfel, Kastanien, Pilze, Äpfel und Herbstbirnen.',
-            11 => 'November: Kakis, Granatäpfel, Kohl, Brokkoli und später Radicchio.',
-            12 => 'Dezember: Orangen, Mandarinen, Kakis, Kohl und Blumenkohl.',
-        ],
-        'fr' => [
-            1  => 'Janvier : oranges, mandarines, kiwis, artichauts et choux de saison.',
-            2  => 'Février : radicchio, fenouil, poires et agrumes à ne pas manquer.',
-            3  => 'Mars : les asperges arrivent ! Excellent aussi avec petits pois frais et épinards.',
-            4  => 'Avril : saison des asperges, artichauts, fèves et fraises.',
-            5  => 'Mai : courgettes, fraises, cerises — excellent mois pour les produits frais.',
-            6  => 'Juin : abricots, pêches, tomates fraîches, aubergines — l\'été arrive.',
-            7  => 'Juillet : pastèque, pêches, aubergines et tomates à leur meilleur.',
-            8  => 'Août : prunes, figues, poivrons et basilic frais de saison.',
-            9  => 'Septembre : raisins, figues, cèpes, grenade et mûres.',
-            10 => 'Octobre : grenades, châtaignes, champignons, pommes et poires d\'automne.',
-            11 => 'Novembre : kakis, grenades, choux, brocolis et radicchio tardif.',
-            12 => 'Décembre : oranges, mandarines, kakis, choux et choux-fleurs.',
-        ],
-        'es' => [
-            1  => 'Enero: naranjas, mandarinas, kiwis, alcachofas y coles de temporada.',
-            2  => 'Febrero: radicchio, hinojo, peras y cítricos que no te puedes perder.',
-            3  => 'Marzo: ¡llegan los espárragos! Genial también con guisantes frescos y espinacas.',
-            4  => 'Abril: temporada de espárragos, alcachofas, habas y fresas.',
-            5  => 'Mayo: calabacines, fresas, cerezas — gran mes para frutas y verduras frescas.',
-            6  => 'Junio: albaricoques, melocotones, tomates frescos, berenjenas — llega el verano.',
-            7  => 'Julio: sandía, melocotones, berenjenas y tomates en su mejor momento.',
-            8  => 'Agosto: ciruelas, higos, pimientos y albahaca fresca de temporada.',
-            9  => 'Septiembre: uvas, higos, setas porcini, granada y moras.',
-            10 => 'Octubre: granadas, castañas, setas, manzanas y peras de otoño.',
-            11 => 'Noviembre: caquis, granadas, coles, brócoli y radicchio tardío.',
-            12 => 'Diciembre: naranjas, mandarinas, caquis, coles y coliflores.',
-        ],
-        'zh' => [
-            1  => '一月：橙子、柑橘、猕猴桃、朝鲜蓟和卷心菜当季。',
-            2  => '二月：菊苣、茴香、梨和柑橘类水果不容错过。',
-            3  => '三月：芦笋来了！搭配新鲜豌豆和菠菜也很棒。',
-            4  => '四月：芦笋、朝鲜蓟、蚕豆和草莓的季节。',
-            5  => '五月：西葫芦、草莓、樱桃——新鲜果蔬的好月份。',
-            6  => '六月：杏、桃、新鲜番茄、茄子——夏天来了。',
-            7  => '七月：西瓜、桃、茄子和番茄正当时。',
-            8  => '八月：李子、无花果、辣椒和新鲜罗勒当季。',
-            9  => '九月：葡萄、无花果、牛肝菌、石榴和黑莓。',
-            10 => '十月：石榴、栗子、蘑菇、苹果和秋梨。',
-            11 => '十一月：柿子、石榴、卷心菜、西兰花和晚季菊苣。',
-            12 => '十二月：橙子、柑橘、柿子、卷心菜和花椰菜。',
-        ],
-    ];
-    $tipLang = in_array($lang, ['it', 'en', 'de', 'fr', 'es', 'zh'], true) ? $lang : 'en';
-    $monthTips = $monthTipsAll[$tipLang];
-    $seasonalTip = $monthTips[(int)date('n')] ?? '';
+    // 4. Seasonal tip (fallback static, overridden by Gemini below); data in api/prompts/
+    $monthTips = is_array($shopPack['seasonal_tips'] ?? null) ? $shopPack['seasonal_tips'] : [];
+    $seasonalTip = (string)($monthTips[(int)date('n')] ?? '');
 
     // 5. Try to enrich with Gemini: generate ADDITIONAL seasonal / complementary suggestions
     if (!empty($apiKey)) {
@@ -23786,37 +23331,21 @@ function bringSuggestItems(PDO $db): void {
             // Build inventory snapshot for Gemini (what the user already has)
             $inStockNames = array_map(fn($i) => $i['name'], array_filter($smartItems, fn($i) => ($i['current_qty'] ?? 0) > 0));
             $dietary  = trim(env('DIETARY') ?? '');
-            $monthNames = [
-                'it' => [1=>'Gennaio',2=>'Febbraio',3=>'Marzo',4=>'Aprile',5=>'Maggio',6=>'Giugno',7=>'Luglio',8=>'Agosto',9=>'Settembre',10=>'Ottobre',11=>'Novembre',12=>'Dicembre'],
-                'en' => [1=>'January',2=>'February',3=>'March',4=>'April',5=>'May',6=>'June',7=>'July',8=>'August',9=>'September',10=>'October',11=>'November',12=>'December'],
-                'de' => [1=>'Januar',2=>'Februar',3=>'März',4=>'April',5=>'Mai',6=>'Juni',7=>'Juli',8=>'August',9=>'September',10=>'Oktober',11=>'November',12=>'Dezember'],
-                'fr' => [1=>'Janvier',2=>'Février',3=>'Mars',4=>'Avril',5=>'Mai',6=>'Juin',7=>'Juillet',8=>'Août',9=>'Septembre',10=>'Octobre',11=>'Novembre',12=>'Décembre'],
-                'es' => [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Junio',7=>'Julio',8=>'Agosto',9=>'Septiembre',10=>'Octubre',11=>'Noviembre',12=>'Diciembre'],
-                'zh' => [1=>'一月',2=>'二月',3=>'三月',4=>'四月',5=>'五月',6=>'六月',7=>'七月',8=>'八月',9=>'九月',10=>'十月',11=>'十一月',12=>'十二月'],
-            ];
-            $monthName = ($monthNames[$tipLang] ?? $monthNames['en'])[(int)date('n')];
+            $monthNames = is_array($shopPack['month_names'] ?? null) ? $shopPack['month_names'] : [];
+            $monthName = (string)($monthNames[(int)date('n')] ?? date('n'));
             $inStockJson  = json_encode(array_values(array_slice($inStockNames, 0, 40)), JSON_UNESCAPED_UNICODE);
             $alreadyJson  = json_encode(array_values($knownNames), JSON_UNESCAPED_UNICODE);
-            $dietaryLine  = $dietary ? "- Dietary preferences: {$dietary}" : '';
+            $dietaryLine  = $dietary ? str_replace('{dietary}', $dietary, (string)($shopPack['dietary_line'] ?? '')) : '';
 
-            $langAdj = ['it'=>'Italian','en'=>'English','de'=>'German','fr'=>'French','es'=>'Spanish','zh'=>'Chinese'][$tipLang] ?? 'English';
-            $prompt = "You are a helpful {$langAdj} household shopping assistant.\n"
-                . "Today is {$monthName} " . date('Y') . ".\n"
-                . "The user already has these products in stock: {$inStockJson}\n"
-                . "The following products are already in the shopping list: {$alreadyJson}\n"
-                . ($dietaryLine ? $dietaryLine . "\n" : '')
-                . "\nTask: suggest 3 to 6 additional products the user should buy this month.\n"
-                . "Focus on:\n"
-                . "  a) Seasonal Italian fruits and vegetables for {$monthName}\n"
-                . "  b) Complementary staples that pair well with what the user has\n"
-                . "  c) Anything commonly forgotten but regularly needed\n"
-                . "Do NOT suggest products already in stock or already in the shopping list.\n"
-                . "Also write one short seasonal tip (max 15 words) in Italian.\n"
-                . "\nReply ONLY with valid JSON in this exact format (no markdown):\n"
-                . "{\"seasonal_tip\":\"...\",\"suggestions\":[{\"name\":\"...\",\"reason\":\"...\",\"category\":\"...\",\"priority\":\"bassa\"}]}\n"
-                . "Category must be one of: frutta,verdura,latticini,carne,pesce,pane,cereali,condimenti,bevande,surgelati,altro\n"
-                . "Priority must be: bassa\n"
-                . "Name and reason must be in Italian. Reason max 8 words.";
+            $categories = implode(',', validProductCategories());
+            $prompt = evershelfPromptFill((string)($shopPack['prompt'] ?? ''), [
+                'month_name' => $monthName,
+                'year' => date('Y'),
+                'in_stock' => $inStockJson,
+                'already' => $alreadyJson,
+                'dietary_line' => $dietaryLine,
+                'categories' => $categories,
+            ]);
 
             $payload   = ['contents' => [['parts' => [['text' => $prompt]]]]];
             $gemResult = callGeminiWithFallback($apiKey, $payload, 20, 'bring_suggest');
@@ -23859,7 +23388,7 @@ function bringSuggestItems(PDO $db): void {
                     'specification' => '',
                     'reason'        => trim($ai['reason'] ?? 'Stagionale'),
                     'category'      => $ai['category'] ?? 'altro',
-                    'priority'      => 'bassa',
+                    'priority'      => 'low',
                     'source'        => 'ai',
                 ];
                 $knownNames[] = $aiName;
@@ -26667,6 +26196,7 @@ PROMPT;
  */
 function guessCategoryFromAI(): void {
     $name = trim($_GET['name'] ?? '');
+    $lang = recipeNormalizeLang($_GET['lang'] ?? evershelfEffectiveLang());
     if ($name === '') { echo json_encode(['category' => 'altro']); return; }
     EverLog::info('guessCategoryFromAI');
 
@@ -26681,10 +26211,11 @@ function guessCategoryFromAI(): void {
     $apiKey = aiCredential();
     if ($apiKey === '') { echo json_encode(['category' => 'altro']); return; }
 
-    $cats   = 'latticini, carne, pesce, frutta, verdura, pasta, pane, surgelati, bevande, condimenti, snack, conserve, cereali, igiene, pulizia, animali, altro';
-    $prompt = "Sei un classificatore di prodotti alimentari e domestici italiani.\n"
-            . "Classifica il prodotto \"" . addslashes($name) . "\" in UNA di queste categorie esatte: $cats.\n"
-            . "Rispondi con SOLO la parola chiave della categoria, senza spiegazioni né punteggiatura aggiuntiva.";
+    $cats   = implode(', ', validProductCategories());
+    $prompt = evershelfPromptFill((string)evershelfPromptGet($lang, 'category_guess', ''), [
+        'name' => addslashes($name),
+        'categories' => $cats,
+    ]);
 
     $payload = [
         'contents'           => [['parts' => [['text' => $prompt]]]],

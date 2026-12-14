@@ -38,7 +38,7 @@ function recipeIngredientSplitLabel(string $line): array
 /**
  * A parenthetical is a NOTE about the food — not part of its name — when it carries a number
  * («(250 g)», «(circa 3-4 cubetti)»), three-plus words («(tagliato a cubetti piccoli)») or is a
- * caption of its own («(facoltativo)», «(per servire)», «(q.b.)»).
+ * caption of its own («(facoltativo)», «(per servire|da servire|可选|可選)», «(q.b.)»).
  *
  * A short, numberless one is kept, because that is how a reply names a brand
  * («Ceci (Primia)», «Riso (Curtiriso)») and the pantry matcher reads it as a hint.
@@ -49,7 +49,7 @@ function recipeIngredientIsNoteParen(string $content): bool
     if ($content === '') {
         return true;
     }
-    if (preg_match('/^(?:facoltativ[oi]|optional|facultatif|opcional|nach belieben|per servire'
+    if (preg_match('/^(?:facoltativ[oi]|optional|facultatif|opcional|nach belieben|per servire|da servire|可选|可選'
         . '|to serve|zum servieren|pour servir|para servir|q\.?\s?b\.?|quanto basta|to taste'
         . '|nach geschmack|selon go[uû]t|al gusto)$/iu', $content)) {
         return true;
@@ -109,7 +109,7 @@ function recipeIngredientIsMetaName(string $name): bool
     }
     // The pantry itself, not an article of it.
     return (bool)preg_match(
-        '/^(?:da\s+casa|in\s+casa|dalla\s+dispensa|in\s+dispensa|dispensa|pantry(?:\s+staples)?'
+        '/^(?:da\s+casa|in\s+casa|dalla\s+dispensa|in\s+dispensa|dispensa|pantry(?:\s+staples)?|家中常备|家里有|食品柜|储藏室'
         . '|from\s+(?:home|the\s+pantry)|aus\s+dem\s+vorrat|vorrat|du\s+placard|de\s+la\s+despensa|despensa)$/iu',
         $n
     );

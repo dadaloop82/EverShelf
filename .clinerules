@@ -28,6 +28,8 @@ runtime/binary files — if a task truly needs one, ask first.
 
 ## 2. Conventions
 
+- **Server prompts + labels are data:** `api/prompts/<lang>.json` (six locales), read through `api/lib/prompt_pack.php` (`evershelfPromptPack/Get/Text/Fill`). Recipe/health/weather/shopping/OCR/timer strings belong there or in `api/vocab/<lang>.json` (with `assets/js/core/vocab.js` readers); never leave an Italian sentence or a single-language list in PHP/JS.
+
 - **Language**: code, comments and docs in **English**. UI strings must never be
   hardcoded: `t('key')` in JS / `data-i18n="key"` in HTML, and the key must be
   added to **all six** locales (it, en, de, fr, es, zh). Optional UI text coming

@@ -444,7 +444,7 @@ function computeMealBudget(PDO $db, string $meal = 'pranzo', array $options = []
     $burned = $daily['burned_kcal'] ?? null;
 
     $intent = 'equilibrio';
-    $label = 'Equilibrio';
+    $label = (string)($hl['equilibrio'] ?? '');
     $notes = [];
 
     $highActivity = $exMin >= 30 || $active >= 350 || $steps >= 10000
@@ -455,15 +455,11 @@ function computeMealBudget(PDO $db, string $meal = 'pranzo', array $options = []
     $noData = $daily === null
         || ($burned === null && $active <= 0 && $steps <= 0 && $exMin <= 0);
 
-    $healthLabels = [
-        'it' => ['equilibrio_limited' => 'Equilibrio (dati limitati)', 'no_health_data' => 'Nessun dato salute fresco: budget stimato dal profilo. Inserisci kcal/passi o collega Health Bridge.', 'ricarica' => 'Ricarica post-attività', 'high_activity' => 'Attività elevata oggi → pasto più energetico e ricco di proteine.', 'leggero' => 'Giorno leggero', 'low_activity' => 'Poca attività → densità calorica moderata, più volume da verdure.'],
-        'en' => ['equilibrio_limited' => 'Balance (limited data)', 'no_health_data' => 'No fresh health data: budget estimated from profile. Enter kcal/steps or connect Health Bridge.', 'ricarica' => 'Post-activity recharge', 'high_activity' => 'High activity today → more energetic and protein-rich meal.', 'leggero' => 'Light day', 'low_activity' => 'Low activity → moderate caloric density, more volume from vegetables.'],
-        'de' => ['equilibrio_limited' => 'Gleichgewicht (begrenzte Daten)', 'no_health_data' => 'Keine frischen Gesundheitsdaten: Budget aus Profil geschätzt. Gib kcal/Schritte ein oder verbinde Health Bridge.', 'ricarica' => 'Erholung nach Aktivität', 'high_activity' => 'Hohe Aktivität heute → energiereichere und proteinreichere Mahlzeit.', 'leggero' => 'Leichter Tag', 'low_activity' => 'Wenig Aktivität → moderate Kaloriendichte, mehr Gemüsevolumen.'],
-        'fr' => ['equilibrio_limited' => 'Équilibre (données limitées)', 'no_health_data' => 'Pas de données santé récentes : budget estimé du profil. Entrez kcal/pas ou connectez Health Bridge.', 'ricarica' => 'Recharge post-activité', 'high_activity' => 'Activité élevée aujourd\'hui → repas plus énergétique et riche en protéines.', 'leggero' => 'Journée légère', 'low_activity' => 'Peu d\'activité → densité calorique modérée, plus de volume en légumes.'],
-        'es' => ['equilibrio_limited' => 'Equilibrio (datos limitados)', 'no_health_data' => 'Sin datos de salud recientes: presupuesto estimado del perfil. Ingresa kcal/pasos o conecta Health Bridge.', 'ricarica' => 'Recarga post-actividad', 'high_activity' => 'Actividad elevada hoy → comida más energética y rica en proteínas.', 'leggero' => 'Día ligero', 'low_activity' => 'Poca actividad → densidad calórica moderada, más volumen de verduras.'],
-        'zh' => ['equilibrio_limited' => '平衡（数据有限）', 'no_health_data' => '没有最新健康数据：根据个人资料估算预算。请输入 kcal/步数或连接 Health Bridge。', 'ricarica' => '活动后补充', 'high_activity' => '今天活动量大 → 更高能量和蛋白质的餐食。', 'leggero' => '轻食日', 'low_activity' => '活动量少 → 适度热量密度，多吃蔬菜增加体积。'],
-    ];
-    $hl = $healthLabels[$lang] ?? $healthLabels['en'];
+    // Localized labels and notes come from api/prompts/<lang>.json → health.
+    $hlPack = evershelfPromptGet($lang, 'health', []);
+    $hl = is_array($hlPack['labels'] ?? null) ? $hlPack['labels'] : [];
+    $hlNotes = is_array($hlPack['notes'] ?? null) ? $hlPack['notes'] : [];
+    $hlMacros = is_array($hlPack['macros'] ?? null) ? $hlPack['macros'] : [];
 
     if ($noData) {
         $intent = 'equilibrio';
@@ -482,19 +478,19 @@ function computeMealBudget(PDO $db, string $meal = 'pranzo', array $options = []
     }
 
     if ($sleep !== null && $sleep < 6) {
-        $notes[] = 'Sonno basso: preferisci un piatto semplice e caldo, max ~25 min.';
+        $notes[] = (string)($hlNotes['sleep_low'] ?? '');
         if ($intent === 'equilibrio') {
             $intent = 'comfort';
-            $label = 'Comfort smart';
+            $label = (string)($hl['comfort'] ?? '');
         }
     }
 
     if (in_array('pocafame', $options, true)) {
         $share *= 0.7;
-        $notes[] = 'Opzione Poca Fame attiva: porzione ridotta.';
+        $notes[] = (string)($hlNotes['option_pocafame'] ?? '');
     }
     if (in_array('salutare', $options, true)) {
-        $notes[] = 'Extra salutare: prediligi verdure, cereali integrali, pochi grassi saturi.';
+        $notes[] = (string)($hlNotes['option_salutare'] ?? '');
     }
 
     $targetKcalRaw = (int)max(180, round($tdee * $share));
@@ -537,19 +533,24 @@ function computeMealBudget(PDO $db, string $meal = 'pranzo', array $options = []
     if ($remainingKcal <= 0) {
         $targetKcal = 120;
         $intent = 'leggero';
-        $label = 'Budget giornaliero esaurito';
-        $notes[] = 'Budget kcal giornaliero già raggiunto/superato: proponi un pasto molto leggero (volume verdure, poche kcal).';
+        $label = (string)($hl['budget_exhausted'] ?? '');
+        $notes[] = (string)($hlNotes['budget_exhausted'] ?? '');
     } else {
         $targetKcal = (int)max(150, round($remainingKcal * ($mealWeight / $poolSum)));
         if ($remainingKcal < 200) {
             $targetKcal = (int)max(120, $remainingKcal);
             $intent = 'leggero';
-            $label = 'Quasi a target giornaliero';
-            $notes[] = 'Hai già consumato quasi tutto il budget giornaliero: pasto leggero / volume verdure.';
+            $label = (string)($hl['near_target'] ?? '');
+            $notes[] = (string)($hlNotes['near_target'] ?? '');
         } elseif ($eatenKcal >= 50) {
-            $notes[] = 'Già consumato oggi ~' . (int)round($eatenKcal) . ' kcal'
-                . ((int)round($eatenProt) > 0 ? (' / ~' . (int)round($eatenProt) . ' g proteine') : '')
-                . ' — budget di questo pasto ricalcolato sul rimanente (' . $remainingKcal . ' kcal).';
+            $macroPart = (int)round($eatenProt) > 0
+                ? str_replace('{prot}', (string)(int)round($eatenProt), (string)($hlNotes['macro_part'] ?? ''))
+                : '';
+            $notes[] = str_replace(
+                ['{kcal}', '{macro}', '{remaining}'],
+                [(string)(int)round($eatenKcal), $macroPart, (string)$remainingKcal],
+                (string)($hlNotes['eaten_today'] ?? '')
+            );
         }
     }
 
@@ -562,14 +563,14 @@ function computeMealBudget(PDO $db, string $meal = 'pranzo', array $options = []
         $protein = (int)max(8, min($protein, 25));
     }
 
-    $carbs = 'medi';
-    $fat = 'moderati';
+    $carbs = (string)($hlMacros['carbs']['medi'] ?? '');
+    $fat = (string)($hlMacros['fat']['moderati'] ?? '');
     if ($intent === 'ricarica') {
-        $carbs = 'medi-alti';
-        $fat = 'moderati';
+        $carbs = (string)($hlMacros['carbs']['medi_alti'] ?? '');
+        $fat = (string)($hlMacros['fat']['moderati'] ?? '');
     } elseif ($intent === 'leggero') {
-        $carbs = 'moderati-bassi';
-        $fat = 'bassi';
+        $carbs = (string)($hlMacros['carbs']['moderati_bassi'] ?? '');
+        $fat = (string)($hlMacros['fat']['bassi'] ?? '');
     }
 
     $available = !$noData || !empty($profile['weight_kg']) || !empty($profile['daily_kcal_override']);
@@ -619,6 +620,8 @@ function healthFuelPromptBlock(array $budget, string $lang = 'en'): string {
     if (empty($budget)) {
         return '';
     }
+    $healthPack = evershelfPromptGet($lang, 'health', []);
+    $notesPack = is_array($healthPack['notes'] ?? null) ? $healthPack['notes'] : [];
     $notes = '';
     if (!empty($budget['notes'])) {
         $notes = "\n- note: " . implode(' | ', $budget['notes']);
@@ -627,50 +630,57 @@ function healthFuelPromptBlock(array $budget, string $lang = 'en'): string {
     $d = $budget['daily'] ?? null;
     if (is_array($d)) {
         if ($d['burned_kcal'] !== null) {
-            $dailyBits[] = 'kcal bruciate ~' . (int)round((float)$d['burned_kcal']);
+            $dailyBits[] = evershelfPromptText($lang, 'health.notes.daily_bits.burned', ['n' => (int)round((float)$d['burned_kcal'])]);
         }
         if ($d['active_kcal'] !== null) {
-            $dailyBits[] = 'kcal attive ~' . (int)round((float)$d['active_kcal']);
+            $dailyBits[] = evershelfPromptText($lang, 'health.notes.daily_bits.active', ['n' => (int)round((float)$d['active_kcal'])]);
         }
         if (!empty($d['steps'])) {
-            $dailyBits[] = (int)$d['steps'] . ' passi';
+            $dailyBits[] = evershelfPromptText($lang, 'health.notes.daily_bits.steps', ['n' => (int)$d['steps']]);
         }
         if (!empty($d['exercise_min'])) {
-            $dailyBits[] = (int)$d['exercise_min'] . ' min movimento';
+            $dailyBits[] = evershelfPromptText($lang, 'health.notes.daily_bits.exercise_min', ['n' => (int)$d['exercise_min']]);
         }
         if (!empty($d['exercise_types']) && is_array($d['exercise_types'])) {
-            $dailyBits[] = 'tipi: ' . implode(', ', array_slice($d['exercise_types'], 0, 4));
+            $dailyBits[] = evershelfPromptText($lang, 'health.notes.daily_bits.exercise_types', ['types' => implode(', ', array_slice($d['exercise_types'], 0, 4))]);
         }
         if (!empty($d['distance_m'])) {
-            $dailyBits[] = round((int)$d['distance_m'] / 1000, 1) . ' km';
+            $dailyBits[] = evershelfPromptText($lang, 'health.notes.daily_bits.distance', ['n' => round((int)$d['distance_m'] / 1000, 1)]);
         }
         if (!empty($d['floors'])) {
-            $dailyBits[] = (int)$d['floors'] . ' piani';
+            $dailyBits[] = evershelfPromptText($lang, 'health.notes.daily_bits.floors', ['n' => (int)$d['floors']]);
         }
         if ($d['sleep_hours'] !== null) {
-            $dailyBits[] = 'sonno ' . round((float)$d['sleep_hours'], 1) . 'h';
+            $dailyBits[] = evershelfPromptText($lang, 'health.notes.daily_bits.sleep', ['n' => round((float)$d['sleep_hours'], 1)]);
         }
         if (!empty($d['resting_hr'])) {
-            $dailyBits[] = 'FC riposo ' . (int)$d['resting_hr'];
+            $dailyBits[] = evershelfPromptText($lang, 'health.notes.daily_bits.resting_hr', ['n' => (int)$d['resting_hr']]);
         }
     }
-    $todayLine = $dailyBits ? ("\n- oggi (attività): " . implode(', ', $dailyBits)) : '';
+    $todayPrefix = (string)($notesPack['today_prefix'] ?? '');
+    $todayLine = $dailyBits ? ($todayPrefix . implode(', ', $dailyBits)) : '';
     $eaten = $budget['eaten_today'] ?? null;
     $eatenLine = '';
     if (is_array($eaten) && (int)($eaten['count'] ?? 0) > 0) {
-        $eatenLine = "\n- GIÀ CONSUMATO OGGI (ricette cucinate + usi dispensa): ~"
-            . (int)round((float)($eaten['kcal'] ?? 0)) . ' kcal'
-            . ', proteine ~' . (int)round((float)($eaten['protein_g'] ?? 0)) . ' g'
-            . ', carb ~' . (int)round((float)($eaten['carbs_g'] ?? 0)) . ' g'
-            . ', grassi ~' . (int)round((float)($eaten['fat_g'] ?? 0)) . ' g'
-            . ' (' . (int)$eaten['count'] . ' voci)';
+        $eatenLine = evershelfPromptText($lang, 'health.notes.eaten_header', [
+            'kcal' => (int)round((float)($eaten['kcal'] ?? 0)),
+            'prot' => (int)round((float)($eaten['protein_g'] ?? 0)),
+            'carbs' => (int)round((float)($eaten['carbs_g'] ?? 0)),
+            'fat' => (int)round((float)($eaten['fat_g'] ?? 0)),
+            'count' => (int)$eaten['count'],
+        ]);
         $items = $budget['eaten_items'] ?? [];
         if (is_array($items) && $items) {
-            $eatenLine .= "\n- dettagli consumi: " . implode('; ', array_slice($items, 0, 6));
+            $eatenLine .= evershelfPromptText($lang, 'health.notes.eaten_details', ['items' => implode('; ', array_slice($items, 0, 6))]);
         }
         if (isset($budget['remaining_kcal'])) {
-            $eatenLine .= "\n- rimanente giornata: " . (int)$budget['remaining_kcal'] . ' kcal'
-                . (isset($budget['remaining_protein_g']) ? (' / proteine rimanenti ~' . (int)$budget['remaining_protein_g'] . ' g') : '');
+            $protTxt = isset($budget['remaining_protein_g'])
+                ? evershelfPromptText($lang, 'health.notes.remaining_protein', ['prot' => (int)$budget['remaining_protein_g']])
+                : '';
+            $eatenLine .= evershelfPromptText($lang, 'health.notes.eaten_remaining', [
+                'kcal' => (int)$budget['remaining_kcal'],
+                'prot' => $protTxt,
+            ]);
         }
     }
     $kcal = (int)$budget['target_kcal'];
@@ -678,90 +688,16 @@ function healthFuelPromptBlock(array $budget, string $lang = 'en'): string {
     $lo = (int)round($kcal * 0.85);
     $hi = (int)round($kcal * 1.15);
     $goal = $budget['goal'] ?? 'maintain';
-    $goalLines = [
-        'it' => ['lose' => 'obiettivo profilo: DIMAGRIMENTO (deficit controllato, priorità proteine e volume verdure)', 'gain' => 'obiettivo profilo: MASSA (surplus leggero, proteine alte, carb sufficienti)', 'maintain' => 'obiettivo profilo: MANTENIMENTO (equilibrio kcal/macro)'],
-        'en' => ['lose' => 'profile goal: WEIGHT LOSS (controlled deficit, prioritize protein and vegetable volume)', 'gain' => 'profile goal: MUSCLE GAIN (slight surplus, high protein, sufficient carbs)', 'maintain' => 'profile goal: MAINTENANCE (kcal/macro balance)'],
-        'de' => ['lose' => 'Profilziel: ABNEHMEN (kontrolliertes Defizit, Proteine und Gemüsevolumen priorisieren)', 'gain' => 'Profilziel: MUSKELAUFBAU (leichter Überschuss, hohe Proteinzufuhr, ausreichend Kohlenhydrate)', 'maintain' => 'Profilziel: ERHALTUNG (kcal/Makro-Gleichgewicht)'],
-        'fr' => ['lose' => 'objectif profil : PERTE DE POIDS (déficit contrôlé, priorité protéines et volume légumes)', 'gain' => 'objectif profil : PRISE DE MASSE (léger surplus, protéines élevées, glucides suffisants)', 'maintain' => 'objectif profil : MAINTIEN (équilibre kcal/macros)'],
-        'es' => ['lose' => 'objetivo perfil: PÉRDIDA DE PESO (déficit controlado, priorizar proteínas y volumen de verduras)', 'gain' => 'objetivo perfil: GANANCIA MUSCULAR (superávit ligero, proteínas altas, carbohidratos suficientes)', 'maintain' => 'objetivo perfil: MANTENIMIENTO (equilibrio kcal/macros)'],
-        'zh' => ['lose' => '个人目标：减重（控制热量缺口，优先蛋白质和蔬菜体积）', 'gain' => '个人目标：增肌（轻微热量盈余，高蛋白，足够碳水）', 'maintain' => '个人目标：维持（kcal/营养素平衡）'],
-    ];
-    $gl = $goalLines[$lang] ?? $goalLines['en'];
+    $goalLines = is_array($healthPack['goal_lines'] ?? null) ? $healthPack['goal_lines'] : [];
+    $gl = $goalLines;
     $goalLine = match ($goal) {
         'lose' => $gl['lose'],
         'gain' => $gl['gain'],
         default => $gl['maintain'],
     };
 
-    $fuelLabels = [
-        'it' => [
-            'header' => "MEAL BUDGET / A RITMO MIO (obbligatorio: ricetta guidata da profilo biologico + obiettivo + attività di oggi + ciò che HAI GIÀ MANGIATO OGGI; rispetta ±15% sulle kcal; non inventare dati salute):",
-            'intent' => 'intent pasto oggi',
-            'target' => 'target_kcal per QUESTO pasto (già scontato i consumi di oggi)',
-            'acceptable' => 'accettabile',
-            'tdee' => 'TDEE / budget giornaliero',
-            'build' => 'Costruisci il piatto ESPLICITAMENTE per questo budget (non un piatto generico).',
-            'no_overload' => 'NON sovraccaricare: se già hai consumato molto oggi, fai un pasto più leggero e bilancia i macro rimanenti.',
-            'fuel_why' => 'Obbligatorio: campo `fuel_why` (2–4 frasi nella lingua della ricetta) che spiega PERCHÉ hai scelto QUEGLI ingredienti in base a: obiettivo profilo, attività/sonno di oggi, cosa già mangiato oggi, intent del pasto, e vincoli dispensa/scadenze. Cita 2–4 ingredienti concreti e il motivo (es. proteine post-allenamento, carb per ricarica, verdure per volume a basso kcal).',
-            'nutrition_note' => 'In nutrition_note una frase sul match kcal/macro. I valori in `nutrition` devono avvicinarsi al target.',
-        ],
-        'en' => [
-            'header' => "MEAL BUDGET / MY PACE (mandatory: recipe driven by biological profile + goal + today's activity + what you HAVE ALREADY EATEN TODAY; respect ±15% on kcal; do not invent health data):",
-            'intent' => 'meal intent today',
-            'target' => 'target_kcal for THIS meal (already deducted today\'s consumption)',
-            'acceptable' => 'acceptable',
-            'tdee' => 'TDEE / daily budget',
-            'build' => 'Build the dish EXPLICITLY for this budget (not a generic dish).',
-            'no_overload' => 'DO NOT overload: if you have already consumed a lot today, make a lighter meal and balance remaining macros.',
-            'fuel_why' => 'Mandatory: `fuel_why` field (2–4 sentences in recipe language) explaining WHY you chose THOSE ingredients based on: profile goal, today\'s activity/sleep, what already eaten today, meal intent, and pantry/expiry constraints. Cite 2–4 specific ingredients and the reason (e.g. protein post-workout, carbs for recharge, vegetables for low-kcal volume).',
-            'nutrition_note' => 'In nutrition_note one sentence about kcal/macro match. Values in `nutrition` must approach the target.',
-        ],
-        'de' => [
-            'header' => "MEAL BUDGET / MEIN TEMPO (Pflicht: Rezept gesteuert durch biologisches Profil + Ziel + heutige Aktivität + was du HEUTE SCHON GEGESSEN HAST; ±15% bei kcal einhalten; keine Gesundheitsdaten erfinden):",
-            'intent' => 'Mahlzeit-Intent heute',
-            'target' => 'target_kcal für DIESE Mahlzeit (bereits abzüglich heutiger Konsum)',
-            'acceptable' => 'akzeptabel',
-            'tdee' => 'TDEE / Tagesbudget',
-            'build' => 'Baue das Gericht EXPLIZIT für dieses Budget (kein generisches Gericht).',
-            'no_overload' => 'NICHT überladen: wenn du heute bereits viel gegessen hast, mache eine leichtere Mahlzeit und gleiche die restlichen Makros aus.',
-            'fuel_why' => 'Pflicht: `fuel_why`-Feld (2–4 Sätze in Rezeptsprache) das erklärt WARUM du DIESE Zutaten gewählt hast.',
-            'nutrition_note' => 'In nutrition_note ein Satz zum kcal/Makro-Match. Werte in `nutrition` müssen sich dem Ziel nähern.',
-        ],
-        'fr' => [
-            'header' => "MEAL BUDGET / MON RYTHME (obligatoire : recette guidée par profil biologique + objectif + activité du jour + ce que vous AVEZ DÉJÀ MANGÉ AUJOURD'HUI ; respecter ±15% sur les kcal ; ne pas inventer de données santé) :",
-            'intent' => 'intention repas aujourd\'hui',
-            'target' => 'target_kcal pour CE repas (déjà déduit la consommation d\'aujourd\'hui)',
-            'acceptable' => 'acceptable',
-            'tdee' => 'TDEE / budget journalier',
-            'build' => 'Construis le plat EXPLICITEMENT pour ce budget (pas un plat générique).',
-            'no_overload' => 'NE PAS surcharger : si vous avez déjà beaucoup consommé aujourd\'hui, faites un repas plus léger et équilibrez les macros restantes.',
-            'fuel_why' => 'Obligatoire : champ `fuel_why` (2–4 phrases dans la langue de la recette) expliquant POURQUOI vous avez choisi CES ingrédients.',
-            'nutrition_note' => 'Dans nutrition_note une phrase sur le match kcal/macros. Les valeurs dans `nutrition` doivent se rapprocher de la cible.',
-        ],
-        'es' => [
-            'header' => "MEAL BUDGET / MI RITMO (obligatorio: receta guiada por perfil biológico + objetivo + actividad de hoy + lo que YA HAS COMIDO HOY; respetar ±15% en kcal; no inventar datos de salud):",
-            'intent' => 'intención de comida hoy',
-            'target' => 'target_kcal para ESTA comida (ya descontado el consumo de hoy)',
-            'acceptable' => 'aceptable',
-            'tdee' => 'TDEE / presupuesto diario',
-            'build' => 'Construye el plato EXPLÍCITAMENTE para este presupuesto (no un plato genérico).',
-            'no_overload' => 'NO sobrecargar: si ya has consumido mucho hoy, haz una comida más ligera y equilibra los macros restantes.',
-            'fuel_why' => 'Obligatorio: campo `fuel_why` (2–4 frases en el idioma de la receta) explicando POR QUÉ elegiste ESOS ingredientes.',
-            'nutrition_note' => 'En nutrition_note una frase sobre el ajuste kcal/macros. Los valores en `nutrition` deben acercarse al objetivo.',
-        ],
-        'zh' => [
-            'header' => "MEAL BUDGET / 我的节奏（必填：根据生物档案 + 目标 + 今天的活动 + 你今天已经吃了什么来指导食谱；遵守 ±15% 热量；不要编造健康数据）：",
-            'intent' => '今日餐食意图',
-            'target' => '此餐 target_kcal（已扣除今日消耗）',
-            'acceptable' => '可接受',
-            'tdee' => 'TDEE / 每日预算',
-            'build' => '明确按此预算构建菜肴（不是通用菜肴）。',
-            'no_overload' => '不要超载：如果今天已经吃了很多，做一顿更轻的餐并平衡剩余的营养素。',
-            'fuel_why' => '必填：`fuel_why` 字段（2-4 句，使用食谱语言）解释为什么选择这些食材。',
-            'nutrition_note' => '在 nutrition_note 中写一句关于 kcal/营养素匹配的话。`nutrition` 中的值必须接近目标。',
-        ],
-    ];
-    $fl = $fuelLabels[$lang] ?? $fuelLabels['en'];
+    $fuelLabels = is_array($healthPack['fuel'] ?? null) ? $healthPack['fuel'] : [];
+    $fl = $fuelLabels;
 
     return "\n\n🍽 {$fl['header']}\n"
         . "- {$goalLine}\n"
@@ -1030,7 +966,7 @@ function healthLogInventoryUse(PDO $db, int $productId, float $qty, string $note
         return;
     }
     healthLogMeal($db, [
-        'title' => (string)($prodInfo['name'] ?? 'Uso dispensa'),
+        'title' => (string)($prodInfo['name'] ?? evershelfPromptGet(evershelfEffectiveLang(), 'health.notes.usage_title', '')),
         'meal' => 'altro',
         'source' => 'use',
         'kcal' => $est['kcal'],
