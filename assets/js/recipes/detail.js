@@ -300,6 +300,76 @@
         return { amount: val > 0 ? val : 1, unit: stockUnit || 'pz', translated: false, estimated: false, note: '' };
     }
 
+    function aggregateDeductPlan(rows) {
+        const byPid = new Map();
+        for (const r of (Array.isArray(rows) ? rows : [])) {
+            const pid = Number(r.product_id || 0);
+            const qty = parseFloat(String(r.amount ?? '').replace(',', '.'));
+            if (!pid || !Number.isFinite(qty) || qty <= 0) continue;
+            const stockQty = (typeof r.stock_qty === 'number' && Number.isFinite(r.stock_qty) && r.stock_qty > 0)
+                ? r.stock_qty : null;
+            if (!byPid.has(pid)) {
+                byPid.set(pid, {
+                    product_id: pid,
+                    product_name: r.product_name || '',
+                    location: r.location || 'dispensa',
+                    unit: r.unit || 'pz',
+                    stock_qty: stockQty,
+                    requestedQty: qty,
+                    clearAll: !!r.clearAll,
+                    overStock: false,
+                    uids: [r.uid],
+                });
+            } else {
+                const acc = byPid.get(pid);
+                acc.requestedQty = Math.round((acc.requestedQty + qty) * 1000) / 1000;
+                if (r.clearAll) acc.clearAll = true;
+                if (stockQty !== null && acc.stock_qty === null) acc.stock_qty = stockQty;
+                acc.uids.push(r.uid);
+            }
+        }
+        const plans = [];
+        for (const p of byPid.values()) {
+            p.requestedQty = Math.round(p.requestedQty * 1000) / 1000;
+            if (p.stock_qty !== null && p.stock_qty > 0) {
+                if (p.requestedQty > p.stock_qty + 1e-6) {
+                    p.overStock = true;
+                    p.clearAll = true;
+                } else if (p.requestedQty >= p.stock_qty - 1e-6) {
+                    p.clearAll = true;
+                }
+            }
+            plans.push(p);
+        }
+        return plans;
+    }
+
+    function rowStatusHint(row, allRows) {
+        const raw = String(row.amount ?? '').trim();
+        const qty = parseFloat(raw.replace(',', '.'));
+        if (raw !== '' && (!Number.isFinite(qty) || qty <= 0)) {
+            return { text: 'Ignored (amount must be > 0)', warn: true };
+        }
+        if (typeof row.stock_qty === 'number' && row.stock_qty > 0 && Number.isFinite(qty) && qty > 0) {
+            const totalForPid = (allRows || []).reduce((sum, r) => {
+                if (Number(r.product_id) !== Number(row.product_id)) return sum;
+                const v = parseFloat(String(r.amount ?? '').replace(',', '.'));
+                return sum + (Number.isFinite(v) && v > 0 ? v : 0);
+            }, 0);
+            const stockDisp = Math.round(row.stock_qty * 100) / 100;
+            if (totalForPid > row.stock_qty + 1e-6) {
+                return { text: `Exceeds listed stock (${stockDisp} ${row.unit}) — will clear all remaining to 0`, warn: true };
+            }
+            if (row.clearAll || totalForPid >= row.stock_qty - 1e-6) {
+                return { text: `Will clear all remaining stock (${stockDisp} ${row.unit})`, warn: false };
+            }
+        }
+        if (row.translationHint) {
+            return { text: row.translationHint, warn: false };
+        }
+        return { text: '', warn: false };
+    }
+
     async function executeFinish(shouldDeduct, btn) {
         if (state.submitting || !state.recipe) return;
         // Snapshot mutable state before awaits so closing the modal mid-flight never throws
@@ -309,29 +379,76 @@
         const itemsSnapshot = (state.finishPanelOpen || state.deductDirty)
             ? state.deductRows.map(r => ({ ...r }))
             : buildInitialDeductRows();
+        const pendingRows = itemsSnapshot.filter(r => !state.deductedUids.has(r.uid));
+        const plans = aggregateDeductPlan(pendingRows);
+        const opPrefix = `rc_${Date.now().toString(36)}`;
 
         state.submitting = true;
         if (btn) btn.disabled = true;
         let deducted = 0;
+        let alreadyEmpty = 0;
         let failed = 0;
         try {
             if (shouldDeduct) {
-                for (const item of itemsSnapshot) {
-                    if (state.deductedUids.has(item.uid)) continue;
-                    const qty = parseFloat(String(item.amount || '').replace(',', '.'));
-                    if (!item.product_id || !Number.isFinite(qty) || qty <= 0) continue;
+                for (const plan of plans) {
                     try {
-                        const res = await root.api('inventory_use', {}, 'POST', {
-                            product_id: item.product_id,
-                            quantity: qty,
-                            location: item.location || 'dispensa',
-                            notes: `Recipe: ${recipeTitle}`,
-                        }, {}, 20000);
-                        if (res && res.success) {
-                            deducted++;
-                            state.deductedUids.add(item.uid);
+                        if (plan.clearAll) {
+                            // Clear all remaining stock across every location cleanly (no negative stock,
+                            // no 0.003 rounding crumbs, no qty=0 ghost rows).
+                            const res = await root.api('inventory_use', {}, 'POST', {
+                                product_id: plan.product_id,
+                                quantity: 0,
+                                use_all: true,
+                                location: '__all__',
+                                notes: `Recipe: ${recipeTitle}`,
+                                client_op_id: `${opPrefix}_${plan.product_id}_all`.slice(0, 64),
+                            }, {}, 20000);
+                            if (res && res.success) {
+                                if ((res.removed || 0) > 0 || !res.already_empty) deducted++;
+                                else alreadyEmpty++;
+                                plan.uids.forEach(u => state.deductedUids.add(u));
+                            } else {
+                                failed++;
+                            }
                         } else {
-                            failed++;
+                            // Partial deduction; if stock spans multiple locations, follow up for any remainder.
+                            let remainingToDeduct = plan.requestedQty;
+                            let removedTotal = 0;
+                            let hitEmpty = false;
+                            let passError = false;
+                            for (let pass = 0; pass < 4 && remainingToDeduct > 0.005; pass++) {
+                                const res = await root.api('inventory_use', {}, 'POST', {
+                                    product_id: plan.product_id,
+                                    quantity: Math.round(remainingToDeduct * 1000) / 1000,
+                                    location: plan.location || 'dispensa',
+                                    notes: `Recipe: ${recipeTitle}`,
+                                    confirm_duplicate: pass > 0,
+                                    client_op_id: `${opPrefix}_${plan.product_id}_p${pass}`.slice(0, 64),
+                                }, {}, 20000);
+                                if (res && res.success) {
+                                    const got = typeof res.removed === 'number' ? res.removed : remainingToDeduct;
+                                    removedTotal += got;
+                                    remainingToDeduct = Math.round((remainingToDeduct - got) * 1000) / 1000;
+                                    if (got <= 0) break;
+                                } else {
+                                    const errTxt = String((res && res.error) || '').toLowerCase();
+                                    if (errTxt.includes('not found') || (res && res.already_empty)) {
+                                        hitEmpty = true;
+                                    } else {
+                                        passError = true;
+                                    }
+                                    break;
+                                }
+                            }
+                            if (removedTotal > 0) {
+                                deducted++;
+                                plan.uids.forEach(u => state.deductedUids.add(u));
+                            } else if (hitEmpty) {
+                                alreadyEmpty++;
+                                plan.uids.forEach(u => state.deductedUids.add(u));
+                            } else if (passError) {
+                                failed++;
+                            }
                         }
                     } catch (_) {
                         failed++;
@@ -351,9 +468,11 @@
 
             if (typeof root.showToast === 'function') {
                 if (shouldDeduct) {
-                    const msg = failed > 0
-                        ? `Deducted ${deducted} item(s) (${failed} skipped)`
-                        : `Finished! Deducted ${deducted} item(s) from pantry`;
+                    const parts = [];
+                    if (deducted > 0) parts.push(`Deducted ${deducted} item(s)`);
+                    if (alreadyEmpty > 0) parts.push(`${alreadyEmpty} already empty`);
+                    if (failed > 0) parts.push(`${failed} skipped`);
+                    const msg = parts.length ? `Finished! ${parts.join(' · ')}` : 'Finished (nothing deducted)';
                     root.showToast(msg, deducted > 0 ? 'success' : 'info');
                 } else {
                     root.showToast(
@@ -363,7 +482,7 @@
                 }
             }
 
-            if (deducted > 0) {
+            if (deducted > 0 || alreadyEmpty > 0) {
                 state.pantryOptions = null;
                 if (typeof root._rcCatalogFilter === 'function' && root._rcState && root._rcState.open) {
                     root._rcCatalogFilter({});
@@ -419,7 +538,9 @@
                 <div style="font-size:0.75rem;color:var(--text-muted);">Swap products, edit amounts, tap <strong>All</strong> to clear a finished item, remove skipped items, or add extras:</div>
                 ${items.length ? `
                     <ul class="rc-ing-list">
-                        ${items.map(it => `
+                        ${items.map(it => {
+                            const hint = rowStatusHint(it, items);
+                            return `
                             <li class="rc-ing-item" style="background:var(--bg-card,#1e293b);gap:6px;">
                                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
                                     ${opts.length ? `
@@ -430,13 +551,14 @@
                                         <input type="number" inputmode="decimal" step="any" min="0" data-rc-deduct-uid="${esc(it.uid)}" value="${esc(it.amount)}" style="width:76px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,#f8fafc);font-size:16px;text-align:right;">
                                         <span style="font-size:0.78rem;color:var(--text-muted);min-width:24px;">${esc(it.unit)}</span>
                                         ${typeof it.stock_qty === 'number' && it.stock_qty > 0
-                                            ? `<button type="button" class="recipe-filter-chip" data-rc-all-uid="${esc(it.uid)}" title="Use all remaining (${esc(String(Math.round(it.stock_qty * 100) / 100))} ${esc(it.unit)})" style="padding:4px 8px;">All</button>`
+                                            ? `<button type="button" class="recipe-filter-chip ${it.clearAll ? 'is-active' : ''}" data-rc-all-uid="${esc(it.uid)}" title="Use all remaining (${esc(String(Math.round(it.stock_qty * 100) / 100))} ${esc(it.unit)})" style="padding:4px 8px;">All</button>`
                                             : ''}
                                         <button type="button" class="recipe-filter-chip" data-rc-remove-uid="${esc(it.uid)}" title="Remove" style="padding:4px 10px;">✕</button>
                                     </div>
                                 </div>
-                                ${it.translationHint ? `<div style="font-size:0.72rem;color:var(--text-muted);">⇄ ${esc(it.translationHint)}</div>` : ''}
-                            </li>`).join('')}
+                                <div data-rc-hint-uid="${esc(it.uid)}" style="font-size:0.72rem;color:${hint.warn ? '#f59e0b' : 'var(--text-muted)'};${hint.text ? '' : 'display:none;'}">${hint.text ? `${hint.warn ? '⚠' : '⇄'} ${esc(hint.text)}` : ''}</div>
+                            </li>`;
+                        }).join('')}
                     </ul>` : '<p class="settings-hint" style="margin:0;">No items in deduction list yet.</p>'}
                 ${opts.length ? `
                     <datalist id="rc-pantry-datalist">
@@ -456,7 +578,6 @@
                     <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFinishNoDeduct(this)">Finish without deducting</button>
                 </div>
             </div>`;
-        card.scrollTop = prevScroll;
     }
 
     function render() {
@@ -569,7 +690,6 @@
                     </div>
                 </div>
             </div>`;
-        card.scrollTop = prevScroll;
     }
 
     async function openMealieRecipeDetail(slug) {
@@ -624,8 +744,8 @@
                     const row = state.deductRows.find(r => r.uid === allBtn.dataset.rcAllUid);
                     if (row && typeof row.stock_qty === 'number' && row.stock_qty > 0) {
                         state.deductDirty = true;
+                        row.clearAll = true;
                         row.amount = Math.round(row.stock_qty * 100) / 100;
-                        row.translationHint = `Clearing all ${row.amount} ${row.unit}`;
                         render();
                     }
                     return;
@@ -644,7 +764,26 @@
                     const row = state.deductRows.find(r => r.uid === inp.dataset.rcDeductUid);
                     if (row) {
                         row.amount = inp.value;
+                        const num = parseFloat(String(inp.value || '').replace(',', '.'));
+                        if (row.clearAll && typeof row.stock_qty === 'number' && Number.isFinite(num) && num < row.stock_qty - 1e-6) {
+                            row.clearAll = false;
+                        }
                         state.deductDirty = true;
+                        // Refresh inline hints for all rows sharing this product_id without stealing input focus
+                        for (const r of state.deductRows) {
+                            if (Number(r.product_id) !== Number(row.product_id)) continue;
+                            const hintEl = backdrop.querySelector(`[data-rc-hint-uid="${r.uid}"]`);
+                            if (!hintEl) continue;
+                            const h = rowStatusHint(r, state.deductRows);
+                            if (h.text) {
+                                hintEl.style.display = '';
+                                hintEl.style.color = h.warn ? '#f59e0b' : 'var(--text-muted)';
+                                hintEl.textContent = `${h.warn ? '⚠' : '⇄'} ${h.text}`;
+                            } else {
+                                hintEl.style.display = 'none';
+                                hintEl.textContent = '';
+                            }
+                        }
                     }
                 }
             });
@@ -655,6 +794,7 @@
                     const picked = state.pantryOptions.find(o => o.product_id === Number(sel.value));
                     if (row && picked) {
                         state.deductDirty = true;
+                        row.clearAll = false;
                         row.product_id = picked.product_id;
                         row.product_name = picked.name;
                         row.location = picked.location;
@@ -755,6 +895,8 @@
     };
     root._rcDetailConfirmDeduct = (btn) => executeFinish(true, btn);
     root._rcDetailFinishNoDeduct = (btn) => executeFinish(false, btn);
+    root._rcPlanDeductions = aggregateDeductPlan;
+    root._rcRowStatusHint = rowStatusHint;
     root.openMealieRecipeDetail = openMealieRecipeDetail;
     root.closeMealieRecipeDetail = closeMealieRecipeDetail;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
