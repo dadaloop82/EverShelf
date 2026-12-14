@@ -54,7 +54,7 @@ if ($rawBody !== '') {
     $body = $decoded;
 }
 
-$db = getDatabase();
+$db = getDB();
 $result = restV1Dispatch($db, $method, $path, $_GET, $body, $lang);
 http_response_code($result['status']);
 echo json_encode($result['body'], JSON_UNESCAPED_UNICODE);
