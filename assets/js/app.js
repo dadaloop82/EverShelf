@@ -9949,6 +9949,43 @@ let _currentPageId = 'dashboard';
 let _currentPageParam = null;
 let _pageHistory = [{ pageId: 'dashboard', param: null }];
 
+// One platform close request per scanner visit. Keep the existing page stack
+// authoritative, including _scanStepAside() when a product replaces the scan.
+let _scanCloseWatcher = null;
+
+function _syncScanCloseWatcher() {
+    if (_currentPageId !== 'scan' || _pageHistory.length < 2 || _isKioskDevice()) {
+        _scanCloseWatcher?.destroy();
+        _scanCloseWatcher = null;
+        return;
+    }
+    if (_scanCloseWatcher || typeof window.CloseWatcher !== 'function') return;
+
+    let watcher;
+    try {
+        watcher = new window.CloseWatcher();
+    } catch {
+        // A document that is no longer fully active cannot register a watcher.
+        return;
+    }
+    _scanCloseWatcher = watcher;
+    watcher.addEventListener('close', () => {
+        if (_scanCloseWatcher !== watcher) return;
+        _scanCloseWatcher = null;
+        try {
+            if (_screensaverActive) dismissScreensaver();
+            else if (_medFamilyOpen) _medHideFamilyPicker();
+            else if (_topOverlay()) _closeTopOverlay();
+            else if (_chatSheetIsOpen()) _closeChatSheet();
+            else if (document.getElementById('scan-search-sheet')?.hidden === false) closeScanNameSearch();
+            else goBack();
+        } finally {
+            // Close watchers are single-use. A sheet may have left the scanner open.
+            _syncScanCloseWatcher();
+        }
+    });
+}
+
 function goBack(fallbackPage = 'dashboard') {
     if (_isAddFormLeaveGuardActive()) {
         _promptAddFormLeave(() => _goBackNow(fallbackPage));
@@ -10173,6 +10210,7 @@ function showPage(pageId, param = null, options = {}) {
 
     _currentPageId = pageId;
     _currentPageParam = param;
+    _syncScanCloseWatcher();
     // Hide all pages
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     // Show target page
@@ -22790,7 +22828,10 @@ function _cameraRetry() {
     setTimeout(() => { initScanner(); }, 300);
 }
 
+let _scannerGeneration = 0;
+
 async function initScanner() {
+    if (_currentPageId !== 'scan') return; // A delayed retry can outlive the scanner.
     // NO STREAM, NO PAGE LOST. A phone that refused the camera permission still has the typed
     // barcode, the name search and the manual form on this page — so this only refuses to open a
     // `getUserMedia()` that can only fail, and leaves the rest of the page alive («devi
@@ -22818,8 +22859,10 @@ async function initScanner() {
     scanLog(`AI manual button: ${_scannerAiAllowed() ? 'YES' : 'NO'}`);
     scanLog(`Constraints: ${JSON.stringify(constraints.video)}`);
     
+    let generation;
     try {
         stopScanner();
+        generation = _scannerGeneration;
         _resetAiFallbackForNewScan();
         _clearAiMatchPanel();
         // A camera that never answers must not leave a grey box for ever. The wall reported
@@ -22852,6 +22895,11 @@ async function initScanner() {
         
 
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        // Back, retry or a new visit can supersede an unresolved permission request.
+        if (generation !== _scannerGeneration) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+        }
         clearTimeout(_camWatchdogTimer);
         const track = stream.getVideoTracks()[0];
         const caps = track.getSettings ? track.getSettings() : {};
@@ -22865,11 +22913,13 @@ async function initScanner() {
         video.setAttribute('webkit-playsinline', '');
         video.srcObject = stream;
         await video.play().catch(() => {});
+        if (generation !== _scannerGeneration) return;
         if (viewport) viewport.classList.remove('scanner-off');
         scanLog(`Video playing — videoWidth: ${video.videoWidth}, videoHeight: ${video.videoHeight}`);
 
         // Apply fixed 2x zoom
         await _applyFixedZoom();
+        if (generation !== _scannerGeneration) return;
 
         _invalidBarcodeCount = 0;
         _setScanStatus(t('scan.status_ready'), '', '');
@@ -22892,6 +22942,7 @@ async function initScanner() {
         _updateScanAiButton();
         
     } catch (err) {
+        if (generation !== undefined && generation !== _scannerGeneration) return;
         clearTimeout(_camWatchdogTimer);
         scanLog(`CAMERA ERROR: ${err.name}: ${err.message}`);
         // Why it failed, in the engine's own words: a red line under the sentence (and the same
@@ -25764,6 +25815,7 @@ function enhanceCanvasForBarcode(ctx, w, h) {
 }
 
 function stopScanner() {
+    ++_scannerGeneration;
     _scannerPaused = false;
     // The watchdog belongs to a call that is still in flight: stopping the scanner answers it.
     clearTimeout(_camWatchdogTimer);
