@@ -969,6 +969,10 @@ html:not(.is-kiosk):not(.is-touch-tablet) .inventory-item .inv-row-content .inv-
     max-width: min(92vw, 320px);
     max-height: min(60vh, 360px);
     overflow: auto;
+    /* A swipe or wheel that reaches the end of the list stops here instead of scrolling the
+       page behind it: that page scroll (and, on phones, the address bar it collapses, which
+       fires `resize`) closes the menu by design (`_locFoodMenuCloseOnMove()`). */
+    overscroll-behavior: contain;
     padding: 6px;
     border-radius: 14px;
     border: 1px solid var(--surface-border);
