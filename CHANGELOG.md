@@ -5,6 +5,28 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.45] - 2026-12-14
+
+### Stocktake barcode scan resolves every product again (no home scan needed first)
+
+- **Fixed: the stocktake's barcode mode answered «codice non riconosciuto» for every code
+  not already cached on the device.** PR #344 made `_resolveBarcodeLookup(barcode, op)` take
+  the scan page's cancellable lookup slot, but the stocktake (`_auditScanHit` in `audit.js`)
+  calls it with no `op`: `op.controller` threw (`TypeError`) and the `_scanLookup !== op`
+  guard returned `null`, so the app opened the assign picker for a product the home scanner
+  read fine — and «magically» worked after the home scanner had cached that code. The
+  resolver now treats a missing `op` as a caller outside the scan slot (no controller, no
+  cancellation guard) and still caches every hit; the scan page's cancel/drop behaviour is
+  unchanged (`scripts/check-audit-scan.mjs` locks both, `scripts/check-scan-cancel.mjs`).
+- **Fixed: an associated code remembered an inventory ROW instead of the article.**
+  `_auditAssignPick` passed the pantry row to `_barcodeRememberProduct`, so the persisted
+  resolve named `row.id` instead of `products.id` (the home scanner then found no shelf for
+  that "product"); it now stores the product shape (`id` = `product_id`) and the helper
+  normalises a row if an older caller hands one over. The persisted resolve table is bumped
+  to `evershelf_barcode_resolve_v2`, dropping entries written by the old path.
+- **Improved:** a code an external catalogue names but the pantry has never saved now opens
+  the assign picker with that name already in the search field.
+
 ## [2.2.44] - 2026-12-14
 
 ### Mealie sidecar catalog, full-screen cooking UI and tiered substitutions

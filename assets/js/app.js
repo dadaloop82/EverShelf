@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261214g'; // bump when translations change
+const _I18N_VERSION = '20261214h'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -4673,7 +4673,11 @@ const _MED_OCR_MAX_ATTEMPTS = 45;
 /** After that many passes the loop keeps reading, just slower (never stops on a live camera). */
 const _MED_OCR_IDLE_MS = 2200;
 const _ZBAR_FALLBACK_DELAY_MS = 350;        // skip ZBar until native had a few frames
-const _BARCODE_PERSIST_KEY = 'evershelf_barcode_resolve_v1';
+// v2: the table is keyed by barcode and holds a PRODUCT per code. An older entry could carry the
+// stocktake picker's inventory ROW (its `id` was the row's, not the article's), which resolved the
+// next scan against another number; the old table is dropped instead of replayed, and the server
+// answers fresh (a miss costs one round trip). `_barcodeRememberProduct` now keeps the article id.
+const _BARCODE_PERSIST_KEY = 'evershelf_barcode_resolve_v2';
 const _BARCODE_PERSIST_MAX = 500;
 const _BARCODE_LOOKUP_TIMEOUT_MS = 30000;
 const _NATIVE_BARCODE_INIT_TIMEOUT_MS = 1500;
@@ -23033,7 +23037,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214g';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214h';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23043,7 +23047,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261214g';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261214h';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -26262,6 +26266,12 @@ async function _saveExternalBarcodeProduct(code, p) {
 function _barcodeRememberProduct(barcode, product) {
     const key = _barcodeCacheKey(barcode);
     if (!key || !product || !product.id) return;
+    // A resolve payload names an ARTICLE (`products.id`). An inventory ROW carries its own `id`
+    // beside `product_id`: storing the row made the next scan resolve to a product id that does
+    // not exist (or, worse, belongs to another article), so the article id wins when both exist.
+    if (product.product_id && Number(product.product_id) > 0) {
+        product = { ...product, id: Number(product.product_id) };
+    }
     const payload = { found: true, source: 'local', product };
     _barcodeSessionCache.set(key, payload);
     _barcodePersistSet(key, payload);
@@ -26654,8 +26664,14 @@ async function _resolveBarcodeLookup(barcode, op) {
         }
     }
     // A cancelled scan must never abort a shared API read or populate either cache.
-    const result = await _apiFetchJson('resolve_barcode', { barcode: key }, 'GET', null, {}, _BARCODE_LOOKUP_TIMEOUT_MS, op.controller);
-    if (_scanLookup !== op) return null;
+    // `op` is the scan page's cancellable slot (`_beginScanLookup`). A caller that does NOT own
+    // a scan operation — the stocktake's own camera, `_auditScanHit` — passes none: it is not
+    // part of that slot, so it must neither crash on `op.controller` nor be dropped by the
+    // `_scanLookup` guard below (that guard returned null for EVERY code a stocktake scanned
+    // that was not already in this device's resolve table, which read as "non lo conosce").
+    const controller = op && op.controller ? op.controller : null;
+    const result = await _apiFetchJson('resolve_barcode', { barcode: key }, 'GET', null, {}, _BARCODE_LOOKUP_TIMEOUT_MS, controller);
+    if (op && _scanLookup !== op) return null;
     if (result?.error || typeof result?.found !== 'boolean') {
         throw new Error(result?.error || 'Invalid barcode lookup response');
     }

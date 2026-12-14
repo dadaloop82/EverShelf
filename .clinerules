@@ -443,6 +443,15 @@ runtime/binary files — if a task truly needs one, ask first.
   30-minute negative cache in `barcode_cache`). `submitProduct()` teaches the same resolve table
   after a successful save (`_barcodeRememberProduct`), forgets the previous code when it changed
   or was cleared (`_barcodeForgetCode`), and remembers the owner on `barcode_already_used`.
+- **The stocktake's barcode camera reads through the SAME resolver, without the scan page's
+  cancellable slot.** `_auditScanHit()` calls `_resolveBarcodeLookup(code)` with no `op`; the
+  resolver must accept a missing `op` (no `op.controller`, no `_scanLookup !== op` guard) and
+  still cache the hit — treating `op` as mandatory made the stocktake answer «codice non
+  riconosciuto» for every fresh code while the home scanner (which passes an `op`) read it fine.
+  A remembered resolve is a PRODUCT (`_auditAssignPick` passes `{ id: productId, … }`;
+  `_barcodeRememberProduct` normalises an inventory row's `product_id`), never the inventory row,
+  and the persisted key (`evershelf_barcode_resolve_v2`) drops rows written by the old path.
+  `scripts/check-audit-scan.mjs` locks it next to `scripts/check-scan-cancel.mjs`.
 - **A barcode is provable from the sheet, and the answer is remembered.** The product sheet states
   `products.barcode` beside a neutral «📷 Verifica» (`_itemDetailBarcodeHtml` →
   `_barcodeVerifyStart`): the scanner reopens on that ONE article (`#page-scan.is-barcode-verify`,
