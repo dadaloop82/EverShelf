@@ -971,13 +971,13 @@
                 </div>
                 <div class="form-group flex-1">
                     <label data-i18n="product.default_qty_label">🔢 Quantità default</label>
-                    <input type="number" id="pf-defqty" class="form-input" value="1" min="0.1" step="any">
+                    <input type="number" id="pf-defqty" class="form-input" value="1" min="0.1" step="any" inputmode="decimal" onfocus="this.select()">
                 </div>
             </div>
             <div id="pf-conf-size-row" class="conf-size-row pf-food-only" style="display:none">
                 <label class="conf-size-label" data-i18n="product.conf_size_label">📦 Ogni confezione contiene:</label>
                 <div class="conf-size-inputs">
-                    <input type="number" id="pf-conf-size" class="form-input conf-size-input" min="1" step="any" placeholder="es. 300" data-i18n-placeholder="product.conf_size_placeholder">
+                    <input type="number" id="pf-conf-size" class="form-input conf-size-input" min="1" step="any" inputmode="decimal" placeholder="es. 300" data-i18n-placeholder="product.conf_size_placeholder">
                     <select id="pf-conf-unit" class="form-input conf-size-unit">
                         <option value="g">g</option>
                         <option value="ml">ml</option>

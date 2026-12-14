@@ -381,6 +381,70 @@
         });
     }
 
+    const BULK_UNITS = Object.freeze({ g: true, ml: true });
+    const DISCRETE_UNITS = Object.freeze({ pz: true, conf: true });
+
+    /**
+     * Pure state transition for the product form's unit selector (`#pf-unit`).
+     * Prevents bulk quantities (e.g. `500 g`, `1000 ml`) from leaking into
+     * discrete units (`conf`, `pz`) when switching units, and preserves package
+     * sizes across round-trip switches (`500 g` -> `1 conf (500 g)` -> `500 g`).
+     *
+     * Null return fields mean "leave the corresponding input unchanged".
+     */
+    function computeProductFormUnitTransition(state) {
+        const prev = String(state && state.prevUnit || '').trim().toLowerCase();
+        const next = String(state && state.nextUnit || '').trim().toLowerCase();
+        const curQty = parseQuantityNumber(state && state.curQty);
+        const curConfSize = parseQuantityNumber(state && state.confSize);
+        const curConfUnit = String(state && state.confUnit || '').trim().toLowerCase();
+        const fallbackBulk = parseQuantityNumber(state && state.fallbackBulkQty);
+        const showConfRow = next === 'conf';
+
+        let qty = null;
+        let confSize = null;
+        let confUnit = null;
+
+        if (!next || prev === next) {
+            return { qty, confSize, confUnit, showConfRow };
+        }
+
+        const fromBulk = !!BULK_UNITS[prev];
+        const toBulk = !!BULK_UNITS[next];
+
+        if (fromBulk && next === 'conf') {
+            // Carry bulk weight/volume into the package-size fields and reset count to 1.
+            if (curQty !== null && curQty > 0 && (!curConfSize || curQty >= 10)) {
+                confSize = curQty;
+                confUnit = prev;
+            }
+            qty = 1;
+        } else if (fromBulk && next === 'pz') {
+            // A bulk number like 500 g should not become 500 pieces; keep small counts (e.g. 2).
+            if (curQty !== null && curQty >= 20) {
+                qty = 1;
+            }
+        } else if (prev === 'conf' && toBulk) {
+            // Restore the package size back into the bulk quantity when leaving `conf`.
+            if (curConfSize !== null && curConfSize > 0) {
+                qty = curConfSize;
+            } else if ((curQty === null || curQty <= 5) && fallbackBulk !== null && fallbackBulk > 0) {
+                qty = fallbackBulk;
+            }
+        } else if (prev === 'pz' && toBulk) {
+            // Switching from default `1 pz` to `g`/`ml` adopts the category's bulk suggestion.
+            if (curQty === 1 && fallbackBulk !== null && fallbackBulk > 0) {
+                qty = fallbackBulk;
+            }
+        } else if (DISCRETE_UNITS[prev] && next === 'conf') {
+            if (curConfUnit && !BULK_UNITS[curConfUnit]) {
+                confUnit = 'g';
+            }
+        }
+
+        return { qty, confSize, confUnit, showConfRow };
+    }
+
     const defaultParser = createQuantityParser(DEFAULT_QUANTITY_UNITS);
 
     root.DEFAULT_QUANTITY_UNITS = DEFAULT_QUANTITY_UNITS;
@@ -388,4 +452,5 @@
     root.parseQuantityNumber = parseQuantityNumber;
     root.parseQuantityString = defaultParser.parse;
     root.detectUnitAndQuantity = defaultParser.detectUnitAndQuantity;
+    root.computeProductFormUnitTransition = computeProductFormUnitTransition;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
