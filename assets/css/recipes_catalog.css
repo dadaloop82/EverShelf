@@ -374,3 +374,76 @@
     padding-top: 8px;
     border-top: 1px solid var(--surface-border, rgba(148, 163, 184, 0.2));
 }
+
+/* Clickable Mealie category & tag discovery strip */
+.rc-facets-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.rc-facets-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 0 4px;
+    scrollbar-width: none;
+}
+.rc-facets-row::-webkit-scrollbar { display: none; }
+.rc-facets-drawer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px solid var(--surface-border, rgba(148, 163, 184, 0.22));
+    background: var(--bg-card, #1e293b);
+}
+.rc-facets-drawer-search {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    margin-bottom: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--surface-border, rgba(148, 163, 184, 0.25));
+    background: var(--bg, #0f172a);
+    color: var(--text, inherit);
+    font-size: 16px;
+}
+.rc-sort-select {
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--surface-border, rgba(148, 163, 184, 0.25));
+    background: var(--bg-card, #1e293b);
+    color: var(--text, inherit);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.rc-detail-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+}
+.rc-tag-pill {
+    font-size: 0.72rem;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--surface-border, rgba(148, 163, 184, 0.28));
+    background: var(--bg-card, transparent);
+    color: var(--text-muted, inherit);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.rc-tag-pill:hover {
+    border-color: var(--brand-primary, #10b981);
+    color: var(--text, inherit);
+}
+.rc-util-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}

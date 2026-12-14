@@ -413,6 +413,10 @@ function mealieIndexImportFromLegacyCache(?string $cachePath = null): array {
             && (int)$idx->query('SELECT COUNT(*) FROM mealie_recipes')->fetchColumn() > 0) {
             return ['success' => true, 'already_imported' => true, 'imported' => 0];
         }
+        // Large mealie_cache.json files (50-100 MB) need extra decode headroom on first-time migration.
+        if (function_exists('ini_set')) {
+            @ini_set('memory_limit', '512M');
+        }
         $rawJson = @file_get_contents($path);
         $decoded = is_string($rawJson) ? json_decode($rawJson, true) : null;
         unset($rawJson);

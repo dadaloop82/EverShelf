@@ -73,6 +73,8 @@ mealieIndexUpsertRecipe($idx, [
     'title'       => 'Warm Sweet Milk',
     'servings'    => 2,
     'total_time'  => 'PT10M',
+    'categories'  => ['Drink'],
+    'tags'        => ['quick'],
     'ingredients' => [
         ['name' => 'milk', 'qty' => '250', 'unit' => 'ml', 'raw' => '250 ml milk'],
         ['name' => 'sugar', 'qty' => '1', 'unit' => 'tbsp', 'raw' => '1 tbsp sugar'],
@@ -85,6 +87,8 @@ mealieIndexUpsertRecipe($idx, [
     'title'       => 'Honey Teriyaki Chicken',
     'servings'    => 4,
     'total_time'  => 'PT25M',
+    'categories'  => ['Dinner'],
+    'tags'        => ['Asian', 'Chicken'],
     'ingredients' => [
         ['name' => 'chicken thighs', 'qty' => '500', 'unit' => 'g', 'raw' => '500 g chicken thighs'],
         ['name' => 'soy sauce', 'qty' => '3', 'unit' => 'tbsp', 'raw' => '3 tbsp soy sauce'],
@@ -99,6 +103,8 @@ mealieIndexUpsertRecipe($idx, [
     'title'       => 'Parsley Garlic Pasta',
     'servings'    => 2,
     'total_time'  => 'PT20M',
+    'categories'  => ['Dinner'],
+    'tags'        => ['Italian'],
     'ingredients' => [
         ['name' => 'parsley', 'qty' => '1', 'unit' => 'bunch', 'raw' => '1 bunch parsley'],
         ['name' => 'garlic', 'qty' => '3', 'unit' => 'cloves', 'raw' => '3 cloves garlic'],
@@ -119,6 +125,13 @@ $check($catFts['total'] === 1 && $catFts['recipes'][0]['slug'] === 'teriyaki-chi
 
 $catAlts = recipeCatalogQuery($pantryDb, ['max_missing' => '0', 'include_alts' => 1]);
 $check($catAlts['total'] === 2, 'include_alts=1 surfaces teriyaki-chicken alongside sweet-milk');
+
+// Facets & exact tag/category filtering
+$check(!empty($catAll['facets']['categories']) && !empty($catAll['facets']['tags']), 'catalog returns categories & tags facets');
+$catAsian = recipeCatalogQuery($pantryDb, ['max_missing' => 'any', 'tag' => 'asian']);
+$check($catAsian['total'] === 1 && ($catAsian['recipes'][0]['slug'] ?? '') === 'teriyaki-chicken', 'tag=asian filters to teriyaki-chicken');
+$catDinner = recipeCatalogQuery($pantryDb, ['max_missing' => 'any', 'category' => 'Dinner']);
+$check($catDinner['total'] === 2, 'category=Dinner filters cleanly');
 
 // ── 4. Phase 5: Detail tiers, Title-Hero guard, baking safety, custom override ─
 $detTeri = recipeCatalogGetDetail($pantryDb, 'teriyaki-chicken');

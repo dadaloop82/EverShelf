@@ -44,6 +44,14 @@
             : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    function tr(key, fallback) {
+        if (typeof root.t === 'function') {
+            const v = root.t(key);
+            if (v && v !== key) return v;
+        }
+        return fallback;
+    }
+
     function imageUrl(id, token) {
         const base = typeof root.API_BASE === 'string' ? root.API_BASE : 'api/index.php';
         const sep = base.includes('?') ? '&' : '?';
@@ -484,6 +492,9 @@
 
             if (deducted > 0 || alreadyEmpty > 0) {
                 state.pantryOptions = null;
+                if (typeof root.loadInventory === 'function') {
+                    try { root.loadInventory(); } catch (_) {}
+                }
                 if (typeof root._rcCatalogFilter === 'function' && root._rcState && root._rcState.open) {
                     root._rcCatalogFilter({});
                 }
@@ -544,11 +555,11 @@
                             <li class="rc-ing-item" style="background:var(--bg-card,#1e293b);gap:6px;">
                                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
                                     ${opts.length ? `
-                                        <select data-rc-swap-uid="${esc(it.uid)}" style="flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,#f8fafc);font-size:16px;">
+                                        <select data-rc-swap-uid="${esc(it.uid)}" style="flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,inherit);font-size:16px;">
                                             ${optHtml(it.product_id)}
                                         </select>` : `<span style="flex:1 1 180px;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:0.86rem;">${esc(it.product_name)}</span>`}
                                     <div style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;">
-                                        <input type="number" inputmode="decimal" step="any" min="0" data-rc-deduct-uid="${esc(it.uid)}" value="${esc(it.amount)}" style="width:76px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,#f8fafc);font-size:16px;text-align:right;">
+                                        <input type="number" inputmode="decimal" step="any" min="0" data-rc-deduct-uid="${esc(it.uid)}" value="${esc(it.amount)}" style="width:76px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,inherit);font-size:16px;text-align:right;">
                                         <span style="font-size:0.78rem;color:var(--text-muted);min-width:24px;">${esc(it.unit)}</span>
                                         ${typeof it.stock_qty === 'number' && it.stock_qty > 0
                                             ? `<button type="button" class="recipe-filter-chip ${it.clearAll ? 'is-active' : ''}" data-rc-all-uid="${esc(it.uid)}" title="Use all remaining (${esc(String(Math.round(it.stock_qty * 100) / 100))} ${esc(it.unit)})" style="padding:4px 8px;">All</button>`
@@ -565,9 +576,9 @@
                         ${opts.map(o => `<option value="${esc(o.name)}"></option>`).join('')}
                     </datalist>
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--surface-border,rgba(148,163,184,0.18));">
-                        <input id="rc-add-pantry-input" list="rc-pantry-datalist" type="search" placeholder="+ Type to add pantry item…" style="flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,#f8fafc);font-size:16px;">
-                        <input id="rc-add-pantry-amt" type="number" inputmode="decimal" step="any" min="0" value="${esc(state.addAmount)}" style="width:74px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,#f8fafc);font-size:16px;text-align:right;">
-                        <button type="button" class="recipe-filter-chip" onclick="window._rcDetailAddRow()">+ Add</button>
+                        <input id="rc-add-pantry-input" list="rc-pantry-datalist" type="search" placeholder="${esc(tr('recipes.add_pantry_placeholder', '+ Type to add pantry item…'))}" style="flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,inherit);font-size:16px;">
+                        <input id="rc-add-pantry-amt" type="number" inputmode="decimal" step="any" min="0" value="${esc(state.addAmount)}" style="width:74px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,inherit);font-size:16px;text-align:right;">
+                        <button type="button" class="recipe-filter-chip" onclick="window._rcDetailAddRow()">+ ${esc(tr('btn.add', 'Add'))}</button>
                     </div>` : (state.pantryLoading ? '<span style="font-size:0.74rem;color:var(--text-muted);">Loading pantry items…</span>' : '')}
                 <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;">
                     <input type="checkbox" ${state.finishSaveToBook ? 'checked' : ''} onchange="window._rcDetailToggleSaveOpt(this)">
@@ -646,6 +657,11 @@
                     <div>
                         <h2 style="margin:0;font-size:1.15rem;line-height:1.25;">${esc(r.title)}</h2>
                         <div class="rc-card-meta" style="margin-top:4px;">${r.total_minutes ? `⏱️ ${r.total_minutes} min · ` : ''}🍽️ ${state.servings} serv</div>
+                        ${((r.categories && r.categories.length) || (r.tags && r.tags.length)) ? `
+                            <div class="rc-detail-tags">
+                                ${(r.categories || []).map(c => `<button type="button" class="rc-tag-pill" data-rc-jump-kind="category" data-rc-jump-val="${esc(c)}">📂 ${esc(c)}</button>`).join('')}
+                                ${(r.tags || []).map(t => `<button type="button" class="rc-tag-pill" data-rc-jump-kind="tag" data-rc-jump-val="${esc(t)}">🏷️ ${esc(t)}</button>`).join('')}
+                            </div>` : ''}
                     </div>
                     <div style="display:inline-flex;align-items:center;gap:6px;">
                         <button type="button" class="recipe-filter-chip" onclick="window._rcDetailScale(-1)">−</button>
@@ -719,6 +735,16 @@
             backdrop.onclick = (e) => {
                 if (e.target === backdrop) {
                     if (!state.submitting) closeMealieRecipeDetail();
+                    return;
+                }
+                const jumpBtn = e.target && e.target.closest ? e.target.closest('[data-rc-jump-kind]') : null;
+                if (jumpBtn) {
+                    const kind = jumpBtn.dataset.rcJumpKind;
+                    const val = jumpBtn.dataset.rcJumpVal || '';
+                    closeMealieRecipeDetail();
+                    if (typeof root._rcCatalogFilter === 'function') {
+                        root._rcCatalogFilter(kind === 'category' ? { category: val, tag: '' } : { tag: val, category: '' });
+                    }
                     return;
                 }
                 const altBtn = e.target && e.target.closest ? e.target.closest('[data-rc-alt-food]') : null;

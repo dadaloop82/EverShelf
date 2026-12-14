@@ -19,6 +19,12 @@
         includeAlts: false,
         expiringFirst: false,
         maxTime: 0,
+        category: '',
+        tag: '',
+        sort: 'missing',
+        facets: { categories: [], tags: [] },
+        facetsDrawerOpen: false,
+        facetsFilterQ: '',
         viewMode: 'grid',
         page: 1,
         perPage: 24,
@@ -276,6 +282,9 @@
             include_alts: state.includeAlts ? 1 : 0,
             expiring_first: state.expiringFirst ? 1 : 0,
             max_time: state.maxTime || 0,
+            category: state.category || '',
+            tag: state.tag || '',
+            sort: state.sort || 'missing',
             page: state.page,
             per_page: state.perPage,
         };
@@ -289,6 +298,12 @@
                 state.recipes = Array.isArray(res.recipes) ? res.recipes : [];
                 state.total = Number(res.total || 0);
                 state.counts = res.counts || state.counts;
+                if (res.facets && typeof res.facets === 'object') {
+                    state.facets = {
+                        categories: Array.isArray(res.facets.categories) ? res.facets.categories : [],
+                        tags: Array.isArray(res.facets.tags) ? res.facets.tags : [],
+                    };
+                }
                 state.durationMs = Number(res.duration_ms || 0);
             } else {
                 state.recipes = [];
@@ -424,20 +439,75 @@
         }
     }
 
+    function renderFacetsBar() {
+        const wrap = document.getElementById('rc-catalog-facets');
+        if (!wrap) return;
+        const cats = (state.facets && state.facets.categories) ? state.facets.categories : [];
+        const tags = (state.facets && state.facets.tags) ? state.facets.tags : [];
+        const combined = [
+            ...cats.map(c => ({ kind: 'category', name: c.name, count: c.count })),
+            ...tags.map(t => ({ kind: 'tag', name: t.name, count: t.count })),
+        ];
+        if (!combined.length && !state.category && !state.tag) {
+            wrap.innerHTML = '';
+            return;
+        }
+        const isActive = (item) => (item.kind === 'category' && state.category && state.category.toLowerCase() === item.name.toLowerCase())
+            || (item.kind === 'tag' && state.tag && state.tag.toLowerCase() === item.name.toLowerCase());
+
+        // Pin active category/tag first, then top popular pills for effortless 1-tap browsing
+        const activeItems = combined.filter(isActive);
+        const restItems = combined.filter(it => !isActive(it));
+        const quickPills = [...activeItems, ...restItems].slice(0, 14);
+        const hasMore = combined.length > quickPills.length;
+        const hasAnyFilter = !!(state.category || state.tag || state.q || state.maxTime || state.expiringFirst || state.includeAlts);
+
+        const pillHtml = (it) => {
+            const active = isActive(it);
+            const icon = it.kind === 'category' ? '📂' : '🏷️';
+            return `<button type="button" class="recipe-filter-chip ${active ? 'is-active' : ''}" data-rc-facet-kind="${it.kind}" data-rc-facet-val="${esc(it.name)}">${icon} ${esc(it.name)} <span style="opacity:0.7;font-size:0.7rem;">(${it.count})</span></button>`;
+        };
+
+        let drawerHtml = '';
+        if (state.facetsDrawerOpen) {
+            const fq = state.facetsFilterQ.trim().toLowerCase();
+            const matching = fq ? combined.filter(it => it.name.toLowerCase().includes(fq)) : combined;
+            drawerHtml = `
+                <div class="rc-facets-drawer">
+                    <input type="search" class="rc-facets-drawer-search" id="rc-facets-search"
+                        value="${esc(state.facetsFilterQ)}"
+                        placeholder="${esc(tr('recipes.filter_tags', 'Filter categories & tags…'))}"
+                        oninput="window._rcCatalogFacetSearch(this.value)" />
+                    ${matching.length ? matching.map(pillHtml).join('') : `<span class="settings-hint">${esc(tr('recipes.no_tags_match', 'No matching tags'))}</span>`}
+                </div>`;
+        }
+
+        wrap.innerHTML = `
+            <div class="rc-facets-row">
+                ${hasAnyFilter ? `<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogClearFilters()">✕ ${esc(tr('recipes.clear_filters', 'Clear'))}</button>` : ''}
+                ${quickPills.map(pillHtml).join('')}
+                ${hasMore ? `<button type="button" class="recipe-filter-chip ${state.facetsDrawerOpen ? 'is-active' : ''}" onclick="window._rcCatalogToggleFacets()">🏷️ ${state.facetsDrawerOpen ? esc(tr('recipes.less_tags', 'Less')) : `${esc(tr('recipes.all_tags', 'All tags'))} (${combined.length})`}</button>` : ''}
+            </div>
+            ${drawerHtml}`;
+    }
+
     function renderShell() {
         const chipsEl = document.getElementById('rc-catalog-chips');
         if (chipsEl) {
             const c = state.counts;
             chipsEl.innerHTML = `
-                <button type="button" class="recipe-filter-chip ${state.maxMissing === '0' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'0'})">✅ Cookable (${c.cookable || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.maxMissing === '1' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'1'})">🟡 1 Away (${c.one_away || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.maxMissing === '2' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'2'})">🟠 2 Away (${c.two_away || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.maxMissing === 'any' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'any'})">📚 All (${c.all || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.includeAlts ? 'is-active' : ''}" onclick="window._rcCatalogFilter({includeAlts:!window._rcState.includeAlts})">💡 Possible alts (${c.with_alts || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.expiringFirst ? 'is-active' : ''}" onclick="window._rcCatalogFilter({expiringFirst:!window._rcState.expiringFirst})">⏰ Expiring</button>
-                <button type="button" class="recipe-filter-chip ${state.maxTime === 30 ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxTime:window._rcState.maxTime===30?0:30})">⚡ Quick (&lt;30m)</button>
+                <button type="button" class="recipe-filter-chip ${state.maxMissing === '0' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'0'})">✅ ${esc(tr('recipes.cookable', 'Cookable'))} (${c.cookable || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.maxMissing === '1' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'1'})">🟡 ${esc(tr('recipes.one_away', '1 Away'))} (${c.one_away || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.maxMissing === '2' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'2'})">🟠 ${esc(tr('recipes.two_away', '2 Away'))} (${c.two_away || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.maxMissing === 'any' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'any'})">📚 ${esc(tr('recipes.all', 'All'))} (${c.all || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.includeAlts ? 'is-active' : ''}" onclick="window._rcCatalogFilter({includeAlts:!window._rcState.includeAlts})">💡 ${esc(tr('recipes.possible_alts', 'Possible alts'))} (${c.with_alts || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.expiringFirst ? 'is-active' : ''}" onclick="window._rcCatalogFilter({expiringFirst:!window._rcState.expiringFirst})">⏰ ${esc(tr('recipes.expiring', 'Expiring'))}</button>
+                <button type="button" class="recipe-filter-chip ${state.maxTime === 30 ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxTime:window._rcState.maxTime===30?0:30})">⚡ ${esc(tr('recipes.quick_30m', 'Quick (<30m)'))}</button>
             `;
         }
+        renderFacetsBar();
+        const sortEl = document.getElementById('rc-sort-select');
+        if (sortEl) sortEl.value = state.sort || 'missing';
         const gBtn = document.getElementById('rc-view-grid');
         const lBtn = document.getElementById('rc-view-compact');
         if (gBtn) gBtn.classList.toggle('is-active', state.viewMode === 'grid');
@@ -457,22 +527,32 @@
             <div class="rc-topbar">
                 <button type="button" class="recipe-filter-chip" onclick="closeMealieCatalog()">← ${esc(tr('btn.back', 'Back'))}</button>
                 <h3 class="rc-topbar-title">📚 ${esc(tr('recipes.mealie_title', 'Mealie Recipes'))}</h3>
-                <button type="button" class="recipe-filter-chip" onclick="window._rcCatalogSync(this)">↻ Sync</button>
+                <button type="button" class="recipe-filter-chip" onclick="window._rcCatalogSync(this)">↻ ${esc(tr('recipes.sync', 'Sync'))}</button>
             </div>
             <div class="rc-body">
                 <div class="rc-search-wrap" style="display:flex;gap:6px;align-items:center;">
                     <input type="search" class="rc-search" id="rc-catalog-search"
                         value="${esc(state.q)}"
-                        placeholder="Search titles, ingredients, or barcode…"
+                        placeholder="${esc(tr('recipes.search_placeholder', 'Search titles, ingredients, tags, or barcode…'))}"
                         oninput="window._rcCatalogSearch(this.value)" />
-                    <button type="button" class="recipe-filter-chip" onclick="window._rcCatalogStartScan()" title="Scan barcode to find recipes" style="padding:10px 12px;">📷</button>
+                    <button type="button" class="recipe-filter-chip" onclick="window._rcCatalogStartScan()" title="${esc(tr('recipes.scan_barcode', 'Scan barcode to find recipes'))}" style="padding:10px 12px;">📷</button>
                 </div>
                 <div class="rc-chips" id="rc-catalog-chips"></div>
+                <div class="rc-facets-wrap" id="rc-catalog-facets"></div>
                 <div class="rc-util">
                     <span id="rc-catalog-meta"></span>
-                    <div class="rc-view-toggle">
-                        <button type="button" id="rc-view-grid" class="rc-view-btn is-active" onclick="window._rcCatalogView('grid')">▦ Photos</button>
-                        <button type="button" id="rc-view-compact" class="rc-view-btn" onclick="window._rcCatalogView('compact')">☰ List</button>
+                    <div class="rc-util-right">
+                        <select id="rc-sort-select" class="rc-sort-select" aria-label="Sort recipes" onchange="window._rcCatalogFilter({sort:this.value})">
+                            <option value="missing">${esc(tr('recipes.sort_match', 'Best match'))}</option>
+                            <option value="time">${esc(tr('recipes.sort_time', 'Quickest'))}</option>
+                            <option value="expiring">${esc(tr('recipes.sort_expiring', 'Expiring first'))}</option>
+                            <option value="title">${esc(tr('recipes.sort_az', 'A–Z'))}</option>
+                        </select>
+                        <button type="button" class="recipe-filter-chip" onclick="window._rcCatalogSurprise()" title="${esc(tr('recipes.surprise_me', 'Pick a random recipe from current list'))}">🎲</button>
+                        <div class="rc-view-toggle">
+                            <button type="button" id="rc-view-grid" class="rc-view-btn is-active" onclick="window._rcCatalogView('grid')">▦ ${esc(tr('recipes.view_photos', 'Photos'))}</button>
+                            <button type="button" id="rc-view-compact" class="rc-view-btn" onclick="window._rcCatalogView('compact')">☰ ${esc(tr('recipes.view_list', 'List'))}</button>
+                        </div>
                     </div>
                 </div>
                 <div id="rc-catalog-list"></div>
@@ -481,6 +561,21 @@
         document.body.appendChild(el);
         // Delegated click handler avoids inline JS string quoting issues with apostrophes
         el.addEventListener('click', (e) => {
+            const facetBtn = e.target && e.target.closest ? e.target.closest('[data-rc-facet-kind]') : null;
+            if (facetBtn) {
+                const kind = facetBtn.dataset.rcFacetKind;
+                const val = facetBtn.dataset.rcFacetVal || '';
+                if (kind === 'category') {
+                    const next = state.category.toLowerCase() === val.toLowerCase() ? '' : val;
+                    state.facetsDrawerOpen = false;
+                    setFilter({ category: next });
+                } else if (kind === 'tag') {
+                    const next = state.tag.toLowerCase() === val.toLowerCase() ? '' : val;
+                    state.facetsDrawerOpen = false;
+                    setFilter({ tag: next });
+                }
+                return;
+            }
             const cardBtn = e.target && e.target.closest ? e.target.closest('[data-rc-slug]') : null;
             if (cardBtn && typeof root.openMealieRecipeDetail === 'function') {
                 root.openMealieRecipeDetail(cardBtn.dataset.rcSlug);
@@ -499,6 +594,38 @@
     root._rcCatalogStartScan = startBarcodeScan;
     root._rcCatalogStopScan = stopBarcodeScan;
     root._rcCatalogFilter = setFilter;
+    root._rcCatalogClearFilters = () => {
+        const inp = document.getElementById('rc-catalog-search');
+        if (inp) inp.value = '';
+        state.facetsDrawerOpen = false;
+        state.facetsFilterQ = '';
+        setFilter({ q: '', category: '', tag: '', maxTime: 0, expiringFirst: false, includeAlts: false });
+    };
+    root._rcCatalogToggleFacets = () => {
+        state.facetsDrawerOpen = !state.facetsDrawerOpen;
+        if (!state.facetsDrawerOpen) state.facetsFilterQ = '';
+        renderFacetsBar();
+        if (state.facetsDrawerOpen) {
+            const s = document.getElementById('rc-facets-search');
+            if (s) s.focus();
+        }
+    };
+    root._rcCatalogFacetSearch = (val) => {
+        state.facetsFilterQ = String(val || '');
+        renderFacetsBar();
+        const s = document.getElementById('rc-facets-search');
+        if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+    };
+    root._rcCatalogSurprise = () => {
+        if (!state.recipes.length) {
+            if (typeof root.showToast === 'function') root.showToast(tr('recipes.mealie_empty', 'No recipes match these filters.'), 'info');
+            return;
+        }
+        const pick = state.recipes[Math.floor(Math.random() * state.recipes.length)];
+        if (pick && pick.slug && typeof root.openMealieRecipeDetail === 'function') {
+            root.openMealieRecipeDetail(pick.slug);
+        }
+    };
     root._rcCatalogSync = syncMealie;
     root._rcCatalogView = (mode) => { state.viewMode = mode; renderShell(); };
     root._rcCatalogPage = (delta) => { state.page = Math.max(1, state.page + delta); fetchCatalog(); };
