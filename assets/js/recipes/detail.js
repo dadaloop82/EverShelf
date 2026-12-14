@@ -24,6 +24,7 @@
         uncheckedPantry: new Set(),
         deductedUids: new Set(),
         deductRows: [],
+        deductDirty: false,
         deductUidSeq: 1,
         pantryOptions: null,
         pantryLoading: false,
@@ -115,6 +116,9 @@
         releaseWakeLock();
         state.open = false;
         state.recipe = null;
+        state.pantryOptions = null; // never reuse stale stock across sessions
+        state.pantryLoading = false;
+        state.finishPanelOpen = false;
         const el = document.getElementById('rc-detail-backdrop');
         if (el) el.remove();
     }
@@ -190,11 +194,34 @@
         return out;
     }
 
+    function syncDeductRowsWithPantryOptions() {
+        if (!Array.isArray(state.pantryOptions) || !state.pantryOptions.length) return;
+        const byPid = new Map(state.pantryOptions.map(o => [o.product_id, o]));
+        for (const row of state.deductRows) {
+            const live = byPid.get(Number(row.product_id));
+            if (live) {
+                row.unit = live.unit;
+                row.stock_qty = live.stock_qty;
+                row.location = live.location;
+            }
+        }
+    }
+
+    function maybeRefreshDeductRows() {
+        if (state.finishPanelOpen && !state.deductDirty) {
+            state.deductRows = buildInitialDeductRows();
+            syncDeductRowsWithPantryOptions();
+        }
+    }
+
     async function ensurePantryOptionsLoaded() {
         if (state.pantryOptions !== null || state.pantryLoading) return;
+        const mySeq = state.seq;
         state.pantryLoading = true;
         try {
-            const res = await root.api('inventory_list', { for_recipe: 1 }, 'GET', null, {}, 15000);
+            const opts = state.abort ? { signal: state.abort.signal } : {};
+            const res = await root.api('inventory_list', { for_recipe: 1 }, 'GET', null, opts, 15000);
+            if (mySeq !== state.seq || !state.open) return;
             const rows = (res && Array.isArray(res.inventory)) ? res.inventory : [];
             const byPid = new Map();
             for (const row of rows) {
@@ -214,18 +241,26 @@
                 }
             }
             state.pantryOptions = Array.from(byPid.values()).sort((a, b) => a.name.localeCompare(b.name));
-        } catch (_) {
+            syncDeductRowsWithPantryOptions();
+        } catch (err) {
+            if (mySeq !== state.seq || !state.open) return;
+            if (err && err.name === 'AbortError') return;
             state.pantryOptions = [];
         } finally {
-            state.pantryLoading = false;
-            if (state.open && state.finishPanelOpen) render();
+            if (mySeq === state.seq) {
+                state.pantryLoading = false;
+                if (state.open && state.finishPanelOpen) render();
+            }
         }
     }
 
     function openFinishPanel() {
         state.finishPanelOpen = !state.finishPanelOpen;
         if (state.finishPanelOpen) {
-            state.deductRows = buildInitialDeductRows();
+            if (!state.deductDirty) {
+                state.deductRows = buildInitialDeductRows();
+                syncDeductRowsWithPantryOptions();
+            }
             ensurePantryOptionsLoaded();
         }
         render();
@@ -247,14 +282,21 @@
 
     async function executeFinish(shouldDeduct, btn) {
         if (state.submitting || !state.recipe) return;
+        // Snapshot mutable state before awaits so closing the modal mid-flight never throws
+        const recipeSlug = state.recipe.slug;
+        const recipeTitle = state.recipe.title || recipeSlug;
+        const saveToBook = !!state.finishSaveToBook;
+        const itemsSnapshot = (state.finishPanelOpen || state.deductDirty)
+            ? state.deductRows.map(r => ({ ...r }))
+            : buildInitialDeductRows();
+
         state.submitting = true;
         if (btn) btn.disabled = true;
         let deducted = 0;
         let failed = 0;
         try {
             if (shouldDeduct) {
-                const items = state.finishPanelOpen ? state.deductRows : buildInitialDeductRows();
-                for (const item of items) {
+                for (const item of itemsSnapshot) {
                     if (state.deductedUids.has(item.uid)) continue;
                     const qty = parseFloat(String(item.amount || '').replace(',', '.'));
                     if (!item.product_id || !Number.isFinite(qty) || qty <= 0) continue;
@@ -263,7 +305,7 @@
                             product_id: item.product_id,
                             quantity: qty,
                             location: item.location || 'dispensa',
-                            notes: `Recipe: ${state.recipe.title || state.recipe.slug}`,
+                            notes: `Recipe: ${recipeTitle}`,
                         }, {}, 20000);
                         if (res && res.success) {
                             deducted++;
@@ -277,9 +319,9 @@
                 }
             }
 
-            if (state.finishSaveToBook) {
+            if (saveToBook) {
                 try {
-                    const imp = await root.api('mealie_import', {}, 'POST', { slug: state.recipe.slug }, {}, 60000);
+                    const imp = await root.api('mealie_import', {}, 'POST', { slug: recipeSlug }, {}, 60000);
                     if (imp && imp.success && typeof root.loadRecipeArchive === 'function') {
                         root._recipeArchiveCache = null;
                         root.loadRecipeArchive();
@@ -295,17 +337,22 @@
                     root.showToast(msg, deducted > 0 ? 'success' : 'info');
                 } else {
                     root.showToast(
-                        state.finishSaveToBook ? 'Finished & saved to Recipe Book' : 'Cooking finished',
+                        saveToBook ? 'Finished & saved to Recipe Book' : 'Cooking finished',
                         'success'
                     );
                 }
             }
 
-            if (deducted > 0 && typeof root._rcCatalogFilter === 'function' && root._rcState && root._rcState.open) {
-                root._rcCatalogFilter({});
+            if (deducted > 0) {
+                state.pantryOptions = null;
+                if (typeof root._rcCatalogFilter === 'function' && root._rcState && root._rcState.open) {
+                    root._rcCatalogFilter({});
+                }
             }
-            state.finishPanelOpen = false;
-            closeMealieRecipeDetail();
+            if (state.open) {
+                state.finishPanelOpen = false;
+                closeMealieRecipeDetail();
+            }
         } finally {
             state.submitting = false;
             if (btn) btn.disabled = false;
@@ -354,24 +401,26 @@
                     <ul class="rc-ing-list">
                         ${items.map(it => `
                             <li class="rc-ing-item" style="background:var(--bg-card,#1e293b);gap:6px;">
-                                <div class="rc-ing-main" style="align-items:center;gap:6px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
                                     ${opts.length ? `
-                                        <select data-rc-swap-uid="${esc(it.uid)}" style="flex:1 1 auto;min-width:0;padding:4px 6px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,#f8fafc);font-size:0.78rem;">
+                                        <select data-rc-swap-uid="${esc(it.uid)}" style="flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,#f8fafc);font-size:16px;">
                                             ${optHtml(it.product_id)}
-                                        </select>` : `<span style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:0.8rem;">${esc(it.product_name)}</span>`}
-                                    <input type="number" step="any" min="0" data-rc-deduct-uid="${esc(it.uid)}" value="${esc(it.amount)}" style="width:66px;padding:4px 6px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,#f8fafc);font-size:0.8rem;text-align:right;">
-                                    <span style="font-size:0.74rem;color:var(--text-muted);min-width:22px;">${esc(it.unit)}</span>
-                                    <button type="button" class="recipe-filter-chip" data-rc-remove-uid="${esc(it.uid)}" title="Remove" style="padding:2px 8px;">✕</button>
+                                        </select>` : `<span style="flex:1 1 180px;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:0.86rem;">${esc(it.product_name)}</span>`}
+                                    <div style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;">
+                                        <input type="number" inputmode="decimal" step="any" min="0" data-rc-deduct-uid="${esc(it.uid)}" value="${esc(it.amount)}" style="width:78px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,#f8fafc);font-size:16px;text-align:right;">
+                                        <span style="font-size:0.78rem;color:var(--text-muted);min-width:24px;">${esc(it.unit)}</span>
+                                        <button type="button" class="recipe-filter-chip" data-rc-remove-uid="${esc(it.uid)}" title="Remove" style="padding:4px 10px;">✕</button>
+                                    </div>
                                 </div>
                             </li>`).join('')}
                     </ul>` : '<p class="settings-hint" style="margin:0;">No items in deduction list yet.</p>'}
                 ${opts.length ? `
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:4px;border-top:1px solid var(--surface-border,rgba(148,163,184,0.18));">
-                        <select id="rc-add-pantry-select" style="flex:1 1 160px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,#f8fafc);font-size:0.78rem;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--surface-border,rgba(148,163,184,0.18));">
+                        <select id="rc-add-pantry-select" style="flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,#f8fafc);font-size:16px;">
                             <option value="">+ Add another pantry item…</option>
                             ${optHtml(state.addProductId)}
                         </select>
-                        <input id="rc-add-pantry-amt" type="number" step="any" min="0" value="${esc(state.addAmount)}" style="width:64px;padding:5px 6px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,#f8fafc);font-size:0.78rem;text-align:right;">
+                        <input id="rc-add-pantry-amt" type="number" inputmode="decimal" step="any" min="0" value="${esc(state.addAmount)}" style="width:74px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,#f8fafc);font-size:16px;text-align:right;">
                         <button type="button" class="recipe-filter-chip" onclick="window._rcDetailAddRow()">+ Add</button>
                     </div>` : (state.pantryLoading ? '<span style="font-size:0.74rem;color:var(--text-muted);">Loading pantry items…</span>' : '')}
                 <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;">
@@ -383,6 +432,7 @@
                     <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFinishNoDeduct(this)">Finish without deducting</button>
                 </div>
             </div>`;
+        card.scrollTop = prevScroll;
     }
 
     function render() {
@@ -392,6 +442,7 @@
 
         const card = document.getElementById('rc-detail-card');
         if (!card) return;
+        const prevScroll = card.scrollTop;
         if (!state.recipe) {
             card.innerHTML = '<div class="rc-topbar"><button type="button" class="recipe-filter-chip" onclick="closeMealieRecipeDetail()">← Back</button></div><p class="settings-hint" style="padding:32px;text-align:center;">Loading recipe…</p>';
             return;
@@ -494,6 +545,7 @@
                     </div>
                 </div>
             </div>`;
+        card.scrollTop = prevScroll;
     }
 
     async function openMealieRecipeDetail(slug) {
@@ -508,6 +560,9 @@
         state.uncheckedPantry = new Set();
         state.deductedUids = new Set();
         state.deductRows = [];
+        state.deductDirty = false;
+        state.pantryOptions = null;
+        state.pantryLoading = false;
         state.finishPanelOpen = false;
         state.finishSaveToBook = true;
         state.fullScreen = typeof window !== 'undefined' && window.innerWidth < 640;
@@ -518,12 +573,16 @@
             backdrop.id = 'rc-detail-backdrop';
             backdrop.className = 'rc-detail-backdrop';
             backdrop.onclick = (e) => {
-                if (e.target === backdrop) { closeMealieRecipeDetail(); return; }
+                if (e.target === backdrop) {
+                    if (!state.submitting) closeMealieRecipeDetail();
+                    return;
+                }
                 const altBtn = e.target && e.target.closest ? e.target.closest('[data-rc-alt-food]') : null;
                 if (altBtn) {
                     const food = altBtn.dataset.rcAltFood;
                     if (state.confirmedAlts.has(food)) state.confirmedAlts.delete(food);
                     else state.confirmedAlts.add(food);
+                    maybeRefreshDeductRows();
                     render();
                     return;
                 }
@@ -532,12 +591,14 @@
                     const k = pCb.dataset.rcPantryKey;
                     if (pCb.checked) state.uncheckedPantry.delete(k);
                     else state.uncheckedPantry.add(k);
+                    maybeRefreshDeductRows();
                     render();
                     return;
                 }
                 const rmBtn = e.target && e.target.closest ? e.target.closest('[data-rc-remove-uid]') : null;
                 if (rmBtn) {
                     const uid = rmBtn.dataset.rcRemoveUid;
+                    state.deductDirty = true;
                     state.deductRows = state.deductRows.filter(row => row.uid !== uid);
                     render();
                 }
@@ -546,7 +607,10 @@
                 const inp = e.target && e.target.closest ? e.target.closest('input[data-rc-deduct-uid]') : null;
                 if (inp) {
                     const row = state.deductRows.find(r => r.uid === inp.dataset.rcDeductUid);
-                    if (row) row.amount = inp.value;
+                    if (row) {
+                        row.amount = inp.value;
+                        state.deductDirty = true;
+                    }
                 }
             });
             backdrop.addEventListener('change', (e) => {
@@ -555,6 +619,7 @@
                     const row = state.deductRows.find(r => r.uid === sel.dataset.rcSwapUid);
                     const picked = state.pantryOptions.find(o => o.product_id === Number(sel.value));
                     if (row && picked) {
+                        state.deductDirty = true;
                         row.product_id = picked.product_id;
                         row.product_name = picked.name;
                         row.location = picked.location;
@@ -594,7 +659,11 @@
 
     root._rcDetailWakeLock = toggleWakeLock;
     root._rcDetailFullScreen = () => { state.fullScreen = !state.fullScreen; render(); };
-    root._rcDetailScale = (d) => { state.servings = Math.max(1, state.servings + d); render(); };
+    root._rcDetailScale = (d) => {
+        state.servings = Math.max(1, state.servings + d);
+        maybeRefreshDeductRows();
+        render();
+    };
     root._rcDetailStep = (i) => { state.checkedSteps.has(i) ? state.checkedSteps.delete(i) : state.checkedSteps.add(i); render(); };
     root._rcDetailToggleAlt = (name) => { state.confirmedAlts.has(name) ? state.confirmedAlts.delete(name) : state.confirmedAlts.add(name); render(); };
     root._rcDetailAddShop = addRequiredToShopping;
@@ -602,7 +671,9 @@
     root._rcDetailToggleFinish = openFinishPanel;
     root._rcDetailResetDeduct = () => {
         state.uncheckedPantry = new Set();
+        state.deductDirty = false;
         state.deductRows = buildInitialDeductRows();
+        syncDeductRowsWithPantryOptions();
         state.addProductId = '';
         state.addAmount = '1';
         if (typeof root.showToast === 'function') root.showToast('Deduction list reset to recipe defaults', 'info');
@@ -617,6 +688,7 @@
         const picked = state.pantryOptions.find(o => o.product_id === pid);
         if (!picked) return;
         const amt = parseFloat(String(amtEl && amtEl.value || '1').replace(',', '.')) || 1;
+        state.deductDirty = true;
         state.deductRows.push({
             uid: `r${state.deductUidSeq++}`,
             product_id: picked.product_id,
