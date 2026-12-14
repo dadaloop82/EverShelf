@@ -28,12 +28,21 @@ function evershelfVocabPath(string $lang): string {
     return $dir . 'it.json';
 }
 
-/** The vocabulary of a language (cached). */
+/**
+ * The vocabulary of a language (cached).
+ *
+ * An explicit language wins; otherwise the effective server language is used (APP_LANG, then
+ * the client's declared language, then English — see evershelfEffectiveLang()). The old
+ * hardcoded `it` fallback is what put Italian genres on an English household's products
+ * (issue #346).
+ */
 function evershelfVocab(?string $lang = null): array {
     static $cache = [];
-    $lang = strtolower(trim((string)($lang ?? env('APP_LANG', 'it'))));
+    $lang = function_exists('evershelfEffectiveLang')
+        ? evershelfEffectiveLang($lang)
+        : strtolower(trim((string)($lang ?? env('APP_LANG', 'en'))));
     if ($lang === '') {
-        $lang = 'it';
+        $lang = 'en';
     }
     if (!isset($cache[$lang])) {
         $path = evershelfVocabPath($lang);

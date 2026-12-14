@@ -4768,7 +4768,26 @@ function barcodeHttpParallel(array $requests, int $timeoutSec = 4, ?array $early
     return $out;
 }
 
-function _parseOffProductJson(?string $json): ?array {
+/** Ordered language tags for an Open Food Facts product: requested locale, then English/Italian. */
+function _offLookupLangs(?string $lang = null): array {
+    $lang = function_exists('evershelfEffectiveLang')
+        ? evershelfEffectiveLang($lang)
+        : productKindNormalizeLang($lang ?? env('APP_LANG', 'en'));
+    return array_values(array_unique([$lang, 'en', 'it']));
+}
+
+/** First non-empty localized field (`base_<lang>`, then the base field) of an OFF product. */
+function _offPickLocalized(array $p, string $base, array $langs): string {
+    foreach ($langs as $l) {
+        $field = $base . '_' . $l;
+        if (!empty($p[$field])) {
+            return (string)$p[$field];
+        }
+    }
+    return (string)($p[$base] ?? '');
+}
+
+function _parseOffProductJson(?string $json, ?string $lang = null): ?array {
     if (!$json) {
         return null;
     }
@@ -4777,10 +4796,20 @@ function _parseOffProductJson(?string $json): ?array {
         return null;
     }
     $p = $data['product'];
+    $langs = _offLookupLangs($lang);
 
+    // The name follows the household's language, not a hardcoded Italian preference (#346):
+    // `product_name_en` first for an English UI, `product_name_it` for an Italian one.
     $name = '';
-    foreach (['product_name_it', 'generic_name_it', 'product_name', 'generic_name'] as $f) {
-        if (!empty($p[$f])) { $name = $p[$f]; break; }
+    foreach ($langs as $l) {
+        foreach (['product_name_' . $l, 'generic_name_' . $l] as $f) {
+            if (!empty($p[$f])) { $name = (string)$p[$f]; break 2; }
+        }
+    }
+    if ($name === '') {
+        foreach (['product_name', 'generic_name'] as $f) {
+            if (!empty($p[$f])) { $name = (string)$p[$f]; break; }
+        }
     }
     if ($name === '') {
         $brandPart = trim((string)($p['brands'] ?? ''));
@@ -4799,15 +4828,24 @@ function _parseOffProductJson(?string $json): ?array {
 
     if (preg_match('/[\x{0600}-\x{06FF}\x{0E00}-\x{0E7F}\x{4E00}-\x{9FFF}\x{3040}-\x{30FF}\x{AC00}-\x{D7AF}\x{0400}-\x{04FF}]/u', $name)) {
         $latinName = '';
-        foreach (['generic_name_it', 'generic_name', 'product_name_it', 'product_name'] as $f) {
-            if (!empty($p[$f]) && !preg_match('/[\x{0600}-\x{06FF}\x{0E00}-\x{0E7F}\x{4E00}-\x{9FFF}\x{3040}-\x{30FF}\x{AC00}-\x{D7AF}\x{0400}-\x{04FF}]/u', $p[$f])) {
-                $latinName = $p[$f]; break;
+        foreach ($langs as $l) {
+            foreach (['generic_name_' . $l, 'product_name_' . $l] as $f) {
+                if (!empty($p[$f]) && !preg_match('/[\x{0600}-\x{06FF}\x{0E00}-\x{0E7F}\x{4E00}-\x{9FFF}\x{3040}-\x{30FF}\x{AC00}-\x{D7AF}\x{0400}-\x{04FF}]/u', $p[$f])) {
+                    $latinName = (string)$p[$f]; break 2;
+                }
+            }
+        }
+        if ($latinName === '') {
+            foreach (['generic_name', 'product_name'] as $f) {
+                if (!empty($p[$f]) && !preg_match('/[\x{0600}-\x{06FF}\x{0E00}-\x{0E7F}\x{4E00}-\x{9FFF}\x{3040}-\x{30FF}\x{AC00}-\x{D7AF}\x{0400}-\x{04FF}]/u', $p[$f])) {
+                    $latinName = (string)$p[$f]; break;
+                }
             }
         }
         $name = $latinName !== '' ? $latinName : (!empty($p['brands']) ? $p['brands'] : 'Prodotto sconosciuto');
     }
 
-    $ingredients = $p['ingredients_text_it'] ?? $p['ingredients_text'] ?? '';
+    $ingredients = _offPickLocalized($p, 'ingredients_text', $langs);
     $catHierarchy = $p['categories_hierarchy'] ?? [];
     $category = $p['categories_tags'][0] ?? (empty($catHierarchy) ? null : end($catHierarchy)) ?? $p['categories'] ?? '';
     $allergens = '';
@@ -4840,8 +4878,8 @@ function _parseOffProductJson(?string $json): ?array {
         'nutriscore'    => $p['nutriscore_grade'] ?? '',
         'ingredients'   => $ingredients,
         'allergens'     => $allergens,
-        'conservation'  => $p['conservation_conditions_it'] ?? $p['conservation_conditions'] ?? '',
-        'origin'        => $p['origins_it'] ?? $p['origins'] ?? $p['manufacturing_places'] ?? '',
+        'conservation'  => _offPickLocalized($p, 'conservation_conditions', $langs),
+        'origin'        => _offPickLocalized($p, 'origins', $langs) ?: ($p['manufacturing_places'] ?? ''),
         'nova_group'    => $p['nova_group'] ?? '',
         'ecoscore'      => $p['ecoscore_grade'] ?? '',
         'labels'        => $p['labels'] ?? '',
@@ -4850,7 +4888,7 @@ function _parseOffProductJson(?string $json): ?array {
     ];
 }
 
-function _parseAltFactsProductJson(?string $json): ?array {
+function _parseAltFactsProductJson(?string $json, ?string $lang = null): ?array {
     if (!$json) {
         return null;
     }
@@ -4859,7 +4897,8 @@ function _parseAltFactsProductJson(?string $json): ?array {
         return null;
     }
     $p = $data['product'];
-    $altName = $p['product_name_it'] ?? $p['product_name'] ?? '';
+    $langs = _offLookupLangs($lang);
+    $altName = _offPickLocalized($p, 'product_name', $langs);
     if ($altName === '') {
         return null;
     }
@@ -4876,7 +4915,7 @@ function _parseAltFactsProductJson(?string $json): ?array {
     ];
 }
 
-function _parseOffV0ProductJson(?string $json): ?array {
+function _parseOffV0ProductJson(?string $json, ?string $lang = null): ?array {
     if (!$json) {
         return null;
     }
@@ -4885,7 +4924,16 @@ function _parseOffV0ProductJson(?string $json): ?array {
         return null;
     }
     $p = $data['product'];
-    $name = $p['product_name_it'] ?? $p['product_name'] ?? $p['generic_name_it'] ?? $p['generic_name'] ?? '';
+    $langs = _offLookupLangs($lang);
+    $name = '';
+    foreach ($langs as $l) {
+        foreach (['product_name_' . $l, 'generic_name_' . $l] as $f) {
+            if (!empty($p[$f])) { $name = (string)$p[$f]; break 2; }
+        }
+    }
+    if ($name === '') {
+        $name = (string)($p['product_name'] ?? $p['generic_name'] ?? '');
+    }
     if ($name === '') {
         $brandPart = trim((string)($p['brands'] ?? ''));
         $catPart = trim((string)($p['categories'] ?? ''));
@@ -4901,7 +4949,7 @@ function _parseOffV0ProductJson(?string $json): ?array {
         'image_url'     => $p['image_front_small_url'] ?? $p['image_url'] ?? '',
         'quantity_info' => $p['quantity'] ?? '',
         'nutriscore'    => $p['nutriscore_grade'] ?? '',
-        'ingredients'   => $p['ingredients_text_it'] ?? $p['ingredients_text'] ?? '',
+        'ingredients'   => _offPickLocalized($p, 'ingredients_text', $langs),
         'allergens'     => '',
         'conservation'  => '',
         'origin'        => '',
@@ -4940,48 +4988,82 @@ function _parseUpcItemDbJson(?string $json): ?array {
  * Query free barcode databases in parallel (OFF, OPF, OBF, OPFF, UPCitemdb, …).
  * Uses offline catalog first, then cache, then live APIs.
  */
-function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = false): ?array {
+function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = false, ?string $lang = null): ?array {
     $barcode = barcodeNormalizeDigits($barcode);
     // In-store codes (200…) have no external meaning: see barcodeIsInStoreRange().
     if ($barcode === '' || barcodeIsInStoreRange($barcode)) {
         return null;
     }
 
+    // The product name/ingredients follow the household's language (issue #346); cached rows
+    // remember which language they were fetched in, so an English install does not replay an
+    // Italian title from the cache forever.
+    $lang = function_exists('evershelfEffectiveLang')
+        ? evershelfEffectiveLang($lang)
+        : productKindNormalizeLang($lang ?? env('APP_LANG', 'en'));
+    $offlineFallback = null;
     if (!$forceRefresh && barcodeOfflineEnabled()) {
         $offline = barcodeCatalogGet($db, $barcode);
         if ($offline) {
-            return $offline;
+            if ((string)($offline['_lang'] ?? 'it') === $lang) {
+                unset($offline['_lang']);
+                return $offline;
+            }
+            $offlineFallback = $offline;
         }
     }
 
+    $cachedFallback = null;
     if (!$forceRefresh) {
         $cached = barcodeCacheGet($db, $barcode);
         if ($cached !== null) {
-            if ($cached['found']) {
+            if (!$cached['found']) {
+                return null;
+            }
+            if ((string)($cached['_lang'] ?? 'it') === $lang) {
                 if (barcodeOfflineEnabled()) {
                     $src = preg_replace('/_offline$/', '', (string)($cached['source'] ?? 'cache'));
                     barcodeCatalogUpsert($db, $barcode, $cached, $src);
                 }
-                return $cached;
+                $clean = $cached;
+                unset($clean['_lang']);
+                return $clean;
             }
-            return null;
+            $cachedFallback = $cached;
         }
     }
 
-    $offFields = 'product_name,product_name_it,generic_name,generic_name_it,brands,categories_tags,categories_hierarchy,categories,image_front_small_url,image_url,quantity,nutriscore_grade,ingredients_text_it,ingredients_text,allergens_tags,conservation_conditions_it,conservation_conditions,origins_it,origins,manufacturing_places,nova_group,ecoscore_grade,labels,stores,nutriments';
-    $altFields = 'product_name,product_name_it,brands,categories_tags,categories_hierarchy,image_front_small_url,image_url,quantity,categories';
+    $langs = _offLookupLangs($lang);
+    $offFieldList = ['product_name', 'generic_name', 'brands', 'categories_tags', 'categories_hierarchy',
+        'categories', 'image_front_small_url', 'image_url', 'quantity', 'nutriscore_grade',
+        'ingredients_text', 'allergens_tags', 'conservation_conditions', 'origins',
+        'manufacturing_places', 'nova_group', 'ecoscore_grade', 'labels', 'stores', 'nutriments'];
+    foreach ($langs as $l) {
+        foreach (['product_name_', 'generic_name_', 'ingredients_text_', 'conservation_conditions_', 'origins_'] as $base) {
+            $offFieldList[] = $base . $l;
+        }
+    }
+    $offFields = implode(',', array_values(array_unique($offFieldList)));
+    $altFieldList = ['product_name', 'brands', 'categories_tags', 'categories_hierarchy',
+        'image_front_small_url', 'image_url', 'quantity', 'categories'];
+    foreach ($langs as $l) {
+        $altFieldList[] = 'product_name_' . $l;
+        $altFieldList[] = 'generic_name_' . $l;
+    }
+    $altFields = implode(',', array_values(array_unique($altFieldList)));
     // The free, credited sources first. `upc` is UPCitemdb's TRIAL endpoint (commercial,
     // rate-limited, no attribution basis): opt-in only, so a household barcode does not
     // leave for a third party by default and the credits stay truthful.
-    $priority = ['off_it', 'off_world', 'off_v0', 'opf', 'obf', 'opff'];
+    $priority = ['off_lang', 'off_world', 'off_v0', 'opf', 'obf', 'opff'];
     if (strtolower(trim((string)env('UPC_LOOKUP_ENABLED', 'false'))) === 'true') {
         $priority[] = 'upc';
     }
     $timeout = barcodeLookupTimeoutSec();
+    $offHost = $lang === 'it' ? 'it.openfoodfacts.org' : 'world.openfoodfacts.org';
 
     foreach (barcodeLookupCandidates($barcode) as $bc) {
         $requests = [
-            'off_it'    => "https://it.openfoodfacts.org/api/v2/product/{$bc}.json?fields={$offFields}&lc=it",
+            'off_lang'  => "https://{$offHost}/api/v2/product/{$bc}.json?fields={$offFields}&lc={$lang}",
             'off_world' => "https://world.openfoodfacts.org/api/v2/product/{$bc}.json?fields={$offFields}",
             'off_v0'    => "https://world.openfoodfacts.org/api/v0/product/{$bc}.json",
             'upc'       => 'https://api.upcitemdb.com/prod/trial/lookup?upc=' . rawurlencode($bc),
@@ -4990,25 +5072,25 @@ function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = f
             'opff'      => "https://world.openpetfoodfacts.org/api/v2/product/{$bc}.json?fields={$altFields}",
         ];
         // Abort as soon as an OFF mirror answers — AI stays opt-in via BARCODE_AI_FALLBACK.
-        $bodies = barcodeHttpParallel($requests, $timeout, ['off_it', 'off_world', 'off_v0']);
+        $bodies = barcodeHttpParallel($requests, $timeout, ['off_lang', 'off_world', 'off_v0']);
         foreach ($priority as $key) {
             $body = $bodies[$key] ?? null;
             $product = null;
             $source = null;
-            if ($key === 'off_it' || $key === 'off_world') {
-                $product = _parseOffProductJson($body);
-                $source = $key === 'off_it' ? 'openfoodfacts_it' : 'openfoodfacts';
+            if ($key === 'off_lang' || $key === 'off_world') {
+                $product = _parseOffProductJson($body, $lang);
+                $source = $key === 'off_lang' && $lang === 'it' ? 'openfoodfacts_it' : 'openfoodfacts';
             } elseif ($key === 'off_v0') {
-                $product = _parseOffV0ProductJson($body);
+                $product = _parseOffV0ProductJson($body, $lang);
                 $source = 'openfoodfacts_v0';
             } elseif ($key === 'opf') {
-                $product = _parseAltFactsProductJson($body);
+                $product = _parseAltFactsProductJson($body, $lang);
                 $source = 'openproductsfacts';
             } elseif ($key === 'obf') {
-                $product = _parseAltFactsProductJson($body);
+                $product = _parseAltFactsProductJson($body, $lang);
                 $source = 'openbeautyfacts';
             } elseif ($key === 'opff') {
-                $product = _parseAltFactsProductJson($body);
+                $product = _parseAltFactsProductJson($body, $lang);
                 $source = 'openpetfoodfacts';
             } elseif ($key === 'upc') {
                 $product = _parseUpcItemDbJson($body);
@@ -5016,9 +5098,10 @@ function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = f
             }
             if ($product) {
                 $result = ['found' => true, 'source' => $source, 'product' => $product];
-                barcodeCacheSet($db, $barcode, $result, true);
+                $cachePayload = $result + ['_lang' => $lang];
+                barcodeCacheSet($db, $barcode, $cachePayload, true);
                 if (barcodeOfflineEnabled()) {
-                    barcodeCatalogUpsert($db, $barcode, $result, $source);
+                    barcodeCatalogUpsert($db, $barcode, $cachePayload, $source);
                 }
                 return $result;
             }
@@ -5027,14 +5110,24 @@ function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = f
 
     $apiKey = aiCredential();
     if ($apiKey && env('BARCODE_AI_FALLBACK', 'false') === 'true') {
-        $geminiProduct = _barcodeLookupGemini($barcode, $apiKey);
+        $geminiProduct = _barcodeLookupGemini($barcode, $apiKey, $lang);
         if ($geminiProduct !== null) {
             $result = ['found' => true, 'source' => 'gemini', 'product' => $geminiProduct];
-            barcodeCacheSet($db, $barcode, $result, true);
+            $cachePayload = $result + ['_lang' => $lang];
+            barcodeCacheSet($db, $barcode, $cachePayload, true);
             if (barcodeOfflineEnabled()) {
-                barcodeCatalogUpsert($db, $barcode, $result, 'gemini');
+                barcodeCatalogUpsert($db, $barcode, $cachePayload, 'gemini');
             }
             return $result;
+        }
+    }
+
+    // The live catalogues could not be reached (or had no entry in this language): an older
+    // cached/offline translation is still better than «not found», exactly as before #346.
+    foreach ([$cachedFallback, $offlineFallback] as $fallback) {
+        if (is_array($fallback)) {
+            unset($fallback['_lang']);
+            return $fallback;
         }
     }
 
@@ -5170,7 +5263,15 @@ function lookupBarcode(): void {
  * Only used as a last resort when all open databases fail.
  * Returns null if Gemini doesn't know the product.
  */
-function _barcodeLookupGemini(string $barcode, string $apiKey): ?array {
+function _barcodeLookupGemini(string $barcode, string $apiKey, string $lang = 'en'): ?array {
+    $langName = match ($lang) {
+        'it' => 'Italian',
+        'de' => 'German',
+        'fr' => 'French',
+        'es' => 'Spanish',
+        'zh' => 'Simplified Chinese',
+        default => 'English',
+    };
     $payload = [
         'contents' => [[
             'role'  => 'user',
@@ -5178,7 +5279,7 @@ function _barcodeLookupGemini(string $barcode, string $apiKey): ?array {
                 'text' => "You are a product database. A user scanned barcode: {$barcode}\n" .
                           "Identify this product. If you know it, respond with ONLY valid JSON (no markdown, no explanation):\n" .
                           "{\"name\":\"...\",\"brand\":\"...\",\"category\":\"...\"}\n" .
-                          "Use the Italian product name if the product is sold in Italy.\n" .
+                          "Use the {$langName} product name.\n" .
                           "If you do not know this specific barcode, respond with: {\"unknown\":true}"
             ]],
         ]],
@@ -5867,7 +5968,7 @@ function applyAutoProductRules(PDO $db): void {
     EverLog::info('API products apply auto rules', ['event' => 'products_apply_auto_rules']);
     $input  = json_decode(file_get_contents('php://input'), true) ?: [];
     $dryRun = !empty($input['dry_run']);
-    $lang   = productKindNormalizeLang($input['lang'] ?? env('APP_LANG', 'en'));
+    $lang   = productKindNormalizeLang($input['lang'] ?? evershelfEffectiveLang());
 
     $rows = $db->query(
         "SELECT id, name, brand, category, COALESCE(kind, '') AS kind, COALESCE(shopping_name, '') AS shopping_name,
@@ -5946,7 +6047,7 @@ function applyAutoProductRules(PDO $db): void {
                     $shopping = $newName;
                 }
             } elseif ($shopping === '') {
-                $shopping = computeShoppingName($newName, $newCat, (string)$row['brand'], false);
+                $shopping = computeShoppingName($newName, $newCat, (string)$row['brand'], false, $lang);
             }
             $update->execute([
                 $newName,
@@ -8472,7 +8573,8 @@ function mergeIncomingProductFields(?array $existing, array $input, ?string $bar
     $incomingCategory = sanitizeProductCategory((string)($input['category'] ?? ''), $incomingName, $incomingBrand);
     $forceName = !empty($input['name_user_set']) || !empty($input['force_name']);
     // UI language of the client: drives the localized genre fallback and the AI word.
-    $lang = productKindNormalizeLang($input['lang'] ?? env('APP_LANG', 'en'));
+    // APP_LANG wins when set; otherwise the language this request declared (issue #346).
+    $lang = productKindNormalizeLang($input['lang'] ?? evershelfEffectiveLang());
 
     if ($existing) {
         $existingLocked = !empty($existing['name_user_set']);
@@ -8583,11 +8685,11 @@ function mergeIncomingProductFields(?array $existing, array $input, ?string $bar
     if ($isMedical) {
         $shoppingName = $name;
     } elseif ($nameLocked) {
-        $shoppingName = computeShoppingName($name, $category, $brand, false);
+        $shoppingName = computeShoppingName($name, $category, $brand, false, $lang);
     } else {
         $shoppingName = array_key_exists('shopping_name', $input) && $input['shopping_name'] !== null && $input['shopping_name'] !== ''
             ? (string)$input['shopping_name']
-            : computeShoppingName($name, $category, $brand, true);
+            : computeShoppingName($name, $category, $brand, true, $lang);
     }
 
     $fields = [
@@ -17910,14 +18012,20 @@ function _classifyDailyBump(): void {
     @file_put_contents(GEMINI_CLASSIFY_DAY_PATH, json_encode($d), LOCK_EX);
 }
 
-function _geminiClassifyProduct(string $name, string $brand, string $category): ?string {
+function _geminiClassifyProduct(string $name, string $brand, string $category, ?string $lang = null): ?string {
     EverLog::debug('_geminiClassifyProduct');
     $apiKey = aiCredential();
     if (empty($apiKey)) {
         return null;
     }
 
-    $cacheKey = md5(mb_strtolower(trim($name) . '|' . trim($brand)));
+    // The answer is the shopping name AND the title genus, so it must be in the household's
+    // language — and the cache key carries that language, or an Italian answer would be
+    // replayed on every English scan forever (issue #346).
+    $lang = function_exists('evershelfEffectiveLang')
+        ? evershelfEffectiveLang($lang)
+        : productKindNormalizeLang($lang ?? env('APP_LANG', 'en'));
+    $cacheKey = md5(mb_strtolower(trim($name) . '|' . trim($brand) . '|' . $lang));
     $cache = _shoppingNameCacheLoad();
     $hit = isset($cache[$cacheKey]) ? _shoppingNameCacheEntry($cache[$cacheKey]) : null;
     if ($hit !== null) {
@@ -17929,15 +18037,11 @@ function _geminiClassifyProduct(string $name, string $brand, string $category): 
         return null;
     }
 
-    $prompt = <<<PROMPT
-Classifica questo prodotto alimentare per una lista della spesa italiana.
-Rispondi con UNA sola parola (o al massimo due) in italiano, tipo: Pane, Latte, Formaggio, Yogurt, Pasta, Riso, Olio, Biscotti, Succo, Marmellata, Salsa, Farina, Uova, Burro, Cipolla, Tonno.
-Niente punteggiatura, niente spiegazioni.
-
-Prodotto: "{$name}"
-Marca: "{$brand}"
-Categoria: "{$category}"
-PROMPT;
+    $p = evershelfClassifyPromptFragments($lang);
+    $prompt = "{$p['intro']}\n{$p['rule']}\n\n"
+        . "{$p['product']}: \"{$name}\"\n"
+        . "{$p['brand']}: \"{$brand}\"\n"
+        . "{$p['category']}: \"{$category}\"";
 
     $payload = [
         'contents' => [['parts' => [['text' => $prompt]]]],
@@ -18022,11 +18126,11 @@ function isPreparedSaladProduct(string $name, string $brand = ''): bool {
  * data via productKindShoppingPlural(), so a mass noun (latte, pane, pasta) is never
  * given an invented plural.
  */
-function computeShoppingName(string $name, string $category = '', string $brand = '', bool $allowAi = false): string {
-    return productKindShoppingPlural(computeShoppingNameBase($name, $category, $brand, $allowAi));
+function computeShoppingName(string $name, string $category = '', string $brand = '', bool $allowAi = false, ?string $lang = null): string {
+    return productKindShoppingPlural(computeShoppingNameBase($name, $category, $brand, $allowAi, $lang));
 }
 
-function computeShoppingNameBase(string $name, string $category = '', string $brand = '', bool $allowAi = false): string {
+function computeShoppingNameBase(string $name, string $category = '', string $brand = '', bool $allowAi = false, ?string $lang = null): string {
     $lower = mb_strtolower(trim($name));
     if (isPreparedSaladProduct($name, $brand) && !preg_match('/insalata\s+di\s+riso/u', $lower)) {
         return 'Insalata di riso';
@@ -18081,7 +18185,7 @@ function computeShoppingNameBase(string $name, string $category = '', string $br
     $hasCategoryHint = $category !== '' || $brand !== '';
     $needsAI = !$isCleanItalianToken || ($hasCategoryHint && count($tokens) >= 2);
     if ($allowAi && $needsAI) {
-        $aiResult = _geminiClassifyProduct($name, $brand, $category);
+        $aiResult = _geminiClassifyProduct($name, $brand, $category, $lang);
         // The AI word goes straight into the shopping list: give it the capital letter
         // every other branch of this function already produces. Domain labels ("Farmaco",
         // "Dairy") are not buyable words — the same gate the title genre uses.

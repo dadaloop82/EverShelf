@@ -5,6 +5,29 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.39] - 2026-12-14
+
+### Newly scanned products follow the household's language
+
+Reported: an English-speaking household outside Italy got Italian text on scanned products —
+`Salsa pesce premium fish sauce`, `Tonno tuna`, `Spezie ground sumac` — and Italian shopping
+names. Issue #346.
+
+- **The classification prompt is localized.** `_geminiClassifyProduct()` now builds its prompt
+  per locale (`evershelfClassifyPromptFragments()` in `api/lib/ai_prompts.php`, six locales) and
+  its cache key includes the language, so an Italian answer can no longer be replayed once the
+  prompt is fixed. The language travels from `productKindApply()` / `computeShoppingName()`.
+- **Barcode lookups ask Open Food Facts in the right language.** `barcodeResolveExternal()` uses
+  the localized mirror/lc, requests `product_name_<lang>`, `generic_name_<lang>`,
+  `ingredients_text_<lang>`… and parses the requested locale first (then English, Italian, base
+  fields). Cached and offline rows remember which language they were fetched in (`_lang`), so a
+  language switch does not keep replaying the old one. The optional AI barcode fallback uses the
+  same language.
+- **`APP_LANG` empty means the client's language.** `evershelfEffectiveLang()` resolves
+  `APP_LANG` → the request's `X-EverShelf-Lang` (sent by the PWA on every call), `?lang=` or
+  `Accept-Language` → English; `evershelfVocab()` no longer hardcodes `it`. Italian households
+  keep Italian through `APP_LANG=it` or their own browser language.
+
 ## [2.2.38] - 2026-12-14
 
 ### A barcode saved by hand resolves immediately

@@ -33,6 +33,17 @@ runtime/binary files — if a task truly needs one, ask first.
   added to **all six** locales (it, en, de, fr, es, zh). Optional UI text coming
   from PHP returns a `hint_key` (+ `hint_args`) / `tip_key` / `reasons[]`, never a
   literal string.
+- **The server speaks the household's language, not a hardcoded Italian.** `evershelfEffectiveLang()`
+  (`api/lib/env.php`) resolves `APP_LANG` → the request's `X-EverShelf-Lang` (sent by the PWA on
+  every call) / `?lang=` / `Accept-Language` → English; `evershelfVocab()` no longer falls back to
+  `it`. Every AI prompt and catalogue lookup that produces a product title or shopping name must
+  resolve its language through it and include the language in any cache key: `_geminiClassifyProduct()`
+  used a fixed Italian prompt and `md5(name|brand)` cache, and `barcodeResolveExternal()` asked
+  `it.openfoodfacts.org?lc=it` and preferred `product_name_it`, which put Italian genres and names
+  on an English household's scans (issue #346). OFF now requests the localized fields for the
+  requested locale (`product_name_<lang>`, …), and `barcode_cache` / `barcode_catalog` payloads
+  carry `_lang` so an old translation is not replayed after a language switch. The optional AI
+  barcode fallback follows the same language.
 - **The state of the HOUSE lives on the SERVER, never in `localStorage`.** A phone, a
   tablet in the kitchen and a kiosk on the wall are one household: the stocktake you left
   half-done at the fridge, the setup ledger (`setup_done` / `setup_seen`), the deleted

@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261214a'; // bump when translations change
+const _I18N_VERSION = '20261214b'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -9707,15 +9707,18 @@ async function _apiFetchJson(action, params = {}, method = 'GET', body = null, e
     }
     const opts = { method, cache: 'no-store' };
     const authHdrs = typeof apiAuthHeaders === 'function' ? apiAuthHeaders() : {};
+    // The UI language travels with EVERY call: the server uses it for AI text, product genres
+    // and barcode lookups when APP_LANG is empty (issue #346). It is a preference, never auth.
+    const langHdrs = { 'X-EverShelf-Lang': _currentLang || 'en' };
     if (body) {
-        opts.headers = { 'Content-Type': 'application/json', 'X-EverShelf-Request': '1', ...authHdrs, ...extraHeaders };
+        opts.headers = { 'Content-Type': 'application/json', 'X-EverShelf-Request': '1', ...authHdrs, ...langHdrs, ...extraHeaders };
         opts.body = JSON.stringify(body);
     } else if (method !== 'GET') {
         // The API's CSRF guard requires this header on every POST, including the
         // few calls that carry no body (e.g. chat_clear).
-        opts.headers = { 'X-EverShelf-Request': '1', ...authHdrs, ...extraHeaders };
+        opts.headers = { 'X-EverShelf-Request': '1', ...authHdrs, ...langHdrs, ...extraHeaders };
     } else {
-        opts.headers = { ...authHdrs, ...extraHeaders };
+        opts.headers = { ...authHdrs, ...langHdrs, ...extraHeaders };
     }
     if (timeoutMs > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
         opts.signal = AbortSignal.timeout(timeoutMs);
@@ -23021,7 +23024,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214b';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23031,7 +23034,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261214a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261214b';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
