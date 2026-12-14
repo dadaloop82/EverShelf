@@ -165,7 +165,7 @@
             if (i.in_pantry && i.tier !== 'free_staple' && i.product_id) {
                 const key = `pantry:${i.product_id}:${i.food_name}`;
                 if (state.uncheckedPantry.has(key)) continue;
-                const amt = computeDefaultDeductQty(i.qty, i.unit, i.stock_unit, i.stock_qty, factor);
+                const conv = computeDefaultDeductQty(i.qty, i.unit, i.stock_unit, i.stock_qty, factor, i.food_name);
                 out.push({
                     uid: `r${state.deductUidSeq++}`,
                     product_id: Number(i.product_id),
@@ -173,12 +173,15 @@
                     location: i.location || 'dispensa',
                     unit: i.stock_unit || 'pz',
                     stock_qty: i.stock_qty,
-                    amount: amt,
+                    amount: conv.amount,
+                    origQty: i.qty || '',
+                    origUnit: i.unit || '',
+                    translationHint: conv.translated ? `${scaleQty(i.qty, factor)} ${i.unit || ''} → ${conv.estimated ? '~' : ''}${conv.amount} ${i.stock_unit || 'pz'}` : '',
                     sourceLabel: i.food_name,
                 });
             } else if (!i.in_pantry && i.tier === 'possible_alt' && i.alternative && state.confirmedAlts.has(i.food_name)) {
                 const alt = i.alternative;
-                const amt = computeDefaultDeductQty(i.qty, i.unit, '', null, factor);
+                const conv = computeDefaultDeductQty(i.qty, i.unit, i.unit || 'pz', null, factor, i.food_name);
                 out.push({
                     uid: `r${state.deductUidSeq++}`,
                     product_id: Number(alt.product_id),
@@ -186,7 +189,10 @@
                     location: alt.location || 'dispensa',
                     unit: i.unit || 'pz',
                     stock_qty: null,
-                    amount: amt,
+                    amount: conv.amount,
+                    origQty: i.qty || '',
+                    origUnit: i.unit || '',
+                    translationHint: '',
                     sourceLabel: `${i.food_name} (alt)`,
                 });
             }
@@ -197,12 +203,21 @@
     function syncDeductRowsWithPantryOptions() {
         if (!Array.isArray(state.pantryOptions) || !state.pantryOptions.length) return;
         const byPid = new Map(state.pantryOptions.map(o => [o.product_id, o]));
+        const factor = state.recipe ? (state.servings / Math.max(1, state.recipe.servings || 4)) : 1;
         for (const row of state.deductRows) {
             const live = byPid.get(Number(row.product_id));
             if (live) {
+                const unitChanged = row.unit !== live.unit;
                 row.unit = live.unit;
                 row.stock_qty = live.stock_qty;
                 row.location = live.location;
+                if (unitChanged && row.origQty) {
+                    const conv = computeDefaultDeductQty(row.origQty, row.origUnit, live.unit, live.stock_qty, factor, row.sourceLabel || live.name);
+                    row.amount = conv.amount;
+                    row.translationHint = conv.translated
+                        ? `${scaleQty(row.origQty, factor)} ${row.origUnit || ''} → ${conv.estimated ? '~' : ''}${conv.amount} ${live.unit}`
+                        : '';
+                }
             }
         }
     }
@@ -266,18 +281,17 @@
         render();
     }
 
-    function computeDefaultDeductQty(rawQty, ingUnit, stockUnit, stockQty, factor) {
-        const parsed = parseFloat(String(rawQty || '').replace(',', '.'));
-        const su = String(stockUnit || '').toLowerCase();
-        const iu = String(ingUnit || '').toLowerCase();
-        let val = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * factor * 100) / 100 : 1;
-        if (su === 'g' && iu === 'kg') val = Math.round(val * 1000);
-        else if (su === 'ml' && (iu === 'l' || iu === 'lt')) val = Math.round(val * 1000);
-        else if (su === 'conf' && iu !== 'conf') val = 1;
-        if (typeof stockQty === 'number' && stockQty > 0 && val > stockQty) {
-            val = Math.round(stockQty * 100) / 100;
+    function computeDefaultDeductQty(rawQty, ingUnit, stockUnit, stockQty, factor, foodName) {
+        if (typeof root.translateRecipeUnit === 'function') {
+            return root.translateRecipeUnit(rawQty, ingUnit, stockUnit, {
+                scaleFactor: factor,
+                foodName: foodName || '',
+                stockQty,
+            });
         }
-        return val > 0 ? val : 1;
+        const parsed = parseFloat(String(rawQty || '').replace(',', '.'));
+        const val = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * factor * 100) / 100 : 1;
+        return { amount: val > 0 ? val : 1, unit: stockUnit || 'pz', translated: false, estimated: false, note: '' };
     }
 
     async function executeFinish(shouldDeduct, btn) {
@@ -412,6 +426,7 @@
                                         <button type="button" class="recipe-filter-chip" data-rc-remove-uid="${esc(it.uid)}" title="Remove" style="padding:4px 10px;">✕</button>
                                     </div>
                                 </div>
+                                ${it.translationHint ? `<div style="font-size:0.72rem;color:var(--text-muted);">⇄ ${esc(it.translationHint)}</div>` : ''}
                             </li>`).join('')}
                     </ul>` : '<p class="settings-hint" style="margin:0;">No items in deduction list yet.</p>'}
                 ${opts.length ? `
@@ -625,6 +640,14 @@
                         row.location = picked.location;
                         row.unit = picked.unit;
                         row.stock_qty = picked.stock_qty;
+                        if (row.origQty) {
+                            const factor = state.recipe ? (state.servings / Math.max(1, state.recipe.servings || 4)) : 1;
+                            const conv = computeDefaultDeductQty(row.origQty, row.origUnit, picked.unit, picked.stock_qty, factor, row.sourceLabel || picked.name);
+                            row.amount = conv.amount;
+                            row.translationHint = conv.translated
+                                ? `${scaleQty(row.origQty, factor)} ${row.origUnit || ''} → ${conv.estimated ? '~' : ''}${conv.amount} ${picked.unit}`
+                                : '';
+                        }
                         render();
                     }
                 }
