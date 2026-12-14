@@ -1580,6 +1580,32 @@ try {
             echo json_encode(recipeCatalogGetDetail($db, trim((string)($_GET['slug'] ?? ''))), JSON_UNESCAPED_UNICODE);
             break;
 
+        case 'pantry_check': {
+            require_once __DIR__ . '/lib/meal_planner_api.php';
+            $body = $_SERVER['REQUEST_METHOD'] === 'POST'
+                ? (json_decode((string)file_get_contents('php://input'), true) ?: [])
+                : [];
+            $rawItems = $body['items'] ?? ($_GET['items'] ?? '');
+            $title = trim((string)($body['title'] ?? ($_GET['title'] ?? '')));
+            echo json_encode(pantryCheckIngredients($db, mealPlannerParseList($rawItems, 50), $title), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
+        case 'mealie_shopping_plan': {
+            require_once __DIR__ . '/lib/meal_planner_api.php';
+            $body = $_SERVER['REQUEST_METHOD'] === 'POST'
+                ? (json_decode((string)file_get_contents('php://input'), true) ?: [])
+                : [];
+            $rawSlugs = $body['slugs'] ?? ($_GET['slugs'] ?? '');
+            echo json_encode(mealieBuildShoppingPlan($db, mealPlannerParseList($rawSlugs, 20)), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
+        case 'meal_planner_context':
+            require_once __DIR__ . '/lib/meal_planner_api.php';
+            echo json_encode(mealPlannerBuildContext($db, $_GET), JSON_UNESCAPED_UNICODE);
+            break;
+
         case 'mealie_image': {
             require_once __DIR__ . '/lib/recipe_catalog.php';
             $imgPath = recipeCatalogFetchAndCacheImage(
