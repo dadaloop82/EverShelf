@@ -4239,34 +4239,7 @@ const CATEGORY_LABELS = {
     'animali': categoryLabel('animali'), 'altro': categoryLabel('altro')
 };
 
-// Detect best unit/quantity from Open Food Facts quantity_info string
-// Returns the actual package weight/volume as default (e.g. 700g → unit:'g', quantity:700)
-function detectUnitAndQuantity(quantityInfo) {
-    if (!quantityInfo) return { unit: 'pz', quantity: 1, weightInfo: '' };
-    const q = quantityInfo.toLowerCase().trim();
-    // Match multi-pack patterns like "6 x 1l", "4 x 125g" → confezioni
-    const multiMatch = q.match(/(\d+)\s*x\s*([\d.,]+)\s*(ml|l|g|kg|cl)/i);
-    if (multiMatch) {
-        const count = parseInt(multiMatch[1]);
-        let perUnitVal = parseFloat(multiMatch[2].replace(',', '.'));
-        let perUnitUnit = multiMatch[3].toLowerCase();
-        if (perUnitUnit === 'cl') { perUnitUnit = 'ml'; perUnitVal *= 10; }
-        if (perUnitUnit === 'kg') { perUnitUnit = 'g'; perUnitVal *= 1000; }
-        if (perUnitUnit === 'l') { perUnitUnit = 'ml'; perUnitVal *= 1000; }
-        return { unit: 'conf', quantity: perUnitVal, packageUnit: perUnitUnit, confCount: count, weightInfo: quantityInfo };
-    }
-    // Match single package patterns like "500 g", "1 l", "750 ml", "1.5 kg"
-    const match = q.match(/([\d.,]+)\s*(kg|g|l|ml|cl)/i);
-    if (match) {
-        let unit = match[2].toLowerCase();
-        let val = parseFloat(match[1].replace(',', '.'));
-        if (unit === 'cl') { unit = 'ml'; val *= 10; }
-        if (unit === 'kg') { unit = 'g'; val *= 1000; }
-        if (unit === 'l') { unit = 'ml'; val *= 1000; }
-        return { unit, quantity: val, weightInfo: quantityInfo };
-    }
-    return { unit: 'pz', quantity: 1, weightInfo: quantityInfo };
-}
+// detectUnitAndQuantity() lives in assets/js/core/quantity.js (loaded before app.js).
 
 /** Fresh produce sold by piece — label weight (e.g. "300 g") is informational only. */
 function isSoldByPiece(name, category) {
@@ -34488,17 +34461,16 @@ function buildSearchQuery(item) {
 // Parse weight/quantity from specification (e.g. "200g" -> 0.2 kg, "500 ml" -> 0.5, "2 pz" -> 2 units)
 function parseQtyFromSpec(spec) {
     if (!spec) return null;
-    const s = spec.toLowerCase().trim();
-    // Match weight/volume: 200g, 0.5kg, 500 g, 1,5 kg, 200 gr
-    const m = s.match(/(\d+[.,]?\d*)\s*(g|gr|kg|ml|cl|l|lt)/i);
-    if (m) {
-        let val = parseFloat(m[1].replace(',', '.'));
-        const unit = m[2].toLowerCase();
-        if (unit === 'g' || unit === 'gr') return { kg: val / 1000, label: val + 'g', type: 'weight' };
-        if (unit === 'kg') return { kg: val, label: (val * 1000) + 'g', type: 'weight' };
-        if (unit === 'ml') return { kg: val / 1000, label: val + 'ml', type: 'weight' };
-        if (unit === 'cl') return { kg: val / 100, label: val * 10 + 'ml', type: 'weight' };
-        if (unit === 'l' || unit === 'lt') return { kg: val, label: (val * 1000) + 'ml', type: 'weight' };
+    const s = String(spec).toLowerCase().trim();
+    const parsed = typeof parseQuantityString === 'function' ? parseQuantityString(s) : null;
+    if (parsed) {
+        const total = parsed.unit === 'conf' && parsed.confCount
+            ? parsed.quantity * parsed.confCount
+            : parsed.quantity;
+        const unit = parsed.unit === 'conf' ? (parsed.packageUnit || 'g') : parsed.unit;
+        if (unit === 'g' || unit === 'ml') {
+            return { kg: total / 1000, label: total + unit, type: 'weight' };
+        }
     }
     // Match unit count: 2 pz, 3 pezzi, 5, 2x, ~5 pz
     const pzMatch = s.match(/~?(\d+)\s*(pz|pezzi|x|$)/i);
