@@ -444,15 +444,31 @@
         }
     }
 
+    // Generic heuristic to demote scraper/housekeeping tags (e.g. "Nutrition estimated",
+    // "Needs review", "Draft", numeric scale tags like "Sweetness 1" / "Tier 2", "_internal")
+    // below culinary tags without hiding them — works across any Mealie library.
+    function isHousekeepingTag(name) {
+        const s = String(name || '').trim();
+        if (!s) return true;
+        if (/^[_#.]/.test(s)) return true;
+        if (/\b(estimated|rough|unverified|todo|wip|draft|imported|needs[\s_-]*review|auto[\s_-]*tag|sync)\b/i.test(s)) return true;
+        if (/\s+\d+$/.test(s)) return true;
+        return false;
+    }
+
     function renderFacetsBar() {
         const wrap = document.getElementById('rc-catalog-facets');
         if (!wrap) return;
         const cats = (state.facets && state.facets.categories) ? state.facets.categories : [];
-        const tags = (state.facets && state.facets.tags) ? state.facets.tags : [];
-        const combined = [
-            ...cats.map(c => ({ kind: 'category', name: c.name, count: c.count })),
-            ...tags.map(t => ({ kind: 'tag', name: t.name, count: t.count })),
+        const rawTags = (state.facets && state.facets.tags) ? state.facets.tags : [];
+        // Keep culinary/descriptive tags ahead of housekeeping tags while preserving count order within each group
+        const orderedTags = [
+            ...rawTags.filter(t => !isHousekeepingTag(t.name)),
+            ...rawTags.filter(t => isHousekeepingTag(t.name)),
         ];
+        const catItems = cats.map(c => ({ kind: 'category', name: c.name, count: c.count }));
+        const tagItems = orderedTags.map(t => ({ kind: 'tag', name: t.name, count: t.count }));
+        const combined = [...catItems, ...tagItems];
         if (!combined.length && !state.category && !state.tag) {
             wrap.innerHTML = '';
             return;
@@ -460,10 +476,20 @@
         const isActive = (item) => (item.kind === 'category' && state.category && state.category.toLowerCase() === item.name.toLowerCase())
             || (item.kind === 'tag' && state.tag && state.tag.toLowerCase() === item.name.toLowerCase());
 
-        // Pin active category/tag first, then top popular pills for effortless 1-tap browsing
+        // Balanced quick strip: pin active pills first, then mix up to 6 categories + 8 tags
+        // so neither categories nor tags starve the other (unused slots roll over automatically).
+        const MAX_QUICK = 14;
         const activeItems = combined.filter(isActive);
-        const restItems = combined.filter(it => !isActive(it));
-        const quickPills = [...activeItems, ...restItems].slice(0, 14);
+        const remCats = catItems.filter(it => !isActive(it));
+        const remTags = tagItems.filter(it => !isActive(it));
+        const slotsLeft = Math.max(0, MAX_QUICK - activeItems.length);
+        const catTarget = Math.min(remCats.length, Math.max(6, slotsLeft - remTags.length));
+        const tagTarget = Math.min(remTags.length, Math.max(0, slotsLeft - catTarget));
+        const quickPills = [
+            ...activeItems,
+            ...remCats.slice(0, catTarget),
+            ...remTags.slice(0, tagTarget),
+        ].slice(0, MAX_QUICK);
         const hasMore = combined.length > quickPills.length;
         const hasAnyFilter = !!(state.category || state.tag || state.q || state.maxTime || state.expiringFirst || state.includeAlts);
 
