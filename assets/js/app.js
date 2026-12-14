@@ -37994,6 +37994,10 @@ function _mealieClose() {
 }
 
 async function _mealieOpen() {
+    if (typeof window.openMealieCatalog === 'function') {
+        window.openMealieCatalog();
+        return;
+    }
     if (document.getElementById('mealie-panel')) return;
     const el = document.createElement('div');
     el.className = 'modal-overlay mealie-overlay';

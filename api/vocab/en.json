@@ -128,8 +128,35 @@
     "vinegar",
     "yeast"
   ],
-  "phrase_connectors": ["di", "del", "dello", "della", "dei", "degli", "delle", "d'"],
-    "shopping_container_heads": ["frutta", "frutta fresca", "verdura", "verdure", "latticini", "condimenti", "bevande", "surgelati", "snack", "conserve", "carne", "pesce", "cereali", "colazione", "misto", "ver", "conserva"],
+  "phrase_connectors": [
+    "di",
+    "del",
+    "dello",
+    "della",
+    "dei",
+    "degli",
+    "delle",
+    "d'"
+  ],
+  "shopping_container_heads": [
+    "frutta",
+    "frutta fresca",
+    "verdura",
+    "verdure",
+    "latticini",
+    "condimenti",
+    "bevande",
+    "surgelati",
+    "snack",
+    "conserve",
+    "carne",
+    "pesce",
+    "cereali",
+    "colazione",
+    "misto",
+    "ver",
+    "conserva"
+  ],
   "umbrella_labels": [
     "snacks & sweets",
     "snack & dolci",
@@ -1021,8 +1048,51 @@
   },
   "translated_from": "it",
   "translated_with": "ai:gemini",
-  "company_stop_words": ["laboratories", "laboratory", "pharmaceutical", "pharmaceuticals", "pharma", "industries", "industry", "company", "co", "holdings", "holding", "group", "plc", "ltd", "limited", "inc", "incorporated", "llc", "corp", "corporation", "gmbh", "ag", "healthcare", "health"],
-  "cooking_voice": {"next": ["next", "forward", "go on", "continue"], "prev": ["back", "previous", "go back"], "replay": ["read again", "repeat", "say again", "again"]},
+  "company_stop_words": [
+    "laboratories",
+    "laboratory",
+    "pharmaceutical",
+    "pharmaceuticals",
+    "pharma",
+    "industries",
+    "industry",
+    "company",
+    "co",
+    "holdings",
+    "holding",
+    "group",
+    "plc",
+    "ltd",
+    "limited",
+    "inc",
+    "incorporated",
+    "llc",
+    "corp",
+    "corporation",
+    "gmbh",
+    "ag",
+    "healthcare",
+    "health"
+  ],
+  "cooking_voice": {
+    "next": [
+      "next",
+      "forward",
+      "go on",
+      "continue"
+    ],
+    "prev": [
+      "back",
+      "previous",
+      "go back"
+    ],
+    "replay": [
+      "read again",
+      "repeat",
+      "say again",
+      "again"
+    ]
+  },
   "capture": {
     "intent": {
       "recipe": [
@@ -1425,5 +1495,210 @@
     "name": "English",
     "collation": "en-GB",
     "speech_tag": "en-GB"
+  },
+  "recipe_intelligence": {
+    "optional_markers": [
+      "optional",
+      "garnish",
+      "for garnish",
+      "to garnish",
+      "to serve",
+      "for serving",
+      "for topping",
+      "to taste"
+    ],
+    "optional_garnishes": [
+      "parsley",
+      "cilantro",
+      "chives",
+      "mint",
+      "dill",
+      "sesame seed",
+      "sesame seeds",
+      "pine nut",
+      "pine nuts",
+      "green onion",
+      "scallion",
+      "lemon zest",
+      "lime zest",
+      "red pepper flakes",
+      "chili flakes"
+    ],
+    "substitutions": {
+      "sake": [
+        {
+          "alt": "rice wine",
+          "ratio": "1:1",
+          "note": "same cooking alcohol & umami"
+        },
+        {
+          "alt": "mirin",
+          "ratio": "1:1",
+          "note": "sweeter — reduce added sugar slightly"
+        },
+        {
+          "alt": "dry sherry",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "rice wine": [
+        {
+          "alt": "sake",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "dry sherry",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "mirin": [
+        {
+          "alt": "rice wine",
+          "ratio": "1:1",
+          "note": "add a pinch of sugar"
+        },
+        {
+          "alt": "sake",
+          "ratio": "1:1",
+          "note": "add a pinch of sugar"
+        }
+      ],
+      "shallot": [
+        {
+          "alt": "red onion",
+          "ratio": "1:1",
+          "note": "rinse sliced onion for milder bite"
+        },
+        {
+          "alt": "onion",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "apple cider vinegar": [
+        {
+          "alt": "rice vinegar",
+          "ratio": "1:1",
+          "note": "milder acidity"
+        },
+        {
+          "alt": "white wine vinegar",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "rice vinegar": [
+        {
+          "alt": "apple cider vinegar",
+          "ratio": "1:1",
+          "note": "slightly sharper"
+        },
+        {
+          "alt": "white wine vinegar",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "cornstarch": [
+        {
+          "alt": "potato starch",
+          "ratio": "1:1",
+          "note": "add near end of cooking"
+        },
+        {
+          "alt": "tapioca starch",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "potato starch": [
+        {
+          "alt": "cornstarch",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "tapioca starch",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "maple syrup": [
+        {
+          "alt": "honey",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "honey": [
+        {
+          "alt": "maple syrup",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "lime": [
+        {
+          "alt": "lemon",
+          "ratio": "1:1",
+          "note": "slightly less floral"
+        }
+      ],
+      "lime juice": [
+        {
+          "alt": "lemon juice",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "lemon juice": [
+        {
+          "alt": "lime juice",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "greek yogurt": [
+        {
+          "alt": "plain yogurt",
+          "ratio": "1:1",
+          "note": "slightly thinner"
+        },
+        {
+          "alt": "sour cream",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "sour cream": [
+        {
+          "alt": "greek yogurt",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "unsalted butter": [
+        {
+          "alt": "butter",
+          "ratio": "1:1",
+          "note": "reduce added salt slightly"
+        }
+      ],
+      "salted butter": [
+        {
+          "alt": "unsalted butter",
+          "ratio": "1:1",
+          "note": "add a pinch of salt"
+        },
+        {
+          "alt": "butter",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ]
+    }
   }
 }

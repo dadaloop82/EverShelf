@@ -2489,5 +2489,93 @@
     "name": "Italiano",
     "collation": "it-IT",
     "speech_tag": "it-IT"
+  },
+  "recipe_intelligence": {
+    "optional_markers": [
+      "facoltativo",
+      "facoltativa",
+      "opzionale",
+      "per guarnire",
+      "per decorare",
+      "a piacere",
+      "q.b."
+    ],
+    "optional_garnishes": [
+      "prezzemolo",
+      "coriandolo",
+      "erba cipollina",
+      "menta",
+      "aneto",
+      "semi di sesamo",
+      "pinoli",
+      "scorza di limone",
+      "peperoncino"
+    ],
+    "substitutions": {
+      "scalogno": [
+        {
+          "alt": "cipolla rossa",
+          "ratio": "1:1",
+          "note": "più delicata se sciacquata"
+        },
+        {
+          "alt": "cipolla",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "aceto di mele": [
+        {
+          "alt": "aceto di vino bianco",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "aceto di riso",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "amido di mais": [
+        {
+          "alt": "fecola di patate",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "fecola di patate": [
+        {
+          "alt": "amido di mais",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "sciroppo d acero": [
+        {
+          "alt": "miele",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "yogurt greco": [
+        {
+          "alt": "yogurt bianco",
+          "ratio": "1:1",
+          "note": "leggermente più fluido"
+        },
+        {
+          "alt": "panna acida",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "lime": [
+        {
+          "alt": "limone",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ]
+    }
   }
 }

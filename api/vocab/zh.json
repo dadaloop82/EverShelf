@@ -115,8 +115,35 @@
     "醋",
     "酵母"
   ],
-  "phrase_connectors": ["di", "del", "dello", "della", "dei", "degli", "delle", "d'"],
-    "shopping_container_heads": ["frutta", "frutta fresca", "verdura", "verdure", "latticini", "condimenti", "bevande", "surgelati", "snack", "conserve", "carne", "pesce", "cereali", "colazione", "misto", "ver", "conserva"],
+  "phrase_connectors": [
+    "di",
+    "del",
+    "dello",
+    "della",
+    "dei",
+    "degli",
+    "delle",
+    "d'"
+  ],
+  "shopping_container_heads": [
+    "frutta",
+    "frutta fresca",
+    "verdura",
+    "verdure",
+    "latticini",
+    "condimenti",
+    "bevande",
+    "surgelati",
+    "snack",
+    "conserve",
+    "carne",
+    "pesce",
+    "cereali",
+    "colazione",
+    "misto",
+    "ver",
+    "conserva"
+  ],
   "umbrella_labels": [
     "snacks & sweets",
     "snack & dolci",
@@ -1008,8 +1035,31 @@
   },
   "translated_from": "it",
   "translated_with": "ai:gemini",
-  "company_stop_words": ["制药", "药业", "医药", "公司", "集团", "有限公司", "化学", "生物", "科技"],
-  "cooking_voice": {"next": ["下一步", "继续"], "prev": ["上一步", "返回"], "replay": ["再读一遍", "重复"]},
+  "company_stop_words": [
+    "制药",
+    "药业",
+    "医药",
+    "公司",
+    "集团",
+    "有限公司",
+    "化学",
+    "生物",
+    "科技"
+  ],
+  "cooking_voice": {
+    "next": [
+      "下一步",
+      "继续"
+    ],
+    "prev": [
+      "上一步",
+      "返回"
+    ],
+    "replay": [
+      "再读一遍",
+      "重复"
+    ]
+  },
   "capture": {
     "intent": {
       "recipe": [
@@ -1185,5 +1235,66 @@
     "name": "简体中文",
     "collation": "zh-CN",
     "speech_tag": "zh-CN"
+  },
+  "recipe_intelligence": {
+    "optional_markers": [
+      "可选",
+      "装饰",
+      "点缀",
+      "适量",
+      "按口味"
+    ],
+    "optional_garnishes": [
+      "香菜",
+      "葱花",
+      "欧芹",
+      "芝麻",
+      "松子",
+      "薄荷"
+    ],
+    "substitutions": {
+      "清酒": [
+        {
+          "alt": "料酒",
+          "ratio": "1:1",
+          "note": "同样去腥提鲜"
+        }
+      ],
+      "味啉": [
+        {
+          "alt": "料酒",
+          "ratio": "1:1",
+          "note": "可加少许糖"
+        }
+      ],
+      "红葱头": [
+        {
+          "alt": "洋葱",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "玉米淀粉": [
+        {
+          "alt": "土豆淀粉",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "枫糖浆": [
+        {
+          "alt": "蜂蜜",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "青柠": [
+        {
+          "alt": "柠檬",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ]
+    }
   }
 }

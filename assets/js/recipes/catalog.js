@@ -1,0 +1,290 @@
+/**
+ * EverShelf — Phase 4: Modular Mealie Recipe Catalog UI.
+ *
+ * Concurrency & UX guarantees:
+ *   - Debounced search (250 ms) with AbortController + monotonic requestSeq
+ *     so fast typing or tab switches never render stale responses.
+ *   - Lazy-loaded tiny WebP thumbnails in Grid mode, plus a Compact List mode
+ *     (zero image requests while browsing; image loads on recipe click).
+ *   - Sync button locks while in-flight to prevent double-submit.
+ *   - Native Back / CloseWatcher integration via `_OVERLAY_CLOSERS`.
+ */
+(function (root) {
+    'use strict';
+
+    const state = {
+        open: false,
+        q: '',
+        maxMissing: '0',
+        includeAlts: false,
+        expiringFirst: false,
+        maxTime: 0,
+        viewMode: 'grid',
+        page: 1,
+        perPage: 24,
+        total: 0,
+        counts: { cookable: 0, one_away: 0, two_away: 0, with_alts: 0, all: 0 },
+        recipes: [],
+        durationMs: 0,
+        loading: false,
+        syncing: false,
+        seq: 0,
+        abort: null,
+        debounceTimer: null,
+    };
+
+    function esc(s) {
+        return typeof root.escapeHtml === 'function'
+            ? root.escapeHtml(String(s == null ? '' : s))
+            : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function tr(key, fallback) {
+        if (typeof root.t === 'function') {
+            const v = root.t(key);
+            if (v && v !== key) return v;
+        }
+        return fallback;
+    }
+
+    function imageUrl(id, size, token) {
+        const base = typeof root.API_BASE === 'string' ? root.API_BASE : 'api/index.php';
+        const sep = base.includes('?') ? '&' : '?';
+        const qs = `action=mealie_image&id=${encodeURIComponent(id)}&size=${encodeURIComponent(size)}&v=${encodeURIComponent(token || '')}`;
+        return `${base}${sep}${qs}`;
+    }
+
+    function closeMealieCatalog() {
+        if (state.abort) {
+            state.abort.abort();
+            state.abort = null;
+        }
+        clearTimeout(state.debounceTimer);
+        state.open = false;
+        const el = document.getElementById('rc-catalog-overlay');
+        if (el) el.remove();
+    }
+
+    async function fetchCatalog() {
+        if (!state.open) return;
+        if (state.abort) state.abort.abort();
+        state.abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const mySeq = ++state.seq;
+        state.loading = true;
+        renderBody();
+
+        const params = {
+            q: state.q,
+            max_missing: state.maxMissing,
+            include_alts: state.includeAlts ? 1 : 0,
+            expiring_first: state.expiringFirst ? 1 : 0,
+            max_time: state.maxTime || 0,
+            page: state.page,
+            per_page: state.perPage,
+        };
+
+        try {
+            const opts = state.abort ? { signal: state.abort.signal } : {};
+            const res = await root.api('mealie_catalog', params, 'GET', null, opts, 25000);
+            if (mySeq !== state.seq || !state.open) return;
+            state.loading = false;
+            if (res && res.success) {
+                state.recipes = Array.isArray(res.recipes) ? res.recipes : [];
+                state.total = Number(res.total || 0);
+                state.counts = res.counts || state.counts;
+                state.durationMs = Number(res.duration_ms || 0);
+            } else {
+                state.recipes = [];
+                state.total = 0;
+            }
+            renderShell();
+        } catch (err) {
+            if (mySeq !== state.seq || !state.open) return;
+            if (err && err.name === 'AbortError') return;
+            state.loading = false;
+            state.recipes = [];
+            renderBody();
+        }
+    }
+
+    function scheduleSearch(val) {
+        state.q = String(val || '').trim();
+        state.page = 1;
+        clearTimeout(state.debounceTimer);
+        state.debounceTimer = setTimeout(fetchCatalog, 250);
+    }
+
+    function setFilter(patch) {
+        Object.assign(state, patch);
+        if (!('page' in patch)) state.page = 1;
+        fetchCatalog();
+    }
+
+    async function syncMealie(btn) {
+        if (state.syncing) return;
+        state.syncing = true;
+        if (btn) { btn.disabled = true; btn.textContent = '↻ …'; }
+        try {
+            const res = await root.api('mealie_sync', {}, 'POST', {}, {}, 120000);
+            if (typeof root.showToast === 'function') {
+                const msg = res && res.already_running
+                    ? tr('recipes.mealie_sync_running', 'Sync already running')
+                    : (res && res.success
+                        ? `Mealie synced (+${res.added || 0} / ~${res.updated || 0})`
+                        : tr('error.generic', 'Sync failed'));
+                root.showToast(msg, res && res.success ? 'success' : 'error');
+            }
+            if (res && res.success) {
+                fetchCatalog();
+            }
+        } catch (e) {
+            if (typeof root.showToast === 'function') root.showToast(tr('error.connection', 'Connection error'), 'error');
+        } finally {
+            state.syncing = false;
+            if (btn) { btn.disabled = false; btn.textContent = '↻ Sync'; }
+        }
+    }
+
+    function badgeHtml(r) {
+        if (r.missing_count === 0) {
+            return `<span class="rc-badge rc-badge-ready">✓ ${r.matched}/${r.total}</span>`;
+        }
+        if (state.includeAlts && r.possible_alts > 0 && r.missing_count <= r.possible_alts) {
+            return `<span class="rc-badge rc-badge-alt">💡 ${r.possible_alts} possible alt</span>`;
+        }
+        const preview = (r.missing_preview && r.missing_preview[0]) ? `: ${esc(r.missing_preview[0])}` : '';
+        const label = r.missing_count === 1 ? `1 missing${preview}` : `${r.missing_count} missing`;
+        return `<span class="rc-badge rc-badge-miss">${label}</span>`;
+    }
+
+    function renderBody() {
+        const listEl = document.getElementById('rc-catalog-list');
+        const pagerEl = document.getElementById('rc-catalog-pager');
+        const metaEl = document.getElementById('rc-catalog-meta');
+        if (!listEl) return;
+
+        if (metaEl) {
+            metaEl.textContent = state.loading
+                ? '…'
+                : `${state.total} recipe${state.total === 1 ? '' : 's'} · ${state.durationMs} ms`;
+        }
+
+        if (state.loading && !state.recipes.length) {
+            listEl.innerHTML = '<p class="settings-hint" style="text-align:center;padding:24px;">Loading recipes…</p>';
+            if (pagerEl) pagerEl.innerHTML = '';
+            return;
+        }
+
+        if (!state.recipes.length) {
+            listEl.innerHTML = `<p class="settings-hint" style="text-align:center;padding:28px;">${esc(tr('recipes.mealie_empty', 'No recipes match these filters.'))}</p>`;
+            if (pagerEl) pagerEl.innerHTML = '';
+            return;
+        }
+
+        if (state.viewMode === 'compact') {
+            listEl.innerHTML = `<div class="rc-list">${state.recipes.map(r => `
+                <button type="button" class="rc-list-row" onclick="openMealieRecipeDetail('${esc(r.slug)}')">
+                    <div style="min-width:0;flex:1 1 auto;">
+                        <div class="rc-card-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.title)}</div>
+                        <div class="rc-card-meta">${r.total_minutes ? `⏱️ ${r.total_minutes}m · ` : ''}🍽️ ${r.servings}${r.expiring_hits ? ' · ⏰ Expiring' : ''}</div>
+                    </div>
+                    ${badgeHtml(r)}
+                </button>`).join('')}</div>`;
+        } else {
+            listEl.innerHTML = `<div class="rc-grid">${state.recipes.map(r => `
+                <button type="button" class="rc-card" onclick="openMealieRecipeDetail('${esc(r.slug)}')">
+                    <div class="rc-thumb">
+                        ${r.has_image
+                            ? `<img src="${imageUrl(r.mealie_id, 'tiny', r.image_token)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`
+                            : '<span class="rc-thumb-fallback">🍳</span>'}
+                        ${badgeHtml(r)}
+                    </div>
+                    <div class="rc-card-body">
+                        <div class="rc-card-title">${esc(r.title)}</div>
+                        <div class="rc-card-meta">${r.total_minutes ? `⏱️ ${r.total_minutes} min · ` : ''}🍽️ ${r.servings}${r.expiring_hits ? ' · ⏰ Expiring' : ''}</div>
+                    </div>
+                </button>`).join('')}</div>`;
+        }
+
+        if (pagerEl) {
+            const totalPages = Math.max(1, Math.ceil(state.total / state.perPage));
+            pagerEl.innerHTML = `
+                <span>Page ${state.page} / ${totalPages}</span>
+                <div style="display:flex;gap:6px;">
+                    <button type="button" class="recipe-filter-chip" ${state.page <= 1 ? 'disabled' : ''} onclick="window._rcCatalogPage(-1)">← Prev</button>
+                    <button type="button" class="recipe-filter-chip" ${state.page >= totalPages ? 'disabled' : ''} onclick="window._rcCatalogPage(1)">Next →</button>
+                </div>`;
+        }
+    }
+
+    function renderShell() {
+        const chipsEl = document.getElementById('rc-catalog-chips');
+        if (chipsEl) {
+            const c = state.counts;
+            chipsEl.innerHTML = `
+                <button type="button" class="recipe-filter-chip ${state.maxMissing === '0' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'0'})">✅ Cookable (${c.cookable || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.maxMissing === '1' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'1'})">🟡 1 Away (${c.one_away || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.maxMissing === '2' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'2'})">🟠 2 Away (${c.two_away || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.maxMissing === 'any' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxMissing:'any'})">📚 All (${c.all || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.includeAlts ? 'is-active' : ''}" onclick="window._rcCatalogFilter({includeAlts:!window._rcState.includeAlts})">💡 Possible alts (${c.with_alts || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.expiringFirst ? 'is-active' : ''}" onclick="window._rcCatalogFilter({expiringFirst:!window._rcState.expiringFirst})">⏰ Expiring</button>
+                <button type="button" class="recipe-filter-chip ${state.maxTime === 30 ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxTime:window._rcState.maxTime===30?0:30})">⚡ Quick (&lt;30m)</button>
+            `;
+        }
+        const gBtn = document.getElementById('rc-view-grid');
+        const lBtn = document.getElementById('rc-view-compact');
+        if (gBtn) gBtn.classList.toggle('is-active', state.viewMode === 'grid');
+        if (lBtn) lBtn.classList.toggle('is-active', state.viewMode === 'compact');
+        renderBody();
+    }
+
+    function openMealieCatalog() {
+        if (document.getElementById('rc-catalog-overlay')) return;
+        state.open = true;
+        const el = document.createElement('div');
+        el.id = 'rc-catalog-overlay';
+        el.className = 'rc-overlay';
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-modal', 'true');
+        el.innerHTML = `
+            <div class="rc-topbar">
+                <button type="button" class="recipe-filter-chip" onclick="closeMealieCatalog()">← ${esc(tr('btn.back', 'Back'))}</button>
+                <h3 class="rc-topbar-title">📚 ${esc(tr('recipes.mealie_title', 'Mealie Recipes'))}</h3>
+                <button type="button" class="recipe-filter-chip" onclick="window._rcCatalogSync(this)">↻ Sync</button>
+            </div>
+            <div class="rc-body">
+                <div class="rc-search-wrap">
+                    <input type="search" class="rc-search" id="rc-catalog-search"
+                        value="${esc(state.q)}"
+                        placeholder="Search titles, tags, or ingredients…"
+                        oninput="window._rcCatalogSearch(this.value)" />
+                </div>
+                <div class="rc-chips" id="rc-catalog-chips"></div>
+                <div class="rc-util">
+                    <span id="rc-catalog-meta"></span>
+                    <div class="rc-view-toggle">
+                        <button type="button" id="rc-view-grid" class="rc-view-btn is-active" onclick="window._rcCatalogView('grid')">▦ Photos</button>
+                        <button type="button" id="rc-view-compact" class="rc-view-btn" onclick="window._rcCatalogView('compact')">☰ List</button>
+                    </div>
+                </div>
+                <div id="rc-catalog-list"></div>
+                <div class="rc-pager" id="rc-catalog-pager"></div>
+            </div>`;
+        document.body.appendChild(el);
+        renderShell();
+        fetchCatalog();
+    }
+
+    if (typeof root._OVERLAY_CLOSERS === 'object' && root._OVERLAY_CLOSERS) {
+        root._OVERLAY_CLOSERS['rc-catalog-overlay'] = closeMealieCatalog;
+    }
+
+    root._rcState = state;
+    root._rcCatalogSearch = scheduleSearch;
+    root._rcCatalogFilter = setFilter;
+    root._rcCatalogSync = syncMealie;
+    root._rcCatalogView = (mode) => { state.viewMode = mode; renderShell(); };
+    root._rcCatalogPage = (delta) => { state.page = Math.max(1, state.page + delta); fetchCatalog(); };
+    root.openMealieCatalog = openMealieCatalog;
+    root.closeMealieCatalog = closeMealieCatalog;
+})(typeof globalThis !== 'undefined' ? globalThis : window);

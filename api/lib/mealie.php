@@ -507,7 +507,28 @@ function mealieScoreRecipeForPantry(array $recipe, array $pantryItems, string $m
  *
  * @return array{total:int,matched:int,missing:string[],coverage:float}
  */
-function mealieRecipePantryCoverage(array $recipe, array $pantryItems): array {
+/** Deduplicated, non-depleted pantry product names for fast recipe coverage checks. */
+function mealieUsablePantryNames(array $pantryItems): array {
+    $seen = [];
+    $out = [];
+    foreach ($pantryItems as $it) {
+        if (function_exists('isInventoryDepletedForRecipe') && isInventoryDepletedForRecipe($it)) {
+            continue;
+        }
+        $n = trim((string)($it['name'] ?? ''));
+        if ($n === '') {
+            continue;
+        }
+        $k = mb_strtolower($n);
+        if (!isset($seen[$k])) {
+            $seen[$k] = true;
+            $out[] = $n;
+        }
+    }
+    return $out;
+}
+
+function mealieRecipePantryCoverage(array $recipe, array $pantryItems, ?array $pantryNames = null, array &$matchCache = []): array {
     // ONE matcher, the same the recipe is then linked with: `recipeEnrichIngredientsFromPantry()`
     // decides `from_pantry` / `product_id` with `recipeScorePantryMatch()`, and the pantry filter
     // DELETES every ingredient it cannot link. Judging coverage with a different rule (any token
@@ -515,15 +536,8 @@ function mealieRecipePantryCoverage(array $recipe, array $pantryItems): array {
     // was counted as covered because «Pizza alta regina» was on a shelf, then thrown away by the
     // filter — so the recipe looked complete without its pizza and kept being proposed.
     $threshold = defined('RECIPE_PANTRY_MIN_MATCH_SCORE') ? (int)RECIPE_PANTRY_MIN_MATCH_SCORE : 80;
-    $pantryNames = [];
-    foreach ($pantryItems as $it) {
-        if (function_exists('isInventoryDepletedForRecipe') && isInventoryDepletedForRecipe($it)) {
-            continue;   // a trace is not stock
-        }
-        $n = trim((string)($it['name'] ?? ''));
-        if ($n !== '') {
-            $pantryNames[] = $n;
-        }
+    if ($pantryNames === null) {
+        $pantryNames = mealieUsablePantryNames($pantryItems);
     }
     $total = 0;
     $matched = 0;
@@ -535,27 +549,33 @@ function mealieRecipePantryCoverage(array $recipe, array $pantryItems): array {
             continue;
         }
         $total++;
-        $hit = false;
-        if (function_exists('recipeScorePantryMatch')) {
-            foreach ($pantryNames as $pName) {
-                if (recipeScorePantryMatch($name, $pName) >= $threshold) {
-                    $hit = true;
-                    break;
-                }
-            }
+        $cacheKey = mb_strtolower($name);
+        if (array_key_exists($cacheKey, $matchCache)) {
+            $hit = (bool)$matchCache[$cacheKey];
         } else {
-            // Stand-alone use of this module (a script that never loaded api/index.php):
-            // keep the old token rule rather than answering «everything is missing».
-            $tokens = mealieTokens($name);
-            foreach ($pantryNames as $pName) {
-                $lower = mb_strtolower($pName);
-                foreach ($tokens as $tok) {
-                    if ($tok !== '' && str_contains($lower, $tok)) {
+            $hit = false;
+            if (function_exists('recipeScorePantryMatch')) {
+                foreach ($pantryNames as $pName) {
+                    if (recipeScorePantryMatch($name, $pName) >= $threshold) {
                         $hit = true;
-                        break 2;
+                        break;
+                    }
+                }
+            } else {
+                // Stand-alone use of this module (a script that never loaded api/index.php):
+                // keep the old token rule rather than answering «everything is missing».
+                $tokens = mealieTokens($name);
+                foreach ($pantryNames as $pName) {
+                    $lower = mb_strtolower($pName);
+                    foreach ($tokens as $tok) {
+                        if ($tok !== '' && str_contains($lower, $tok)) {
+                            $hit = true;
+                            break 2;
+                        }
                     }
                 }
             }
+            $matchCache[$cacheKey] = $hit;
         }
         if ($hit) {
             $matched++;
@@ -625,6 +645,8 @@ function mealiePickRecipe(array $pantryItems, int $persons, string $mustInclude 
 
     $exclude = array_map(static fn($t) => mb_strtolower(trim($t)), $excludeTitles);
     $maxMissing = mealieProposalMaxMissing();
+    $pantryNames = mealieUsablePantryNames($pantryItems);
+    $matchCache = [];
     $best = null;
     $bestScore = 0.0;
     $bestMissing = PHP_INT_MAX;
@@ -640,7 +662,7 @@ function mealiePickRecipe(array $pantryItems, int $persons, string $mustInclude 
         if ($title !== '' && in_array($title, $exclude, true)) {
             continue;
         }
-        $coverage = mealieRecipePantryCoverage($recipe, $pantryItems);
+        $coverage = mealieRecipePantryCoverage($recipe, $pantryItems, $pantryNames, $matchCache);
         // A dish needs at least two real ingredients on the shelf, and it may not leave more than
         // `$maxMissing` of them in the shop: a recipe the household cannot cook is not a recipe.
         if ($coverage['matched'] < 2 || $coverage['total'] < 2) {

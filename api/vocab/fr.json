@@ -124,8 +124,35 @@
     "vinaigre",
     "levure"
   ],
-  "phrase_connectors": ["di", "del", "dello", "della", "dei", "degli", "delle", "d'"],
-    "shopping_container_heads": ["frutta", "frutta fresca", "verdura", "verdure", "latticini", "condimenti", "bevande", "surgelati", "snack", "conserve", "carne", "pesce", "cereali", "colazione", "misto", "ver", "conserva"],
+  "phrase_connectors": [
+    "di",
+    "del",
+    "dello",
+    "della",
+    "dei",
+    "degli",
+    "delle",
+    "d'"
+  ],
+  "shopping_container_heads": [
+    "frutta",
+    "frutta fresca",
+    "verdura",
+    "verdure",
+    "latticini",
+    "condimenti",
+    "bevande",
+    "surgelati",
+    "snack",
+    "conserve",
+    "carne",
+    "pesce",
+    "cereali",
+    "colazione",
+    "misto",
+    "ver",
+    "conserva"
+  ],
   "umbrella_labels": [
     "snacks & sweets",
     "snack & dolci",
@@ -1017,8 +1044,39 @@
   },
   "translated_from": "it",
   "translated_with": "ai:gemini",
-  "company_stop_words": ["laboratoires", "laboratoire", "pharmaceutique", "pharmaceutiques", "industrie", "industries", "societe", "société", "groupe", "holding", "sa", "sas", "sarl", "pharma"],
-  "cooking_voice": {"next": ["suivant", "avance", "continuer"], "prev": ["retour", "précédent", "reculer"], "replay": ["relis", "répète", "encore"]},
+  "company_stop_words": [
+    "laboratoires",
+    "laboratoire",
+    "pharmaceutique",
+    "pharmaceutiques",
+    "industrie",
+    "industries",
+    "societe",
+    "société",
+    "groupe",
+    "holding",
+    "sa",
+    "sas",
+    "sarl",
+    "pharma"
+  ],
+  "cooking_voice": {
+    "next": [
+      "suivant",
+      "avance",
+      "continuer"
+    ],
+    "prev": [
+      "retour",
+      "précédent",
+      "reculer"
+    ],
+    "replay": [
+      "relis",
+      "répète",
+      "encore"
+    ]
+  },
   "capture": {
     "intent": {
       "recipe": [
@@ -1391,5 +1449,85 @@
     "name": "Français",
     "collation": "fr-FR",
     "speech_tag": "fr-FR"
+  },
+  "recipe_intelligence": {
+    "optional_markers": [
+      "facultatif",
+      "facultative",
+      "optionnel",
+      "pour décorer",
+      "pour garnir",
+      "pour servir",
+      "au goût"
+    ],
+    "optional_garnishes": [
+      "persil",
+      "coriandre",
+      "ciboulette",
+      "menthe",
+      "aneth",
+      "graines de sésame",
+      "pignons de pin",
+      "zeste de citron"
+    ],
+    "substitutions": {
+      "échalote": [
+        {
+          "alt": "oignon rouge",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "oignon",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "vinaigre de cidre": [
+        {
+          "alt": "vinaigre de riz",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "vinaigre de vin blanc",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "fécule de maïs": [
+        {
+          "alt": "fécule de pomme de terre",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "sirop d érable": [
+        {
+          "alt": "miel",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "yaourt grec": [
+        {
+          "alt": "yaourt nature",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "crème fraîche",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "citron vert": [
+        {
+          "alt": "citron",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ]
+    }
   }
 }

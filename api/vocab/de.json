@@ -132,8 +132,35 @@
     "essig",
     "hefe"
   ],
-  "phrase_connectors": ["di", "del", "dello", "della", "dei", "degli", "delle", "d'"],
-    "shopping_container_heads": ["frutta", "frutta fresca", "verdura", "verdure", "latticini", "condimenti", "bevande", "surgelati", "snack", "conserve", "carne", "pesce", "cereali", "colazione", "misto", "ver", "conserva"],
+  "phrase_connectors": [
+    "di",
+    "del",
+    "dello",
+    "della",
+    "dei",
+    "degli",
+    "delle",
+    "d'"
+  ],
+  "shopping_container_heads": [
+    "frutta",
+    "frutta fresca",
+    "verdura",
+    "verdure",
+    "latticini",
+    "condimenti",
+    "bevande",
+    "surgelati",
+    "snack",
+    "conserve",
+    "carne",
+    "pesce",
+    "cereali",
+    "colazione",
+    "misto",
+    "ver",
+    "conserva"
+  ],
   "umbrella_labels": [
     "snacks & sweets",
     "snack & dolci",
@@ -1025,8 +1052,40 @@
   },
   "translated_from": "it",
   "translated_with": "ai:gemini",
-  "company_stop_words": ["laboratorien", "laboratorium", "pharmazeutische", "pharmazeutischer", "pharmazeutika", "industrie", "gesellschaft", "mbh", "gmbh", "ag", "kg", "holding", "gruppe", "arzneimittel", "fabrik", "pharma"],
-  "cooking_voice": {"next": ["weiter", "nächster", "nächste"], "prev": ["zurück", "vorheriger"], "replay": ["nochmal", "wiederholen", "vorlesen"]},
+  "company_stop_words": [
+    "laboratorien",
+    "laboratorium",
+    "pharmazeutische",
+    "pharmazeutischer",
+    "pharmazeutika",
+    "industrie",
+    "gesellschaft",
+    "mbh",
+    "gmbh",
+    "ag",
+    "kg",
+    "holding",
+    "gruppe",
+    "arzneimittel",
+    "fabrik",
+    "pharma"
+  ],
+  "cooking_voice": {
+    "next": [
+      "weiter",
+      "nächster",
+      "nächste"
+    ],
+    "prev": [
+      "zurück",
+      "vorheriger"
+    ],
+    "replay": [
+      "nochmal",
+      "wiederholen",
+      "vorlesen"
+    ]
+  },
   "capture": {
     "intent": {
       "recipe": [
@@ -1363,5 +1422,82 @@
     "name": "Deutsch",
     "collation": "de-DE",
     "speech_tag": "de-DE"
+  },
+  "recipe_intelligence": {
+    "optional_markers": [
+      "optional",
+      "nach geschmack",
+      "zum garnieren",
+      "zum servieren"
+    ],
+    "optional_garnishes": [
+      "petersilie",
+      "koriander",
+      "schnittlauch",
+      "minze",
+      "dill",
+      "sesam",
+      "pinienkerne",
+      "zitronenschale"
+    ],
+    "substitutions": {
+      "schalotte": [
+        {
+          "alt": "rote zwiebel",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "zwiebel",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "apfelessig": [
+        {
+          "alt": "reisessig",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "weißweinessig",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "speisestärke": [
+        {
+          "alt": "kartoffelstärke",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "ahornsirup": [
+        {
+          "alt": "honig",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "griechischer joghurt": [
+        {
+          "alt": "naturjoghurt",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "saure sahne",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "limette": [
+        {
+          "alt": "zitrone",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ]
+    }
   }
 }
