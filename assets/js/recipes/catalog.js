@@ -676,6 +676,15 @@
                 root.openMealieRecipeDetail(cardBtn.dataset.rcSlug);
             }
         });
+        // On narrow desktop windows where filter strips still overflow, map vertical mouse wheel to horizontal scroll
+        el.addEventListener('wheel', (e) => {
+            const strip = e.target && e.target.closest ? e.target.closest('.rc-chips, .rc-facets-row') : null;
+            if (!strip || strip.scrollWidth <= strip.clientWidth + 2) return;
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                strip.scrollLeft += e.deltaY;
+                e.preventDefault();
+            }
+        }, { passive: false });
         renderShell();
         fetchCatalog();
     }

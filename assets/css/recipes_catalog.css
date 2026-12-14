@@ -71,6 +71,25 @@
     scrollbar-width: none;
 }
 .rc-chips::-webkit-scrollbar { display: none; }
+@media (min-width: 720px) {
+    .rc-chips,
+    .rc-facets-row {
+        flex-wrap: wrap;
+        overflow-x: visible;
+    }
+}
+@media (max-width: 719px) and (hover: hover) and (pointer: fine) {
+    .rc-chips,
+    .rc-facets-row {
+        scrollbar-width: thin;
+        padding-bottom: 6px;
+    }
+    .rc-chips::-webkit-scrollbar,
+    .rc-facets-row::-webkit-scrollbar {
+        display: block;
+        height: 5px;
+    }
+}
 
 .rc-util {
     display: flex;
