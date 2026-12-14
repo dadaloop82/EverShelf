@@ -59,7 +59,7 @@
     border: 1px solid var(--surface-border, rgba(148, 163, 184, 0.25));
     background: var(--bg-card, #1e293b);
     color: var(--text, #f8fafc);
-    font-size: 0.9rem;
+    font-size: 16px;
 }
 
 .rc-chips {

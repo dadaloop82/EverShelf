@@ -271,7 +271,17 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
     $expiringFirst = !empty($params['expiring_first']);
     $maxTime       = (int)($params['max_time'] ?? 0);
     $category      = trim((string)($params['category'] ?? ''));
-    $tag           = trim((string)($params['tag'] ?? ''));
+    $tagRaw        = trim((string)($params['tags'] ?? ($params['tag'] ?? '')));
+    $tagsFilter    = [];
+    if ($tagRaw !== '' && strtolower($tagRaw) !== 'all') {
+        foreach (explode(',', $tagRaw) as $tPart) {
+            $tClean = mb_strtolower(trim($tPart), 'UTF-8');
+            if ($tClean !== '' && !in_array($tClean, $tagsFilter, true)) {
+                $tagsFilter[] = $tClean;
+                if (count($tagsFilter) >= 4) break;
+            }
+        }
+    }
     $sort          = strtolower(trim((string)($params['sort'] ?? 'missing')));
     $page          = max(1, (int)($params['page'] ?? 1));
     $perPage       = max(1, min(60, (int)($params['per_page'] ?? 24)));
@@ -293,9 +303,9 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
         $where[] = "r.slug IN (SELECT recipe_slug FROM mealie_recipe_facets WHERE kind = 'category' AND name_norm = ?)";
         $bind[] = mb_strtolower($category, 'UTF-8');
     }
-    if ($tag !== '' && strtolower($tag) !== 'all') {
+    foreach ($tagsFilter as $tf) {
         $where[] = "r.slug IN (SELECT recipe_slug FROM mealie_recipe_facets WHERE kind = 'tag' AND name_norm = ?)";
-        $bind[] = mb_strtolower($tag, 'UTF-8');
+        $bind[] = $tf;
     }
     $whereSql = implode(' AND ', $where);
 

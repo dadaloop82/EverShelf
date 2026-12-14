@@ -130,6 +130,10 @@ $check($catAlts['total'] === 2, 'include_alts=1 surfaces teriyaki-chicken alongs
 $check(!empty($catAll['facets']['categories']) && !empty($catAll['facets']['tags']), 'catalog returns categories & tags facets');
 $catAsian = recipeCatalogQuery($pantryDb, ['max_missing' => 'any', 'tag' => 'asian']);
 $check($catAsian['total'] === 1 && ($catAsian['recipes'][0]['slug'] ?? '') === 'teriyaki-chicken', 'tag=asian filters to teriyaki-chicken');
+$catMulti = recipeCatalogQuery($pantryDb, ['max_missing' => 'any', 'tags' => 'asian,chicken']);
+$check($catMulti['total'] === 1 && ($catMulti['recipes'][0]['slug'] ?? '') === 'teriyaki-chicken', 'tags=asian,chicken AND-filters cleanly');
+$catMultiNone = recipeCatalogQuery($pantryDb, ['max_missing' => 'any', 'tags' => 'asian,italian']);
+$check($catMultiNone['total'] === 0, 'tags=asian,italian returns 0 when no recipe has both');
 $catDinner = recipeCatalogQuery($pantryDb, ['max_missing' => 'any', 'category' => 'Dinner']);
 $check($catDinner['total'] === 2, 'category=Dinner filters cleanly');
 

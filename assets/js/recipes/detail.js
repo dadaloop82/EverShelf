@@ -743,7 +743,7 @@
                     const val = jumpBtn.dataset.rcJumpVal || '';
                     closeMealieRecipeDetail();
                     if (typeof root._rcCatalogFilter === 'function') {
-                        root._rcCatalogFilter(kind === 'category' ? { category: val, tag: '' } : { tag: val, category: '' });
+                        root._rcCatalogFilter(kind === 'category' ? { category: val, tags: [] } : { tags: val ? [val] : [], category: '' });
                     }
                     return;
                 }
