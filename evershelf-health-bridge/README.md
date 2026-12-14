@@ -4,7 +4,7 @@ Android companion app that reads **Health Connect** on the phone and syncs daily
 activity + biometrics into EverShelf for **Fuel Mode** recipes, the diary and the charts.
 
 > Package `it.dadaloop.evershelf.health` · minSdk 28 (Android 9) · targetSdk 35
-> Version **2.1.0** (versionCode 24) · **six languages**, the same as EverShelf
+> Version **2.1.1** (versionCode 25) · **six languages**, the same as EverShelf
 > (it / en / de / fr / es / zh)
 > Signing: CI refuses to publish a build without the `HEALTH_KEYSTORE_*` secrets, so an
 > OTA update always carries the same signature as the installed app.

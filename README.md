@@ -311,7 +311,7 @@ goal, because it had never read anything from the server: `GET health_bridge_sum
 «Oggi a tavola» with eaten, goal and left in all six locales, and the card hides itself while the
 server has Fuel Mode off instead of printing «0 kcal». Opening the app also re-reads today at once
 (one Health Connect query, no upload) and repaints, so the screen never shows the previous pass's
-numbers — the upload stays on the pass. Health Bridge **2.1.0** (`versionCode 24`).
+numbers — the upload stays on the pass. Health Bridge **2.1.1** (`versionCode 25`).
 
 **v2.2.29 — «e altri N…» opens the rows it counts.** Asked for: «nella prima schermata scrivi "e
 altri x.." — se premo lì dovrebbe darmi gli altri x». It could not: the note was a `<div>` with no

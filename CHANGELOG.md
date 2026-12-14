@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PR triage:** #332 closed (needs AGP 8.6.0+ for swiperefreshlayout 1.2.0), #331 applied directly
   after adjacent-line conflict with #330, #352 closed asking for a rebase and smaller reviewable
   pieces.
+- **Android release workflow:** Health Bridge APK bumped to 2.1.1 (versionCode 25) so the
+  dependency-updated APK installs in place; workflow-only edits no longer trigger the APK release
+  workflows (which expected a versionCode bump and failed the in-place update guard).
 
 ## [2.2.42] - 2026-12-14
 
