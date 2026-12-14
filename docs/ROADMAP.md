@@ -44,6 +44,7 @@ far), `feature` / `enhancement` / `bug` / `i18n` / `docs`.
 | SHELFY acts on the page you are on (floating 10 s confirmation, compact sheet, avatar) + “…alla spesa” intent | — | 1.29.5 |
 | Editable PAO — the opening window («consigliato entro 3-6 gg») is corrected in the edit sheet and the app keeps the **average** per family + place | — | branch (`pao_overrides`, `pao_save`) |
 | Quick stocktake — one article at a time on the shelf, resumable from any device | [#285](https://github.com/dadaloop82/EverShelf/issues/285) | 2.0.0 (`assets/js/audit.js`, `app_settings.audit_state`) |
+| Stocktake card shows and updates the «Aperto» flag (`opened_at`) in all three ways, with the product sheet's own write | — | 2.2.46 (`_inventorySetOpened`, `_auditToggleOpened`) |
 | One switch for the «no expiry» notice, instead of tapping «non serve la scadenza» on every spice | [#316](https://github.com/dadaloop82/EverShelf/issues/316) | 2.1.5 (`NO_EXPIRY_BANNER_ENABLED`) |
 | Expiry alerts reach ntfy / webhook without Home Assistant enabled | [#321](https://github.com/dadaloop82/EverShelf/issues/321) | 2.1.5 (`EXPIRY_ALERT_HOUR`) |
 | Freezer lifecycle — freeze / thaw with a per-category shelf life and the 48 h window | [#286](https://github.com/dadaloop82/EverShelf/issues/286) | 2.2.0 (`inventory_freeze`, `data/frozen_shelf_life.json`) |

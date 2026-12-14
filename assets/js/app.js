@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261214h'; // bump when translations change
+const _I18N_VERSION = '20261214i'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -18603,6 +18603,51 @@ function _itemDetailTotalPacksHtml(item) {
 }
 
 /**
+ * Mark a FOOD pack open — or sealed again — on the server, with the ONE rule both doors obey.
+ *
+ * `opened_at` is the flag the whole app reads: the post-opening clock (`_openedPao`), the Home's
+ * "Aperti" list, the banner and the pantry filter. The product sheet and the stocktake card both
+ * ask here, so a pack marked open at the shelf is dated exactly like one marked from the sheet:
+ * stamping today, re-dating the expiry on the OPENED estimate only while the date was an estimate
+ * (a date the household typed — `expiry_user_set` — is never overwritten), and sealing it back
+ * clears the stamp and returns to the sealed estimate. A medicine is refused: `med_open` owns the
+ * box's PAO and its own shelf rules.
+ *
+ * @param {object} item the inventory row (`id`, `name`, `category`, `location`, `expiry_user_set`)
+ * @param {boolean} opened true = mark open, false = seal again
+ * @returns {Promise<{ok:boolean, opened_at:?string, expiry_date:?string, error?:object}>}
+ */
+async function _inventorySetOpened(item, opened) {
+    if (!item || !item.id || _isMedicalRow(item)) return { ok: false, error: { error: 'not_food' } };
+    const body = { id: item.id };
+    const kind = { name: item.name, category: item.category || '' };
+    if (opened) {
+        const now = new Date();
+        body.opened_at = now.toISOString().slice(0, 19).replace('T', ' ');
+        if (!Number(item.expiry_user_set)) {
+            const d = new Date(now);
+            d.setHours(12, 0, 0, 0);
+            d.setDate(d.getDate() + Math.max(1, estimateOpenedExpiryDays(kind, item.location)));
+            body.expiry_date = d.toISOString().slice(0, 10);
+        }
+    } else {
+        body.opened_at_clear = 1;
+        if (!Number(item.expiry_user_set)) {
+            const d = new Date();
+            d.setHours(12, 0, 0, 0);
+            d.setDate(d.getDate() + Math.max(1, estimateExpiryDays(kind, item.location)));
+            body.expiry_date = d.toISOString().slice(0, 10);
+        }
+    }
+    const res = await api('inventory_update', {}, 'POST', body);
+    if (!res || !(res.success || res.ok)) return { ok: false, error: res || null };
+    const patch = { opened_at: opened ? body.opened_at : null };
+    if (body.expiry_date) patch.expiry_date = body.expiry_date;
+    _patchLiveInventoryItem(item.id, patch);
+    return { ok: true, ...patch };
+}
+
+/**
  * Mark a pack open — or sealed again — from the sheet.
  *
  * `opened_at` is the flag the whole app reads: the post-opening clock (`_openedPao`), the Home's
@@ -18617,35 +18662,12 @@ function _itemDetailTotalPacksHtml(item) {
 async function itemDetailToggleOpened(inventoryId, opened) {
     const item = _findInventoryItem(inventoryId);
     if (!item || _isMedicalRow(item)) return;
-    const body = { id: item.id };
-    const kind = { name: item.name, category: item.category || '' };
     try {
-        if (opened) {
-            const now = new Date();
-            body.opened_at = now.toISOString().slice(0, 19).replace('T', ' ');
-            if (!Number(item.expiry_user_set)) {
-                const d = new Date(now);
-                d.setHours(12, 0, 0, 0);
-                d.setDate(d.getDate() + Math.max(1, estimateOpenedExpiryDays(kind, item.location)));
-                body.expiry_date = d.toISOString().slice(0, 10);
-            }
-        } else {
-            body.opened_at_clear = 1;
-            if (!Number(item.expiry_user_set)) {
-                const d = new Date();
-                d.setHours(12, 0, 0, 0);
-                d.setDate(d.getDate() + Math.max(1, estimateExpiryDays(kind, item.location)));
-                body.expiry_date = d.toISOString().slice(0, 10);
-            }
-        }
-        const res = await api('inventory_update', {}, 'POST', body);
-        if (!(res.success || res.ok)) {
-            showToast(res.error || t('error.generic'), 'error');
+        const out = await _inventorySetOpened(item, opened);
+        if (!out.ok) {
+            showToast((out.error && out.error.error) || t('error.generic'), 'error');
             return;
         }
-        if (opened) item.opened_at = body.opened_at;
-        else item.opened_at = null;
-        if (body.expiry_date) item.expiry_date = body.expiry_date;
         if (typeof refreshAppDataAfterMutation === 'function') refreshAppDataAfterMutation();
         showItemDetail(inventoryId, item.product_id);
     } catch (e) {
@@ -23037,7 +23059,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214h';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214i';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23047,7 +23069,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261214h';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261214i';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
