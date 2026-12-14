@@ -246,6 +246,18 @@ runtime/binary files — if a task truly needs one, ask first.
   anywhere`) instead of the pantry's single ellipsised line; the sheet's `.item-detail-med-facts`
   is a wrapping flex row whose pills wrap inside themselves (`mobile.css` used to make it one
   horizontally scrollable line with a hidden scrollbar). Food rows keep their one line.
+- **A product category is ONE list in seven places, and the server decides.** The closed
+  category set lives in `validProductCategories()` (api/index.php) and must match the form's
+  `#pf-category` in `index.html`, `CATEGORY_ICONS` / `CATEGORY_LABELS` / `CATEGORY_LOCATION` /
+  `_CATEGORY_DESCRIPTIONS` / `suggestCategoryUnitQty()` / `EXPIRY_DAYS` / `_NUTR_COLORS` in
+  app.js, the `SHOPPING_SECTIONS` shelf, the AI category prompt lists, `api/vocab/<lang>.json`
+  `categories` (six locales), the six `translations/*.json` (`categories.<slug>` +
+  `shopping_sections.<slug>`), and the data tables (`data/off_categories.json` → regenerate
+  `assets/js/off_categories.generated.js`, `data/storage_actions.json`, `data/opened_shelf_life.json`,
+  `api/database.php` expiry fallback, `api/lib/seasonal.php` non-food exclusion). Built-in
+  **Pets** (`animali`, 🐾, «Pets»/«Animali») was added that way (issue #349), and
+  `barcodeResolveExternal()` sets `category = 'animali'` on an `openpetfoodfacts` result so a
+  pet-food scan preselects it.
 - **The shopping list wears the SAME row as the Home.** `[photo strip] [name + brand / 📦 stock ·
   🛒 qty · 🍃 waste · 💶 price] [state] [✓] [✕]`, 132 px like the pantry: `_shopThumbHtml()` →
   `_productThumbHtml()` (same `--row-photo-w` ladder, same dissolve), `_shopRowMetaHtml()` for the

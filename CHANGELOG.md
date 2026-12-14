@@ -5,6 +5,27 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.41] - 2026-12-14
+
+### Built-in Pets category (🐾)
+
+Issue #349: households keep pet food, treats and litter, and the fixed category list ended in
+Hygiene, Household and Other — so pet supplies had to go under Other, mixed with everything
+else unclassified. EverShelf already looks barcodes up in Open Pet Food Facts, but there was no
+category to put them in.
+
+- **New category `animali` (🐾, «Animali» / «Pets»)** in `validProductCategories()`,
+  `#pf-category`, `CATEGORY_ICONS`, `CATEGORY_LABELS`, `mapToLocalCategory()` (via the icon
+  table), `CATEGORY_LOCATION`, `_CATEGORY_DESCRIPTIONS`, `suggestCategoryUnitQty()`,
+  `EXPIRY_DAYS`, the AI prompts and the six locale translations.
+- **Open Pet Food Facts products default to it:** `barcodeResolveExternal()` sets
+  `category = 'animali'` on the `opff` result, and `data/off_categories.json` maps pet slugs
+  (`pet-food`, `dog-food`, `cat-food`, `cat-litter`, …) to `animali`; generated assets updated.
+- **Name guessing and data tables:** each `api/vocab/<lang>.json` gets pet terms in
+  `categories`, `SHOPPING_SECTIONS` gets its own 🐾 shelf, `data/storage_actions.json` /
+  `data/opened_shelf_life.json` / `api/database.php` map the new slug, and the seasonal radar
+  excludes it.
+
 ## [2.2.40] - 2026-12-14
 
 ### Mealie recipes link to the pantry again

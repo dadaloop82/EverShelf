@@ -660,6 +660,29 @@
         "dishwasher",
         "cleaner"
       ]
+    },
+    {
+      "cat": "animali",
+      "terms": [
+        "pet food",
+        "dog food",
+        "cat food",
+        "pet foods",
+        "kibble",
+        "cat litter",
+        "kitty litter",
+        "litter",
+        "dog treats",
+        "cat treats",
+        "pet treats",
+        "bird food",
+        "fish food",
+        "small animal food",
+        "dog biscuits",
+        "cat biscuits",
+        "pet supplies",
+        "pets"
+      ]
     }
   ],
   "brands": [
