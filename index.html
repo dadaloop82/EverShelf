@@ -21,6 +21,7 @@
     <!-- Tablet/kiosk type + denser lists (html.is-kiosk / is-touch-tablet). Before mobile.css. -->
     <link rel="stylesheet" href="assets/css/tablet.css?v=20261214f">
     <link rel="stylesheet" href="assets/css/mobile.css?v=20261214f">
+    <link rel="stylesheet" href="assets/css/recipes_catalog.css?v=20261214f">
     <!-- Core modules (auth, DOM helpers, quantity parser, the country-NEUTRAL medicine scanner) -->
     <script src="assets/js/core/dom.js?v=20261214f"></script>
     <script src="assets/js/core/quantity.js?v=20261214f"></script>
@@ -36,6 +37,8 @@
          file; it only defines functions there. Advertising is not part of it: the
          banner slots are parked and commented out further down this file. -->
     <script src="assets/js/core/support.js?v=20261214f"></script>
+    <script src="assets/js/recipes/catalog.js?v=20261214f"></script>
+    <script src="assets/js/recipes/detail.js?v=20261214f"></script>
     <!-- ZBar WASM — loaded asynchronously (no document.write); skipped on kiosk WebView (OOM).
          Barcode scanning is only needed on user action, so app.js guards with typeof checks. -->
     <script>
@@ -1119,6 +1122,14 @@
         <div class="recipe-page-container">
             <button class="btn btn-large btn-success full-width recipe-generate-btn" onclick="openRecipeDialog()" data-i18n="recipes.generate">
                 ✨ Genera nuova ricetta
+            </button>
+            <button type="button" id="recipe-mealie-entry" class="rc-entry-card" hidden onclick="_mealieOpen()">
+                <span class="rc-entry-icon" aria-hidden="true">📚</span>
+                <span class="rc-entry-text">
+                    <strong data-i18n="recipes.mealie_title">Mealie Recipes</strong>
+                    <span class="rc-entry-sub">Browse your library by pantry &amp; tags</span>
+                </span>
+                <span class="rc-entry-cta" aria-hidden="true">→</span>
             </button>
             <div class="recipe-filter-bar" id="recipe-filter-bar" role="toolbar" data-i18n-aria="recipes.filters_aria" aria-label="Filtri"></div>
             <div class="recipe-view-tabs" role="tablist" data-i18n-aria="recipes.title" aria-label="Ricette">
