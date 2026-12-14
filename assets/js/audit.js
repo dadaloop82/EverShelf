@@ -87,6 +87,8 @@ let _auditScanGen = 0;
  * it was asked for, so a repaint of another card can never confirm it.
  */
 let _auditPendingAnswer = null; // { kind: 'finished'|'spoiled', invId:number } | null
+/** One «Aperto» write at a time: a double tap on the switch must not send two dates. */
+let _auditOpenedBusy = false;
 
 function _auditLoadMode() {
     try {
@@ -821,8 +823,11 @@ function _auditHitFactsHtml(it) {
     const expiryFact = hasExpiry
         ? t(expired ? 'audit.expiry_was' : 'audit.expiry_on', { date })
         : t('audit.expiry_none');
+    // A pack already open says so on its line: the list shows every pack of an article, and the
+    // one to answer first is the open one. Closed is the default — no noise for it.
+    const openLabel = (it && it.opened_at) ? t('inventory.pick_pack_opened') : '';
     return `<span class="audit-hit-facts">
-                        <span class="audit-hit-fact audit-hit-fact-place"><span class="audit-hit-seg"><span aria-hidden="true">${escapeHtml(loc.icon || '📍')}</span> ${escapeHtml(loc.label || '')} ·</span><span class="audit-hit-seg"><span aria-hidden="true">📦</span> <strong class="audit-hit-qty">${escapeHtml(qty)}</strong></span></span>
+                        <span class="audit-hit-fact audit-hit-fact-place"><span class="audit-hit-seg"><span aria-hidden="true">${escapeHtml(loc.icon || '📍')}</span> ${escapeHtml(loc.label || '')} ·</span><span class="audit-hit-seg"><span aria-hidden="true">📦</span> <strong class="audit-hit-qty">${escapeHtml(qty)}</strong></span>${openLabel ? `<span class="audit-hit-seg"><span aria-hidden="true">📂</span> ${escapeHtml(openLabel)}</span>` : ''}</span>
                         <span class="audit-hit-fact audit-hit-fact-expiry"><span aria-hidden="true">⏳</span> <span class="audit-expiry${expired ? ' is-expired' : ''}">${escapeHtml(expiryFact)}</span></span>
                     </span>`;
 }
@@ -1349,7 +1354,8 @@ function _auditOtherPacksHtml(it) {
             ? stripHtml(formatQuantity(r.quantity, r.unit, r.default_quantity, r.package_unit, { approx: _isMedicalRow(r) }))
             : `${r.quantity || ''} ${r.unit || ''}`.trim();
         const date = r.expiry_date && typeof formatDate === 'function' ? formatDate(r.expiry_date) : '';
-        const label = `${loc.label || ''} · ${qty}${date ? ` · ${date}` : ''}`;
+        const openLabel = r.opened_at ? t('inventory.pick_pack_opened') : '';
+        const label = `${loc.label || ''} · ${qty}${openLabel ? ` · ${openLabel}` : ''}${date ? ` · ${date}` : ''}`;
         // A pack this stocktake already answered says so ON the line: the household is looking at
         // the shelf, and «Amido di mais ×3» opens three cards — one of which may already be done.
         const done = !!ledger[String(r.id)];
@@ -1359,6 +1365,7 @@ function _auditOtherPacksHtml(it) {
                 <span class="audit-pack-ico" aria-hidden="true">${loc.icon || '📦'}</span>
                 ${done ? `<span class="audit-pack-done" aria-hidden="true">✓</span>` : ''}
                 <span class="audit-pack-place">${escapeHtml(loc.label || '')}</span>
+                ${openLabel ? `<span class="audit-pack-open"><span aria-hidden="true">📂</span> ${escapeHtml(openLabel)}</span>` : ''}
                 <span class="audit-pack-qty">${escapeHtml(qty)}</span>
                 ${date ? `<span class="audit-pack-date">${escapeHtml(date)}</span>` : ''}
                 <span class="audit-pack-go" aria-hidden="true">›</span>
@@ -1976,6 +1983,13 @@ function _auditRender() {
     const expiryFact = hasExpiry
         ? t(isExpired ? 'audit.expiry_was' : 'audit.expiry_on', { date: expiryDate })
         : t('audit.expiry_none');
+    // The opened state is a fact of the pack, not a sentence of the expiry: the household standing
+    // at the shelf is the one who knows whether the bag is already open (and since when), and
+    // `opened_at` drives the post-opening clock, the Home's «Aperti» list and the banner.
+    const openedAt = it.opened_at ? String(it.opened_at).slice(0, 10) : '';
+    const openedFact = openedAt
+        ? t('inventory.opened_since', { date: typeof formatDate === 'function' ? formatDate(openedAt) : openedAt })
+        : t('audit.opened_no');
     // The primary carries the whole question; `_auditFitConfirm()` swaps in the short one when
     // the sentence needs more than two lines (a phone, a big font, a long place name).
     const confirmFull = hasExpiry
@@ -2037,10 +2051,20 @@ function _auditRender() {
                         ? `<p class="audit-fact-line audit-fact-line-med"><span aria-hidden="true">🔖</span> <strong class="audit-fact-code">${escapeHtml(String(it.barcode || '—'))}</strong>${_auditMedCategoryOrIngredientHtml(it)}</p>`
                         : `<p class="audit-fact-line"><span aria-hidden="true">${escapeHtml(locMeta.icon || '📍')}</span> ${escapeHtml(placeLabel)} · <span aria-hidden="true">📦</span> ${escapeHtml(t('audit.stock_label'))}: <strong class="audit-fact-qty">${escapeHtml(qtyPlain)}</strong></p>`}
                     <p class="audit-fact-line audit-fact-line-expiry"><span aria-hidden="true">⏳</span> <span class="audit-expiry${isExpired ? ' is-expired' : ''}">${escapeHtml(expiryFact)}</span></p>
+                    <p class="audit-fact-line audit-fact-line-opened${openedAt ? ' is-open' : ''}"><span aria-hidden="true">${openedAt ? '📂' : '📦'}</span> <span class="audit-opened-state">${escapeHtml(openedFact)}</span></p>
                 </div>
             </div>
         </div>
         ${_auditOtherPacksHtml(it)}
+        ${(!pending && !_isMedicalRow(it)) ? `<label class="toggle-row audit-opened-row">
+            <span class="audit-opened-row-label"><span aria-hidden="true">📂</span> ${escapeHtml(t('inventory.opened_flag'))}</span>
+            <span class="toggle-switch">
+                <input type="checkbox" role="switch" aria-label="${escapeAttr(t('inventory.opened_flag'))}"
+                    ${it.opened_at ? 'checked' : ''} ${_auditOpenedBusy ? 'disabled' : ''}
+                    onchange="_auditToggleOpened(this.checked)">
+                <span class="toggle-slider"></span>
+            </span>
+        </label>` : ''}
         ${answered ? `<div class="audit-answered-actions">
             <button type="button" class="audit-cell audit-answer-again" onclick="_auditReopen(${Number(it.id)})"><span aria-hidden="true">↩</span> ${escapeHtml(t('audit.answer_again'))}</button>
             <button type="button" class="audit-cell audit-answer-next" onclick="_auditNext()">${escapeHtml(t('audit.continue_next'))} <span aria-hidden="true">→</span></button>
@@ -2272,6 +2296,47 @@ function _auditItemSaved(id) {
  * «Finito»/«Andato a male» empties them all (one queued write per pack, because the API empties
  * one row per call). Another SHELF is another question, and stays one.
  */
+/**
+ * «Aperto» on a FOOD card: the same write the product sheet performs.
+ *
+ * The stocktake is performed in front of the shelf, so the flag has to be readable and updatable
+ * HERE: seeing that a bag is already open (and since when) is part of what the card answers, and
+ * a pack opened by hand can be marked without a lie about the stock — the shelf is where the
+ * household knows it. The write is the sheet's own (`_inventorySetOpened` in app.js): `opened_at`
+ * today, the expiry re-dated on the OPENED estimate only while it was an estimate (a typed date
+ * is never moved), and sealing it back returns to the sealed estimate. The card's row is patched
+ * in place (the run keeps its own copies of the rows), the live caches are patched by the helper
+ * and the app-wide sync behind the sheet follows the write.
+ *
+ * A medicine keeps its own door: `_auditMedOpen` → `med_open` also applies the box's PAO, which
+ * is not a flag but a clock printed on the pack.
+ */
+async function _auditToggleOpened(opened) {
+    if (!_audit || _audit.finished || _auditOpenedBusy) return;
+    const it = _audit.items && _audit.items[_audit.index];
+    if (!it || !it.id || _isMedicalRow(it)) return;
+    if (typeof _inventorySetOpened !== 'function') return;
+    _auditOpenedBusy = true;
+    let out = null;
+    try {
+        out = await _inventorySetOpened(it, !!opened);
+    } catch (_e) {
+        out = { ok: false };
+    }
+    _auditOpenedBusy = false;
+    if (!out || !out.ok) {
+        showToast(t('audit.opened_error'), 'error');
+        _auditRender();
+        return;
+    }
+    it.opened_at = out.opened_at || null;
+    if (out.expiry_date) it.expiry_date = out.expiry_date;
+    const date = (out.expiry_date && typeof formatDate === 'function') ? formatDate(out.expiry_date) : '';
+    if (opened) showToast(date ? t('audit.opened_done', { date }) : t('audit.opened_done_plain'), 'success');
+    else showToast(t('audit.opened_cleared'), 'success');
+    _auditRender();
+}
+
 /**
  * «Aperto» — the one question a medicine deserves in a stocktake.
  *

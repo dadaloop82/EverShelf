@@ -5,6 +5,22 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.46] - 2026-12-14
+
+### Stocktake card: the «Aperto» flag is visible and editable at the shelf
+
+- **The stocktake card now states whether the pack is open** — `📂 Aperto dal {date}` (bold) or
+  `📦 Non aperto` — beside the stock and the date, in every view (one by one, by name, by barcode,
+  another pack). The «Anche in» pack lines and the search/assign hit facts mark an open pack, so
+  the pack to answer first is visible.
+- **A switch updates it without leaving the run**: the card calls `_inventorySetOpened()`, the
+  same helper the product sheet's `itemDetailToggleOpened` now uses — `inventory_update` with
+  `opened_at` + the opened estimate only while the date was an estimate (`expiry_user_set` is
+  never overwritten), or `opened_at_clear` + the sealed estimate. A medicine keeps its own door
+  (`med_open` asks since when: the PAO is a clock, not a flag).
+- **Tests/docs:** `scripts/check-audit-opened.mjs` locks the write payload and the toggle; 5 new
+  keys in all six locales (`audit.opened_*`); AGENTS.md, `.clinerules` and the roadmap updated.
+
 ## [2.2.45] - 2026-12-14
 
 ### Stocktake barcode scan resolves every product again (no home scan needed first)
