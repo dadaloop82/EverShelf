@@ -447,3 +447,60 @@
     gap: 6px;
     flex-wrap: wrap;
 }
+
+/* Dedicated compact Mealie Recipes launch card on the Recipes page */
+.rc-entry-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    margin: 8px 0 4px;
+    border-radius: 12px;
+    border: 1px solid var(--surface-border, rgba(148, 163, 184, 0.24));
+    border-left: 3px solid var(--brand-primary, #10b981);
+    background: var(--bg-card, #1e293b);
+    color: var(--text, inherit);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.rc-entry-card[hidden] {
+    display: none;
+}
+.rc-entry-card:hover {
+    border-color: var(--brand-primary, #10b981);
+}
+.rc-entry-card:active {
+    transform: scale(0.99);
+}
+.rc-entry-icon {
+    font-size: 1.25rem;
+    line-height: 1;
+    flex: 0 0 auto;
+}
+.rc-entry-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+.rc-entry-text strong {
+    font-size: 0.9rem;
+    line-height: 1.2;
+}
+.rc-entry-sub {
+    font-size: 0.74rem;
+    color: var(--text-muted, #94a3b8);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rc-entry-cta {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--brand-primary, #10b981);
+    flex: 0 0 auto;
+}

@@ -1183,6 +1183,14 @@
             <button class="btn btn-large btn-success full-width recipe-generate-btn" onclick="openRecipeDialog()" data-i18n="recipes.generate">
                 ✨ Genera nuova ricetta
             </button>
+            <button type="button" id="recipe-mealie-entry" class="rc-entry-card" hidden onclick="_mealieOpen()">
+                <span class="rc-entry-icon" aria-hidden="true">📚</span>
+                <span class="rc-entry-text">
+                    <strong data-i18n="recipes.mealie_title">Mealie Recipes</strong>
+                    <span class="rc-entry-sub">Browse your library by pantry &amp; tags</span>
+                </span>
+                <span class="rc-entry-cta" aria-hidden="true">→</span>
+            </button>
             <div class="recipe-filter-bar" id="recipe-filter-bar" role="toolbar" data-i18n-aria="recipes.filters_aria" aria-label="Filtri"></div>
             <div class="recipe-view-tabs" role="tablist" data-i18n-aria="recipes.title" aria-label="Ricette">
                 <button type="button" class="recipe-view-tab is-active" role="tab" data-recipe-view="book"
