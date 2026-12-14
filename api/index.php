@@ -1580,6 +1580,55 @@ try {
             echo json_encode(recipeCatalogGetDetail($db, trim((string)($_GET['slug'] ?? ''))), JSON_UNESCAPED_UNICODE);
             break;
 
+        case 'inventory_batch_use': {
+            require_once __DIR__ . '/lib/automation_api.php';
+            $body = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            $items = is_array($body['items'] ?? null) ? $body['items'] : [];
+            $notes = trim((string)($body['notes'] ?? ''));
+            echo json_encode(inventoryBatchUse($db, $items, $notes), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
+        case 'inventory_batch_add': {
+            require_once __DIR__ . '/lib/automation_api.php';
+            $body = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            $items = is_array($body['items'] ?? null) ? $body['items'] : [];
+            $notes = trim((string)($body['notes'] ?? ''));
+            echo json_encode(inventoryBatchAdd($db, $items, $notes), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
+        case 'shopping_batch_add': {
+            require_once __DIR__ . '/lib/automation_api.php';
+            $body = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            $items = is_array($body['items'] ?? null) ? $body['items'] : [];
+            echo json_encode(shoppingBatchAdd($db, $items), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
+        case 'events_since':
+            require_once __DIR__ . '/lib/automation_api.php';
+            echo json_encode(
+                evershelfEventsSince(
+                    $db,
+                    (string)($_GET['since'] ?? ''),
+                    (int)($_GET['expiring_days'] ?? 5),
+                    (int)($_GET['limit'] ?? 100)
+                ),
+                JSON_UNESCAPED_UNICODE
+            );
+            break;
+
+        case 'recipe_substitutions': {
+            require_once __DIR__ . '/lib/automation_api.php';
+            $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+            $body = strtoupper($method) === 'POST'
+                ? (json_decode((string)file_get_contents('php://input'), true) ?: [])
+                : [];
+            echo json_encode(recipeSubstitutionsApi($method, $body), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
         case 'mealie_image': {
             require_once __DIR__ . '/lib/recipe_catalog.php';
             $imgPath = recipeCatalogFetchAndCacheImage(
