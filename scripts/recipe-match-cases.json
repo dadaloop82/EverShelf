@@ -35,7 +35,13 @@
     ["lemon", "Lemon sauce", false, "English noun head is sauce, not lemon"],
     ["unsalted peanuts", "Organic peanut butter", false, "English noun head is butter, not peanuts"],
     ["peanut butter", "Organic peanut butter", true, "peanut butter matches Organic peanut butter"],
-    ["brown rice", "Rice jelly brown sugar flavor", false, "English noun head is flavor, not rice"]
+    ["brown rice", "Rice jelly brown sugar flavor", false, "English noun head is flavor, not rice"],
+    ["rice", "Premium medium grain rice", true, "grade and grain descriptors never block generic rice"],
+    ["carrot", "Cut & peeled baby carrots", true, "cut/peeled prep words and baby qualifier match generic carrot"],
+    ["short grain rice", "Long grain rice", false, "varietal modifiers (short vs long) stay distinguishing"],
+    ["brown rice", "Premium medium grain rice", false, "specific rice variety (brown) does not match plain rice"],
+    ["baby spinach", "Spinach", false, "specific recipe qualifier (baby) is still required"],
+    ["sweet potato", "Medium potatoes", false, "sweet potato stays distinct from plain potato"]
   ],
   "it": [
     ["Pizza margherita", "Pizza alta regina", false, "a distinctive word is missing"],
