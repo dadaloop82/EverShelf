@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.37-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.38-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,11 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.2.38 — a barcode saved by hand resolves immediately.** Scanning an unknown code, adding the
+product manually and scanning it again no longer answers «not found» for the rest of the session:
+only hits are cached in the resolve table, and the add/edit form teaches the device the code it
+just saved (forgetting an old one when changed).
 
 **v2.2.37 — shopping list respects family stock again.** False «Esaurito» rows (Affettati,
 Formaggi, Latte, Pane…) drop when the shelf still holds the family; prune no longer matches

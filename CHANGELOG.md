@@ -5,6 +5,23 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.38] - 2026-12-14
+
+### A barcode saved by hand resolves immediately
+
+Reported: scanning an unknown barcode, adding the product manually with that code, and scanning
+it again still answered «not found» until a reload — even though the server resolves it locally.
+
+- **A miss is not cached for the session.** `_resolveBarcodeLookup()` stored every answer,
+  including `{found: false}`, in `_barcodeSessionCache` (issue #348). Only a hit is remembered
+  now; a repeat scan of an unknown code asks the server again, which keeps its own 30-minute
+  negative cache in `barcode_cache`.
+- **The manual form teaches the device.** `submitProduct()` calls `_barcodeRememberProduct()`
+  after a successful save, forgets the previous code when it changed or was removed, and
+  remembers the owner when the server answers `barcode_already_used`.
+- This is the same device resolve table `_barcodeVerifyStart()` already used from the product
+  sheet, now shared by the add/edit form.
+
 ## [2.2.37] - 2026-12-11
 
 ### Shopping list stops asking for what is already on the shelf

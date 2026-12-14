@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261211a'; // bump when translations change
+const _I18N_VERSION = '20261214a'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -23021,7 +23021,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261211a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214a';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23031,7 +23031,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261211a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261214a';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -26591,8 +26591,15 @@ async function _resolveBarcodeLookup(barcode) {
         }
     }
     const result = await api('resolve_barcode', { barcode: key });
-    _barcodeSessionCache.set(key, result);
-    if (!isInStore && result?.found) _barcodePersistSet(key, result);
+    // Only a HIT is remembered. A miss used to stay in the session map for the whole visit,
+    // so a code the household typed onto a product by hand kept answering «not found» until a
+    // reload even though the server resolves it locally now (issue #348). The server keeps its
+    // own 30-minute negative cache (`barcode_cache`), so a repeat scan of an unknown code does
+    // not hammer the external catalogues.
+    if (result?.found) {
+        _barcodeSessionCache.set(key, result);
+        if (!isInStore) _barcodePersistSet(key, result);
+    }
     return result;
 }
 
@@ -28053,6 +28060,12 @@ async function submitProduct(e) {
     showLoading(true);
     
     const pfUnit = document.getElementById('pf-unit').value;
+    // The code this article had before the form opened: when the household changes or clears
+    // it, the device's resolve table must forget the old one instead of pointing at this row
+    // through a code that is no longer its own.
+    const previousBarcode = pfId && currentProduct && String(currentProduct.id) === pfId
+        ? String(currentProduct.barcode || '')
+        : '';
     const productData = {
         id: document.getElementById('pf-id').value || null,
         name: document.getElementById('pf-name').value,
@@ -28100,6 +28113,18 @@ async function submitProduct(e) {
                 productData.med_atc = medPayload.atc || '';
             }
             currentProduct = { ...productData, id: result.id };
+            // A manually added/edited article is all the server resolves, but the browser read
+            // its resolve table first: without teaching it here, scanning the very pack just
+            // saved answered «not found» until a reload (issue #348). A code that changed also
+            // forgets the old mapping; a removed code drops it.
+            if (!isMedicine) {
+                const savedBarcode = productData.barcode ? _barcodeCacheKey(productData.barcode) : '';
+                const oldBarcode = previousBarcode ? _barcodeCacheKey(previousBarcode) : '';
+                if (oldBarcode && oldBarcode !== savedBarcode) _barcodeForgetCode(oldBarcode);
+                if (savedBarcode) {
+                    _barcodeRememberProduct(savedBarcode, { ...currentProduct, barcode: savedBarcode });
+                }
+            }
             // The answers of this form ARE the box (quantity, printed date, sealed/opened): they
             // stay here as the fallback of a refused write.
             _medFormStock = medStock;
@@ -28132,6 +28157,11 @@ async function submitProduct(e) {
             const full = await api('product_get', { id: result.existing_id }).catch(() => null);
             if (full?.product) {
                 currentProduct = full.product;
+                // The server just said this code belongs to that article: drop any stale miss
+                // and remember the hit, so the next scan opens it straight away.
+                if (full.product.barcode || productData.barcode) {
+                    _barcodeRememberProduct(full.product.barcode || productData.barcode, full.product);
+                }
                 showLoading(false);
                 showToast(t('scan.ai_match_merged_existing'), 'info');
                 showProductAction();
