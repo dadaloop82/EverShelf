@@ -852,6 +852,7 @@
     "salsiccia": "Salsiccia",
     "wurstel": "Wurstel",
     "pane": "Pane",
+    "pan": "Pane",
     "bauletto": "Pane",
     "pancarrè": "Pane",
     "pancare": "Pane",
@@ -1641,6 +1642,29 @@
         "lavastoviglie",
         "detergente"
       ]
+    },
+    {
+      "cat": "animali",
+      "terms": [
+        "cibo per cani",
+        "cibo per gatti",
+        "cibo per animali",
+        "cibo per pesci",
+        "cibo per uccelli",
+        "crocchette",
+        "croccantini",
+        "mangime",
+        "umido per gatti",
+        "umido per cani",
+        "lettiera",
+        "sabbia per gatti",
+        "sabbia gatti",
+        "snack per cani",
+        "biscotti per cani",
+        "biscotti per gatti",
+        "pet food",
+        "animali domestici"
+      ]
     }
   ],
   "brands": [
@@ -1933,6 +1957,22 @@
     "rosso",
     "gran",
     "grande"
+  ],
+  "recipe_free_staples": [
+    "acqua",
+    "sale",
+    "pepe",
+    "pepe nero",
+    "pepe bianco",
+    "olio",
+    "olio d'oliva",
+    "olio di oliva",
+    "olio di semi",
+    "olio extravergine",
+    "olio extravergine di oliva",
+    "olio extravergine d'oliva",
+    "extraverg*",
+    "evoo"
   ],
   "prepared_salad": {
     "phrases": [

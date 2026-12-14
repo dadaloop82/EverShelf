@@ -149,10 +149,11 @@ function evershelfFamilyUsableStockQty(
     $measured = 0.0;   // in the reference's base family (expanded with package sizes)
     $counted  = 0.0;   // in the reference's own counted unit (packs / pieces)
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        $sn = trim((string)($row['shopping_name'] ?? '')) ?: (string)$row['name'];
-        if (!productMatchesShoppingFamily((string)$row['name'], $sn)) {
-            continue;
-        }
+        // Already selected by exact stored shopping_name (= $key). Do NOT also demand
+        // productMatchesShoppingFamily(): computeShoppingName("Chef panna") → "Chef",
+        // "limmi succo…" → "Limmi", "Noce sgusciate" → "Noci", while the column still
+        // correctly says Panna / Succhi / Frutta secca — and those packs then vanished
+        // from the family count, so the list shouted «Esaurito» next to a full shelf.
         $qty = (float)($row['fresh_qty'] ?? 0);
         $rowUnit = (string)($row['unit'] ?? '');
         if ($qty <= evershelfUnitTraceQty($rowUnit)) {
@@ -189,6 +190,15 @@ function evershelfFamilyBackInStock(PDO $db, string $shoppingName): bool
     if ($key === '') {
         return false;
     }
+    // «Pan» on the list vs stored «Pane», «Spezie» vs «Origano»: try the written key and
+    // the dictionary's buyable word so a refilled shelf clears 🛒 Esaurito.
+    $keys = [$key];
+    if (function_exists('computeShoppingName')) {
+        $computed = mb_strtolower(trim(computeShoppingName($shoppingName)));
+        if ($computed !== '' && $computed !== $key) {
+            $keys[] = $computed;
+        }
+    }
     // The family's own scale: the unit of the product that holds the most fresh stock of it
     // (so a `conf` row of 250 g answers in packs, not in grams with no package size).
     $stmt = $db->prepare("
@@ -202,19 +212,24 @@ function evershelfFamilyBackInStock(PDO $db, string $shoppingName): bool
         ORDER BY qty DESC
         LIMIT 1
     ");
-    $stmt->execute([$key]);
-    $row = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$row) {
-        return false;
+    foreach (array_unique($keys) as $try) {
+        $stmt->execute([$try]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            continue;
+        }
+        $unit = trim((string)($row['unit'] ?? ''));
+        if ($unit === '') {
+            continue;
+        }
+        $defaultQty = (float)($row['def_qty'] ?? 0);
+        $packageUnit = trim((string)($row['pkg_unit'] ?? ''));
+        $required   = shoppingUnitIsPack($unit) ? 1.0 : max(1.0, 0.5 * $defaultQty);
+        if (evershelfFamilyUsableStockQty($db, $try, $unit, $defaultQty, $packageUnit) >= $required) {
+            return true;
+        }
     }
-    $unit = trim((string)($row['unit'] ?? ''));
-    if ($unit === '') {
-        return false;
-    }
-    $defaultQty = (float)($row['def_qty'] ?? 0);
-    $packageUnit = trim((string)($row['pkg_unit'] ?? ''));
-    $required   = shoppingUnitIsPack($unit) ? 1.0 : max(1.0, 0.5 * $defaultQty);
-    return evershelfFamilyUsableStockQty($db, $key, $unit, $defaultQty, $packageUnit) >= $required;
+    return false;
 }
 
 /** True when the specification carries a marker EverShelf itself wrote. */
@@ -258,6 +273,12 @@ function evershelfNameTokens(string $name): array
 /**
  * Index the smart-shopping cache for row matching.
  *
+ * Exact keys cover both the family (`shopping_name`) and the article title.
+ * Token keys come ONLY from the family — never from the article title — so a
+ * buried word like «latte» inside «Merendine nesquik snack latte» cannot steal
+ * the «Latte» shopping row (measured: Latte with 11 packs stayed on the list
+ * because the prune thought it was the merendina).
+ *
  * @param array<int,array<string,mixed>> $smartItems
  * @return array{exact: array<string,array>, token: array<string,array>}
  */
@@ -265,19 +286,18 @@ function evershelfSmartItemsIndex(array $smartItems): array
 {
     $index = ['exact' => [], 'token' => []];
     foreach ($smartItems as $si) {
-        foreach (array_unique(array_filter([
-            (string)($si['shopping_name'] ?? ''),
-            (string)($si['name'] ?? ''),
-        ])) as $name) {
+        $family = trim((string)($si['shopping_name'] ?? ''));
+        $article = trim((string)($si['name'] ?? ''));
+        foreach ([$family, $article] as $name) {
             $key = mb_strtolower(trim($name));
             if ($key !== '') {
                 $index['exact'][$key] = $si;
             }
-            foreach (evershelfNameTokens($name) as $token) {
-                if (!isset($index['token'][$token])) {
-                    $index['token'][$token] = $si;
-                }
-            }
+        }
+        $tokenSource = $family !== '' ? $family : $article;
+        $first = evershelfNameTokens($tokenSource)[0] ?? '';
+        if ($first !== '' && !isset($index['token'][$first])) {
+            $index['token'][$first] = $si;
         }
     }
     return $index;
@@ -291,17 +311,28 @@ function evershelfSmartItemsIndex(array $smartItems): array
  * (in stock) never matches "Panna da cucina" (depleted). The generic shopping
  * name computed from the row is tried too, so "Uovo medio" finds "Uova".
  *
+ * The article title in `raw_name` must NOT exact-match a smart row: «Affettati»
+ * with raw «Affettato prosciutto crudo…» used to bind to that one empty pack
+ * while the Affettati family still held 750 g, and the prune kept the row.
+ * Raw only contributes its computed family word.
+ *
  * @param array{exact: array<string,array>, token: array<string,array>} $index
  * @return array<string,mixed>|null
  */
 function evershelfSmartItemFor(array $index, string $name, string $rawName = ''): ?array
 {
     $candidates = [];
-    foreach (array_unique(array_filter([$name, $rawName])) as $candidate) {
-        $candidates[] = (string)$candidate;
-        $computed = computeShoppingName((string)$candidate);
+    if (trim($name) !== '') {
+        $candidates[] = (string)$name;
+        $computed = computeShoppingName((string)$name);
         if ($computed !== '') {
             $candidates[] = $computed;
+        }
+    }
+    if (trim($rawName) !== '') {
+        $computedRaw = computeShoppingName((string)$rawName);
+        if ($computedRaw !== '') {
+            $candidates[] = $computedRaw;
         }
     }
     foreach (array_unique($candidates) as $candidate) {
@@ -346,30 +377,68 @@ function evershelfShoppingRowStillNeeded(
     }
     // Sibling stock only drops the row when it actually covers the planning need.
     // A few leftover eggs must NOT yank "Uova" off the list while days_left is short.
+    $siQty = (float)($si['current_qty'] ?? $si['quantity'] ?? 0);
+    $reasons = $si['reasons'] ?? [];
+    $cacheSaidEmpty = $siQty <= 0.001
+        || (is_array($reasons) && in_array('out_of_stock', $reasons, true));
+
+    // List family first, then the smart item's own family («Formaggi» on the list,
+    // smart row still keyed on an empty `pz` variant while 1.5 kg of asiago sits in
+    // the fridge — back-in-stock must win over that ghost).
+    $generics = [];
+    foreach ([
+        trim($name),
+        (string)($si['shopping_name'] ?? ''),
+        $name !== '' ? computeShoppingName($name) : '',
+        $rawName !== '' ? computeShoppingName($rawName) : '',
+    ] as $g) {
+        $g = trim((string)$g);
+        if ($g !== '') {
+            $generics[mb_strtolower($g)] = $g;
+        }
+    }
+
+    if ($cacheSaidEmpty) {
+        foreach ($generics as $generic) {
+            if (evershelfFamilyBackInStock($db, $generic)) {
+                return false;
+            }
+        }
+    }
+
     if ($familyUsableQty !== null) {
-        $generic = computeShoppingName($name !== '' ? $name : $rawName);
-        if ($generic !== '') {
-            $unit = (string)($si['unit'] ?? $si['suggested_unit'] ?? '');
-            $famQty = (float)$familyUsableQty(
-                $generic,
-                $unit,
-                (float)($si['default_qty'] ?? 0),
-                (string)($si['package_unit'] ?? '')
-            );
-            if ($famQty > 0.001) {
-                $probe = $si;
-                $probe['current_qty'] = $famQty;
-                $probe['quantity'] = $famQty;
-                if (smartItemStockCoversCacheNeed($probe)) {
-                    return false;
-                }
+        $unit = (string)($si['unit'] ?? $si['suggested_unit'] ?? '');
+        $pkgSize = (float)($si['default_qty'] ?? 0);
+        $pkgUnit = (string)($si['package_unit'] ?? '');
+        foreach ($generics as $generic) {
+            $famQty = (float)$familyUsableQty($generic, $unit, $pkgSize, $pkgUnit);
+            if ($famQty <= 0.001) {
+                continue;
+            }
+            $probe = $si;
+            $probe['current_qty'] = $famQty;
+            $probe['quantity'] = $famQty;
+            // The cache's days_left belongs to the EMPTY pack. Recompute from family
+            // stock or «Affettati» (752 g) never covers period_usage while days_left=0.
+            $daily = (float)($si['daily_rate'] ?? 0);
+            if ($daily > 0.0001) {
+                $probe['days_left'] = $famQty / $daily;
+            } else {
                 $need = (float)($si['period_usage'] ?? 0);
-                $daysLeft = $si['days_left'] ?? null;
-                // Depleted-path safety net: cache said empty, no consumption window,
-                // but the family is back on the shelf → row is obsolete.
-                if ($need <= 0.001 && ($daysLeft === null || !is_numeric($daysLeft) || (float)$daysLeft > 14.0)) {
-                    return false;
-                }
+                $horizon = max(1.0, (float)($si['edible_days'] ?? $si['plan_days'] ?? 14));
+                $probe['days_left'] = ($need > 0.001)
+                    ? ($famQty / $need) * $horizon
+                    : 999.0;
+            }
+            if (smartItemStockCoversCacheNeed($probe)) {
+                return false;
+            }
+            $need = (float)($si['period_usage'] ?? 0);
+            $daysLeft = $probe['days_left'] ?? null;
+            // Depleted-path safety net: cache said empty, no consumption window,
+            // but the family is back on the shelf → row is obsolete.
+            if ($need <= 0.001 && ($daysLeft === null || !is_numeric($daysLeft) || (float)$daysLeft > 14.0)) {
+                return false;
             }
         }
     }

@@ -656,6 +656,22 @@
         "lavavajillas",
         "detergente"
       ]
+    },
+    {
+      "cat": "animali",
+      "terms": [
+        "comida para mascotas",
+        "comida para perros",
+        "comida para gatos",
+        "pienso",
+        "arena para gatos",
+        "lecho para gatos",
+        "golosinas para perros",
+        "golosinas para gatos",
+        "comida para pájaros",
+        "comida para peces",
+        "mascotas"
+      ]
     }
   ],
   "brands": [
@@ -948,6 +964,17 @@
     "rojo",
     "gran",
     "grande"
+  ],
+  "recipe_free_staples": [
+    "agua",
+    "sal",
+    "pimienta",
+    "pimienta negra",
+    "pimienta blanca",
+    "aceite",
+    "aceite de oliva",
+    "aceite de girasol",
+    "evoo"
   ],
   "prepared_salad": {
     "phrases": [

@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261209h'; // bump when translations change
+const _I18N_VERSION = '20261214d'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -3695,7 +3695,7 @@ const CATEGORY_ICONS = {
     'latticini': '🥛', 'carne': '🥩', 'pesce': '🐟', 'frutta': '🍎',
     'verdura': '🥬', 'pasta': '🍝', 'pane': '🍞', 'surgelati': '🧊',
     'bevande': '🥤', 'condimenti': '🧂', 'snack': '🍪', 'conserve': '🥫',
-    'cereali': '🌾', 'igiene': '🧴', 'pulizia': '🧹', 'altro': '📦'
+    'cereali': '🌾', 'igiene': '🧴', 'pulizia': '🧹', 'animali': '🐾', 'altro': '📦'
 };
 
 /**
@@ -3772,7 +3772,7 @@ const CATEGORY_LOCATION = {
     'frutta': 'frigo', 'verdura': 'frigo', 'surgelati': 'freezer',
     'pasta': 'dispensa', 'pane': 'dispensa', 'bevande': 'dispensa',
     'condimenti': 'dispensa', 'snack': 'dispensa', 'conserve': 'dispensa',
-    'cereali': 'dispensa', 'igiene': 'altro', 'pulizia': 'altro', 'altro': 'dispensa'
+    'cereali': 'dispensa', 'igiene': 'altro', 'pulizia': 'altro', 'animali': 'dispensa', 'altro': 'dispensa'
 };
 
 // Shopping section (reparto) map — groups categories into grocery departments
@@ -3786,6 +3786,7 @@ const SHOPPING_SECTIONS = [
     { key: 'surgelati',      icon: '❄️',  label: t('shopping_sections.surgelati'),      cats: new Set(['surgelati']) },
     { key: 'bevande',        icon: '🥤', label: t('shopping_sections.bevande'),        cats: new Set(['bevande']) },
     { key: 'pulizia_igiene', icon: '🧴', label: t('shopping_sections.pulizia_igiene'), cats: new Set(['igiene','pulizia']) },
+    { key: 'animali',        icon: '🐾', label: t('shopping_sections.animali'),        cats: new Set(['animali']) },
     // A medicine is never a tomato: its own shelf in the list, right after the household goods
     // and before «Altro», wearing the indigo tint of the alert cards (`.shop-row.is-medical`).
     { key: 'medicinali',     icon: '💊', label: t('shopping_sections.medicinali'),     cats: new Set(['farmaci']) },
@@ -3917,6 +3918,7 @@ const _CATEGORY_DESCRIPTIONS = {
     cereali:    'cereali muesli granola fiocchi d\'avena oat breakfast cereal',
     igiene:     'sapone shampoo dentifricio deodorante igiene personale hygiene',
     pulizia:    'detersivo detergente pulizia casa sgrassatore cleaning',
+    animali:    'animali domestici cibo per cani gatti crocchette lettiera pet food dog cat',
     altro:      'prodotto generico varie altro miscellaneous',
 };
 
@@ -4235,7 +4237,7 @@ const CATEGORY_LABELS = {
     'pane': categoryLabel('pane'), 'surgelati': categoryLabel('surgelati'), 'bevande': categoryLabel('bevande'),
     'condimenti': categoryLabel('condimenti'), 'snack': categoryLabel('snack'), 'conserve': categoryLabel('conserve'),
     'cereali': categoryLabel('cereali'), 'igiene': categoryLabel('igiene'), 'pulizia': categoryLabel('pulizia'),
-    'altro': categoryLabel('altro')
+    'animali': categoryLabel('animali'), 'altro': categoryLabel('altro')
 };
 
 // Detect best unit/quantity from Open Food Facts quantity_info string
@@ -4299,6 +4301,7 @@ function suggestCategoryUnitQty(category, name) {
         'cereali': { unit: 'g', qty: 500 },
         'igiene': { unit: 'pz', qty: 1 },
         'pulizia': { unit: 'pz', qty: 1 },
+        'animali': { unit: 'conf', qty: 1 },
     };
     // The piece-default words live in the vocabulary (data), not here.
     if (vocabIsClassicPiece(name || '')) {
@@ -4311,7 +4314,7 @@ function suggestCategoryUnitQty(category, name) {
 const EXPIRY_DAYS = {
     'latticini': 7, 'carne': 4, 'pesce': 3, 'frutta': 7, 'verdura': 7,
     'pasta': 730, 'pane': 4, 'surgelati': 180, 'bevande': 365, 'condimenti': 365,
-    'snack': 180, 'conserve': 730, 'cereali': 365, 'igiene': 1095, 'pulizia': 1095, 'altro': 180
+    'snack': 180, 'conserve': 730, 'cereali': 365, 'igiene': 1095, 'pulizia': 1095, 'animali': 365, 'altro': 180
 };
 
 // More specific expiry by product name keywords
@@ -4647,8 +4650,11 @@ function clearInventorySearch() {
     const el = document.getElementById('inventory-search');
     if (el) el.value = '';
     _inventorySearchQuery = '';
+    if (_inventoryFilterTimer) { clearTimeout(_inventoryFilterTimer); _inventoryFilterTimer = 0; }
+    _stopInventorySearchVoice();
     _syncSearchClearBtn('inventory-search', 'inventory-search-clear');
-    filterInventory();
+    _syncInventorySearchMic();
+    _filterInventoryNow();
     el?.focus();
 }
 
@@ -9704,15 +9710,18 @@ async function _apiFetchJson(action, params = {}, method = 'GET', body = null, e
     }
     const opts = { method, cache: 'no-store' };
     const authHdrs = typeof apiAuthHeaders === 'function' ? apiAuthHeaders() : {};
+    // The UI language travels with EVERY call: the server uses it for AI text, product genres
+    // and barcode lookups when APP_LANG is empty (issue #346). It is a preference, never auth.
+    const langHdrs = { 'X-EverShelf-Lang': _currentLang || 'en' };
     if (body) {
-        opts.headers = { 'Content-Type': 'application/json', 'X-EverShelf-Request': '1', ...authHdrs, ...extraHeaders };
+        opts.headers = { 'Content-Type': 'application/json', 'X-EverShelf-Request': '1', ...authHdrs, ...langHdrs, ...extraHeaders };
         opts.body = JSON.stringify(body);
     } else if (method !== 'GET') {
         // The API's CSRF guard requires this header on every POST, including the
         // few calls that carry no body (e.g. chat_clear).
-        opts.headers = { 'X-EverShelf-Request': '1', ...authHdrs, ...extraHeaders };
+        opts.headers = { 'X-EverShelf-Request': '1', ...authHdrs, ...langHdrs, ...extraHeaders };
     } else {
-        opts.headers = { ...authHdrs, ...extraHeaders };
+        opts.headers = { ...authHdrs, ...langHdrs, ...extraHeaders };
     }
     if (timeoutMs > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
         opts.signal = AbortSignal.timeout(timeoutMs);
@@ -10183,6 +10192,10 @@ function showPage(pageId, param = null, options = {}) {
     }
     // Navigating elsewhere closes SHELFY (and drops the pharmacy persona).
     if (_chatSheetIsOpen()) _closeChatSheet();
+    // Leaving the pantry stops the search mic (one recogniser, one job).
+    if (_currentPageId === 'inventory' && pageId !== 'inventory') {
+        try { _stopInventorySearchVoice(); } catch (_) { /* optional */ }
+    }
     const skipHistory = !!options.skipHistory;
     if (!skipHistory) {
         const last = _pageHistory[_pageHistory.length - 1];
@@ -10227,6 +10240,7 @@ function showPage(pageId, param = null, options = {}) {
                 filterLocation(param);
             }
             loadInventory();
+            _syncInventorySearchMic();
             // Fresh entry from Home / nav: start at the top of the scrollable list.
             requestAnimationFrame(() => {
                 document.querySelector('#page-inventory .inv-scroll')?.scrollTo(0, 0);
@@ -10655,7 +10669,7 @@ const _NUTR_COLORS = {
     'pane':      '#fb923c', 'cereali':   '#f472b6',
     'bevande':   '#34d399', 'condimenti':'#94a3b8',
     'surgelati': '#818cf8', 'conserve':  '#e879f9',
-    'snack':     '#fcd34d', 'altro':     '#64748b',
+    'snack':     '#fcd34d', 'animali':   '#a3e635', 'altro':     '#64748b',
 };
 
 let _nutriData = null;      // cached result from last inventory fetch
@@ -16865,12 +16879,13 @@ async function loadInventory() {
             : currentInventory;
         const q = (_inventorySearchQuery || document.getElementById('inventory-search')?.value || '').trim();
         if (q) {
-            filterInventory();
+            _filterInventoryNow();
         } else {
             renderInventory(currentInventory);
         }
         _syncLocationFilterUi();
         _syncInventoryAuditBanner();
+        _syncInventorySearchMic();
     } catch (err) {
         console.error('Inventory load error:', err);
         // An empty pantry because a SINGLE read died in flight is not "the pantry is gone": when
@@ -17703,7 +17718,7 @@ function setInventoryGroupBy(mode) {
     _inventoryGroupBy = next;
     try { localStorage.setItem('evershelf_inv_group_v1', next); } catch (e) { /* private mode */ }
     _syncInventoryGroupUi();
-    filterInventory();
+    _filterInventoryNow();
 }
 
 function setInventoryViewFilter(filter) {
@@ -17714,7 +17729,7 @@ function setInventoryViewFilter(filter) {
         btn.classList.toggle('is-active', on);
         btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    filterInventory();
+    _filterInventoryNow();
 }
 
 /** Clear pharmacy symptom chip when leaving the cabinet. */
@@ -17741,32 +17756,180 @@ function _inventoryApplyViewFilter(items) {
     return list;
 }
 
-function renderInventory(items, options = {}) {
-    if (!_knownTags.length) { _loadKnownTags(); _loadFamilies(); }
-    _renderInventoryTagFilter();
-    _syncInventoryMedChips();
-    _syncInventoryGroupUi();
+/** First paint + each infinite-scroll page of the pantry list. */
+const INV_LIST_PAGE = 12;
+const INV_LIST_MORE = 16;
+let _invListPlan = [];
+let _invListCursor = 0;
+let _invListGen = 0;
+let _invListObserver = null;
+let _invListSearching = false;
+
+function _invListTeardownScroll() {
+    if (_invListObserver) {
+        try { _invListObserver.disconnect(); } catch (_) { /* */ }
+        _invListObserver = null;
+    }
+}
+
+function _invGroupHeaderHtml({ icon, label, count, extraClass = '' }) {
+    return `<div class="cat-group-header${extraClass}" role="heading" aria-level="3">`
+        + `<span class="cat-group-icon" aria-hidden="true">${icon}</span>`
+        + `<span class="cat-group-label">${escapeHtml(label)}</span>`
+        + `<span class="cat-group-count">${count}</span>`
+        + `<span class="cat-group-rule" aria-hidden="true"></span>`
+        + `</div>`;
+}
+
+/**
+ * Build the pantry paint plan (headers + rows) WITHOUT touching the DOM.
+ * Infinite scroll then paints a dozen rows and appends as the household scrolls.
+ */
+function _invBuildListPlan(visible, options = {}) {
+    const searching = !!options.searching || !!options.flat;
+    const plan = [];
+    const groupByLocation = _inventoryGroupBy === 'location' && !options.flat && !searching && _inventoryGroupAvailable();
+
+    if (groupByLocation) {
+        const groups = {};
+        (visible || []).forEach(item => {
+            const key = normalizeLocationKey(item.location) || String(item.location || '');
+            (groups[key] = groups[key] || []).push(item);
+        });
+        const order = Object.keys(LOCATIONS);
+        const keys = Object.keys(groups).sort((a, b) => {
+            const ia = order.indexOf(a);
+            const ib = order.indexOf(b);
+            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+        });
+        for (const key of keys) {
+            const rows = _sortOpenedFirst(groups[key]);
+            const meta = LOCATIONS[key] || null;
+            const label = meta ? meta.label : (String(groups[key][0].location || key) || '—');
+            const icon = !meta ? '📦' : (isMedicalLocation(key) ? _medIconMarkup() : meta.icon);
+            plan.push({ t: 'h', html: _invGroupHeaderHtml({ icon, label, count: rows.length, extraClass: ' is-location' }) });
+            rows.forEach(item => plan.push({ t: 'i', item, opts: {} }));
+        }
+        return plan;
+    }
+
+    if (options.flat || searching || _inventoryViewFilter !== 'all' || _inventoryIsMedicalContext()) {
+        const rows = (options.preserveOrder || searching) ? visible : _sortOpenedFirst(visible);
+        rows.forEach(item => plan.push({ t: 'i', item, opts: {} }));
+        return plan;
+    }
+
+    const MED_GROUP = 'medical';
+    const catGroups = {};
+    (visible || []).forEach(item => {
+        const localCat = _isMedicalRow(item) ? MED_GROUP : mapToLocalCategory(item.category, item.name);
+        if (!catGroups[localCat]) catGroups[localCat] = [];
+        catGroups[localCat].push(item);
+    });
+    const catOrder = [...Object.keys(CATEGORY_ICONS), MED_GROUP];
+    const sortedCats = Object.keys(catGroups).sort((a, b) => {
+        const ia = catOrder.indexOf(a);
+        const ib = catOrder.indexOf(b);
+        return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+    });
+    for (const cat of sortedCats) {
+        const catItems = _sortOpenedFirst(catGroups[cat]);
+        const isMedGroup = cat === MED_GROUP;
+        const label = isMedGroup ? t('medical.row_tag') : (categoryText(cat) || cat);
+        const icon = isMedGroup ? _medIconMarkup() : (CATEGORY_ICONS[cat] || '📦');
+        plan.push({
+            t: 'h',
+            html: _invGroupHeaderHtml({
+                icon,
+                label,
+                count: catItems.length,
+                extraClass: isMedGroup ? ' is-medical' : '',
+            }),
+        });
+        catItems.forEach(item => plan.push({ t: 'i', item, opts: { hideCatIcon: true } }));
+    }
+    return plan;
+}
+
+function _invListObserve() {
+    _invListTeardownScroll();
+    const scroller = document.querySelector('#page-inventory .inv-scroll');
+    const sentinel = document.querySelector('#inventory-list .inv-list-sentinel');
+    if (!scroller || !sentinel) return;
+    const gen = _invListGen;
+    _invListObserver = new IntersectionObserver((entries) => {
+        if (gen !== _invListGen) return;
+        if (!entries.some(e => e.isIntersecting)) return;
+        _invListPaintChunk(false);
+    }, { root: scroller, rootMargin: '240px 0px', threshold: 0 });
+    _invListObserver.observe(sentinel);
+}
+
+/** Paint the next page of `_invListPlan` into `#inventory-list`. */
+function _invListPaintChunk(reset) {
     const container = document.getElementById('inventory-list');
-    const baseVisible = _inventoryVisibleItems(items);
-    const visible = _inventoryApplyViewFilter(baseVisible);
+    if (!container) return;
+    const budget = reset ? INV_LIST_PAGE : INV_LIST_MORE;
+    let items = 0;
+    let html = '';
+    while (_invListCursor < _invListPlan.length && items < budget) {
+        const node = _invListPlan[_invListCursor++];
+        if (node.t === 'h') {
+            // Headers ride with the rows they introduce; they do not consume the page budget
+            // when the chunk is empty yet (start of a group on the next page).
+            html += node.html;
+            continue;
+        }
+        html += renderInventoryItem(node.item, node.opts || {});
+        items++;
+    }
+    // Drop the previous sentinel before appending (reset replaces the whole list).
+    if (!reset) {
+        container.querySelector('.inv-list-sentinel')?.remove();
+    }
+    if (reset) container.innerHTML = html;
+    else if (html) container.insertAdjacentHTML('beforeend', html);
+
+    const hasMore = _invListPlan.slice(_invListCursor).some(n => n.t === 'i');
+    if (hasMore) {
+        container.insertAdjacentHTML('beforeend', '<div class="inv-list-sentinel" aria-hidden="true"></div>');
+        _invListObserve();
+    } else {
+        _invListTeardownScroll();
+    }
+    _initInventoryRowSwipe(container);
+}
+
+function renderInventory(items, options = {}) {
+    const searching = !!options.searching || !!options.flat;
+    _invListSearching = searching;
+    // While typing a search, skip chrome rebuilds and AI badge refinement — those were the
+    // main reason every keystroke felt like a full page reload on a large pantry.
+    if (!searching) {
+        if (!_knownTags.length) { _loadKnownTags(); _loadFamilies(); }
+        _renderInventoryTagFilter();
+        _syncInventoryMedChips();
+        _syncInventoryGroupUi();
+    }
+    const container = document.getElementById('inventory-list');
+    // Search already filtered the pool: do not run `_inventoryVisibleItems` again (tag /
+    // medical filters were applied once in `filterInventory`).
+    const baseVisible = searching ? (items || []) : _inventoryVisibleItems(items);
+    const visible = searching ? baseVisible : _inventoryApplyViewFilter(baseVisible);
+    _invListTeardownScroll();
+    _invListGen++;
     if (visible.length === 0) {
-        container.innerHTML = _inventoryEmptyHtml(baseVisible);
+        _invListPlan = [];
+        _invListCursor = 0;
+        container.innerHTML = _inventoryEmptyHtml(searching ? items : baseVisible);
         return;
     }
-    // Two groupings, one list: the genre (a meal is planned by genre) or the place (standing in
-    // front of a shelf the question is "what is HERE"). A search result, a status filter and the
-    // pharmacy cabinet keep their own single-section look.
-    const groupByLocation = _inventoryGroupBy === 'location' && !options.flat && _inventoryGroupAvailable();
-    if (groupByLocation) {
-        container.innerHTML = renderGroupedByLocation(visible);
-    } else if (options.flat || _inventoryViewFilter !== 'all' || _inventoryIsMedicalContext()) {
-        container.innerHTML = _sortOpenedFirst(visible).map(item => renderInventoryItem(item)).join('');
-    } else {
-        container.innerHTML = renderGroupedByCategory(visible, false);
-    }
-    _refineCategoryBadgesAsync();
-    _initInventoryRowSwipe(container);
-    _playInventorySwipeDemo(container);
+    // First dozen rows now; the rest arrive as `.inv-scroll` nears the sentinel.
+    _invListPlan = _invBuildListPlan(visible, options);
+    _invListCursor = 0;
+    _invListPaintChunk(true);
+    if (!searching) _refineCategoryBadgesAsync();
+    if (!searching) _playInventorySwipeDemo(container);
 }
 
 /** Opened packs first; within opened, expired → expiring → ok. */
@@ -17831,7 +17994,7 @@ async function toggleInventoryFavorite(ev, productId) {
     patch(currentInventory);
     patch(_allInventoryCache);
     const q = (_inventorySearchQuery || document.getElementById('inventory-search')?.value || '').trim();
-    if (q) filterInventory();
+    if (q) _filterInventoryNow();
     else renderInventory(currentInventory);
     if (typeof refreshAppDataAfterMutation === 'function') refreshAppDataAfterMutation();
     return { ok: true, fav };
@@ -17854,36 +18017,77 @@ async function _medToggleFavFromSheet(btn, productId) {
     btn.setAttribute('aria-label', title);
 }
 
+/**
+ * Pre-lowercased fields for pantry search. Built once per inventory paint, so typing does
+ * not re-tokenise every row or allocate a RegExp per product per keystroke.
+ * @type {WeakMap<object, {name:string,brand:string,shopping:string,barcode:string,nameFirst:string,shopFirst:string,tokens:string[],cat:string,catLabel:string}>}
+ */
+const _invSearchIndex = new WeakMap();
+
+function _inventorySearchEntry(item) {
+    let ent = _invSearchIndex.get(item);
+    if (ent) return ent;
+    const name = String(item.name || item.display_name || '').toLowerCase();
+    const shopping = String(item.shopping_name || '').toLowerCase();
+    const brand = String(item.brand || '').toLowerCase();
+    const tokens = _nameTokens(item.name || '').map(t => String(t).toLowerCase());
+    const shopTokens = _nameTokens(item.shopping_name || '').map(t => String(t).toLowerCase());
+    const cat = mapToLocalCategory(item.category, item.name);
+    const catLabel = (t('categories.' + cat) || '').toLowerCase().replace(/[^\p{L}\s]/gu, '').trim();
+    ent = {
+        name,
+        brand,
+        shopping,
+        barcode: String(item.barcode || ''),
+        nameFirst: tokens[0] || '',
+        shopFirst: shopTokens[0] || '',
+        tokens,
+        shopTokens,
+        cat,
+        catLabel,
+    };
+    _invSearchIndex.set(item, ent);
+    return ent;
+}
+
+/** True when `q` is a whole token of the haystack (no RegExp — token list is cached). */
+function _inventorySearchHasWord(tokens, haystack, q) {
+    if (tokens && tokens.length) {
+        for (let i = 0; i < tokens.length; i++) {
+            if (tokens[i] === q) return true;
+        }
+    }
+    // Fallback for brands / compounds the tokenizer skipped.
+    if (!haystack) return false;
+    const parts = haystack.split(/[^a-z0-9àáâãäåæçèéêëìíîïðñòóôõöùúûüýþÿœ]+/i);
+    for (let i = 0; i < parts.length; i++) {
+        if (parts[i] === q) return true;
+    }
+    return false;
+}
+
 /** Relevance score for dispensa search (higher = better match). */
 function _inventorySearchScore(item, q) {
     if (!q) return 0;
-    const name = (item.name || '').toLowerCase();
-    const brand = (item.brand || '').toLowerCase();
-    const shopping = (item.shopping_name || '').toLowerCase();
-    const barcode = item.barcode || '';
+    const e = _inventorySearchEntry(item);
 
-    if (name === q) return 1000;
-    if (shopping === q) return 980;
-    if (name.startsWith(q)) return 850;
-    if (shopping.startsWith(q)) return 820;
+    if (e.name === q) return 1000;
+    if (e.shopping === q) return 980;
+    if (e.name.startsWith(q)) return 850;
+    if (e.shopping.startsWith(q)) return 820;
 
-    const nameFirst = (_nameTokens(item.name)[0] || '').toLowerCase();
-    const shopFirst = (_nameTokens(item.shopping_name || '')[0] || '').toLowerCase();
-    if (nameFirst === q) return 700;
-    if (shopFirst === q) return 680;
+    if (e.nameFirst === q) return 700;
+    if (e.shopFirst === q) return 680;
 
-    const wordRx = new RegExp('\\b' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
-    if (wordRx.test(name)) return 500;
-    if (wordRx.test(shopping)) return 480;
-    if (brand.includes(q)) return 200;
-    if (barcode.includes(q)) return 150;
-    if (name.includes(q)) return 80;
-    if (shopping.includes(q)) return 75;
+    if (_inventorySearchHasWord(e.tokens, e.name, q)) return 500;
+    if (_inventorySearchHasWord(e.shopTokens, e.shopping, q)) return 480;
+    if (e.brand.includes(q)) return 200;
+    if (e.barcode.includes(q)) return 150;
+    if (e.name.includes(q)) return 80;
+    if (e.shopping.includes(q)) return 75;
 
-    const itemCat = mapToLocalCategory(item.category, item.name);
-    if (q === itemCat) return 15;
-    const catLabel = (t('categories.' + itemCat) || '').toLowerCase().replace(/[^\p{L}\s]/gu, '').trim();
-    if (catLabel && catLabel === q) return 15;
+    if (q === e.cat) return 15;
+    if (e.catLabel && e.catLabel === q) return 15;
 
     return 0;
 }
@@ -17919,15 +18123,33 @@ function filterLocation(loc) {
     _inventorySearchQuery = '';
     const searchEl = document.getElementById('inventory-search');
     if (searchEl) searchEl.value = '';
+    _stopInventorySearchVoice();
     _syncSearchClearBtn('inventory-search', 'inventory-search-clear');
+    _syncInventorySearchMic();
     _inventoryTagFilter = [];
     if (_locationDomain !== 'medical') _clearMedSymptomFilter();
     _syncLocationFilterUi();
     loadInventory();
 }
 
+let _inventoryFilterTimer = 0;
+let _inventoryFilterGen = 0;
+
+/** Debounced entry from the search box — every keystroke must not rebuild 200 HTML rows. */
 function filterInventory() {
     _rememberInventorySearchFromInput();
+    if (_inventoryFilterTimer) clearTimeout(_inventoryFilterTimer);
+    const delay = (_inventorySearchQuery || '').trim() ? 90 : 0;
+    const gen = ++_inventoryFilterGen;
+    _inventoryFilterTimer = setTimeout(() => {
+        _inventoryFilterTimer = 0;
+        if (gen !== _inventoryFilterGen) return;
+        _filterInventoryNow();
+    }, delay);
+}
+
+/** Immediate filter (voice result, clear, location change). */
+function _filterInventoryNow() {
     const q = (_inventorySearchQuery || '').toLowerCase().trim();
     if (!q) {
         renderInventory(currentInventory);
@@ -17938,19 +18160,25 @@ function filterInventory() {
     // location's rows (the whole pantry when nothing is selected). Searching the whole house
     // while "Dispensa cucina" is open brought back products that are not there.
     const pool = _inventoryVisibleItems(currentInventory);
-    const scored = pool.map(item => ({ item, score: _inventorySearchScore(item, q) }));
-    let matched = scored.filter(s => s.score >= 15);
-
-    // Same shopping_name family (e.g. all «Latte» variants) when query hits the group
+    const viewPool = _inventoryApplyViewFilter(pool);
+    const matched = [];
     const familyKeys = new Set();
-    for (const { item, score } of matched) {
-        if (score >= 480 && item.shopping_name) {
-            familyKeys.add(item.shopping_name.toLowerCase());
+    for (let i = 0; i < viewPool.length; i++) {
+        const item = viewPool[i];
+        const score = _inventorySearchScore(item, q);
+        if (score < 15) continue;
+        matched.push({ item, score });
+        if (score >= 480) {
+            const sn = (item.shopping_name || '').toLowerCase();
+            if (sn) familyKeys.add(sn);
         }
     }
+
+    // Same shopping_name family (e.g. all «Latte» variants) when query hits the group
     if (familyKeys.size) {
         const seen = new Set(matched.map(m => m.item.id));
-        for (const item of pool) {
+        for (let i = 0; i < viewPool.length; i++) {
+            const item = viewPool[i];
             if (seen.has(item.id)) continue;
             const sn = (item.shopping_name || '').toLowerCase();
             if (sn && familyKeys.has(sn)) {
@@ -17962,10 +18190,146 @@ function filterInventory() {
 
     matched.sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score;
-        return (a.item.name || '').localeCompare(b.item.name || '', _collationLocale());
+        // Cheap ASCII-ish compare while typing; full locale sort is for the idle list.
+        const an = (a.item.name || '');
+        const bn = (b.item.name || '');
+        return an < bn ? -1 : (an > bn ? 1 : 0);
     });
 
-    renderInventory(matched.map(m => m.item), { flat: true });
+    renderInventory(matched.map(m => m.item), { flat: true, searching: true, preserveOrder: true });
+}
+
+/** One-shot SpeechRecognition session for the pantry search box. */
+let _invSearchRec = null;
+let _invSearchListening = false;
+
+/** Show the mic only when a recogniser exists; keep clear/mic layout in sync. */
+function _syncInventorySearchMic() {
+    const btn = document.getElementById('inventory-search-mic');
+    const bar = document.getElementById('inventory-search-bar');
+    if (!btn) return;
+    const ok = typeof _captureRecognizerCtor === 'function' && !!_captureRecognizerCtor();
+    btn.hidden = !ok;
+    if (bar) bar.classList.toggle('has-voice-search', ok);
+    btn.classList.toggle('is-listening', !!_invSearchListening);
+    btn.setAttribute('aria-pressed', _invSearchListening ? 'true' : 'false');
+}
+
+function toggleInventorySearchVoice() {
+    if (_invSearchListening) {
+        _stopInventorySearchVoice();
+        return;
+    }
+    _startInventorySearchVoice();
+}
+
+function _stopInventorySearchVoice() {
+    const was = _invSearchListening;
+    _invSearchListening = false;
+    const rec = _invSearchRec;
+    _invSearchRec = null;
+    if (rec) {
+        try { rec.onresult = null; rec.onerror = null; rec.onend = null; } catch (_) { /* ignore */ }
+        try { rec.abort(); } catch (_) {
+            try { rec.stop(); } catch (__) { /* already closed */ }
+        }
+    }
+    if (was) _syncInventorySearchMic();
+    else {
+        const btn = document.getElementById('inventory-search-mic');
+        if (btn) {
+            btn.classList.remove('is-listening');
+            btn.setAttribute('aria-pressed', 'false');
+        }
+    }
+}
+
+function _startInventorySearchVoice() {
+    // One microphone client at a time — SHELFY / cooking already own the recogniser.
+    if (typeof _captureRec !== 'undefined' && _captureRec) {
+        showToast(t('inventory.search_voice_busy'), 'info');
+        return;
+    }
+    if (typeof _cookingVoiceRec !== 'undefined' && _cookingVoiceRec) {
+        showToast(t('inventory.search_voice_busy'), 'info');
+        return;
+    }
+    const Ctor = typeof _captureRecognizerCtor === 'function' ? _captureRecognizerCtor() : null;
+    if (!Ctor) {
+        showToast(t('capture.unsupported'), 'info');
+        _syncInventorySearchMic();
+        return;
+    }
+    _stopInventorySearchVoice();
+    let rec;
+    try {
+        rec = new Ctor();
+    } catch (e) {
+        showToast(t('capture.unsupported'), 'info');
+        return;
+    }
+    _invSearchRec = rec;
+    _invSearchListening = true;
+    _syncInventorySearchMic();
+    rec.lang = (typeof _captureSpeechLang === 'function') ? _captureSpeechLang() : (_collationLocale() || 'it-IT');
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    let finalText = '';
+    const applyHeard = (text, immediate) => {
+        const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!cleaned) return;
+        const el = document.getElementById('inventory-search');
+        if (el) el.value = cleaned;
+        _inventorySearchQuery = cleaned;
+        _syncSearchClearBtn('inventory-search', 'inventory-search-clear');
+        if (immediate) _filterInventoryNow();
+        else filterInventory();
+        _resetAutoHomeTimer();
+    };
+    rec.onresult = (ev) => {
+        let interim = '';
+        let fin = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const r = ev.results[i];
+            const said = String((r && r[0] && r[0].transcript) || '').trim();
+            if (!said) continue;
+            if (r.isFinal) fin += (fin ? ' ' : '') + said;
+            else interim += (interim ? ' ' : '') + said;
+        }
+        if (fin) {
+            finalText = fin;
+            applyHeard(fin, true);
+        } else if (interim) {
+            applyHeard(interim, false);
+        }
+    };
+    rec.onerror = (ev) => {
+        const err = (ev && ev.error) || '';
+        if (err === 'not-allowed' || err === 'service-not-allowed') {
+            const detail = (typeof _micDiagDetail === 'function') ? _micDiagDetail('mode=inventory-search') : '';
+            const tech = (typeof _techReasonText === 'function')
+                ? _techReasonText('diag.mic_denied', detail)
+                : '';
+            showToast(tech || t('capture.mic_denied'), 'error');
+        } else if (err && err !== 'aborted' && err !== 'no-speech') {
+            showToast(t('inventory.search_voice_fail'), 'info');
+        }
+    };
+    rec.onend = () => {
+        _invSearchRec = null;
+        _invSearchListening = false;
+        _syncInventorySearchMic();
+        if (finalText) applyHeard(finalText, true);
+    };
+    try {
+        rec.start();
+    } catch (e) {
+        _invSearchRec = null;
+        _invSearchListening = false;
+        _syncInventorySearchMic();
+        showToast(t('inventory.search_voice_fail'), 'info');
+    }
 }
 
 // ===== QUICK ACCESS: RECENT & POPULAR =====
@@ -21457,6 +21821,8 @@ async function deleteInventoryItem(id, knownRow) {
                             unit: snapshot.unit || 'pz',
                             location: snapshot.location || 'dispensa',
                             expiry_date: snapshot.expiry_date || '',
+                            confirm_existing_stock: 1,
+                            confirm_duplicate: 1,
                         });
                     }
                 } catch (_) { /* ignore */ }
@@ -22359,7 +22725,7 @@ async function submitEditInventory(e, id, productId) {
             }
             dismissBannerItem();
         }
-        if ((_inventorySearchQuery || '').trim()) filterInventory();
+        if ((_inventorySearchQuery || '').trim()) _filterInventoryNow();
         else renderInventory(currentInventory);
         // The row the user just corrected must leave the dashboard by itself.
         _dashboardLiveRefresh(payload.id);
@@ -22661,7 +23027,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261209h';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214d';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22671,7 +23037,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261209h';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261214d';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -26231,8 +26597,15 @@ async function _resolveBarcodeLookup(barcode) {
         }
     }
     const result = await api('resolve_barcode', { barcode: key });
-    _barcodeSessionCache.set(key, result);
-    if (!isInStore && result?.found) _barcodePersistSet(key, result);
+    // Only a HIT is remembered. A miss used to stay in the session map for the whole visit,
+    // so a code the household typed onto a product by hand kept answering «not found» until a
+    // reload even though the server resolves it locally now (issue #348). The server keeps its
+    // own 30-minute negative cache (`barcode_cache`), so a repeat scan of an unknown code does
+    // not hammer the external catalogues.
+    if (result?.found) {
+        _barcodeSessionCache.set(key, result);
+        if (!isInStore) _barcodePersistSet(key, result);
+    }
     return result;
 }
 
@@ -27693,6 +28066,12 @@ async function submitProduct(e) {
     showLoading(true);
     
     const pfUnit = document.getElementById('pf-unit').value;
+    // The code this article had before the form opened: when the household changes or clears
+    // it, the device's resolve table must forget the old one instead of pointing at this row
+    // through a code that is no longer its own.
+    const previousBarcode = pfId && currentProduct && String(currentProduct.id) === pfId
+        ? String(currentProduct.barcode || '')
+        : '';
     const productData = {
         id: document.getElementById('pf-id').value || null,
         name: document.getElementById('pf-name').value,
@@ -27740,6 +28119,18 @@ async function submitProduct(e) {
                 productData.med_atc = medPayload.atc || '';
             }
             currentProduct = { ...productData, id: result.id };
+            // A manually added/edited article is all the server resolves, but the browser read
+            // its resolve table first: without teaching it here, scanning the very pack just
+            // saved answered «not found» until a reload (issue #348). A code that changed also
+            // forgets the old mapping; a removed code drops it.
+            if (!isMedicine) {
+                const savedBarcode = productData.barcode ? _barcodeCacheKey(productData.barcode) : '';
+                const oldBarcode = previousBarcode ? _barcodeCacheKey(previousBarcode) : '';
+                if (oldBarcode && oldBarcode !== savedBarcode) _barcodeForgetCode(oldBarcode);
+                if (savedBarcode) {
+                    _barcodeRememberProduct(savedBarcode, { ...currentProduct, barcode: savedBarcode });
+                }
+            }
             // The answers of this form ARE the box (quantity, printed date, sealed/opened): they
             // stay here as the fallback of a refused write.
             _medFormStock = medStock;
@@ -27772,6 +28163,11 @@ async function submitProduct(e) {
             const full = await api('product_get', { id: result.existing_id }).catch(() => null);
             if (full?.product) {
                 currentProduct = full.product;
+                // The server just said this code belongs to that article: drop any stale miss
+                // and remember the hit, so the next scan opens it straight away.
+                if (full.product.barcode || productData.barcode) {
+                    _barcodeRememberProduct(full.product.barcode || productData.barcode, full.product);
+                }
                 showLoading(false);
                 showToast(t('scan.ai_match_merged_existing'), 'info');
                 showProductAction();
@@ -29539,6 +29935,24 @@ function _confirmRecentDuplicateAdd(recent, productName, addQty, unit, defQty, p
     return confirm(msg);
 }
 
+/** Confirm before stacking more of a perishable that is already on that shelf. */
+function _confirmExistingStockAdd(res, productName, addQty, unit, defQty, pkgUnit) {
+    const have = parseFloat(res && res.existing_qty) || 0;
+    const haveUnit = (res && res.existing_unit) || unit;
+    const haveDef = (res && res.default_quantity) != null ? res.default_quantity : defQty;
+    const havePkg = (res && res.package_unit) || pkgUnit;
+    const locKey = normalizeLocationKey((res && res.location) || '');
+    const locLabel = (LOCATIONS[locKey] && LOCATIONS[locKey].label) || (res && res.location) || '';
+    const haveStr = _formatQtyPlain(have, haveUnit, haveDef, havePkg);
+    const addStr = _formatQtyPlain(addQty, unit, defQty, pkgUnit);
+    const msg = t('add.existing_stock_confirm')
+        .replace('{name}', productName || (res && res.product_name) || '')
+        .replace('{have}', haveStr)
+        .replace('{qty}', addStr)
+        .replace('{location}', locLabel);
+    return confirm(msg);
+}
+
 /**
  * The pantry insert is keyed by `product_id`: the API answers 400 without it.
  * An AI-identified (or otherwise drafted) product can reach the add form before a
@@ -29758,7 +30172,7 @@ async function submitAdd(e) {
     showLoading(true);
 
     try {
-        const result = await api('inventory_add', {}, 'POST', {
+        const addPayload = {
             product_id: currentProduct.id,
             quantity: parseFloat(document.getElementById('add-quantity').value) || 1,
             location: document.getElementById('add-location').value,
@@ -29771,7 +30185,30 @@ async function submitAdd(e) {
             // Set only when the household answered «sì, aggiungilo comunque» — it tells the
             // server this identical add is wanted, not a replay of a lost response.
             confirm_duplicate: confirmedDuplicate ? 1 : 0,
-        });
+        };
+        let result = await api('inventory_add', {}, 'POST', addPayload);
+
+        // Perishable already on that shelf: the server refused until the household confirms.
+        if (result && result.needs_confirm_existing && !result.success) {
+            showLoading(false);
+            const ok = _confirmExistingStockAdd(
+                result,
+                currentProduct.name,
+                addQty,
+                unitForAdd,
+                pkgSize || currentProduct.default_quantity || result.default_quantity,
+                pkgUnit || currentProduct.package_unit || result.package_unit
+            );
+            if (!ok) {
+                showToast(t('add.duplicate_recent_cancelled') || t('confirm.cancel'), 'info');
+                startAddFormIdleCountdown();
+                return;
+            }
+            showLoading(true);
+            addPayload.confirm_duplicate = 1;
+            addPayload.confirm_existing_stock = 1;
+            result = await api('inventory_add', {}, 'POST', addPayload);
+        }
         
         showLoading(false);
         if (result.success) {
@@ -35496,11 +35933,14 @@ async function _shopRowBought(idx) {
     const isFinishedRow = /🛒\s*Esaurito/i.test(spec) || /🛒\s*Finished/i.test(spec);
     if (!isFinishedRow && productId > 0 && qty > 0 && (buyUnit === '' || buyUnit === ownUnit)) {
         try {
+            // «Bought» is the purchase itself — restocking over existing perishable stock is
+            // intentional, so the existing-stock confirm (manual add) is not asked again.
             const res = await api('inventory_add', {}, 'POST', {
                 product_id: productId,
                 quantity: qty,
                 location,
                 vacuum_sealed: 0,
+                confirm_existing_stock: 1,
             });
             if (res && res.success === false) {
                 // A refused stock write must not swallow the purchase: the row is still bought.
@@ -45520,9 +45960,11 @@ function _clearInventorySearchSilently() {
     const el = document.getElementById('inventory-search');
     if (el) el.value = '';
     _inventorySearchQuery = '';
+    _stopInventorySearchVoice();
     _syncSearchClearBtn('inventory-search', 'inventory-search-clear');
+    _syncInventorySearchMic();
     if (_currentPageId === 'inventory') {
-        try { filterInventory(); } catch (_) { /* the list is repainted on the next load anyway */ }
+        try { _filterInventoryNow(); } catch (_) { /* the list is repainted on the next load anyway */ }
     }
 }
 
