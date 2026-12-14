@@ -5,6 +5,33 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.43] - 2026-12-14
+
+### Contributor fixes merged, dependency bumps and hardened tests
+
+- **Merged #339 — language-aware recipe matching:** `vocabRecipeMatchRules()` / `vocabNounHead()`
+  in PHP and browser read the per-language word order (`recipe_match` in all six vocabularies),
+  with preparation/form/noun-head rules and `scripts/check-recipe-match.php` covering en/it/fr/es/de/zh.
+  The 3-letter lemma threshold from #351 is preserved.
+- **Merged #347 — modular quantity parser:** new `assets/js/core/quantity.js` (metric + imperial/US
+  units, word boundaries, dual-unit labels), loaded before `app.js` and precached by the service
+  worker; 51 checks in `scripts/check-quantity-parser.mjs`.
+- **Merged #344/#341/#340 — scanner hardening:** native Back/CloseWatcher dismissal, stale camera
+  request cancellation, cancellable barcode lookups (keeping the 30 s timeout), engine init
+  timeouts/fallback and `scripts/check-scan-cancel.mjs`.
+- **Merged #342/#343/#345 — stock identity safety:** product barcode ownership checks
+  (`api/lib/product_identity.php`), inventory owner validation on edits (409 on mismatch), and the
+  submitted package size used for stock conversion; unit/maintenance scripts
+  `check-product-identity.sh`, `check-inventory-owner.sh`, `check-package-size.sh`.
+- **Merged #338/#351:** place menu scroll no longer closes the menu; additive plural pairs and
+  3-letter food matching (`egg/eggs`, `pea/peas`, `nut/nuts`, `oat/oats`) in PHP + JS vocabulary.
+- **Dependabot updates merged on main/develop:** PHP 8.6 base image, CodeQL action 4.39.5,
+  Gradle wrapper 8.14.8 (kiosk + health bridge), RecyclerView 1.4.0, Fragment-ktx 1.9.1,
+  cross-spawn 7.1.2, setup-java 6.3.0.
+- **PR triage:** #332 closed (needs AGP 8.6.0+ for swiperefreshlayout 1.2.0), #331 applied directly
+  after adjacent-line conflict with #330, #352 closed asking for a rebase and smaller reviewable
+  pieces.
+
 ## [2.2.42] - 2026-12-14
 
 ### Server language becomes data: prompts, labels and heuristics in six JSON packs
