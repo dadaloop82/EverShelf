@@ -11,7 +11,7 @@
 require_once __DIR__ . '/lib/env.php';
 require_once __DIR__ . '/lib/security.php';
 
-evershelfRequireApiAuth('mealie_image');
+evershelfRequireApiAuth('mealie_image', (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
 $mealieId = trim((string)($_GET['id'] ?? ''));
 if ($mealieId === '' || !preg_match('/^[a-zA-Z0-9_-]{4,64}$/', $mealieId)) {

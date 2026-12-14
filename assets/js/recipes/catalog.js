@@ -102,7 +102,8 @@
             const headers = typeof root.apiAuthHeaders === 'function' ? root.apiAuthHeaders() : {};
             const signal = state.imgAbort ? state.imgAbort.signal : undefined;
             const resp = await fetch(url, { headers, signal });
-            if (!resp.ok) { imgEl.remove(); return; }
+            const ct = (resp.headers && resp.headers.get('content-type')) || '';
+            if (!resp.ok || !ct.startsWith('image/')) { imgEl.remove(); return; }
             const blob = await resp.blob();
             if (!state.open) return;
             const objUrl = URL.createObjectURL(blob);
