@@ -4654,6 +4654,37 @@ let _torchActive = false;
 let _aiVisualGen = 0; // bumped on each new scan session — stale AI responses are ignored
 let _scannerPaused = false; // pause decode loops without stopping the camera stream
 let _scannerGen = 0;
+let _scanPowerScheduler = null;
+let _scanPowerLowBattery = false;
+if (typeof navigator !== 'undefined' && typeof navigator.getBattery === 'function') {
+    navigator.getBattery().then((bat) => {
+        const update = () => { _scanPowerLowBattery = !bat.charging && bat.level < 0.20; };
+        update();
+        if (typeof bat.addEventListener === 'function') {
+            bat.addEventListener('levelchange', update);
+            bat.addEventListener('chargingchange', update);
+        }
+    }).catch(() => {});
+}
+if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+        if (_scanPowerScheduler) _scanPowerScheduler.setTabHidden(document.hidden);
+    });
+}
+
+function _activeScanPowerProfile() {
+    if (typeof resolveScanPowerProfile !== 'function') return null;
+    const isKiosk = typeof _isKioskDevice === 'function' ? _isKioskDevice() : false;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 900;
+    const reducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return resolveScanPowerProfile({
+        isKiosk,
+        isMobile,
+        reducedMotion,
+        lowBattery: _scanPowerLowBattery,
+    });
+}
 let _detectorNative = null;
 let _detectorZbar = null;
 let _barcodeEnginesReady = null;
@@ -5013,6 +5044,14 @@ function _tickScanCloud() {
     const pack = _ensureScanCloud();
     if (!pack || !_scanCloudParticles) {
         _scanCloudRaf = 0;
+        return;
+    }
+    if (_scanPowerScheduler && !_scanPowerScheduler.shouldDrawCloud()) {
+        if (!_scannerPaused && !document.hidden) {
+            _scanCloudRaf = requestAnimationFrame(_tickScanCloud);
+        } else {
+            _scanCloudRaf = 0;
+        }
         return;
     }
     const { ctx, w, h } = pack;
@@ -6196,9 +6235,17 @@ function getCameraConstraints(extraVideo = {}) {
     const mode = s.camera_facing || 'environment';
     // Front cameras on older devices often have lower resolution — don't over-request
     const isFront = (mode === 'user');
+    const profile = _activeScanPowerProfile();
+    if (profile && typeof buildCameraConstraintFallbacks === 'function') {
+        const opts = { isFront, extraVideo };
+        if (mode === 'environment' || mode === 'user') opts.facingMode = mode;
+        else opts.deviceId = mode;
+        return buildCameraConstraintFallbacks(profile, opts)[0];
+    }
     const videoConstraints = {
-        width: { ideal: isFront ? 640 : 1920 },
-        height: { ideal: isFront ? 480 : 1080 },
+        width: { ideal: isFront ? 640 : 1280 },
+        height: { ideal: isFront ? 480 : 720 },
+        frameRate: { ideal: 15 },
         ...extraVideo
     };
     // Prefer continuous AF when the UA understands the ideal (ignored if unsupported)
@@ -22808,6 +22855,7 @@ function _scannerAiAllowed() {
 
 function pauseScanner() {
     _scannerPaused = true;
+    if (_scanPowerScheduler) _scanPowerScheduler.setUiPaused(true);
     _updateScanAiButton();
 }
 
@@ -22818,11 +22866,16 @@ function resumeScanner() {
     }
     if (_spesaScanUiBlocked()) {
         _scannerPaused = true;
+        if (_scanPowerScheduler) _scanPowerScheduler.setUiPaused(true);
         return;
     }
     _scannerPaused = false;
     const video = document.getElementById('scanner-video');
     if (video && video.paused) video.play().catch(() => {});
+    if (_scanPowerScheduler) {
+        _scanPowerScheduler.setUiPaused(false);
+        _startScanCloud();
+    }
     if (!quaggaRunning) {
         _startBestScanner(video);
     }
@@ -25387,12 +25440,17 @@ function _codesToVideoSpace(codes, frame) {
 
 function startUnifiedScanner(videoEl) {
     const gen = ++_scannerGen;
+    if (_scanPowerScheduler) {
+        _scanPowerScheduler.stop();
+        _scanPowerScheduler = null;
+    }
     quaggaRunning = true;
     _scanLastCode = '';
     _scanConsecCount = 0;
     // A new session starts eager: the backoff only ever belongs to the points of view that failed.
     _digitOcrMisses = 0;
     const startTime = Date.now();
+    const powerProfile = _activeScanPowerProfile();
     let frameCount = 0;
     let digitOcrBusy = false;
     let lastDigitOcrAt = 0;
@@ -25402,7 +25460,7 @@ function startUnifiedScanner(videoEl) {
     let missFrames = 0;
     const scannerLine = document.querySelector('.scanner-line');
 
-    scanLog('Unified scanner started');
+    scanLog(`Unified scanner started (profile=${powerProfile ? powerProfile.name : 'legacy'})`);
     _startScanCloud();
     _setScanHudState('scanning');
 
@@ -25414,6 +25472,7 @@ function startUnifiedScanner(videoEl) {
 
     function handleCodes(codes, method) {
         if (!codes || !codes.length) return false;
+        if (_scanPowerScheduler) _scanPowerScheduler.markActivity();
         feedback('detecting');
         const hit = codes[0];
         const geo = hit.boundingBox
@@ -25422,18 +25481,18 @@ function startUnifiedScanner(videoEl) {
         return _tryConfirmBarcode(hit.rawValue, hit.format, method, geo);
     }
 
-    async function loop() {
+    async function runTick(nowMs) {
         if (gen !== _scannerGen || !scannerStream) {
             quaggaRunning = false;
-            return;
+            return false;
         }
         if (_scannerPaused) {
-            requestAnimationFrame(loop);
-            return;
+            return true;
         }
 
         frameCount++;
-        const elapsed = Date.now() - startTime;
+        const now = nowMs || Date.now();
+        const elapsed = now - startTime;
         if (frameCount === 1) {
             feedback('scanning');
             // The medicine panel reads a LABEL, not a code: say what it is doing.
@@ -25442,14 +25501,14 @@ function startUnifiedScanner(videoEl) {
         }
 
         let foundThisFrame = false;
-        // In a country whose drug number is PRINTED, the medicine panel does not decode
-        // anything: no native detector, no ZBar, no Quagga, no digits under the bars. Only the
-        // label OCR below runs (step 5) — the barcode path is what confused the boxes.
+        let sharedFrame = null;
+        const getSharedFrame = () => {
+            if (!sharedFrame) sharedFrame = _scanDetectFrame(videoEl);
+            return sharedFrame;
+        };
         const decodeBarcodes = !_scanModeIsMedical() || _medScanBarcodes();
 
-        // 0) MEDICINE PANEL: the print's own BARCODE, on a magnified crop of the guide. This is
-        //    the path a pharmacist takes (the AIC is a Code 39 on the bollino), and it is exact:
-        //    the number that comes back IS the catalogue key, no OCR guesswork.
+        // 0) MEDICINE PANEL: the print's own BARCODE, on a magnified crop of the guide.
         if (_scanModeIsMedical() && decodeBarcodes && frameCount % 2 === 1) {
             const barcodeCrop = _medBarcodeCrop(videoEl);
             if (barcodeCrop) {
@@ -25458,7 +25517,7 @@ function startUnifiedScanner(videoEl) {
                         const codes = await _detectorNative.detect(barcodeCrop);
                         if (codes && codes.length > 0) {
                             foundThisFrame = true;
-                            if (handleCodes(codes, 'Native×2')) return;
+                            if (handleCodes(codes, 'Native×2')) return false;
                         }
                     } catch (e) { /* the engine refuses a canvas sometimes: ZBar below */ }
                 }
@@ -25467,52 +25526,26 @@ function startUnifiedScanner(videoEl) {
                         const codes = await _detectorZbar.detect(barcodeCrop);
                         if (codes && codes.length > 0) {
                             foundThisFrame = true;
-                            if (handleCodes(codes, 'ZBar×2')) return;
+                            if (handleCodes(codes, 'ZBar×2')) return false;
                         }
                     } catch (e) { /* nothing to read in this crop */ }
                 }
             }
         }
 
-        // 1) Native BarcodeDetector — throttled, on a DOWNSCALED frame (see `_scanDetectFrame`)
-        if (decodeBarcodes && _detectorNative) {
-            const _nowDetect = Date.now();
-            if ((_nowDetect - _scanLastDetectAt) >= _scanDetectGapMs()) {
-                _scanLastDetectAt = _nowDetect;
-                const frame = _scanDetectFrame(videoEl);
-                if (frame) {
-                    try {
-                        const codes = _codesToVideoSpace(await _detectorNative.detect(frame.canvas), frame);
-                        if (codes && codes.length > 0) {
-                            foundThisFrame = true;
-                            // Soft seek: move the cloud even before confirm, so the user
-                            // sees the "AI" lock onto the bars — wherever they are in frame.
-                            if (codes[0].boundingBox) {
-                                const rect = _barcodeBoxToViewport(videoEl, codes[0].boundingBox);
-                                if (rect) {
-                                    _scanDetectorHitUntil = Date.now() + 900;
-                                    _setScanTrackTarget(rect, 'seek');
-                                }
-                            }
-                            if (handleCodes(codes, 'Native')) return;
-                        }
-                    } catch (e) {
-                        if (frameCount === 1) scanLog(`Native detect error: ${e.message}`);
-                    }
-                }
-            }
-        }
-
-        // 2) ZBar WASM — deferred when native engine is active (saves CPU)
-        const useZbar = decodeBarcodes && (!_detectorNative || elapsed >= _ZBAR_FALLBACK_DELAY_MS);
-        const zbarEvery = (_offlineMode || !navigator.onLine) ? 1 : 2;
-        if (useZbar && _detectorZbar && frameCount % zbarEvery === 0) {
-            const frameZ = _scanDetectFrame(videoEl);
-            if (frameZ) {
+        // 1) Native BarcodeDetector — time-throttled on a single downscaled frame
+        const runNative = decodeBarcodes && _detectorNative && (
+            _scanPowerScheduler ? _scanPowerScheduler.shouldRun('native', now) : ((now - _scanLastDetectAt) >= _scanDetectGapMs())
+        );
+        if (runNative) {
+            _scanLastDetectAt = now;
+            const frame = getSharedFrame();
+            if (frame) {
                 try {
-                    const codes = _codesToVideoSpace(await _detectorZbar.detect(frameZ.canvas), frameZ);
+                    const codes = _codesToVideoSpace(await _detectorNative.detect(frame.canvas), frame);
                     if (codes && codes.length > 0) {
                         foundThisFrame = true;
+                        if (_scanPowerScheduler) _scanPowerScheduler.markActivity();
                         if (codes[0].boundingBox) {
                             const rect = _barcodeBoxToViewport(videoEl, codes[0].boundingBox);
                             if (rect) {
@@ -25520,7 +25553,35 @@ function startUnifiedScanner(videoEl) {
                                 _setScanTrackTarget(rect, 'seek');
                             }
                         }
-                        if (handleCodes(codes, 'ZBar')) return;
+                        if (handleCodes(codes, 'Native')) return false;
+                    }
+                } catch (e) {
+                    if (frameCount === 1) scanLog(`Native detect error: ${e.message}`);
+                }
+            }
+        }
+
+        // 2) ZBar WASM — time-throttled (4.5 Hz active -> 2 Hz relaxed instead of 30 Hz rAF)
+        const useZbar = decodeBarcodes && (!_detectorNative || elapsed >= _ZBAR_FALLBACK_DELAY_MS);
+        const runZbar = useZbar && _detectorZbar && (
+            _scanPowerScheduler ? _scanPowerScheduler.shouldRun('zbar', now) : (frameCount % 2 === 0)
+        );
+        if (runZbar) {
+            const frameZ = getSharedFrame();
+            if (frameZ) {
+                try {
+                    const codes = _codesToVideoSpace(await _detectorZbar.detect(frameZ.canvas), frameZ);
+                    if (codes && codes.length > 0) {
+                        foundThisFrame = true;
+                        if (_scanPowerScheduler) _scanPowerScheduler.markActivity();
+                        if (codes[0].boundingBox) {
+                            const rect = _barcodeBoxToViewport(videoEl, codes[0].boundingBox);
+                            if (rect) {
+                                _scanDetectorHitUntil = Date.now() + 900;
+                                _setScanTrackTarget(rect, 'seek');
+                            }
+                        }
+                        if (handleCodes(codes, 'ZBar')) return false;
                     }
                 } catch (e) {
                     if (frameCount <= 2) scanLog(`ZBar video detect error: ${e.message}`);
@@ -25528,89 +25589,72 @@ function startUnifiedScanner(videoEl) {
             }
         }
 
-        // 3) ZBar on enhanced crop variants — every 3 frames when ZBar pass is active
-        if (useZbar && decodeBarcodes && _detectorZbar && frameCount % 3 === 0) {
+        // 3) ZBar on enhanced crop variants — time-throttled (~2 Hz active -> ~1 Hz relaxed)
+        const runZbarCrop = useZbar && decodeBarcodes && _detectorZbar && (
+            _scanPowerScheduler ? _scanPowerScheduler.shouldRun('zbarCrop', now) : (frameCount % 3 === 0)
+        );
+        if (runZbarCrop) {
             const crop = _buildScanCropFrame(videoEl, frameCount);
             if (crop) {
                 try {
                     const codes = await _detectorZbar.detect(crop);
                     if (codes && codes.length > 0) {
                         foundThisFrame = true;
-                        if (handleCodes(codes, 'ZBar+')) return;
+                        if (handleCodes(codes, 'ZBar+')) return false;
                     }
                 } catch (_) {}
             }
         }
 
-        // 4) Local digit OCR (numbers under an EAN) — FOOD panel only: in the medicine panel the
-        // printed AIC is read by step 5, and hunting digits under the bars there is what put a
-        // pack serial into the form. Every fruitless attempt slows the next one down (1.8 s → 3.6
-        // → 5.4 → 7.2, capped): a wall pointing at a shelf used to run Tesseract every 1.8 s for
-        // hours, for a code nobody was showing it.
-        //
-        // NOT ON A KIOSK. This is the pass that kills the wall: the log of one session is
-        // `[SCAN] Stream OK` → `[SCAN] Local OCR engine ready` → `[kiosk] renderer-killed-oom`
-        // fourteen seconds later, with 814 MB free (twice, on two different days). Loading the
-        // Tesseract worker and drawing 1080×1920 video frames into a canvas to hand them over is
-        // the heaviest thing this page can do — and a wall reads BARCODES, which the native
-        // `BarcodeDetector` does in step 3 without any wasm at all. The digits-under-a-damaged-
-        // barcode rescue stays on the phone and the desktop, where a renderer has room; the
-        // medicine panel keeps its own reader (step 5), which loads the engine when the household
-        // actually asks to read a label.
-        const ocrDelay = _detectorNative ? _LOCAL_OCR_DELAY_NATIVE_MS : _LOCAL_OCR_DELAY_MS;
-        const ocrBackoff = 1800 * (1 + Math.min(_digitOcrMisses, 3));
-        if (!_isKioskDevice() && !_scanModeIsMedical() && elapsed > ocrDelay && !digitOcrBusy && (Date.now() - lastDigitOcrAt) > ocrBackoff) {
-            lastDigitOcrAt = Date.now();
+        // 4) Local digit OCR (numbers under an EAN) — adaptive backoff + idle cap
+        const ocrCfg = powerProfile ? powerProfile.ocr : null;
+        const ocrDelay = _detectorNative
+            ? (ocrCfg ? ocrCfg.delayNativeMs : _LOCAL_OCR_DELAY_NATIVE_MS)
+            : (ocrCfg ? ocrCfg.delayNoNativeMs : _LOCAL_OCR_DELAY_MS);
+        const ocrBase = ocrCfg ? ocrCfg.baseBackoffMs : 1800;
+        const ocrMaxMisses = ocrCfg ? ocrCfg.maxMisses : 6;
+        const ocrBackoff = ocrBase * (1 + Math.min(_digitOcrMisses, 3));
+        if (!_isKioskDevice() && !_scanModeIsMedical() && _digitOcrMisses < ocrMaxMisses
+            && elapsed > ocrDelay && !digitOcrBusy && (now - lastDigitOcrAt) > ocrBackoff) {
+            lastDigitOcrAt = now;
             digitOcrBusy = true;
             _tryLocalEanDigitOcr(videoEl).finally(() => { digitOcrBusy = false; });
         }
 
-        // 5) MEDICINE PANEL: the label is what we read. This is the PRIMARY path there, not a
-        // fallback — an Italian box carries no drug barcode, the AIC is printed. It starts on
-        // the first usable frames and keeps trying every 2 s, slowing down to 4 s after the
-        // first `_MED_OCR_MAX_ATTEMPTS` rather than giving up: a hand that moves the box into
-        // the rectangle must be answered, and the read line under the camera says what it saw.
+        // 5) MEDICINE PANEL: printed AIC label OCR (primary path — unchanged cadence)
         const medOcrInterval = medOcrAttempts >= _MED_OCR_MAX_ATTEMPTS ? _MED_OCR_IDLE_MS : _MED_OCR_INTERVAL_MS;
         if (_scanModeIsMedical() && _medOcrPatterns().length
             && !_medFamilyOpen
             && elapsed > _MED_OCR_FIRST_MS
-            && !medOcrBusy && (Date.now() - lastMedOcrAt) > medOcrInterval) {
+            && !medOcrBusy && (now - lastMedOcrAt) > medOcrInterval) {
             medOcrAttempts++;
-            lastMedOcrAt = Date.now();
+            lastMedOcrAt = now;
             medOcrBusy = true;
-            // A rejected read (not in the catalogue) is worth reading for a moment.
             if (Date.now() - _medLastRejectedAt > 1500) {
                 _setScanStatus(t('medical.ocr_reading'), 'retry', t('scan.method_med_ocr'));
             }
             _medReadLabelOcr({ silent: true }).then(reading => {
                 if (gen !== _scannerGen || !scannerStream) return;
                 if (!reading || (!reading.aic && !(reading.candidates || []).length)) {
-                    // Never a silent stop: the line under the camera already shows what was read,
-                    // and the status says the reader is still trying (the button is the shortcut).
                     if (medOcrAttempts >= 8) _setScanStatus(t('medical.ocr_not_found'), 'partial', '');
                     return;
                 }
-                // The letter was lost, the digits were not: the catalogue decides which run is a
-                // medicine (the pack's progressive number is in none of its rows).
                 if (!reading.aic) {
                     _medTryLooseReads(reading.candidates || []);
                     return;
                 }
-                // Not accepted from a single read: the household confirms among the closest real
-                // codes (a wrong last digit is invisible to the reader, never to the box).
                 _medConfirmRead(reading.aic);
             }).catch((e) => {
-                // Never silent: a `ReferenceError` in here (a missing declaration) used to be
-                // swallowed and looked exactly like "the engine reads nothing".
                 scanLog(`Medicine OCR attempt failed: ${(e && e.message) || e}`);
             }).finally(() => { medOcrBusy = false; });
         }
 
         if (!foundThisFrame) {
             missFrames++;
-            // No decoder hit: hunt the most barcode-like patch in the frame so the
-            // cloud follows the pack even when it's off-center (barcode panels only).
-            if (decodeBarcodes && missFrames >= 2) {
+            const runScout = decodeBarcodes && missFrames >= 2 && (
+                _scanPowerScheduler ? _scanPowerScheduler.shouldRun('scout', now) : true
+            );
+            if (runScout) {
                 _updateScanCloudScout(videoEl);
                 const hud = document.getElementById('scanner-viewport')?.dataset?.hud;
                 if (hud === 'partial' && missFrames > 18) _setScanHudState('scanning');
@@ -25620,11 +25664,32 @@ function startUnifiedScanner(videoEl) {
         }
 
         feedback('scanning');
-        if (frameCount % 60 === 0) scanLog(`Scanning f${frameCount} (${Math.round(elapsed / 1000)}s)`);
-        requestAnimationFrame(loop);
+        if (frameCount % 30 === 0) scanLog(`Scanning t${frameCount} (${Math.round(elapsed / 1000)}s)`);
+        return true;
     }
 
-    requestAnimationFrame(loop);
+    if (powerProfile && typeof createScanScheduler === 'function') {
+        _scanPowerScheduler = createScanScheduler(powerProfile, {
+            onTick: runTick,
+            onIdleSleep: () => {
+                if (gen !== _scannerGen || !scannerStream) return;
+                scanLog('Scanner idle sleep — releasing camera to save battery');
+                stopScanner();
+                if (typeof showToast === 'function') {
+                    showToast('Camera paused to save battery — tap Scan to resume', 'info');
+                }
+            },
+        });
+        _scanPowerScheduler.setUiPaused(_scannerPaused);
+        _scanPowerScheduler.setTabHidden(typeof document !== 'undefined' && !!document.hidden);
+        _scanPowerScheduler.start();
+    } else {
+        const fallbackLoop = async () => {
+            const keep = await runTick(Date.now());
+            if (keep && gen === _scannerGen && scannerStream) setTimeout(fallbackLoop, 100);
+        };
+        setTimeout(fallbackLoop, 100);
+    }
 }
 
 // ===== QUAGGA LEGACY SCANNER (only when native + ZBar unavailable) =====
@@ -25842,6 +25907,17 @@ function stopScanner() {
     cancelScanLookup(false);
     ++_scannerGeneration;
     _scannerPaused = false;
+    if (_scanPowerScheduler) {
+        _scanPowerScheduler.stop();
+        _scanPowerScheduler = null;
+    }
+    // Release resident Tesseract WASM worker RAM when leaving the scanner
+    if (_tesseractWorker && !_scanModeIsMedical()) {
+        try { _tesseractWorker.terminate(); } catch (_) {}
+        _tesseractWorker = null;
+        _tesseractInitPromise = null;
+        _tesseractWorkerMode = '';
+    }
     // The watchdog belongs to a call that is still in flight: stopping the scanner answers it.
     clearTimeout(_camWatchdogTimer);
     quaggaRunning = false;

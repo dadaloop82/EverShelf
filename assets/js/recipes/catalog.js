@@ -142,8 +142,12 @@
             return;
         }
         if (state.scanRaf) {
-            cancelAnimationFrame(state.scanRaf);
+            clearTimeout(state.scanRaf);
             state.scanRaf = 0;
+        }
+        if (state.scanSched) {
+            state.scanSched.stop();
+            state.scanSched = null;
         }
         if (state.scanStream) {
             try { state.scanStream.getTracks().forEach(t => t.stop()); } catch (_) {}
@@ -229,10 +233,24 @@
         } catch (_) {}
 
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { ideal: 'environment' } },
-                audio: false,
-            });
+            const prof = typeof root.resolveScanPowerProfile === 'function'
+                ? root.resolveScanPowerProfile({ isMobile: typeof window !== 'undefined' && window.innerWidth < 900 })
+                : null;
+            const candidates = (prof && typeof root.buildCameraConstraintFallbacks === 'function')
+                ? root.buildCameraConstraintFallbacks(prof, { facingMode: { ideal: 'environment' } })
+                : [{ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15 }, facingMode: { ideal: 'environment' } } }, { video: { facingMode: { ideal: 'environment' } } }];
+            let stream = null;
+            let lastErr = null;
+            for (const c of candidates) {
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ ...c, audio: false });
+                    break;
+                } catch (e) {
+                    lastErr = e;
+                    if (e && e.name !== 'OverconstrainedError') throw e;
+                }
+            }
+            if (!stream) throw (lastErr || new Error('camera_unavailable'));
             if (!document.getElementById('rc-barcode-scan')) {
                 stream.getTracks().forEach(t => t.stop());
                 return;
@@ -244,8 +262,9 @@
                 await video.play().catch(() => {});
             }
             const detector = new Detector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
-            const tick = async () => {
-                if (!state.scanStream || !video || !document.getElementById('rc-barcode-scan')) return;
+            const runDetect = async () => {
+                if (!state.scanStream || !video || !document.getElementById('rc-barcode-scan')) return false;
+                if (typeof document !== 'undefined' && document.hidden) return true;
                 try {
                     if (video.readyState >= 2) {
                         const codes = await detector.detect(video);
@@ -254,13 +273,25 @@
                             const digits = String(hit.rawValue).trim();
                             stopBarcodeScan();
                             lookupBarcodeForSearch(digits);
-                            return;
+                            return false;
                         }
                     }
                 } catch (_) {}
-                state.scanRaf = requestAnimationFrame(tick);
+                return true;
             };
-            state.scanRaf = requestAnimationFrame(tick);
+            if (prof && typeof root.createScanScheduler === 'function') {
+                state.scanSched = root.createScanScheduler(prof, {
+                    onTick: runDetect,
+                    onIdleSleep: () => stopBarcodeScan(),
+                });
+                state.scanSched.start();
+            } else {
+                const tick = async () => {
+                    const keep = await runDetect();
+                    if (keep) state.scanRaf = setTimeout(tick, 150);
+                };
+                state.scanRaf = setTimeout(tick, 150);
+            }
         } catch (_) {
             stopBarcodeScan();
             if (typeof root.showToast === 'function') {
