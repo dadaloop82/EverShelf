@@ -1730,8 +1730,7 @@
     "搅拌机": "blender",
     "料理机": "blender"
   },
-  "prepared_salad_title": "米饭沙拉"
-,
+  "prepared_salad_title": "米饭沙拉",
   "timer_fillers": [
     "的",
     "和",
@@ -1816,5 +1815,66 @@
     "name": "简体中文",
     "collation": "zh-CN",
     "speech_tag": "zh-CN"
+  },
+  "recipe_intelligence": {
+    "optional_markers": [
+      "可选",
+      "装饰",
+      "点缀",
+      "适量",
+      "按口味"
+    ],
+    "optional_garnishes": [
+      "香菜",
+      "葱花",
+      "欧芹",
+      "芝麻",
+      "松子",
+      "薄荷"
+    ],
+    "substitutions": {
+      "清酒": [
+        {
+          "alt": "料酒",
+          "ratio": "1:1",
+          "note": "同样去腥提鲜"
+        }
+      ],
+      "味啉": [
+        {
+          "alt": "料酒",
+          "ratio": "1:1",
+          "note": "可加少许糖"
+        }
+      ],
+      "红葱头": [
+        {
+          "alt": "洋葱",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "玉米淀粉": [
+        {
+          "alt": "土豆淀粉",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "枫糖浆": [
+        {
+          "alt": "蜂蜜",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "青柠": [
+        {
+          "alt": "柠檬",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ]
+    }
   }
 }

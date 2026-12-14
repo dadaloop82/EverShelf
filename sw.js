@@ -59,6 +59,7 @@ const SHELL = [
     BASE + 'assets/js/core/dom.js',
     BASE + 'assets/js/core/quantity.js',
     BASE + 'assets/js/core/support.js',
+    BASE + 'assets/js/core/recipe_units.js',
     // The medicine scanner: a country-neutral core + one module per country (Italy prints its
     // AIC, so its rules live in assets/js/med/italy.js, never in the core).
     BASE + 'assets/js/core/med.js',
