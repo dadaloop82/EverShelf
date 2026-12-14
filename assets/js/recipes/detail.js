@@ -23,6 +23,7 @@
         confirmedAlts: new Set(),
         seq: 0,
         abort: null,
+        heroBlobUrl: null,
         submitting: false,
     };
 
@@ -63,11 +64,38 @@
         render();
     }
 
+    function revokeHeroBlob() {
+        if (state.heroBlobUrl) {
+            try { URL.revokeObjectURL(state.heroBlobUrl); } catch (_) {}
+            state.heroBlobUrl = null;
+        }
+    }
+
+    async function hydrateHeroImage(r, mySeq) {
+        if (!r || !r.has_image) return;
+        try {
+            const headers = typeof root.apiAuthHeaders === 'function' ? root.apiAuthHeaders() : {};
+            const signal = state.abort ? state.abort.signal : undefined;
+            const resp = await fetch(imageUrl(r.mealie_id, r.image_token), { headers, signal });
+            if (!resp.ok || mySeq !== state.seq || !state.open) return;
+            const blob = await resp.blob();
+            if (mySeq !== state.seq || !state.open) return;
+            revokeHeroBlob();
+            state.heroBlobUrl = URL.createObjectURL(blob);
+            const img = document.getElementById('rc-detail-hero-img');
+            if (img) {
+                img.src = state.heroBlobUrl;
+                img.style.display = 'block';
+            }
+        } catch (_) {}
+    }
+
     function closeMealieRecipeDetail() {
         if (state.abort) {
             state.abort.abort();
             state.abort = null;
         }
+        revokeHeroBlob();
         releaseWakeLock();
         state.open = false;
         state.recipe = null;
@@ -165,7 +193,7 @@
                             <div class="rc-ing-main"><strong>${esc(i.food_name)}</strong><span style="color:var(--text-muted)">${esc(qtyTxt)}</span></div>
                             <div class="rc-alt-row">
                                 <span>💡 Possible alt: <strong>${esc(alt.product_name)}</strong> (${esc(alt.ratio)}${alt.note ? ' · ' + esc(alt.note) : ''})</span>
-                                <button type="button" class="recipe-filter-chip ${ok ? 'is-active' : ''}" onclick="window._rcDetailToggleAlt('${esc(i.food_name)}')">${ok ? '✓ Using alt' : 'Verify & use'}</button>
+                                <button type="button" class="recipe-filter-chip ${ok ? 'is-active' : ''}" data-rc-alt-food="${esc(i.food_name)}">${ok ? '✓ Using alt' : 'Verify & use'}</button>
                             </div>
                         </li>`;
                     }
@@ -188,7 +216,7 @@
                     <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFullScreen()">${state.fullScreen ? '↙ Collapse' : '⛶ Full screen'}</button>
                 </div>
             </div>
-            ${r.has_image ? `<img class="rc-detail-hero" src="${imageUrl(r.mealie_id, r.image_token)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
+            ${r.has_image ? `<img id="rc-detail-hero-img" class="rc-detail-hero" ${state.heroBlobUrl ? `src="${state.heroBlobUrl}"` : 'style="display:none;"'} alt="" decoding="async">` : ''}
             <div class="rc-detail-content">
                 <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px;">
                     <div>
@@ -241,7 +269,16 @@
             backdrop = document.createElement('div');
             backdrop.id = 'rc-detail-backdrop';
             backdrop.className = 'rc-detail-backdrop';
-            backdrop.onclick = (e) => { if (e.target === backdrop) closeMealieRecipeDetail(); };
+            backdrop.onclick = (e) => {
+                if (e.target === backdrop) { closeMealieRecipeDetail(); return; }
+                const altBtn = e.target && e.target.closest ? e.target.closest('[data-rc-alt-food]') : null;
+                if (altBtn) {
+                    const food = altBtn.dataset.rcAltFood;
+                    if (state.confirmedAlts.has(food)) state.confirmedAlts.delete(food);
+                    else state.confirmedAlts.add(food);
+                    render();
+                }
+            };
             backdrop.innerHTML = '<div id="rc-detail-card" class="rc-detail-card" role="dialog" aria-modal="true"></div>';
             document.body.appendChild(backdrop);
         }
@@ -255,6 +292,7 @@
                 state.recipe = res.recipe;
                 state.servings = Math.max(1, Number(res.recipe.servings || 4));
                 render();
+                hydrateHeroImage(res.recipe, mySeq);
             } else {
                 closeMealieRecipeDetail();
             }

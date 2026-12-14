@@ -66,74 +66,97 @@ function mealieIndexDb(): PDO {
 
     $curVer = (string)($pdo->query("SELECT value FROM meta WHERE key = 'schema_version'")->fetchColumn() ?: '');
     if ($curVer !== MEALIE_INDEX_SCHEMA_VERSION) {
-        $pdo->exec('DROP TABLE IF EXISTS mealie_recipes_fts');
-        $pdo->exec('DROP TABLE IF EXISTS mealie_recipe_ingredients');
-        $pdo->exec('DROP TABLE IF EXISTS mealie_recipes');
-        $pdo->exec('DROP TABLE IF EXISTS pantry_food_matches');
+        // Guard DDL init with a blocking file lock + double-check so two concurrent
+        // first requests never race DROP TABLE / CREATE TABLE against each other.
+        $ddlLock = @fopen(mealieIndexLockPath('mealie_index.lock'), 'c');
+        if ($ddlLock) {
+            flock($ddlLock, LOCK_EX);
+        }
+        try {
+            $curVer = (string)($pdo->query("SELECT value FROM meta WHERE key = 'schema_version'")->fetchColumn() ?: '');
+            if ($curVer !== MEALIE_INDEX_SCHEMA_VERSION) {
+                $pdo->exec('BEGIN IMMEDIATE');
+                $pdo->exec('DROP TABLE IF EXISTS mealie_recipes_fts');
+                $pdo->exec('DROP TABLE IF EXISTS mealie_recipe_ingredients');
+                $pdo->exec('DROP TABLE IF EXISTS mealie_recipes');
+                $pdo->exec('DROP TABLE IF EXISTS pantry_food_matches');
 
-        $pdo->exec(
-            'CREATE TABLE mealie_recipes (
-                slug              TEXT PRIMARY KEY,
-                mealie_id         TEXT NOT NULL DEFAULT "",
-                title             TEXT NOT NULL,
-                description       TEXT NOT NULL DEFAULT "",
-                servings          INTEGER NOT NULL DEFAULT 4,
-                prep_minutes      INTEGER,
-                total_minutes     INTEGER,
-                image_token       TEXT NOT NULL DEFAULT "",
-                categories_json   TEXT NOT NULL DEFAULT "[]",
-                tags_json         TEXT NOT NULL DEFAULT "[]",
-                steps_json        TEXT NOT NULL DEFAULT "[]",
-                non_staple_count  INTEGER NOT NULL DEFAULT 0,
-                mealie_updated_at TEXT NOT NULL DEFAULT "",
-                synced_at         DATETIME DEFAULT CURRENT_TIMESTAMP
-            )'
-        );
-        $pdo->exec('CREATE INDEX idx_mr_total_min ON mealie_recipes(total_minutes)');
-        $pdo->exec('CREATE INDEX idx_mr_title ON mealie_recipes(title COLLATE NOCASE)');
+                $pdo->exec(
+                    'CREATE TABLE mealie_recipes (
+                        slug              TEXT PRIMARY KEY,
+                        mealie_id         TEXT NOT NULL DEFAULT "",
+                        title             TEXT NOT NULL,
+                        description       TEXT NOT NULL DEFAULT "",
+                        servings          INTEGER NOT NULL DEFAULT 4,
+                        prep_minutes      INTEGER,
+                        total_minutes     INTEGER,
+                        image_token       TEXT NOT NULL DEFAULT "",
+                        categories_json   TEXT NOT NULL DEFAULT "[]",
+                        tags_json         TEXT NOT NULL DEFAULT "[]",
+                        steps_json        TEXT NOT NULL DEFAULT "[]",
+                        non_staple_count  INTEGER NOT NULL DEFAULT 0,
+                        mealie_updated_at TEXT NOT NULL DEFAULT "",
+                        synced_at         DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+                $pdo->exec('CREATE INDEX idx_mr_total_min ON mealie_recipes(total_minutes)');
+                $pdo->exec('CREATE INDEX idx_mr_title ON mealie_recipes(title COLLATE NOCASE)');
 
-        $pdo->exec(
-            'CREATE TABLE mealie_recipe_ingredients (
-                id             INTEGER PRIMARY KEY AUTOINCREMENT,
-                recipe_slug    TEXT NOT NULL REFERENCES mealie_recipes(slug) ON DELETE CASCADE,
-                position       INTEGER NOT NULL,
-                food_name      TEXT NOT NULL,
-                food_norm      TEXT NOT NULL,
-                qty            TEXT NOT NULL DEFAULT "",
-                unit           TEXT NOT NULL DEFAULT "",
-                raw_line       TEXT NOT NULL DEFAULT "",
-                is_free_staple INTEGER NOT NULL DEFAULT 0
-            )'
-        );
-        $pdo->exec('CREATE INDEX idx_mri_slug ON mealie_recipe_ingredients(recipe_slug)');
-        $pdo->exec('CREATE INDEX idx_mri_food ON mealie_recipe_ingredients(food_norm)');
+                $pdo->exec(
+                    'CREATE TABLE mealie_recipe_ingredients (
+                        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+                        recipe_slug    TEXT NOT NULL REFERENCES mealie_recipes(slug) ON DELETE CASCADE,
+                        position       INTEGER NOT NULL,
+                        food_name      TEXT NOT NULL,
+                        food_norm      TEXT NOT NULL,
+                        qty            TEXT NOT NULL DEFAULT "",
+                        unit           TEXT NOT NULL DEFAULT "",
+                        raw_line       TEXT NOT NULL DEFAULT "",
+                        is_free_staple INTEGER NOT NULL DEFAULT 0
+                    )'
+                );
+                $pdo->exec('CREATE INDEX idx_mri_slug ON mealie_recipe_ingredients(recipe_slug)');
+                $pdo->exec('CREATE INDEX idx_mri_food ON mealie_recipe_ingredients(food_norm)');
 
-        $pdo->exec(
-            'CREATE VIRTUAL TABLE mealie_recipes_fts USING fts5(
-                slug UNINDEXED,
-                title,
-                description,
-                tags,
-                ingredients_text
-            )'
-        );
+                $pdo->exec(
+                    'CREATE VIRTUAL TABLE mealie_recipes_fts USING fts5(
+                        slug UNINDEXED,
+                        title,
+                        description,
+                        tags,
+                        ingredients_text
+                    )'
+                );
 
-        $pdo->exec(
-            'CREATE TABLE pantry_food_matches (
-                food_norm      TEXT PRIMARY KEY,
-                product_id     INTEGER,
-                product_name   TEXT NOT NULL DEFAULT "",
-                score          INTEGER NOT NULL DEFAULT 0,
-                expiring_soon  INTEGER NOT NULL DEFAULT 0,
-                alt_product_id INTEGER,
-                alt_product    TEXT NOT NULL DEFAULT "",
-                alt_ratio      TEXT NOT NULL DEFAULT "",
-                alt_note       TEXT NOT NULL DEFAULT ""
-            )'
-        );
+                $pdo->exec(
+                    'CREATE TABLE pantry_food_matches (
+                        food_norm      TEXT PRIMARY KEY,
+                        product_id     INTEGER,
+                        product_name   TEXT NOT NULL DEFAULT "",
+                        score          INTEGER NOT NULL DEFAULT 0,
+                        expiring_soon  INTEGER NOT NULL DEFAULT 0,
+                        alt_product_id INTEGER,
+                        alt_product    TEXT NOT NULL DEFAULT "",
+                        alt_ratio      TEXT NOT NULL DEFAULT "",
+                        alt_note       TEXT NOT NULL DEFAULT ""
+                    )'
+                );
 
-        $stmt = $pdo->prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)');
-        $stmt->execute(['schema_version', MEALIE_INDEX_SCHEMA_VERSION]);
+                $stmt = $pdo->prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)');
+                $stmt->execute(['schema_version', MEALIE_INDEX_SCHEMA_VERSION]);
+                $pdo->exec('COMMIT');
+            }
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->exec('ROLLBACK');
+            }
+            throw $e;
+        } finally {
+            if ($ddlLock) {
+                flock($ddlLock, LOCK_UN);
+                fclose($ddlLock);
+            }
+        }
     }
 
     $conns[$path] = $pdo;
@@ -354,12 +377,18 @@ function mealieIndexImportFromLegacyCache(?string $cachePath = null): array {
     }
 
     $lockFp = @fopen(mealieIndexLockPath('mealie_sync.lock'), 'c');
-    if ($lockFp && !flock($lockFp, LOCK_EX | LOCK_NB)) {
-        fclose($lockFp);
-        return ['success' => true, 'already_running' => true, 'imported' => 0];
+    if ($lockFp) {
+        // Blocking lock for initial legacy import so a second concurrent request
+        // waits for the full import instead of querying a half-populated table.
+        flock($lockFp, LOCK_EX);
     }
 
     try {
+        $idx = mealieIndexDb();
+        if (mealieIndexMetaGet($idx, 'import_complete') === '1'
+            && (int)$idx->query('SELECT COUNT(*) FROM mealie_recipes')->fetchColumn() > 0) {
+            return ['success' => true, 'already_imported' => true, 'imported' => 0];
+        }
         $rawJson = @file_get_contents($path);
         $decoded = is_string($rawJson) ? json_decode($rawJson, true) : null;
         unset($rawJson);
@@ -367,7 +396,6 @@ function mealieIndexImportFromLegacyCache(?string $cachePath = null): array {
             return ['success' => false, 'error' => 'invalid_legacy_cache', 'imported' => 0];
         }
 
-        $idx = mealieIndexDb();
         $entries = $decoded['recipes'];
         $imported = 0;
         $batch = 0;
@@ -391,6 +419,7 @@ function mealieIndexImportFromLegacyCache(?string $cachePath = null): array {
         }
         $syncedAt = (string)($decoded['synced_at'] ?? time());
         mealieIndexMetaSet($idx, 'last_synced_at', $syncedAt);
+        mealieIndexMetaSet($idx, 'import_complete', '1');
         mealieIndexMetaSet($idx, 'pantry_fingerprint', '');
         $idx->commit();
 
@@ -515,12 +544,14 @@ function mealieIndexSyncIncremental(bool $force = false): array {
         }
 
         mealieIndexMetaSet($idx, 'last_synced_at', (string)time());
+        mealieIndexMetaSet($idx, 'import_complete', '1');
         if ($fetched > 0 || !empty($toDelete)) {
             mealieIndexMetaSet($idx, 'pantry_fingerprint', '');
         }
 
         return [
             'success'     => true,
+            'count'       => count($remote),
             'total'       => count($remote),
             'added'       => $added,
             'updated'     => $updated,

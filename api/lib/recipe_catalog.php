@@ -21,7 +21,7 @@ require_once __DIR__ . '/recipe_substitutions.php';
  * Stateless pantry fingerprint (1 ms read-only query on evershelf.db).
  * Changes whenever stock quantities, product names, or app language change.
  */
-function recipeCatalogPantryFingerprint(PDO $db): string {
+function recipeCatalogPantryFingerprint(PDO $db, ?PDO $idx = null): string {
     $invRow = $db->query(
         "SELECT COUNT(*) AS c, COALESCE(MAX(updated_at), '') AS m, COALESCE(ROUND(SUM(quantity), 2), 0) AS s
          FROM inventory WHERE quantity > 0"
@@ -31,6 +31,12 @@ function recipeCatalogPantryFingerprint(PDO $db): string {
     )->fetch(PDO::FETCH_ASSOC) ?: [];
     $lang = function_exists('env') ? strtolower(trim((string)env('APP_LANG', 'it'))) : 'en';
     $customSubMtime = is_file(recipeCustomSubstitutionsPath()) ? (string)filemtime(recipeCustomSubstitutionsPath()) : '0';
+    $recipeStamp = '';
+    if ($idx !== null) {
+        $rc = (int)$idx->query('SELECT COUNT(*) FROM mealie_recipes')->fetchColumn();
+        $ls = mealieIndexMetaGet($idx, 'last_synced_at', '0');
+        $recipeStamp = $rc . ':' . $ls;
+    }
 
     return implode('|', [
         $lang,
@@ -40,6 +46,7 @@ function recipeCatalogPantryFingerprint(PDO $db): string {
         (string)($prodRow['c'] ?? 0),
         (string)($prodRow['m'] ?? ''),
         $customSubMtime,
+        $recipeStamp,
     ]);
 }
 
@@ -91,7 +98,7 @@ function recipeCatalogLoadStockedProducts(PDO $db): array {
  * Uses double-checked `flock(LOCK_EX)` and pre-read fingerprint capture.
  */
 function recipeCatalogEnsureMatchesFresh(PDO $db, PDO $idx): void {
-    $liveFp = recipeCatalogPantryFingerprint($db);
+    $liveFp = recipeCatalogPantryFingerprint($db, $idx);
     if (mealieIndexMetaGet($idx, 'pantry_fingerprint') === $liveFp) {
         return;
     }
@@ -102,7 +109,7 @@ function recipeCatalogEnsureMatchesFresh(PDO $db, PDO $idx): void {
     }
     try {
         // Double-check after acquiring lock: another request may have already rebuilt it.
-        $liveFp = recipeCatalogPantryFingerprint($db);
+        $liveFp = recipeCatalogPantryFingerprint($db, $idx);
         if (mealieIndexMetaGet($idx, 'pantry_fingerprint') === $liveFp) {
             return;
         }

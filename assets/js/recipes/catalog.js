@@ -30,6 +30,9 @@
         syncing: false,
         seq: 0,
         abort: null,
+        imgAbort: null,
+        blobUrls: new Map(),
+        imgObserver: null,
         debounceTimer: null,
     };
 
@@ -54,11 +57,72 @@
         return `${base}${sep}${qs}`;
     }
 
+    function revokeBlobUrls() {
+        if (state.imgAbort) {
+            state.imgAbort.abort();
+            state.imgAbort = null;
+        }
+        if (state.imgObserver) {
+            state.imgObserver.disconnect();
+            state.imgObserver = null;
+        }
+        for (const u of state.blobUrls.values()) {
+            try { URL.revokeObjectURL(u); } catch (_) {}
+        }
+        state.blobUrls.clear();
+    }
+
+    async function hydrateThumb(imgEl) {
+        const url = imgEl && imgEl.dataset ? imgEl.dataset.authSrc : '';
+        if (!url || imgEl.dataset.loaded) return;
+        imgEl.dataset.loaded = '1';
+        if (state.blobUrls.has(url)) {
+            imgEl.src = state.blobUrls.get(url);
+            return;
+        }
+        try {
+            const headers = typeof root.apiAuthHeaders === 'function' ? root.apiAuthHeaders() : {};
+            const signal = state.imgAbort ? state.imgAbort.signal : undefined;
+            const resp = await fetch(url, { headers, signal });
+            if (!resp.ok) { imgEl.remove(); return; }
+            const blob = await resp.blob();
+            if (!state.open) return;
+            const objUrl = URL.createObjectURL(blob);
+            state.blobUrls.set(url, objUrl);
+            imgEl.src = objUrl;
+        } catch (_) {
+            if (imgEl.isConnected && !imgEl.src) imgEl.remove();
+        }
+    }
+
+    function observeThumbs(container) {
+        if (!container) return;
+        if (state.imgObserver) state.imgObserver.disconnect();
+        if (state.imgAbort) state.imgAbort.abort();
+        state.imgAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const imgs = Array.from(container.querySelectorAll('img[data-auth-src]'));
+        if (!imgs.length) return;
+        if (typeof IntersectionObserver !== 'undefined') {
+            state.imgObserver = new IntersectionObserver((entries, obs) => {
+                for (const entry of entries) {
+                    if (entry.isIntersecting) {
+                        obs.unobserve(entry.target);
+                        hydrateThumb(entry.target);
+                    }
+                }
+            }, { rootMargin: '120px' });
+            imgs.forEach(img => state.imgObserver.observe(img));
+        } else {
+            imgs.forEach(hydrateThumb);
+        }
+    }
+
     function closeMealieCatalog() {
         if (state.abort) {
             state.abort.abort();
             state.abort = null;
         }
+        revokeBlobUrls();
         clearTimeout(state.debounceTimer);
         state.open = false;
         const el = document.getElementById('rc-catalog-overlay');
@@ -183,7 +247,7 @@
 
         if (state.viewMode === 'compact') {
             listEl.innerHTML = `<div class="rc-list">${state.recipes.map(r => `
-                <button type="button" class="rc-list-row" onclick="openMealieRecipeDetail('${esc(r.slug)}')">
+                <button type="button" class="rc-list-row" data-rc-slug="${esc(r.slug)}">
                     <div style="min-width:0;flex:1 1 auto;">
                         <div class="rc-card-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.title)}</div>
                         <div class="rc-card-meta">${r.total_minutes ? `⏱️ ${r.total_minutes}m · ` : ''}🍽️ ${r.servings}${r.expiring_hits ? ' · ⏰ Expiring' : ''}</div>
@@ -192,10 +256,10 @@
                 </button>`).join('')}</div>`;
         } else {
             listEl.innerHTML = `<div class="rc-grid">${state.recipes.map(r => `
-                <button type="button" class="rc-card" onclick="openMealieRecipeDetail('${esc(r.slug)}')">
+                <button type="button" class="rc-card" data-rc-slug="${esc(r.slug)}">
                     <div class="rc-thumb">
                         ${r.has_image
-                            ? `<img src="${imageUrl(r.mealie_id, 'tiny', r.image_token)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`
+                            ? `<img data-auth-src="${esc(imageUrl(r.mealie_id, 'tiny', r.image_token))}" alt="" decoding="async">`
                             : '<span class="rc-thumb-fallback">🍳</span>'}
                         ${badgeHtml(r)}
                     </div>
@@ -204,6 +268,7 @@
                         <div class="rc-card-meta">${r.total_minutes ? `⏱️ ${r.total_minutes} min · ` : ''}🍽️ ${r.servings}${r.expiring_hits ? ' · ⏰ Expiring' : ''}</div>
                     </div>
                 </button>`).join('')}</div>`;
+            observeThumbs(listEl);
         }
 
         if (pagerEl) {
@@ -271,6 +336,13 @@
                 <div class="rc-pager" id="rc-catalog-pager"></div>
             </div>`;
         document.body.appendChild(el);
+        // Delegated click handler avoids inline JS string quoting issues with apostrophes
+        el.addEventListener('click', (e) => {
+            const cardBtn = e.target && e.target.closest ? e.target.closest('[data-rc-slug]') : null;
+            if (cardBtn && typeof root.openMealieRecipeDetail === 'function') {
+                root.openMealieRecipeDetail(cardBtn.dataset.rcSlug);
+            }
+        });
         renderShell();
         fetchCatalog();
     }

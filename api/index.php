@@ -1586,7 +1586,7 @@ try {
                 break;
             }
             header('Content-Type: image/webp');
-            header('Cache-Control: public, max-age=31536000, immutable');
+            header('Cache-Control: private, max-age=31536000, immutable');
             header('Content-Length: ' . filesize($imgPath));
             readfile($imgPath);
             exit;
