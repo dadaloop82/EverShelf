@@ -279,6 +279,12 @@
             ensurePantryOptionsLoaded();
         }
         render();
+        if (state.finishPanelOpen) {
+            const panel = document.getElementById('rc-finish-panel');
+            if (panel && typeof panel.scrollIntoView === 'function') {
+                panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
     }
 
     function computeDefaultDeductQty(rawQty, ingUnit, stockUnit, stockQty, factor, foodName) {
@@ -402,7 +408,7 @@
         ).join('');
 
         return `
-            <div style="margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--brand-primary,#10b981);background:var(--bg,#0f172a);display:flex;flex-direction:column;gap:8px;">
+            <div id="rc-finish-panel" style="margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--brand-primary,#10b981);background:var(--bg,#0f172a);display:flex;flex-direction:column;gap:8px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                     <strong style="font-size:0.84rem;">Finish &amp; Deduct — Adjust What You Used</strong>
                     <div style="display:flex;gap:6px;">
@@ -410,7 +416,7 @@
                         <button type="button" class="recipe-filter-chip" onclick="window._rcDetailToggleFinish()">✕</button>
                     </div>
                 </div>
-                <div style="font-size:0.75rem;color:var(--text-muted);">Swap products, edit amounts, remove skipped items, or add extras you tossed in (never alters Mealie):</div>
+                <div style="font-size:0.75rem;color:var(--text-muted);">Swap products, edit amounts, tap <strong>All</strong> to clear a finished item, remove skipped items, or add extras:</div>
                 ${items.length ? `
                     <ul class="rc-ing-list">
                         ${items.map(it => `
@@ -421,8 +427,11 @@
                                             ${optHtml(it.product_id)}
                                         </select>` : `<span style="flex:1 1 180px;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:0.86rem;">${esc(it.product_name)}</span>`}
                                     <div style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;">
-                                        <input type="number" inputmode="decimal" step="any" min="0" data-rc-deduct-uid="${esc(it.uid)}" value="${esc(it.amount)}" style="width:78px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,#f8fafc);font-size:16px;text-align:right;">
+                                        <input type="number" inputmode="decimal" step="any" min="0" data-rc-deduct-uid="${esc(it.uid)}" value="${esc(it.amount)}" style="width:76px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,#f8fafc);font-size:16px;text-align:right;">
                                         <span style="font-size:0.78rem;color:var(--text-muted);min-width:24px;">${esc(it.unit)}</span>
+                                        ${typeof it.stock_qty === 'number' && it.stock_qty > 0
+                                            ? `<button type="button" class="recipe-filter-chip" data-rc-all-uid="${esc(it.uid)}" title="Use all remaining (${esc(String(Math.round(it.stock_qty * 100) / 100))} ${esc(it.unit)})" style="padding:4px 8px;">All</button>`
+                                            : ''}
                                         <button type="button" class="recipe-filter-chip" data-rc-remove-uid="${esc(it.uid)}" title="Remove" style="padding:4px 10px;">✕</button>
                                     </div>
                                 </div>
@@ -430,11 +439,11 @@
                             </li>`).join('')}
                     </ul>` : '<p class="settings-hint" style="margin:0;">No items in deduction list yet.</p>'}
                 ${opts.length ? `
+                    <datalist id="rc-pantry-datalist">
+                        ${opts.map(o => `<option value="${esc(o.name)}"></option>`).join('')}
+                    </datalist>
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--surface-border,rgba(148,163,184,0.18));">
-                        <select id="rc-add-pantry-select" style="flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,#f8fafc);font-size:16px;">
-                            <option value="">+ Add another pantry item…</option>
-                            ${optHtml(state.addProductId)}
-                        </select>
+                        <input id="rc-add-pantry-input" list="rc-pantry-datalist" type="search" placeholder="+ Type to add pantry item…" style="flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,#f8fafc);font-size:16px;">
                         <input id="rc-add-pantry-amt" type="number" inputmode="decimal" step="any" min="0" value="${esc(state.addAmount)}" style="width:74px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,#f8fafc);font-size:16px;text-align:right;">
                         <button type="button" class="recipe-filter-chip" onclick="window._rcDetailAddRow()">+ Add</button>
                     </div>` : (state.pantryLoading ? '<span style="font-size:0.74rem;color:var(--text-muted);">Loading pantry items…</span>' : '')}
@@ -610,6 +619,17 @@
                     render();
                     return;
                 }
+                const allBtn = e.target && e.target.closest ? e.target.closest('[data-rc-all-uid]') : null;
+                if (allBtn) {
+                    const row = state.deductRows.find(r => r.uid === allBtn.dataset.rcAllUid);
+                    if (row && typeof row.stock_qty === 'number' && row.stock_qty > 0) {
+                        state.deductDirty = true;
+                        row.amount = Math.round(row.stock_qty * 100) / 100;
+                        row.translationHint = `Clearing all ${row.amount} ${row.unit}`;
+                        render();
+                    }
+                    return;
+                }
                 const rmBtn = e.target && e.target.closest ? e.target.closest('[data-rc-remove-uid]') : null;
                 if (rmBtn) {
                     const uid = rmBtn.dataset.rcRemoveUid;
@@ -704,12 +724,16 @@
     };
     root._rcDetailToggleSaveOpt = (el) => { state.finishSaveToBook = !!(el && el.checked); };
     root._rcDetailAddRow = () => {
-        const sel = document.getElementById('rc-add-pantry-select');
+        const inp = document.getElementById('rc-add-pantry-input');
         const amtEl = document.getElementById('rc-add-pantry-amt');
-        const pid = Number(sel && sel.value || 0);
-        if (!pid || !Array.isArray(state.pantryOptions)) return;
-        const picked = state.pantryOptions.find(o => o.product_id === pid);
-        if (!picked) return;
+        const typed = String(inp && inp.value || '').trim().toLowerCase();
+        if (!typed || !Array.isArray(state.pantryOptions)) return;
+        const picked = state.pantryOptions.find(o => o.name.toLowerCase() === typed)
+            || state.pantryOptions.find(o => o.name.toLowerCase().includes(typed));
+        if (!picked) {
+            if (typeof root.showToast === 'function') root.showToast('Pick a stocked pantry item from the suggestions', 'info');
+            return;
+        }
         const amt = parseFloat(String(amtEl && amtEl.value || '1').replace(',', '.')) || 1;
         state.deductDirty = true;
         state.deductRows.push({
@@ -720,6 +744,9 @@
             unit: picked.unit,
             stock_qty: picked.stock_qty,
             amount: amt,
+            origQty: '',
+            origUnit: '',
+            translationHint: '',
             sourceLabel: picked.name,
         });
         state.addProductId = '';
