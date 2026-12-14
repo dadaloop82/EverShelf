@@ -783,6 +783,7 @@
     "reason_inventory_error": "🧾 Erreur d’inventaire"
   },
   "product": {
+    "barcode_conflict": "Ce code-barres ne correspond pas à la fiche actuelle. Rechargez le produit et vérifiez le code.",
     "title_new": "Nouveau produit",
     "title_edit": "Modifier le produit",
     "ai_fill": "📷 Prendre une photo et identifier avec l'IA",
@@ -2444,6 +2445,7 @@
     "badge_better": "moins que la moy."
   },
   "error": {
+    "inventory_owner_changed": "Cette entrée de stock a changé. Rechargez-la avant de la modifier à nouveau.",
     "settings_missing": "La requête ne contenait aucune donnée de configuration.",
     "settings_key_not_allowed": "Ce réglage ne peut pas être enregistré depuis le client.",
     "settings_too_large": "Les données à enregistrer sont trop volumineuses.",
@@ -2502,6 +2504,7 @@
     "copy_failed": "Échec de la copie dans le presse-papiers",
     "invalid_quantity": "Quantité invalide",
     "invalid_location": "Cet emplacement n'existe plus : choisis-en un autre et réessaie.",
+    "invalid_package": "Indiquez une quantité positive par emballage et choisissez une unité de poids ou de volume.",
     "quantity_below_min": "Quantité trop petite : ajoutez au moins {min} {unit} — en dessous, le produit serait compté comme déjà terminé.",
     "unit_mismatch": "Ce produit est déjà compté en {unit} sur l'étagère : ajoutez la quantité en {unit} (ou videz d'abord le stock).",
     "no_recipe_engine": "Configurez Gemini ou Mealie dans les réglages de recettes",

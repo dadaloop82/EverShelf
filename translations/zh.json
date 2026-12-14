@@ -783,6 +783,7 @@
     "reason_inventory_error": "🧾 库存错误"
   },
   "product": {
+    "barcode_conflict": "此条形码与当前商品记录冲突。请重新加载商品并检查条形码。",
     "title_new": "新建商品",
     "title_edit": "编辑商品",
     "ai_fill": "📷 拍照并使用 AI 识别",
@@ -2444,6 +2445,7 @@
     "badge_better": "低于平均值"
   },
   "error": {
+    "inventory_owner_changed": "此库存记录已更改。请重新加载后再编辑。",
     "settings_missing": "请求中没有设置数据。",
     "settings_key_not_allowed": "无法从客户端保存此设置。",
     "settings_too_large": "要保存的数据太大。",
@@ -2503,6 +2505,7 @@
     "copy_failed": "复制到剪贴板失败",
     "invalid_quantity": "数量无效",
     "invalid_location": "该存放位置已不存在：请重新选择位置后再试。",
+    "invalid_package": "请输入大于零的包装规格，并选择重量或体积单位。",
     "quantity_below_min": "数量太小：请至少添加 {min} {unit}——低于该值商品会被视为已用完。",
     "unit_mismatch": "该商品在货架上已按 {unit} 计量：请按 {unit} 添加数量（或先清空库存）。",
     "invalid_token": "🔒 令牌无效或缺失",

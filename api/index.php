@@ -12,6 +12,7 @@
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/tags.php';
 require_once __DIR__ . '/lib/product_family.php';
+require_once __DIR__ . '/lib/product_identity.php';
 require_once __DIR__ . '/lib/receipt_ocr.php';
 // The NAME of a recipe ingredient (the label before the colon, notes and markdown gone): shared
 // by the chat→recipe parser below and by `migration_recipe_ingredient_names_v1` in database.php.
@@ -2574,31 +2575,15 @@ function inventoryImportUpsertProduct(PDO $db, array $data): array {
         'force_name' => 1,
     ];
     $barcode = normalizeProductBarcode($input['barcode'] ?? null);
-    $id = 0;
-    $merged = false;
-
-    if ($barcode !== null) {
-        $barcodeOwner = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode, null);
-        if ($barcodeOwner) {
-            $id = $barcodeOwner;
-            $merged = true;
-        }
-    }
-    if (!$id) {
-        $dupId = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode, null);
-        if ($dupId) {
-            $id = $dupId;
-            $merged = true;
-        }
-    }
-
+    $id = findDuplicateProductId($db, $input['name'], $input['brand'], $barcode) ?? 0;
+    $merged = $id !== 0;
     $existing = $id ? loadProductRow($db, $id) : null;
     $fields = mergeIncomingProductFields($existing, $input, $barcode);
     $invConvert = $fields['_inventory_convert'] ?? null;
     $fields = _stripPieceProductInternalKeys($fields);
 
     if ($id) {
-        executeProductUpdate($db, $fields, $id);
+        executeProductUpdate($db, $fields, $id, $existing['barcode'] ?? null);
         applyPieceProductInventoryRepair($db, $id, $existing, $invConvert);
         $consolidated = safeConsolidateDuplicateProducts($db, $id);
         if ($consolidated['merged']) {
@@ -4575,15 +4560,8 @@ function barcodeLookupCandidates(string $barcode): array {
 }
 
 function barcodeFindLocalProduct(PDO $db, string $barcode): ?array {
-    $stmt = $db->prepare("SELECT * FROM products WHERE barcode = ?");
-    foreach (barcodeLookupCandidates($barcode) as $bc) {
-        $stmt->execute([$bc]);
-        $product = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($product) {
-            return $product;
-        }
-    }
-    return null;
+    $owner = productBarcodeOwner($db, $barcode);
+    return $owner === null ? null : loadProductRow($db, $owner);
 }
 
 function barcodeCacheGet(PDO $db, string $barcode): ?array {
@@ -5340,6 +5318,16 @@ function setProductBarcode(PDO $db): void {
 
 function saveProduct(PDO $db): void {
     $input = json_decode(file_get_contents('php://input'), true);
+    saveProductFromInput($db, is_array($input) ? $input : []);
+}
+
+function productBarcodeConflict(): void {
+    // Do not provide a redirect target: some scan clients adopt existing_id.
+    http_response_code(409);
+    echo json_encode(['success' => false, 'error' => 'barcode_already_used', 'error_key' => 'product.barcode_conflict']);
+}
+
+function saveProductFromInput(PDO $db, array $input): void {
     if (!$input || empty($input['name'])) {
         EverLog::info('saveProduct');
         http_response_code(400);
@@ -5351,29 +5339,24 @@ function saveProduct(PDO $db): void {
     $id = !empty($input['id']) ? (int)$input['id'] : 0;
     $merged = false;
 
-    if ($barcode !== null) {
-        $barcodeOwner = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode, $id ?: null);
-        if ($barcodeOwner && (!$id || $barcodeOwner !== $id)) {
-            if (!$id) {
-                $id = $barcodeOwner;
-                $merged = true;
-            } else {
-                mergeProducts($db, $barcodeOwner, $id);
-                $id = $barcodeOwner;
-                $merged = true;
-            }
+    // An edit targets a specific row. Excluding it then falling back to a
+    // same-name neighbour used to redirect the edit and merge the two rows.
+    if ($id) {
+        if ($barcode !== null && productBarcodeOwner($db, $barcode, $id) !== null) {
+            productBarcodeConflict();
+            return;
         }
-    }
-
-    if (!$id) {
-        $dupId = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode, null);
-        if ($dupId) {
-            $id = $dupId;
-            $merged = true;
-        }
+    } else {
+        $id = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode) ?? 0;
+        $merged = $id !== 0;
     }
 
     $existing = $id ? loadProductRow($db, $id) : null;
+    if ($id && !$existing) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'product_not_found']);
+        return;
+    }
     $fields = mergeIncomingProductFields($existing, $input, $barcode);
     $invConvert = $fields['_inventory_convert'] ?? null;
     $fields = _stripPieceProductInternalKeys($fields);
@@ -5381,7 +5364,7 @@ function saveProduct(PDO $db): void {
 
     try {
         if ($id) {
-            $unitKept = executeProductUpdate($db, $fields, $id);
+            $unitKept = executeProductUpdate($db, $fields, $id, $existing['barcode'] ?? null);
             applyPieceProductInventoryRepair($db, $id, $existing, $invConvert);
             $consolidated = safeConsolidateDuplicateProducts($db, $id);
             if ($consolidated['merged']) {
@@ -5404,29 +5387,19 @@ function saveProduct(PDO $db): void {
             $id = $consolidated['id'];
         }
         echo json_encode(['success' => true, 'id' => $id, 'merged' => $merged]);
+    } catch (ProductIdentityChanged $e) {
+        productBarcodeConflict();
     } catch (PDOException $e) {
         if (str_contains($e->getMessage(), 'UNIQUE constraint failed: products.barcode') && $fields['barcode'] !== null) {
-            $owner = findDuplicateProductId($db, $fields['name'], $fields['brand'], $fields['barcode'], $id ?: null);
-            if ($owner) {
-                if ($id && $id !== $owner) {
-                    mergeProducts($db, $owner, $id);
+            // A concurrent insert can win. Only a create may reuse its exact owner.
+            if (!$id) {
+                $owner = productBarcodeOwner($db, $fields['barcode']);
+                if ($owner !== null) {
+                    echo json_encode(['success' => true, 'id' => $owner, 'merged' => true]);
+                    return;
                 }
-                $existingOwner = loadProductRow($db, $owner);
-                $fields = mergeIncomingProductFields($existingOwner, $input, $fields['barcode']);
-                $invConvert = $fields['_inventory_convert'] ?? null;
-                $fields = _stripPieceProductInternalKeys($fields);
-                $unitKept = executeProductUpdate($db, $fields, $owner);
-                applyPieceProductInventoryRepair($db, $owner, $existingOwner, $invConvert);
-                echo json_encode(['success' => true, 'id' => $owner, 'merged' => true, 'unit_kept' => $unitKept]);
-                return;
             }
-            http_response_code(409);
-            echo json_encode([
-                'success'     => false,
-                'error'       => 'barcode_already_used',
-                'existing_id' => $owner,
-                'message'     => 'Barcode already assigned to another product',
-            ]);
+            productBarcodeConflict();
             return;
         }
         EverLog::error('saveProduct failed: ' . $e->getMessage());
@@ -6025,6 +5998,10 @@ function applyAutoProductRules(PDO $db): void {
 function addToInventory(PDO $db): void {
     EverLog::info('addToInventory');
     $input = json_decode(file_get_contents('php://input'), true);
+    addToInventoryFromInput($db, is_array($input) ? $input : []);
+}
+
+function addToInventoryFromInput(PDO $db, array $input): void {
     $productId = (int)($input['product_id'] ?? 0);
     $quantity = (float)($input['quantity'] ?? 1);
     // No place means "the first place that exists", never the literal "dispensa": a household
@@ -6048,6 +6025,22 @@ function addToInventory(PDO $db): void {
             'error_key' => 'error.product_id_required',
         ]);
         return;
+    }
+
+    // The add form sends two nulls for a bare quantity. A supplied pack is
+    // one measurement: never combine its size with a unit from the catalogue.
+    $packageSize = $input['package_size'] ?? null;
+    $packageUnit = $input['package_unit'] ?? null;
+    $hasPack = $packageSize !== null || $packageUnit !== null;
+    if ($hasPack) {
+        $packageUnit = is_string($packageUnit) ? strtolower(trim($packageUnit)) : '';
+        if (!is_numeric($packageSize) || !is_finite((float)$packageSize) || (float)$packageSize <= 0
+            || !in_array(inventoryUnitFamily($packageUnit), ['mass', 'volume'], true)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'invalid_package', 'error_key' => 'error.invalid_package']);
+            return;
+        }
+        $packageSize = (float)$packageSize;
     }
 
     $consolidated = safeConsolidateDuplicateProducts($db, $productId);
@@ -6151,23 +6144,31 @@ function addToInventory(PDO $db): void {
     $prodUnitStmt->closeCursor();
     $productUnit = (string)($prodUnitRow['unit'] ?? '') !== '' ? (string)$prodUnitRow['unit'] : 'pz';
 
-    // Pack size sent WITH this add ("Confezioni"), read here because the conversion
-    // below needs it — the product row is only updated further down.
-    $packageUnit = $input['package_unit'] ?? null;
-    $packageSize = $input['package_size'] ?? null;
+    // A count cannot turn millilitres into grams (or vice versa), even on an
+    // empty shelf where a failed conversion would otherwise switch the unit.
+    $stockFamily = inventoryUnitFamily($productUnit);
+    if ($hasPack && in_array($stockFamily, ['mass', 'volume'], true)
+        && inventoryUnitFamily($packageUnit) !== $stockFamily) {
+        http_response_code(409);
+        echo json_encode(['success' => false, 'error' => 'unit_mismatch',
+            'error_key' => 'error.unit_mismatch', 'error_args' => ['unit' => $productUnit]]);
+        return;
+    }
 
     $effectiveUnit = $unit !== null && $unit !== '' ? (string)$unit : $productUnit;
     $unitFollowsAdd = false;
     if (mb_strtolower(trim($effectiveUnit)) !== mb_strtolower(trim($productUnit))) {
-        $packSize = (float)($prodUnitRow['default_quantity'] ?? 0);
-        $packUnit = (string)($prodUnitRow['package_unit'] ?? '');
-        if ($packSize <= 0 && $packageSize !== null && $packageSize !== '') {
-            $packSize = (float)$packageSize;
-            $packUnit = (string)($packageUnit ?? '');
-        }
+        $packSize = $packageSize ?? (float)($prodUnitRow['default_quantity'] ?? 0);
+        $packUnit = $packageUnit ?? (string)($prodUnitRow['package_unit'] ?? '');
         $factor = inventoryUnitConversionFactor($effectiveUnit, $productUnit, $packSize, $packUnit);
         if ($factor !== null) {
+            $submittedQty = $quantity;
             $quantity = round($quantity * $factor, 4);
+            if (!is_finite($quantity)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error' => 'invalid_package', 'error_key' => 'error.invalid_package']);
+                return;
+            }
             $effectiveUnit = $productUnit;
             EverLog::info('addToInventory: amount converted to the article unit', [
                 'event'      => 'api_inventory_add_unit_converted',
@@ -6175,6 +6176,8 @@ function addToInventory(PDO $db): void {
                 'from_unit'  => (string)$unit,
                 'to_unit'    => $productUnit,
                 'factor'     => $factor,
+                'submitted_qty' => $submittedQty,
+                'pack_source' => $hasPack ? 'request' : 'product',
                 'qty'        => $quantity,
                 'pack_size'  => $packSize,
                 'pack_unit'  => $packUnit,
@@ -6243,19 +6246,13 @@ function addToInventory(PDO $db): void {
     if ($unit && $unitFollowsAdd) {
         $stmt = $db->prepare("UPDATE products SET unit = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
         $stmt->execute([$unit, $productId]);
-    } else {
+    } elseif (!$hasPack) {
         // Auto-set default_quantity if product has none (first add sets package size)
         if ((float)($prodUnitRow['default_quantity'] ?? 0) == 0
             && !in_array(mb_strtolower(trim($productUnit)), ['pz', 'conf'], true)) {
             $stmt = $db->prepare("UPDATE products SET default_quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
             $stmt->execute([$quantity, $productId]);
         }
-    }
-    
-    // Update package info if conf (the values were read above: the conversion needs them)
-    if ($packageUnit !== null) {
-        $stmt = $db->prepare("UPDATE products SET package_unit = ?, default_quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
-        $stmt->execute([$packageUnit, $packageSize ?: 0, $productId]);
     }
     
     $vacuumSealed = (int)($input['vacuum_sealed'] ?? 0);
@@ -6381,6 +6378,12 @@ function addToInventory(PDO $db): void {
                 return;
             }
         }
+    }
+
+    // A replay or an unconfirmed add must not replace a newer package size.
+    if ($hasPack) {
+        $stmt = $db->prepare("UPDATE products SET package_unit = ?, default_quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+        $stmt->execute([$packageUnit, $packageSize, $productId]);
     }
 
     // Merge only into a SEALED row with the SAME location AND SAME expiry_date.
@@ -7828,6 +7831,19 @@ function useFromInventoryCore(PDO $db, $productId, $quantity, $useAll, $location
 function updateInventory(PDO $db): void {
     EverLog::info('updateInventory');
     $input = json_decode(file_get_contents('php://input'), true);
+    updateInventoryFromInput($db, is_array($input) ? $input : []);
+}
+
+function inventoryOwnerConflict(): void {
+    http_response_code(409);
+    echo json_encode([
+        'success' => false,
+        'error' => 'inventory_owner_changed',
+        'error_key' => 'error.inventory_owner_changed',
+    ]);
+}
+
+function updateInventoryFromInput(PDO $db, array $input): void {
     $id = (int)($input['id'] ?? 0);
     if ($id <= 0) {
         http_response_code(400);
@@ -7839,9 +7855,19 @@ function updateInventory(PDO $db): void {
     $prev = $db->prepare("SELECT quantity, location, product_id, added_at, expiry_date, expiry_user_set FROM inventory WHERE id = ?");
     $prev->execute([$id]);
     $prevRow = $prev->fetch(PDO::FETCH_ASSOC);
+    $prev->closeCursor();
     if (!$prevRow) {
         http_response_code(404);
         echo json_encode(['success' => false, 'error' => 'Inventory row not found']);
+        return;
+    }
+
+    // The client may assert ownership but cannot select a different product to update.
+    $ownerId = (int)$prevRow['product_id'];
+    if (array_key_exists('product_id', $input)
+        && ((!is_int($input['product_id']) && !is_string($input['product_id']))
+            || (string)$input['product_id'] !== (string)$ownerId)) {
+        inventoryOwnerConflict();
         return;
     }
 
@@ -7885,14 +7911,21 @@ function updateInventory(PDO $db): void {
     }
     $fields[] = "updated_at = CURRENT_TIMESTAMP";
     $params[] = $id;
+    $params[] = $ownerId;
 
     // Wrap all writes in a single IMMEDIATE transaction; retry on SQLITE_BUSY.
     try {
-        dbWithRetry(function () use ($db, $fields, $params, $input, $prevRow, $id): void {
+        $updated = dbWithRetry(function () use ($db, $fields, $params, $input, $prevRow, $ownerId): bool {
             dbBeginImmediate($db);
             try {
-                $stmt = $db->prepare("UPDATE inventory SET " . implode(', ', $fields) . " WHERE id = ?");
+                // Reassert ownership on every retry: consolidation may have moved this row
+                // since the initial read, even for clients that omit product_id.
+                $stmt = $db->prepare("UPDATE inventory SET " . implode(', ', $fields) . " WHERE id = ? AND product_id = ?");
                 $stmt->execute($params);
+                if ($stmt->rowCount() !== 1) {
+                    dbRollback($db);
+                    return false;
+                }
 
             // Ledger-neutral move: out from old location + in at new (audit trail for "where did it go?")
             if (isset($input['location']) && $prevRow && $input['location'] !== $prevRow['location']) {
@@ -7935,7 +7968,7 @@ function updateInventory(PDO $db): void {
                 } else {
                     $stmt = $db->prepare("UPDATE products SET unit = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
                 }
-                $stmt->execute([$newUnit, $input['product_id']]);
+                $stmt->execute([$newUnit, $ownerId]);
             }
 
             // Update package info only when editing a conf product (non-empty package fields).
@@ -7943,15 +7976,20 @@ function updateInventory(PDO $db): void {
             if (isset($input['package_unit']) && isset($input['product_id'])
                 && trim((string)$input['package_unit']) !== '') {
                 $stmt = $db->prepare("UPDATE products SET package_unit = ?, default_quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
-                $stmt->execute([$input['package_unit'], $input['package_size'] ?? 0, $input['product_id']]);
+                $stmt->execute([$input['package_unit'], $input['package_size'] ?? 0, $ownerId]);
             }
 
             dbCommit($db);
+            return true;
             } catch (Throwable $e) {
                 dbRollback($db);
                 throw $e;
             }
         });
+        if (!$updated) {
+            inventoryOwnerConflict();
+            return;
+        }
     } catch (PDOException $e) {
         if (str_contains($e->getMessage(), 'database is locked')) {
             http_response_code(503);
@@ -8549,7 +8587,7 @@ function mergeIncomingProductFields(?array $existing, array $input, ?string $bar
         $imageUrl = pickBetterString((string)($existing['image_url'] ?? ''), (string)($input['image_url'] ?? ''));
         $notes = pickBetterNotes((string)($existing['notes'] ?? ''), (string)($input['notes'] ?? ''));
         $existingBarcode = normalizeProductBarcode($existing['barcode'] ?? null);
-        if ($barcode === null && $existingBarcode !== null) {
+        if ($existingBarcode !== null && ($barcode === null || in_array($existingBarcode, productBarcodeForms($barcode), true))) {
             $barcode = $existingBarcode;
         }
         $unit = (string)($input['unit'] ?? 'pz');
@@ -8703,7 +8741,7 @@ function productSaveParams(array $fields): array {
  *
  * @return bool TRUE when the incoming unit was ignored because stock exists
  */
-function executeProductUpdate(PDO $db, array $fields, int $id): bool {
+function executeProductUpdate(PDO $db, array $fields, int $id, ?string $expectedBarcode): bool {
     $unitKept = false;
     $incomingUnit = mb_strtolower(trim((string)($fields['unit'] ?? '')));
     if ($incomingUnit !== '' && inventoryLiveStockRows($db, $id) > 0) {
@@ -8726,9 +8764,13 @@ function executeProductUpdate(PDO $db, array $fields, int $id): bool {
         UPDATE products SET name=?, brand=?, category=?, image_url=?, unit=?,
         default_quantity=?, notes=?, barcode=?, package_unit=?, shopping_name=?,
         nutriments_json=?, kind=?, name_user_set=?,
-        updated_at=CURRENT_TIMESTAMP WHERE id=?
+        updated_at=CURRENT_TIMESTAMP WHERE id=? AND barcode IS ?
     ');
-    $stmt->execute([...productSaveParams($fields), $id]);
+    // A concurrent assignment can turn a previously uncoded match into another package.
+    $stmt->execute([...productSaveParams($fields), $id, $expectedBarcode]);
+    if ($stmt->rowCount() !== 1) {
+        throw new ProductIdentityChanged('product_identity_changed');
+    }
     return $unitKept;
 }
 
@@ -8803,19 +8845,8 @@ function productNamesSameArticle(string $a, string $b, bool $allowHeadPrefix = f
 
 function findDuplicateProductId(PDO $db, string $name, string $brand, ?string $barcode, ?int $excludeId = null): ?int {
     if ($barcode !== null && trim($barcode) !== '') {
-        $sql = "SELECT id FROM products WHERE barcode = ? AND barcode IS NOT NULL AND TRIM(barcode) != ''";
-        $params = [$barcode];
-        if ($excludeId) {
-            $sql .= " AND id != ?";
-            $params[] = $excludeId;
-        }
-        $sql .= " ORDER BY id ASC LIMIT 1";
-        $stmt = $db->prepare($sql);
-        $stmt->execute($params);
-        $id = $stmt->fetchColumn();
-        if ($id) {
-            return (int)$id;
-        }
+        $owner = productBarcodeOwner($db, $barcode, $excludeId);
+        if ($owner !== null) return $owner;
     }
 
     $nName = normalizeProductName($name);
@@ -8831,7 +8862,11 @@ function findDuplicateProductId(PDO $db, string $name, string $brand, ?string $b
     // name — the row's category says what it really is (conserve/condimenti/...) and the
     // household would find the vegetable wearing the tin's unit, weight and brand.
     $looseProduce = isSoldByPieceProduct($name);
-    $reusable = static function (array $c) use ($looseProduce, $name): bool {
+    $reusable = static function (array $c) use ($looseProduce, $name, $barcode): bool {
+        // The owner lookup already missed. Only an uncoded row can still qualify.
+        if ($barcode !== null && normalizeProductBarcode($c['barcode']) !== null) {
+            return false;
+        }
         if (!$looseProduce) {
             return true;
         }
@@ -8848,7 +8883,7 @@ function findDuplicateProductId(PDO $db, string $name, string $brand, ?string $b
         return false;
     };
 
-    // 1. The very same words → the same ARTICLE, whatever the pack says on the front.
+    // 1. For compatible barcodes, an exact name can still match across brands.
     //    The brand is a VARIANT of a food, not its identity: a supermarket's bananas are still
     //    bananas. Requiring a compatible brand here created one product per label ("Banane
     //    [SCB]" + "Banane [Iper Poli]", "Panna da cucina" ×3) and every one of them became its
@@ -8952,6 +8987,13 @@ function getProductLedgerBalance(PDO $db, int $productId): array {
     ];
 }
 
+/** Caller owns the transaction and has verified the source and destination. */
+function moveMergedProductRows(PDO $db, int $keepId, int $dropId): void {
+    $db->prepare("UPDATE inventory SET product_id = ? WHERE product_id = ?")->execute([$keepId, $dropId]);
+    $db->prepare("UPDATE transactions SET product_id = ? WHERE product_id = ?")->execute([$keepId, $dropId]);
+    $db->prepare("DELETE FROM products WHERE id = ?")->execute([$dropId]);
+}
+
 function mergeProducts(PDO $db, int $keepId, int $dropId): void {
     if ($keepId === $dropId) {
         return;
@@ -8965,9 +9007,7 @@ function mergeProducts(PDO $db, int $keepId, int $dropId): void {
 
     $db->beginTransaction();
     try {
-        $db->prepare("UPDATE inventory SET product_id = ? WHERE product_id = ?")->execute([$keepId, $dropId]);
-        $db->prepare("UPDATE transactions SET product_id = ? WHERE product_id = ?")->execute([$keepId, $dropId]);
-        $db->prepare("DELETE FROM products WHERE id = ?")->execute([$dropId]);
+        moveMergedProductRows($db, $keepId, $dropId);
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) {
@@ -9030,9 +9070,12 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
 
     $nName = normalizeProductName($seedName);
     if ($nName !== '') {
-        $stmt = $db->prepare("SELECT id, name, brand, category FROM products WHERE lower(trim(name)) = ? AND id != ? AND parent_id IS NULL");
+        $stmt = $db->prepare("SELECT id, name, brand, category, barcode FROM products WHERE lower(trim(name)) = ? AND id != ? AND parent_id IS NULL");
         $stmt->execute([$nName, $seedId]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $c) {
+            if (productBarcodesConflict([$row, $c])) {
+                continue;
+            }
             $clash = productRowClashesWithLooseProduce($seedName, $c, $seedCategory);
             if ($clash !== null) {
                 EverLog::info('duplicate product kept apart', [
@@ -9043,16 +9086,14 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
                 ]);
                 continue;
             }
-            // The exact same name is the same ARTICLE: the brand is a variant, so a pack of
-            // another brand must consolidate into the row the pantry already uses instead of
-            // living beside it as a second family (see findDuplicateProductId()).
+            // Reuse across brands only after ruling out conflicting package codes.
             $ids[] = (int)$c['id'];
         }
     }
 
     // Similar names when at least one row has a barcode (e.g. AI "Piadina" + OFF full name).
     if ($nName !== '' && mb_strlen($nName) >= 4) {
-        $stmt = $db->prepare('SELECT id, name, brand, barcode, category FROM products WHERE id != ?');
+        $stmt = $db->prepare('SELECT id, name, brand, barcode, category FROM products WHERE id != ? AND parent_id IS NULL');
         $stmt->execute([$seedId]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $other) {
             if (!brandsCompatible($row['brand'] ?? '', $other['brand'] ?? '')) {
@@ -9063,7 +9104,7 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
                 continue;
             }
             $otherBarcode = normalizeProductBarcode($other['barcode'] ?? null);
-            if ($barcode !== null && $otherBarcode !== null && $barcode !== $otherBarcode) {
+            if (productBarcodesConflict([$row, $other])) {
                 continue;
             }
             // The loose rule (one name is the HEAD of the other, "Piadina" ⊂ "Piadina
@@ -9124,46 +9165,58 @@ function consolidateDuplicateProducts(PDO $db, int $productId): array {
             $rows[] = $r;
         }
     }
-    if (count($rows) < 2) {
+    if (count($rows) !== count($clusterIds) || productBarcodesConflict($rows)) {
         return ['id' => $productId, 'merged' => false, 'merged_ids' => []];
     }
 
     usort($rows, fn($a, $b) => productCanonicalScore($db, $b) <=> productCanonicalScore($db, $a));
+    // Stock scoring may favour an uncoded row. Never discard the group's only code.
+    if (productWouldLoseBarcode($rows, (int)$rows[0]['id'])) {
+        return ['id' => $productId, 'merged' => false, 'merged_ids' => []];
+    }
     $keepId = (int)$rows[0]['id'];
-    $mergedIds = [];
+    $mergedIds = array_map(static fn($r) => (int)$r['id'], array_slice($rows, 1));
 
-    for ($i = 1; $i < count($rows); $i++) {
-        $dropId = (int)$rows[$i]['id'];
-        if ($dropId === $keepId) {
+    // Prepare metadata before taking a write lock. An import may already own a
+    // transaction, so roll back only this group if any of the moves fails.
+    $fields = $rows[0];
+    foreach ($rows as $r) {
+        if ((int)$r['id'] === $keepId) {
             continue;
         }
-        mergeProducts($db, $keepId, $dropId);
-        $mergedIds[] = $dropId;
+        $fields = mergeIncomingProductFields($fields, [
+            'name'             => $r['name'] ?? '',
+            'brand'            => $r['brand'] ?? '',
+            'category'         => $r['category'] ?? '',
+            'image_url'        => $r['image_url'] ?? '',
+            'unit'             => $r['unit'] ?? 'pz',
+            'default_quantity' => $r['default_quantity'] ?? 1,
+            'notes'            => $r['notes'] ?? '',
+            'package_unit'     => $r['package_unit'] ?? '',
+        ], normalizeProductBarcode($fields['barcode'] ?? null));
     }
-
-    if ($mergedIds) {
-        $fields = loadProductRow($db, $keepId) ?: $rows[0];
+    $db->exec('SAVEPOINT product_consolidation');
+    try {
         foreach ($rows as $r) {
-            if ((int)$r['id'] === $keepId) {
-                continue;
+            if (loadProductRow($db, (int)$r['id']) !== $r) {
+                $db->exec('RELEASE product_consolidation');
+                return ['id' => $productId, 'merged' => false, 'merged_ids' => []];
             }
-            $fields = mergeIncomingProductFields($fields, [
-                'name'             => $r['name'] ?? '',
-                'brand'            => $r['brand'] ?? '',
-                'category'         => $r['category'] ?? '',
-                'image_url'        => $r['image_url'] ?? '',
-                'unit'             => $r['unit'] ?? 'pz',
-                'default_quantity' => $r['default_quantity'] ?? 1,
-                'notes'            => $r['notes'] ?? '',
-                'package_unit'     => $r['package_unit'] ?? '',
-            ], normalizeProductBarcode($fields['barcode'] ?? null));
         }
-        executeProductUpdate($db, $fields, $keepId);
-        EverLog::info('consolidateDuplicateProducts', [
-            'keep_id'    => $keepId,
-            'merged_ids' => $mergedIds,
-        ]);
+        foreach ($mergedIds as $dropId) {
+            moveMergedProductRows($db, $keepId, $dropId);
+        }
+        executeProductUpdate($db, $fields, $keepId, $rows[0]['barcode']);
+        $db->exec('RELEASE product_consolidation');
+    } catch (Throwable $e) {
+        $db->exec('ROLLBACK TO product_consolidation');
+        $db->exec('RELEASE product_consolidation');
+        throw $e;
     }
+    EverLog::info('consolidateDuplicateProducts', [
+        'keep_id'    => $keepId,
+        'merged_ids' => $mergedIds,
+    ]);
 
     return ['id' => $keepId, 'merged' => !empty($mergedIds), 'merged_ids' => $mergedIds];
 }
@@ -14959,12 +15012,21 @@ function recipeMatchTokens(string $name): array {
     $n = preg_replace('/\([^)]*\)/u', ' ', $n) ?? $n;
     $n = recipeNormalizeName($n);
     $stop = recipeMatchStopTokens();
+    $elision = function_exists('vocabRecipeMatchRules') && vocabRecipeMatchRules()['elision'];
     $out = [];
-    foreach (preg_split('/[\s,.\-\/+]+/u', $n, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $w) {
-        if (mb_strlen($w) < 3 || in_array($w, $stop, true)) {
-            continue;
+    foreach (preg_split('/[\s,.\-\/+]+/u', $n, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+        // An apostrophe separates two words. Where the language elides («dell'olio», «d'ail») the
+        // first is an article and only the food after it is a token.
+        $parts = preg_split("/['\u{2019}]/u", $word, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($elision && count($parts) > 1) {
+            $parts = [end($parts)];
         }
-        $out[] = $w;
+        foreach ($parts as $w) {
+            if (mb_strlen($w) < 3 || in_array($w, $stop, true)) {
+                continue;
+            }
+            $out[] = $w;
+        }
     }
     return array_values(array_unique($out));
 }
@@ -15056,13 +15118,27 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         return 0;
     }
 
-    $awSet = array_values(array_unique($aw));
-    $bwSet = array_values(array_unique($bw));
+    // How the language names a food (api/vocab/<lang>.json → recipe_match). A preparation word
+    // («ground», «macinato») never decides a match; a form word («powder», «in polvere») may sit on
+    // the product without diluting it, while an ingredient that asks for one needs it.
+    $rules = vocabRecipeMatchRules();
+    $awSet = vocabTokensWithout(array_values(array_unique($aw)), $rules['prep']);
+    $bwSet = vocabTokensWithout(array_values(array_unique($bw)), $rules['prep']);
+    $bwCore = vocabTokensWithout($bwSet, $rules['form']);
     $inter = recipeTokensIntersect($awSet, $bwSet);
 
     // Parenthetical brand boost (e.g. "(Curtiriso)" ↔ Curtiriso Riso Carnaroli)
     $hintHits = recipeTokensIntersect(array_keys($hintTokens), $bwSet);
     if (empty($inter) && empty($hintHits)) {
+        return 0;
+    }
+
+    // A product whose food word is a preparation («Beef RUB», «Tomato hot pot soup BASE») is that
+    // preparation: the ingredient has to name it too, or explain most of the product (a brand).
+    $productHead = vocabNounHead($b, 'recipeMatchTokens');
+    if ($productHead !== '' && isset($rules['prepHeads'][vocabFold($productHead)])
+        && recipeTokensIntersect([$productHead], $awSet) === []
+        && count($inter) / max(1, count($bwCore)) < 0.66) {
         return 0;
     }
 
@@ -15080,17 +15156,28 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         }
     }
 
-    // Query is only weak generics (e.g. plain "riso") — require near-identity
+    // Query is only weak generics (e.g. plain "riso") — require near-identity. The product's form
+    // words count here: a generic fresh food is not its powder («garlic» ≠ «Dried garlic powder»).
     if (empty($strongQuery)) {
         $queryCover = count($inter) / max(1, count($awSet));
         $productCover = count($inter) / max(1, count($bwSet));
-        if ($queryCover >= 1.0 && $productCover >= 0.66 && mb_strlen($a) >= 4) {
+        if ($queryCover >= 1.0 && $productCover >= 0.66 && mb_strlen($a) >= 3) {
             return 82;
         }
-        // A generic that LEADS the product name («Aglio» → «Aglio rosso», «Vino» → «Vino bianco
-        // Trebbiano»): the product is that food with a qualifier, which is what the household has.
-        // It is not a licence to grab a preparation that merely mentions it («noci» → «bauletto …»).
-        if (mb_strlen($a) >= 4 && count($inter) === count($awSet)
+        // A generic that is the product's FOOD word («Aglio» → «Aglio rosso», «Vino» → «Vino bianco
+        // Trebbiano», «onion» → «Red onion»): the product is that food with a qualifier, which is
+        // what the household has. It is not a licence to grab a preparation that merely mentions it
+        // («noci» → «bauletto …»). Where the words before the food tell products apart (English),
+        // the qualifier must itself be generic: «Red onion» is an onion, «Fried onions» is not.
+        if ($rules['head'] !== '') {
+            $head = vocabNounHead($b, 'recipeMatchTokens', false);
+            $rest = array_filter($bwSet, static fn(string $t): bool => recipeTokensIntersect([$t], $awSet) === []);
+            $plain = $rules['head'] !== 'last' || array_filter($rest, static fn(string $t): bool => !recipeIsWeakFoodToken($t)) === [];
+            if (mb_strlen($a) >= 3 && count($inter) === count($awSet) && $head !== ''
+                && recipeTokensIntersect([$head], $awSet) !== [] && $plain) {
+                return 86;
+            }
+        } elseif (mb_strlen($a) >= 3 && count($inter) === count($awSet)
             && str_starts_with($b, $a) && (!isset($b[mb_strlen($a)]) || $b[mb_strlen($a)] === ' ')) {
             return 86;
         }
@@ -15106,9 +15193,9 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         ? 1.0
         : (count($inter) / max(1, count($awSet)));
     // Prefer products explained by the query (avoid "noci" → "bauletto … e noci")
-    $productCover = count($inter) / max(1, count($bwSet));
+    $productCover = count($inter) / max(1, count($bwCore));
     if (!empty($hintHits)) {
-        $productCover = max($productCover, (count($inter) + count($hintHits)) / max(1, count($bwSet)));
+        $productCover = max($productCover, (count($inter) + count($hintHits)) / max(1, count($bwCore)));
     }
 
     // EVERY token of the ingredient should be on the product; when one is missing, the FOOD word
@@ -15116,7 +15203,21 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
     // «10 uova fresche» scored 95 against «Lievito fresco» (both are «fresco») and won the tie by
     // being the shorter name, while refusing every line with a missing token would lose
     // «Parmigiano grattugiato» → «Parmigiano reggiano DOP».
-    if ($queryCover < 1.0 && recipeTokensIntersect([$awSet[0]], $bwSet) === []) {
+    // The food word is the language's (`vocabNounHead()`): the last in English («green ONION» is
+    // not «Spicy green chili hot pot soup base»), the first in Italian. Where the words before it
+    // tell products apart, a missing one is another product («rice syrup» ≠ «Coconut syrup»).
+    $ingredientHead = $rules['head'] !== '' ? vocabNounHead($a, 'recipeMatchTokens') : $awSet[0];
+    if ($queryCover < 1.0 && ($ingredientHead === '' || recipeTokensIntersect([$ingredientHead], $bwSet) === [])) {
+        return 0;
+    }
+    if ($queryCover < 1.0 && $rules['strict']) {
+        return 0;
+    }
+
+    // Where the words before the food tell products apart (English), the product's noun head
+    // must appear in the ingredient («lemon» is not «Lemon sauce», «unsalted peanuts» is not
+    // «Organic peanut butter», «brown rice» is not «Rice jelly brown sugar flavor»).
+    if ($rules['strict'] && $productHead !== '' && recipeTokensIntersect([$productHead], $awSet) === []) {
         return 0;
     }
 
@@ -15127,7 +15228,8 @@ function recipeScorePantryMatch(string $ingName, string $productName): int {
         return 88;
     }
     // "Asiago" → "Asiago Vacche Brune DOP", "Speck" → "Speck Alto Adige IGP"
-    if (!empty($bwSet) && recipeTokensIntersect([$bwSet[0]], $strongInter) !== []) {
+    $leadHead = $rules['head'] !== '' ? $productHead : ($bwCore[0] ?? '');
+    if ($leadHead !== '' && recipeTokensIntersect([$leadHead], $strongInter) !== []) {
         return 93;
     }
     if (count($strongQuery) === 1 && count($strongInter) === 1) {

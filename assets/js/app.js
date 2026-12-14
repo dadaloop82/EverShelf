@@ -2267,7 +2267,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261214e'; // bump when translations change
+const _I18N_VERSION = '20261214f'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -3389,9 +3389,14 @@ document.addEventListener('keydown', (ev) => {
 // A fixed layer does not travel with the strip it belongs to: any scroll (the pantry list, the
 // page, the strip itself) closes it instead of leaving it floating over the content. The first
 // 350 ms are forgiven — a tap can make the browser scroll its own button into view.
+// The menu's OWN list is the exception: with more places than fit, it scrolls inside itself
+// (scrollbar drag, wheel, swipe), and that must not close it. The listener captures, so it sees
+// that scroll too, with the menu as its target.
 let _locFoodMenuOpenedAt = 0;
-function _locFoodMenuCloseOnMove() {
+function _locFoodMenuCloseOnMove(ev) {
     if (Date.now() - _locFoodMenuOpenedAt < 350) return;
+    const target = ev && ev.target;
+    if (target && target.nodeType === 1 && target.closest('.loc-food-menu')) return;
     _locFoodMenuClose();
 }
 document.addEventListener('scroll', _locFoodMenuCloseOnMove, true);
@@ -4234,34 +4239,7 @@ const CATEGORY_LABELS = {
     'animali': categoryLabel('animali'), 'altro': categoryLabel('altro')
 };
 
-// Detect best unit/quantity from Open Food Facts quantity_info string
-// Returns the actual package weight/volume as default (e.g. 700g → unit:'g', quantity:700)
-function detectUnitAndQuantity(quantityInfo) {
-    if (!quantityInfo) return { unit: 'pz', quantity: 1, weightInfo: '' };
-    const q = quantityInfo.toLowerCase().trim();
-    // Match multi-pack patterns like "6 x 1l", "4 x 125g" → confezioni
-    const multiMatch = q.match(/(\d+)\s*x\s*([\d.,]+)\s*(ml|l|g|kg|cl)/i);
-    if (multiMatch) {
-        const count = parseInt(multiMatch[1]);
-        let perUnitVal = parseFloat(multiMatch[2].replace(',', '.'));
-        let perUnitUnit = multiMatch[3].toLowerCase();
-        if (perUnitUnit === 'cl') { perUnitUnit = 'ml'; perUnitVal *= 10; }
-        if (perUnitUnit === 'kg') { perUnitUnit = 'g'; perUnitVal *= 1000; }
-        if (perUnitUnit === 'l') { perUnitUnit = 'ml'; perUnitVal *= 1000; }
-        return { unit: 'conf', quantity: perUnitVal, packageUnit: perUnitUnit, confCount: count, weightInfo: quantityInfo };
-    }
-    // Match single package patterns like "500 g", "1 l", "750 ml", "1.5 kg"
-    const match = q.match(/([\d.,]+)\s*(kg|g|l|ml|cl)/i);
-    if (match) {
-        let unit = match[2].toLowerCase();
-        let val = parseFloat(match[1].replace(',', '.'));
-        if (unit === 'cl') { unit = 'ml'; val *= 10; }
-        if (unit === 'kg') { unit = 'g'; val *= 1000; }
-        if (unit === 'l') { unit = 'ml'; val *= 1000; }
-        return { unit, quantity: val, weightInfo: quantityInfo };
-    }
-    return { unit: 'pz', quantity: 1, weightInfo: quantityInfo };
-}
+// detectUnitAndQuantity() lives in assets/js/core/quantity.js (loaded before app.js).
 
 /** Fresh produce sold by piece — label weight (e.g. "300 g") is informational only. */
 function isSoldByPiece(name, category) {
@@ -4613,7 +4591,7 @@ let _scanResumeTimer = 0;
 // ONE ordinary lookup at a time: two engines can confirm the same frame (Native + ZBar), and the
 // «🔄 Riprova» button can ask while the loop is starting again — two answers would open the product
 // sheet twice (and `_scanStepAside()` with it).
-let _scanLookupBusy = false;
+let _scanLookup = null;
 
 function _rememberInventorySearchFromInput() {
     const el = document.getElementById('inventory-search');
@@ -4697,6 +4675,9 @@ const _MED_OCR_IDLE_MS = 2200;
 const _ZBAR_FALLBACK_DELAY_MS = 350;        // skip ZBar until native had a few frames
 const _BARCODE_PERSIST_KEY = 'evershelf_barcode_resolve_v1';
 const _BARCODE_PERSIST_MAX = 500;
+const _BARCODE_LOOKUP_TIMEOUT_MS = 30000;
+const _NATIVE_BARCODE_INIT_TIMEOUT_MS = 1500;
+const _ZBAR_INIT_TIMEOUT_MS = 4000;
 // 1D retail + 2D (QR / DataMatrix / …). Native BarcodeDetector on Chrome Android
 // exposes all of these; the ZBar polyfill reads qr_code (not data_matrix) and the
 // init path filters to whatever the engine actually supports.
@@ -5251,7 +5232,8 @@ function _scheduleSpeculativeBarcodePrefetch(digits) {
     _speculativePrefetchTimer = setTimeout(() => {
         const key = _barcodeCacheKey(code);
         if (_barcodeSessionCache.has(key)) return;
-        _resolveBarcodeLookup(code).catch(() => {});
+        if (_scanLookup?.foreground || _scanNotFoundCooling(key)) return;
+        _beginScanLookup(key).promise.catch(() => {});
     }, 300);
 }
 
@@ -9640,7 +9622,7 @@ async function api(action, params = {}, method = 'GET', body = null, extraHeader
     return promise;
 }
 
-async function _apiFetchJson(action, params = {}, method = 'GET', body = null, extraHeaders = {}, timeoutMs = 0) {
+async function _apiFetchJson(action, params = {}, method = 'GET', body = null, extraHeaders = {}, timeoutMs = 0, controller = null) {
     // In offline mode, serve from cache / queue writes
     if (_offlineMode) {
         return _handleOfflineApi(action, params, body);
@@ -9681,18 +9663,24 @@ async function _apiFetchJson(action, params = {}, method = 'GET', body = null, e
         opts.headers = { ...authHdrs, ...langHdrs, ...extraHeaders };
     }
     if (timeoutMs > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
-        opts.signal = AbortSignal.timeout(timeoutMs);
+        const timeout = AbortSignal.timeout(timeoutMs);
+        if (controller) timeout.addEventListener('abort', () => controller.abort(), { once: true });
+        else opts.signal = timeout;
     }
+    if (controller) opts.signal = controller.signal;
     const maxAttempts = 3;
     let data = null;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         let res;
         try {
+            if (controller?.signal.aborted) throw controller.signal.reason || new Error('Aborted');
             res = await fetch(url, opts);
+            if (controller?.signal.aborted) throw controller.signal.reason || new Error('Aborted');
             // Server responded → reset failure counter and hide overlay if it was showing
             if (_networkDown) _hideNetworkOverlay(true);
             _networkFailCount = 0;
         } catch (fetchErr) {
+            if (controller?.signal.aborted) throw fetchErr;
             // Network-level failure (no route to host, Wi-Fi down, etc.)
             _networkFailCount++;
             if (_networkFailCount >= _NETWORK_FAIL_THRESHOLD) {
@@ -9714,6 +9702,7 @@ async function _apiFetchJson(action, params = {}, method = 'GET', body = null, e
         } catch (_) {
             data = null;
         }
+        if (controller?.signal.aborted) throw controller.signal.reason || new Error('Aborted');
         const isDbBusy = res.status === 503 && data && data.error === 'database_busy';
         if (isDbBusy && attempt < maxAttempts) {
             remoteLog('API_RETRY', `${action} database_busy attempt ${attempt}/${maxAttempts}`);
@@ -9941,6 +9930,44 @@ let _currentPageId = 'dashboard';
 let _currentPageParam = null;
 let _pageHistory = [{ pageId: 'dashboard', param: null }];
 
+// One platform close request per scanner visit. Keep the existing page stack
+// authoritative, including _scanStepAside() when a product replaces the scan.
+let _scanCloseWatcher = null;
+
+function _syncScanCloseWatcher() {
+    if (_currentPageId !== 'scan' || _pageHistory.length < 2 || _isKioskDevice()) {
+        _scanCloseWatcher?.destroy();
+        _scanCloseWatcher = null;
+        return;
+    }
+    if (_scanCloseWatcher || typeof window.CloseWatcher !== 'function') return;
+
+    let watcher;
+    try {
+        watcher = new window.CloseWatcher();
+    } catch {
+        // A document that is no longer fully active cannot register a watcher.
+        return;
+    }
+    _scanCloseWatcher = watcher;
+    watcher.addEventListener('close', () => {
+        if (_scanCloseWatcher !== watcher) return;
+        _scanCloseWatcher = null;
+        try {
+            if (_screensaverActive) dismissScreensaver();
+            else if (_scanLookup?.pending) cancelScanLookup();
+            else if (_medFamilyOpen) _medHideFamilyPicker();
+            else if (_topOverlay()) _closeTopOverlay();
+            else if (_chatSheetIsOpen()) _closeChatSheet();
+            else if (document.getElementById('scan-search-sheet')?.hidden === false) closeScanNameSearch();
+            else goBack();
+        } finally {
+            // Close watchers are single-use. A sheet may have left the scanner open.
+            _syncScanCloseWatcher();
+        }
+    });
+}
+
 function goBack(fallbackPage = 'dashboard') {
     if (_isAddFormLeaveGuardActive()) {
         _promptAddFormLeave(() => _goBackNow(fallbackPage));
@@ -10163,8 +10190,10 @@ function showPage(pageId, param = null, options = {}) {
         }
     }
 
+    if (_currentPageId === 'scan') cancelScanLookup(false);
     _currentPageId = pageId;
     _currentPageParam = param;
+    _syncScanCloseWatcher();
     // Hide all pages
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     // Show target page
@@ -21330,6 +21359,12 @@ function _closeTopOverlay() {
 }
 
 document.addEventListener('keydown', (ev) => {
+    if (_scanLookup?.pending && (ev.key === 'Escape' || ev.key === 'Esc' || ev.key === 'Tab')) {
+        ev.preventDefault();
+        if (ev.key === 'Tab') document.getElementById('scan-lookup-cancel')?.focus();
+        else cancelScanLookup();
+        return;
+    }
     if (ev.key === 'Escape' || ev.key === 'Esc') {
         // Pack picker sits over the camera (not a `.modal-overlay`): Esc must dismiss it too.
         if (typeof _medFamilyOpen !== 'undefined' && _medFamilyOpen) {
@@ -22739,8 +22774,6 @@ function toggleScanDebug() {
 }
 
 // ===== BARCODE SCANNER =====
-let _useBarcodeDetector = ('BarcodeDetector' in window);
-
 function _scannerAiAllowed() {
     return _geminiAvailable && !_offlineMode && navigator.onLine;
 }
@@ -22784,7 +22817,10 @@ function _cameraRetry() {
     setTimeout(() => { initScanner(); }, 300);
 }
 
+let _scannerGeneration = 0;
+
 async function initScanner() {
+    if (_currentPageId !== 'scan') return; // A delayed retry can outlive the scanner.
     // NO STREAM, NO PAGE LOST. A phone that refused the camera permission still has the typed
     // barcode, the name search and the manual form on this page — so this only refuses to open a
     // `getUserMedia()` that can only fail, and leaves the rest of the page alive («devi
@@ -22806,14 +22842,16 @@ async function initScanner() {
     
     const constraints = getCameraConstraints();
     scanLog(`Camera mode: ${getSettings().camera_facing || 'environment'}`);
-    scanLog(`BarcodeDetector: ${_useBarcodeDetector ? 'YES (native)' : 'will use ZBar WASM'}`);
+    scanLog(`Native BarcodeDetector API: ${'BarcodeDetector' in window ? 'present' : 'unavailable'}`);
     scanLog(`ZBar polyfill: ${typeof barcodeDetectorPolyfill !== 'undefined' ? 'YES' : 'NO'}`);
     scanLog(`Gemini available: ${_geminiAvailable}`);
     scanLog(`AI manual button: ${_scannerAiAllowed() ? 'YES' : 'NO'}`);
     scanLog(`Constraints: ${JSON.stringify(constraints.video)}`);
     
+    let generation;
     try {
         stopScanner();
+        generation = _scannerGeneration;
         _resetAiFallbackForNewScan();
         _clearAiMatchPanel();
         // A camera that never answers must not leave a grey box for ever. The wall reported
@@ -22846,6 +22884,11 @@ async function initScanner() {
         
 
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        // Back, retry or a new visit can supersede an unresolved permission request.
+        if (generation !== _scannerGeneration) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+        }
         clearTimeout(_camWatchdogTimer);
         const track = stream.getVideoTracks()[0];
         const caps = track.getSettings ? track.getSettings() : {};
@@ -22859,16 +22902,19 @@ async function initScanner() {
         video.setAttribute('webkit-playsinline', '');
         video.srcObject = stream;
         await video.play().catch(() => {});
+        if (generation !== _scannerGeneration) return;
         if (viewport) viewport.classList.remove('scanner-off');
         scanLog(`Video playing — videoWidth: ${video.videoWidth}, videoHeight: ${video.videoHeight}`);
 
         // Apply fixed 2x zoom
         await _applyFixedZoom();
+        if (generation !== _scannerGeneration) return;
 
         _invalidBarcodeCount = 0;
         _setScanStatus(t('scan.status_ready'), '', '');
 
         await _ensureBarcodeEngines();
+        if (scannerStream !== stream) return;
         // Re-check after async camera setup (e.g. spend prompt opened meanwhile)
         const scanBlocked = _spesaScanUiBlocked();
         _scannerPaused = scanBlocked;
@@ -22885,6 +22931,7 @@ async function initScanner() {
         _updateScanAiButton();
         
     } catch (err) {
+        if (generation !== undefined && generation !== _scannerGeneration) return;
         clearTimeout(_camWatchdogTimer);
         scanLog(`CAMERA ERROR: ${err.name}: ${err.message}`);
         // Why it failed, in the engine's own words: a red line under the sentence (and the same
@@ -22984,7 +23031,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214e';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214f';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -22994,7 +23041,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261214e';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261214f';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -23028,51 +23075,52 @@ function _startBestScanner(videoEl) {
     }
 }
 
+async function _createScanDetector(Detector) {
+    const supported = await Detector.getSupportedFormats();
+    const formats = _SCAN_FORMATS.filter(format => supported.includes(format));
+    return formats.length ? new Detector({ formats }) : null;
+}
+
+async function _initializeScanDetector(name, initialize, timeoutMs) {
+    let timer;
+    try {
+        const deadline = new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('initialization timed out')), timeoutMs);
+        });
+        return await Promise.race([initialize(), deadline]);
+    } catch (error) {
+        scanLog(`${name} engine init failed: ${error.message}`);
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function _prepareZbarDetector() {
+    await _loadZbarVendor();
+    const detector = await _createScanDetector(barcodeDetectorPolyfill.BarcodeDetectorPolyfill);
+    if (detector) {
+        const warm = document.createElement('canvas');
+        warm.width = warm.height = 8;
+        await detector.detect(warm);
+    }
+    return detector;
+}
+
 function _ensureBarcodeEngines() {
     if (_barcodeEnginesReady) return _barcodeEnginesReady;
     _barcodeEnginesReady = (async () => {
-        _detectorNative = null;
-        _detectorZbar = null;
         if ('BarcodeDetector' in window) {
-            try {
-                const supported = await BarcodeDetector.getSupportedFormats();
-                const formats = _SCAN_FORMATS.filter(f => supported.includes(f));
-                if (formats.length) {
-                    _detectorNative = new BarcodeDetector({ formats });
-                    _useBarcodeDetector = true;
-                }
-            } catch (e) {
-                scanLog(`Native BarcodeDetector init failed: ${e.message}`);
-            }
+            _detectorNative = await _initializeScanDetector(
+                'Native BarcodeDetector', () => _createScanDetector(BarcodeDetector), _NATIVE_BARCODE_INIT_TIMEOUT_MS);
         }
-        // A KIOSK READS WITH THE NATIVE DETECTOR AND NOTHING ELSE. ZBar is ~2 MB of wasm
-        // instantiating inside the same renderer, for a fallback the wall never needs: its
-        // `BarcodeDetector` is present and it is the engine that actually decodes. Every renderer
-        // kill recorded on the wall (`renderer-killed-oom`, 5-15 s after the camera starts) happened
-        // with BOTH engines live — `native: true, ZBar: true` in the same log line.
-        const zbarSkippedOnKiosk = !!_detectorNative && _isKioskDevice();
-        if (zbarSkippedOnKiosk) {
+        // A kiosk with a native decoder skips the extra WASM allocation.
+        if (_detectorNative && _isKioskDevice()) {
             scanLog('ZBar skipped on kiosk — the native detector reads');
-        } else if (typeof barcodeDetectorPolyfill === 'undefined') {
-            try { await _loadZbarVendor(); } catch (e) {
-                scanLog(`ZBar vendor load failed: ${e.message}`);
-            }
-        }
-        if (!zbarSkippedOnKiosk && typeof barcodeDetectorPolyfill !== 'undefined') {
-            try {
-                _detectorZbar = new barcodeDetectorPolyfill.BarcodeDetectorPolyfill({ formats: _SCAN_FORMATS });
-            } catch (e) {
-                scanLog(`ZBar engine init failed: ${e.message}`);
-            }
+        } else {
+            _detectorZbar = await _initializeScanDetector('ZBar', _prepareZbarDetector, _ZBAR_INIT_TIMEOUT_MS);
         }
         scanLog(`Engines ready — native: ${!!_detectorNative}, ZBar: ${!!_detectorZbar}`);
-        if (_detectorZbar) {
-            try {
-                const warm = document.createElement('canvas');
-                warm.width = warm.height = 8;
-                await _detectorZbar.detect(warm);
-            } catch (_) {}
-        }
     })();
     return _barcodeEnginesReady;
 }
@@ -23306,6 +23354,9 @@ function _tryConfirmBarcode(code, format, method, geo = null) {
     if (digits.length === 12 && validateEANChecksum('0' + digits)) {
         digits = '0' + digits;
     }
+
+    // Ignore this pack without stopping the decoder for a different pack.
+    if (_scanNotFoundCooling(digits)) return false;
 
     // Paint the lock cloud / box as soon as we have a geometry from the detector
     if (geo?.boundingBox && geo?.videoEl) {
@@ -25658,6 +25709,10 @@ function startQuaggaScanner(videoEl, isPrimary = true) {
                 clearTimeout(safetyTimer);
                 if (result && result.codeResult) {
                     const code = result.codeResult.code;
+                    if (_scanNotFoundCooling(code)) {
+                        if (scanning) setTimeout(scanFrame, frameInterval);
+                        return;
+                    }
                     const format = result.codeResult.format;
                     partialCount++;
                     const passName = ['full','crop','full+enh','crop+enh'][scanPass];
@@ -25756,6 +25811,8 @@ function enhanceCanvasForBarcode(ctx, w, h) {
 }
 
 function stopScanner() {
+    cancelScanLookup(false);
+    ++_scannerGeneration;
     _scannerPaused = false;
     // The watchdog belongs to a call that is still in flight: stopping the scanner answers it.
     clearTimeout(_camWatchdogTimer);
@@ -26536,7 +26593,48 @@ function _itemDetailBarcodeHtml(item) {
         </div>`;
 }
 
-async function _resolveBarcodeLookup(barcode) {
+// A confirmed read adopts its own speculative request. Object identity guards
+// offline reads and engines that deliver a response even after abort().
+function _beginScanLookup(code) {
+    clearTimeout(_speculativePrefetchTimer);
+    if (_scanLookup?.code === code) return _scanLookup;
+    cancelScanLookup(false);
+    const op = { code, controller: typeof AbortController === 'function' ? new AbortController() : null };
+    _scanLookup = op;
+    op.promise = _resolveBarcodeLookup(code, op).finally(() => {
+        if (_scanLookup === op && !op.foreground) _scanLookup = null;
+    });
+    return op;
+}
+
+function _scanLookupPrompt(op, show) {
+    op.pending = show;
+    const panel = document.getElementById('scan-lookup');
+    if (!panel) return;
+    panel.style.display = show ? 'flex' : 'none';
+    if (show) {
+        op.previousFocus = document.activeElement;
+        document.getElementById('scan-lookup-cancel')?.focus({ preventScroll: true });
+    } else if (op.previousFocus?.isConnected && !op.previousFocus.matches('input, textarea, [contenteditable]')) {
+        op.previousFocus.focus({ preventScroll: true });
+    }
+}
+
+function cancelScanLookup(resume = true) {
+    clearTimeout(_speculativePrefetchTimer);
+    const op = _scanLookup;
+    if (!op || (op.foreground && !op.pending)) return;
+    _scanLookup = null;
+    op.controller?.abort();
+    if (!op.pending) return;
+    _scanLookupPrompt(op, false);
+    if (!resume || _currentPageId !== 'scan') return;
+    _scanNotFoundEcho = { code: op.code, at: Date.now() };
+    _setScanHudState('idle');
+    resumeScanner();
+}
+
+async function _resolveBarcodeLookup(barcode, op) {
     const key = _barcodeCacheKey(barcode);
     // GS1 in-store range (EAN-13 starting with `2`): the shop's own numbering, with no
     // external meaning — a cached/persisted hit for such a code is a wrong product, so
@@ -26553,7 +26651,12 @@ async function _resolveBarcodeLookup(barcode) {
             return persisted;
         }
     }
-    const result = await api('resolve_barcode', { barcode: key });
+    // A cancelled scan must never abort a shared API read or populate either cache.
+    const result = await _apiFetchJson('resolve_barcode', { barcode: key }, 'GET', null, {}, _BARCODE_LOOKUP_TIMEOUT_MS, op.controller);
+    if (_scanLookup !== op) return null;
+    if (result?.error || typeof result?.found !== 'boolean') {
+        throw new Error(result?.error || 'Invalid barcode lookup response');
+    }
     // Only a HIT is remembered. A miss used to stay in the session map for the whole visit,
     // so a code the household typed onto a product by hand kept answering «not found» until a
     // reload even though the server resolves it locally now (issue #348). The server keeps its
@@ -26652,7 +26755,7 @@ function _scanReportNotFound(code, message) {
 }
 
 async function onBarcodeDetected(barcode) {
-    if (_spesaScanUiBlocked()) return;
+    if (_scanLookup?.foreground || _spesaScanUiBlocked()) return;
     // «Verifica barcode» owns the next read: the product sheet asked whether THIS code is the
     // one stored on the article, so nothing below may resolve a catalogue, open a sheet or add
     // stock. The answer is the sheet itself (`_barcodeVerifyHandle`).
@@ -26692,7 +26795,6 @@ async function onBarcodeDetected(barcode) {
         closeModal();
         _spesaAiFallbackModalOpen = false;
     }
-    const fastPath = _spesaMode || _shoppingBoughtFlow;
 
     // TWO panels, never mixed (see `_setScanMode`): this function routes by the panel that is
     // open. The medicine panel never asks a food catalogue; the food panel never opens the
@@ -26766,25 +26868,17 @@ async function onBarcodeDetected(barcode) {
     // A food barcode was read: the «this is a medicine» notice has done its job.
     if (_medOn()) _medHideCrossHint();
 
-    // Prefer in-viewport lookup HUD over full-screen spinner (keeps stream visible)
-    if (_scanLookupBusy) {
-        scanLog(`Barcode ${barcode} ignored: a lookup is already in flight`);
-        return;
-    }
-    _scanLookupBusy = true;
-    _setScanHudState('lookup');
-    _setScanStatus(t('scan.status_lookup'), 'retry', '');
-    if (!fastPath && !_barcodeSessionCache.has(_barcodeCacheKey(barcode))) {
-        // only use page spinner if we have no speculative cache hit yet
-        showLoading(true);
-    }
-
-    if (navigator.vibrate) navigator.vibrate(100);
-
+    const code = _barcodeCacheKey(barcode);
+    const op = _beginScanLookup(code);
+    op.foreground = true;
     try {
-        const code = _barcodeCacheKey(barcode);
-        const result = await _resolveBarcodeLookup(code);
-        showLoading(false);
+        _setScanHudState('lookup');
+        _setScanStatus(t('scan.status_lookup'), 'retry', '');
+        if (navigator.vibrate) navigator.vibrate(100);
+        if (!_barcodeSessionCache.has(code) || /^2\d{12}$/.test(code)) _scanLookupPrompt(op, true);
+        const result = await op.promise;
+        if (_scanLookup !== op) return;
+        if (op.pending) _scanLookupPrompt(op, false);
         if (await _handleBarcodeResolve(result, code)) {
             return;
         }
@@ -26796,12 +26890,14 @@ async function onBarcodeDetected(barcode) {
         _setScanHudState('idle');
         _setScanStatus(t('scan.status_scanning'), '', '');
     } catch (err) {
-        showLoading(false);
+        if (_scanLookup !== op) return;
+        if (op.pending) _scanLookupPrompt(op, false);
         console.error('Barcode lookup error:', err);
+        scanLog(`Barcode lookup failed: ${err.name}: ${err.message}`);
         _scanReportNotFound(barcode, t('error.search'));
         _setScanHudState('idle');
     } finally {
-        _scanLookupBusy = false;
+        if (_scanLookup === op) _scanLookup = null;
     }
 }
 
@@ -27767,12 +27863,14 @@ async function scanBarcodeForForm() {
         video.srcObject = stream;
         await video.play();
 
-        if (!('BarcodeDetector' in window)) {
-            // No native API — just let user type manually
+        const detector = 'BarcodeDetector' in window
+            ? await _initializeScanDetector('Native BarcodeDetector', () => _createScanDetector(BarcodeDetector), _NATIVE_BARCODE_INIT_TIMEOUT_MS)
+            : null;
+        if (!scanning || !detector) {
+            stopStream();
+            video.style.display = 'none';
             return;
         }
-
-        const detector = new BarcodeDetector({ formats: _SCAN_FORMATS.slice() });
         const detectionHistory = {};
 
         const scanFrame = async () => {
@@ -34422,17 +34520,16 @@ function buildSearchQuery(item) {
 // Parse weight/quantity from specification (e.g. "200g" -> 0.2 kg, "500 ml" -> 0.5, "2 pz" -> 2 units)
 function parseQtyFromSpec(spec) {
     if (!spec) return null;
-    const s = spec.toLowerCase().trim();
-    // Match weight/volume: 200g, 0.5kg, 500 g, 1,5 kg, 200 gr
-    const m = s.match(/(\d+[.,]?\d*)\s*(g|gr|kg|ml|cl|l|lt)/i);
-    if (m) {
-        let val = parseFloat(m[1].replace(',', '.'));
-        const unit = m[2].toLowerCase();
-        if (unit === 'g' || unit === 'gr') return { kg: val / 1000, label: val + 'g', type: 'weight' };
-        if (unit === 'kg') return { kg: val, label: (val * 1000) + 'g', type: 'weight' };
-        if (unit === 'ml') return { kg: val / 1000, label: val + 'ml', type: 'weight' };
-        if (unit === 'cl') return { kg: val / 100, label: val * 10 + 'ml', type: 'weight' };
-        if (unit === 'l' || unit === 'lt') return { kg: val, label: (val * 1000) + 'ml', type: 'weight' };
+    const s = String(spec).toLowerCase().trim();
+    const parsed = typeof parseQuantityString === 'function' ? parseQuantityString(s) : null;
+    if (parsed) {
+        const total = parsed.unit === 'conf' && parsed.confCount
+            ? parsed.quantity * parsed.confCount
+            : parsed.quantity;
+        const unit = parsed.unit === 'conf' ? (parsed.packageUnit || 'g') : parsed.unit;
+        if (unit === 'g' || unit === 'ml') {
+            return { kg: total / 1000, label: total + unit, type: 'weight' };
+        }
     }
     // Match unit count: 2 pz, 3 pezzi, 5, 2x, ~5 pz
     const pzMatch = s.match(/~?(\d+)\s*(pz|pezzi|x|$)/i);
@@ -39299,23 +39396,42 @@ function _recipeIngredientMatchScore(ingName, productName) {
     const b = vocabFold(strip(productName));
     if (!a || !b) return 0;
     if (a === b) return 100;
+    // How the language names a food (recipe_match in the vocabulary): the same rules as the
+    // server's recipeScorePantryMatch() — see the notes there.
+    const rules = vocabRecipeMatchRules();
     // Every significant word is compared as a WORD: a substring inside another word is not a
-    // match («latte» is not «Zuppalatte», «olio» is not «Tonno all'olio di semi»).
-    const sig = (s) => vocabTokens(s).filter(w => Array.from(w).length >= 3 && !_RECIPE_MATCH_STOP.has(w));
-    const ta = sig(a);
-    const tb = sig(b);
+    // match («latte» is not «Zuppalatte», «olio» is not «Tonno all'olio di semi»). Where the
+    // language elides, the article before an apostrophe is not a word («dell'olio», «d'ail»).
+    const elide = (s) => (rules.elision ? s.replace(/[^\s'\u2019]+['\u2019]/g, ' ') : s);
+    const sig = (s) => vocabTokens(elide(s)).filter(w => Array.from(w).length >= 3 && !_RECIPE_MATCH_STOP.has(w));
+    const ta = vocabTokensWithout(sig(a), rules.prep);
+    const tb = vocabTokensWithout(sig(b), rules.prep);
     if (!ta.length || !tb.length) return 0;
-    const hit = ta.filter(x => tb.some(y => _recipeTokensMatch(x, y)));
+    const tbCore = vocabTokensWithout(tb, rules.form);
+    const matchesAny = (x, list) => list.some(y => _recipeTokensMatch(x, y));
+    const hit = ta.filter(x => matchesAny(x, tb));
     if (!hit.length) return 0;
+    // A product whose food word is a preparation («Beef rub») is that preparation.
+    const productHead = vocabNounHead(b, sig);
+    if (productHead && rules.prepHeads.has(vocabFold(productHead)) && !matchesAny(productHead, ta)
+        && hit.length / tbCore.length < 0.66) return 0;
     const strongA = ta.filter(x => !_recipeIsWeakToken(x));
     const strongHit = hit.filter(x => !_recipeIsWeakToken(x));
     if (strongHit.length < strongA.length) return 0;
-    // Only generics ("riso", "uova"): they must be the WHOLE name or lead the product name.
+    // Only generics ("riso", "uova"): they must be the WHOLE name or the product's food word.
     if (!strongA.length) {
-        const leads = hit.length === ta.length && _recipeTokensMatch(ta[0], tb[0]);
-        return leads ? 85 : 0;
+        if (hit.length !== ta.length) return 0;
+        if (!rules.head) return _recipeTokensMatch(ta[0], tb[0]) ? 85 : 0;
+        const head = vocabNounHead(b, sig, false);
+        const rest = tb.filter(y => !matchesAny(y, ta));
+        const plain = rules.head !== 'last' || rest.every(y => _recipeIsWeakToken(y));
+        return head && matchesAny(head, ta) && plain ? 85 : 0;
     }
-    return hit.length === ta.length ? 88 : 0;
+    if (hit.length !== ta.length) return 0;
+    // Where the words before the food tell products apart (English), the product's noun head
+    // must appear in the ingredient («lemon» ≠ «Lemon sauce», «peanuts» ≠ «Organic peanut butter»).
+    if (rules.strict && productHead && !matchesAny(productHead, ta)) return 0;
+    return 88;
 }
 
 async function enrichRecipeIngredientsStock(recipe) {

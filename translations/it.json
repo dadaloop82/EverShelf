@@ -783,6 +783,7 @@
     "reason_inventory_error": "🧾 Errore inventario"
   },
   "product": {
+    "barcode_conflict": "Il codice a barre non corrisponde al prodotto attuale. Ricarica il prodotto e verifica il codice.",
     "title_new": "Nuovo Prodotto",
     "title_edit": "Modifica Prodotto",
     "ai_fill": "📷 Scatta foto e identifica con AI",
@@ -2444,6 +2445,7 @@
     "badge_better": "in meno vs media"
   },
   "error": {
+    "inventory_owner_changed": "Questa scorta è cambiata. Ricaricala prima di modificarla di nuovo.",
     "settings_missing": "Dati di configurazione mancanti nella richiesta.",
     "settings_key_not_allowed": "Questa impostazione non si può salvare dal client.",
     "settings_too_large": "I dati da salvare sono troppo grandi.",
@@ -2503,6 +2505,7 @@
     "copy_failed": "Copia negli appunti non riuscita",
     "invalid_quantity": "Quantità non valida",
     "invalid_location": "Quel posto non esiste più: scegli un luogo e riprova.",
+    "invalid_package": "Inserisci un formato maggiore di zero e scegli un’unità di peso o volume.",
     "quantity_below_min": "Quantità troppo bassa: aggiungi almeno {min} {unit} — sotto quella soglia il prodotto risulterebbe già finito.",
     "unit_mismatch": "Questo prodotto è già contato in {unit} sullo scaffale: aggiungi la quantità in {unit} (oppure svuota prima la scorta).",
     "invalid_token": "🔒 Token non valido o mancante",

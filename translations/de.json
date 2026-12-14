@@ -783,6 +783,7 @@
     "reason_inventory_error": "🧾 Inventurfehler"
   },
   "product": {
+    "barcode_conflict": "Der Barcode passt nicht zum aktuellen Produkteintrag. Lade das Produkt neu und prüfe den Code.",
     "title_new": "Neues Produkt",
     "title_edit": "Produkt bearbeiten",
     "ai_fill": "📷 Foto machen und mit KI identifizieren",
@@ -2444,6 +2445,7 @@
     "badge_better": "weniger als Ø"
   },
   "error": {
+    "inventory_owner_changed": "Dieser Bestandseintrag hat sich geändert. Lade ihn vor dem Bearbeiten neu.",
     "settings_missing": "Die Anfrage enthielt keine Einstellungsdaten.",
     "settings_key_not_allowed": "Diese Einstellung kann nicht vom Client gespeichert werden.",
     "settings_too_large": "Die zu speichernden Daten sind zu groß.",
@@ -2503,6 +2505,7 @@
     "copy_failed": "Kopieren in die Zwischenablage fehlgeschlagen",
     "invalid_quantity": "Ungültige Menge",
     "invalid_location": "Diesen Ort gibt es nicht mehr: wähle einen Ort und versuche es erneut.",
+    "invalid_package": "Gib eine positive Packungsgröße ein und wähle eine Gewichts- oder Volumeneinheit.",
     "quantity_below_min": "Menge zu klein: mindestens {min} {unit} hinzufügen — darunter gilt das Produkt als bereits aufgebraucht.",
     "unit_mismatch": "Dieses Produkt wird im Regal bereits in {unit} gezählt: Menge in {unit} hinzufügen (oder zuerst den Bestand aufbrauchen).",
     "invalid_token": "🔒 Ungültiges oder fehlendes Token",

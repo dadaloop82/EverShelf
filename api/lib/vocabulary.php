@@ -488,27 +488,40 @@ function vocabSameLemmaWord(string $a, string $b): bool {
         return true;
     }
     $len = min(mb_strlen($fa, 'UTF-8'), mb_strlen($fb, 'UTF-8'));
-    if ($len < 4) {
+    if ($len < 3) {
         return false;
     }
+    $endsWith = static function (string $word, string $suffix): bool {
+        if ($suffix === '') {
+            return true;
+        }
+        $sl = mb_strlen($suffix, 'UTF-8');
+        return mb_strlen($word, 'UTF-8') >= $sl
+            && mb_substr($word, -$sl, null, 'UTF-8') === $suffix;
+    };
+    $dropSuffix = static function (string $word, string $suffix): string {
+        if ($suffix === '') {
+            return $word;
+        }
+        return mb_substr($word, 0, mb_strlen($word, 'UTF-8') - mb_strlen($suffix, 'UTF-8'), 'UTF-8');
+    };
     foreach ((array)(evershelfVocab()['plural_pairs'] ?? []) as $pair) {
         $suffixA = (string)($pair[0] ?? '');
         $suffixB = (string)($pair[1] ?? '');
-        if ($suffixA === '' || $suffixB === '') {
+        if ($suffixA === '' && $suffixB === '') {
             continue;
         }
-        $aEndsA = mb_substr($fa, -mb_strlen($suffixA, 'UTF-8'), null, 'UTF-8') === $suffixA;
-        $bEndsB = mb_substr($fb, -mb_strlen($suffixB, 'UTF-8'), null, 'UTF-8') === $suffixB;
-        $aEndsB = mb_substr($fa, -mb_strlen($suffixB, 'UTF-8'), null, 'UTF-8') === $suffixB;
-        $bEndsA = mb_substr($fb, -mb_strlen($suffixA, 'UTF-8'), null, 'UTF-8') === $suffixA;
-        $cutA = mb_substr($fa, 0, mb_strlen($fa, 'UTF-8') - mb_strlen($suffixA, 'UTF-8'), 'UTF-8');
-        $cutB = mb_substr($fb, 0, mb_strlen($fb, 'UTF-8') - mb_strlen($suffixB, 'UTF-8'), 'UTF-8');
-        if ($aEndsA && $bEndsB && $cutA === $cutB) {
+        // Stem-replacing pairs (e.g. a/e, o/i, ies/y) stay >= 4 chars; additive pairs
+        // (e.g. s/'', es/'') allow 3-letter words like egg/eggs, pea/peas, nut/nuts.
+        if ($suffixA !== '' && $suffixB !== '' && $len < 4) {
+            continue;
+        }
+        if ($endsWith($fa, $suffixA) && $endsWith($fb, $suffixB)
+            && $dropSuffix($fa, $suffixA) === $dropSuffix($fb, $suffixB)) {
             return true;
         }
-        $cutA2 = mb_substr($fa, 0, mb_strlen($fa, 'UTF-8') - mb_strlen($suffixB, 'UTF-8'), 'UTF-8');
-        $cutB2 = mb_substr($fb, 0, mb_strlen($fb, 'UTF-8') - mb_strlen($suffixA, 'UTF-8'), 'UTF-8');
-        if ($aEndsB && $bEndsA && $cutA2 === $cutB2) {
+        if ($endsWith($fa, $suffixB) && $endsWith($fb, $suffixA)
+            && $dropSuffix($fa, $suffixB) === $dropSuffix($fb, $suffixA)) {
             return true;
         }
     }
@@ -531,4 +544,92 @@ function vocabSameLemma(string $a, string $b): bool {
         }
     }
     return true;
+}
+
+/**
+ * How the current language names a food, for matching a recipe ingredient to a pantry product
+ * (`recipeScorePantryMatch()`). Data: `recipe_match` in api/vocab/<lang>.json, documented there.
+ * Word lists are folded sets; a language without the block gets the neutral answer (no word-order
+ * rule, nothing optional), which is the matcher's behaviour before these rules existed.
+ *
+ * @return array{head:string,breaks:array<string,true>,strict:bool,elision:bool,
+ *               prep:array<string,true>,form:array<string,true>,prepHeads:array<string,true>}
+ */
+function vocabRecipeMatchRules(): array {
+    static $rules = [];
+    $lang = strtolower(trim((string)env('APP_LANG', 'it'))) ?: 'it';
+    if (!isset($rules[$lang])) {
+        $data = (array)(evershelfVocab()['recipe_match'] ?? []);
+        $set = static function (string $key) use ($data): array {
+            $out = [];
+            foreach ((array)($data[$key] ?? []) as $word) {
+                $fold = vocabFold((string)$word);
+                if ($fold !== '') {
+                    $out[$fold] = true;
+                }
+            }
+            return $out;
+        };
+        $head = (string)($data['noun_head'] ?? '');
+        $rules[$lang] = [
+            'head'      => in_array($head, ['first', 'last'], true) ? $head : '',
+            'breaks'    => $set('head_breaks'),
+            'strict'    => !empty($data['modifiers_distinguish']),
+            'elision'   => !empty($data['elision']),
+            'prep'      => $set('prep_words'),
+            'form'      => $set('form_words'),
+            'prepHeads' => $set('preparation_heads'),
+        ];
+    }
+    return $rules[$lang];
+}
+
+/**
+ * The tokens without the words of `$set` (folded), or the tokens unchanged when nothing else
+ * would be left: a name made only of such words is still a name.
+ *
+ * @param list<string> $tokens
+ * @param array<string,true> $set
+ * @return list<string>
+ */
+function vocabTokensWithout(array $tokens, array $set): array {
+    if ($set === []) {
+        return $tokens;
+    }
+    $kept = array_values(array_filter($tokens, static fn(string $t): bool => !isset($set[vocabFold($t)])));
+    return $kept !== [] ? $kept : $tokens;
+}
+
+/**
+ * The food word of a name by the language's word order (`noun_head`: the last word, or the
+ * first). The part before a comma is the name, a `head_breaks` word ends it, and preparation
+ * words — plus form words when `$skipForm` — are never the food. '' when the language has no
+ * rule.
+ *
+ * `$tokenize` is the caller's tokenizer, so the head is one of the tokens it compares.
+ *
+ * @param callable(string):list<string> $tokenize
+ */
+function vocabNounHead(string $name, callable $tokenize, bool $skipForm = true): string {
+    $rules = vocabRecipeMatchRules();
+    if ($rules['head'] === '') {
+        return '';
+    }
+    $n = mb_strtolower(trim(preg_replace('/\([^)]*\)/u', ' ', $name) ?? $name), 'UTF-8');
+    $comma = mb_strpos($n, ',');
+    $segment = $comma !== false && $tokenize(mb_substr($n, 0, $comma)) !== [] ? mb_substr($n, 0, $comma) : $n;
+    $words = preg_split('/\s+/u', trim($segment), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    foreach ($words as $i => $word) {
+        if ($i > 0 && isset($rules['breaks'][vocabFold($word)])) {
+            $segment = implode(' ', array_slice($words, 0, $i));
+            break;
+        }
+    }
+    $tokens = $tokenize($segment) ?: $tokenize($n);
+    $skip = $skipForm ? $rules['prep'] + $rules['form'] : $rules['prep'];
+    $candidates = vocabTokensWithout($tokens, $skip);
+    if ($candidates === []) {
+        return '';
+    }
+    return $rules['head'] === 'last' ? (string)end($candidates) : (string)$candidates[0];
 }

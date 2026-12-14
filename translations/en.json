@@ -783,6 +783,7 @@
     "reason_inventory_error": "🧾 Inventory mistake"
   },
   "product": {
+    "barcode_conflict": "This barcode conflicts with the current product record. Reload the product and check the code.",
     "title_new": "New Product",
     "title_edit": "Edit Product",
     "ai_fill": "📷 Take photo and identify with AI",
@@ -2444,6 +2445,7 @@
     "badge_better": "less than avg"
   },
   "error": {
+    "inventory_owner_changed": "This stock entry has changed. Reload it before editing again.",
     "settings_missing": "The request carried no settings data.",
     "settings_key_not_allowed": "This setting cannot be saved from the client.",
     "settings_too_large": "The data to save is too large.",
@@ -2503,6 +2505,7 @@
     "copy_failed": "Copy to clipboard failed",
     "invalid_quantity": "Invalid quantity",
     "invalid_location": "That place no longer exists: pick one and try again.",
+    "invalid_package": "Enter a positive package size and choose a weight or volume unit.",
     "quantity_below_min": "Quantity too small: add at least {min} {unit} — below that the product would count as already finished.",
     "unit_mismatch": "This product is already counted in {unit} on the shelf: add the amount in {unit} (or empty the stock first).",
     "invalid_token": "🔒 Invalid or missing token",
