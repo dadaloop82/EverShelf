@@ -2445,6 +2445,7 @@
     "badge_better": "in meno vs media"
   },
   "error": {
+    "inventory_owner_changed": "Questa scorta è cambiata. Ricaricala prima di modificarla di nuovo.",
     "settings_missing": "Dati di configurazione mancanti nella richiesta.",
     "settings_key_not_allowed": "Questa impostazione non si può salvare dal client.",
     "settings_too_large": "I dati da salvare sono troppo grandi.",

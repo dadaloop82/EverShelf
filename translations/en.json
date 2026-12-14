@@ -2445,6 +2445,7 @@
     "badge_better": "less than avg"
   },
   "error": {
+    "inventory_owner_changed": "This stock entry has changed. Reload it before editing again.",
     "settings_missing": "The request carried no settings data.",
     "settings_key_not_allowed": "This setting cannot be saved from the client.",
     "settings_too_large": "The data to save is too large.",

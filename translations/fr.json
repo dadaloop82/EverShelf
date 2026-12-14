@@ -2445,6 +2445,7 @@
     "badge_better": "moins que la moy."
   },
   "error": {
+    "inventory_owner_changed": "Cette entrée de stock a changé. Rechargez-la avant de la modifier à nouveau.",
     "settings_missing": "La requête ne contenait aucune donnée de configuration.",
     "settings_key_not_allowed": "Ce réglage ne peut pas être enregistré depuis le client.",
     "settings_too_large": "Les données à enregistrer sont trop volumineuses.",
