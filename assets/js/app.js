@@ -2270,7 +2270,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261216g'; // bump when translations change
+const _I18N_VERSION = '20261216h'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -5805,9 +5805,22 @@ function _aiMatchKeepSameNature(list, draftName, draftCategory = '') {
             // classified it, and hiding it would take a row away from the user.
             const candCat = mapToLocalCategory(item.category || '', name);
             if (candCat !== 'altro' && !_isProduceCategory(candCat)) return false;
+            // A jar wrongly titled «Pomodori» with no category but a brand, a barcode or a
+            // g/ml pack is still a package, not the vegetable on the counter.
+            if (_productRowLooksPackaged(item)) return false;
         }
         return true;
     });
+}
+
+/** Packaging marks of a catalog row (mirror of productRowHasPackagingEvidence in PHP). */
+function _productRowLooksPackaged(row) {
+    if (!row) return false;
+    if (String(row.barcode || '').trim() !== '') return true;
+    if (String(row.brand || '').trim() !== '') return true;
+    if (String(row.package_unit || '').trim() !== '') return true;
+    const unit = String(row.unit || '').toLowerCase().trim();
+    return ['g', 'kg', 'ml', 'l', 'conf'].includes(unit);
 }
 
 /** True for the two local categories that hold fresh, loose produce (frutta/verdura). */
@@ -6035,7 +6048,7 @@ async function _confirmAiDetectedProduct() {
 
         // NEVER auto-switch to a different catalog product (Confettura, Anguria Perla Nera, …).
         // The green button means: keep EXACTLY this AI name. Similar items stay in the list below.
-        const saveResult = await api('product_save', {}, 'POST', {
+        const saveResult = await _saveNewProductAwaitingChoice({
             barcode: null,
             name: aiName,
             brand: p.brand || '',
@@ -6047,6 +6060,21 @@ async function _confirmAiDetectedProduct() {
             notes: '',
             name_user_set: 1,
         });
+        if (saveResult?.cancelled) return;
+        if (saveResult?.used_existing) {
+            const full = await api('product_get', { id: saveResult.id }).catch(() => null);
+            if (!full?.product) { showLoading(false); showToast(t('error.generic'), 'error'); return; }
+            currentProduct = full.product;
+            currentProduct._confCount = 0;
+            const hasStock = await _productHasLiveStock(saveResult.id).catch(() => false);
+            showLoading(false);
+            showToast(t('product.similar_used', { name: currentProduct.name || '' }), 'info');
+            setTimeout(() => {
+                if (hasStock && !_spesaMode) showProductAction();
+                else showAddForm();
+            }, 250);
+            return;
+        }
 
         if (saveResult?.success && (saveResult.id || saveResult.existing_id)) {
             await _openAiSavedProduct(saveResult, { ...p, name: aiName }, { showMergedToast: false });
@@ -13155,9 +13183,74 @@ async function _shelfyOpenAdd(parsed) {
         _captureNotUnderstood('capture.no_product', { name: name || '—' });
         return;
     }
+    // A name is not an identity: «Pomodori» may be the jar wrongly named like the fresh
+    // vegetables. Ask which article the household means (or create a new one), never
+    // open the add form of the first same-name row silently.
+    _shelfyAddChoicesCache = rows.filter(r => r.score >= 0.75);
+    if (!_shelfyAddChoicesCache.length) _shelfyAddChoicesCache = [best];
+    _shelfyAddChoiceCtx = { qty, unit, name, parsed: { ...parsed } };
+    _shelfyShowAddChoices(_shelfyAddChoicesCache, name);
+}
+
+/** Paint the «which product do you mean?» cards in the capture sheet (no countdown). */
+function _shelfyShowAddChoices(rows, typedName) {
+    const el = document.getElementById('capture-choices');
+    if (!el) return;
+    _shelfyDisarm();
+    const picks = rows.slice(0, 4).map(({ item, index }, i) => {
+        const loc = LOCATIONS[normalizeLocationKey(item.location)] || { icon: '📦', label: item.location || '' };
+        const cat = mapToLocalCategory(item.category || '', item.name || '');
+        const catLabel = CATEGORY_LABELS[cat] || categoryLabel(cat);
+        const media = _validProductImageUrl(item.image_url)
+            ? `<img src="${escapeAttr(item.image_url)}" alt="" loading="lazy">`
+            : `<span class="shelfy-pick-emoji">${CATEGORY_ICONS[cat] || '📦'}</span>`;
+        const meta = [item.brand, catLabel, `${loc.icon} ${loc.label}`, _formatQtyPlain(item.quantity, item.unit, item.default_quantity, item.package_unit)]
+            .filter(Boolean).map(x => escapeHtml(String(x))).join(' · ');
+        return `<button type="button" class="shelfy-pick" onclick="_shelfyAddChooseRow(${i})">
+            <span class="shelfy-pick-media">${media}</span>
+            <span class="shelfy-pick-body">
+                <span class="shelfy-pick-name">${escapeHtml(item.name)}</span>
+                <span class="shelfy-pick-meta">${meta}</span>
+            </span>
+        </button>`;
+    }).join('');
+    const typed = String(typedName || '').trim();
+    el.innerHTML = `<span class="cu-label">${escapeHtml(t('capture.add_which_existing'))}</span>`
+        + picks
+        + `<button type="button" class="shelfy-pick shelfy-pick-new" onclick="_shelfyAddChooseNew()">
+            <span class="shelfy-pick-media"><span class="shelfy-pick-emoji">➕</span></span>
+            <span class="shelfy-pick-body">
+                <span class="shelfy-pick-name">${escapeHtml(t('capture.add_create_new', { name: typed }))}</span>
+                <span class="shelfy-pick-meta">${escapeHtml(t('capture.add_choose_note'))}</span>
+            </span>
+        </button>`;
+    el.hidden = false;
+    _captureSetState('idle');
+    _captureStatus('capture.add_which_existing');
+}
+
+/** Apply the dictated quantity/unit to the add form just opened. */
+function _shelfyApplyAddAmount(ctx) {
+    const c = ctx || {};
+    const qtyEl = document.getElementById('add-quantity');
+    if (qtyEl && c.qty > 0) qtyEl.value = c.qty;
+    const unitEl = document.getElementById('add-unit');
+    if (unitEl && c.unit) {
+        const known = Array.from(unitEl.options || []).some(o => o.value === c.unit);
+        if (known) { unitEl.value = c.unit; try { onAddUnitChange(); } catch (e) { /* older build */ } }
+    }
+}
+
+/** One of the offered existing rows: open the add form on that article. */
+async function _shelfyAddChooseRow(i) {
+    const row = (_shelfyAddChoicesCache || [])[Number(i)];
+    const ctx = _shelfyAddChoiceCtx || {};
+    if (!row || !row.item) return;
+    _captureShowChoices(null);
+    _shelfyAddChoicesCache = [];
     _closeCaptureSheet();
     try {
-        const full = await api('product_get', { id: best.item.product_id });
+        const full = await api('product_get', { id: row.item.product_id });
         if (!full || !full.product) { showToast(t('error.generic'), 'error'); return; }
         currentProduct = full.product;
         currentProduct._confCount = 0;
@@ -13166,14 +13259,47 @@ async function _shelfyOpenAdd(parsed) {
         return;
     }
     showAddForm();
-    const qtyEl = document.getElementById('add-quantity');
-    if (qtyEl && qty > 0) qtyEl.value = qty;
-    const unitEl = document.getElementById('add-unit');
-    if (unitEl && unit) {
-        const known = Array.from(unitEl.options || []).some(o => o.value === unit);
-        if (known) { unitEl.value = unit; try { onAddUnitChange(); } catch (e) { /* older build */ } }
+    _shelfyApplyAddAmount(ctx);
+    showToast(t('capture.add_hint', { name: currentProduct.name || row.item.name }), 'info', 6000);
+}
+
+/** «Crea nuovo»: a separate article even when the title matches an existing row. */
+async function _shelfyAddChooseNew() {
+    const ctx = _shelfyAddChoiceCtx || {};
+    const name = String(ctx.name || '').trim();
+    if (!name) return;
+    _captureShowChoices(null);
+    _shelfyAddChoicesCache = [];
+    _closeCaptureSheet();
+    showLoading(true);
+    try {
+        const category = guessCategoryFromName(name);
+        const saved = await api('product_save', {}, 'POST', {
+            name,
+            brand: '',
+            category,
+            unit: 'pz',
+            default_quantity: 1,
+            name_user_set: 1,
+            force_new: 1,
+        });
+        const id = saved?.id || saved?.existing_id;
+        if (!id || saved?.success === false) {
+            showLoading(false);
+            showToast(_apiErrorText(saved) || t('error.save'), 'error');
+            return;
+        }
+        const full = await api('product_get', { id }).catch(() => null);
+        currentProduct = full?.product || { id, name, brand: '', category, unit: 'pz', default_quantity: 1 };
+        currentProduct._confCount = 0;
+        showLoading(false);
+        showAddForm();
+        _shelfyApplyAddAmount(ctx);
+        showToast(t('toast.product_created'), 'success');
+    } catch (e) {
+        showLoading(false);
+        showToast(t('error.connection'), 'error');
     }
-    showToast(t('capture.add_hint', { name: best.item.name }), 'info', 6000);
 }
 
 /**
@@ -13724,6 +13850,9 @@ function _captureParse(raw) {
 
 /** Pantry rows offered when the spoken name is ambiguous (session only). */
 let _captureChoicesCache = [];
+/** Candidates of the last «Aggiungi …» sentence, waiting for the household's choice. */
+let _shelfyAddChoicesCache = [];
+let _shelfyAddChoiceCtx = null;
 /** Last parsed sentence: the choice buttons reuse its quantity and "use it all". */
 let _capturePending = { qty: 0, unit: '', unit_factor: 1, use_all: false, intent: '', product: '' };
 
@@ -21651,6 +21780,8 @@ function _medDiscard(invId) {
     try { deleteInventoryItem(invId); } catch (e) {}
 }
 
+/** Pending answer of the «similar product exists» dialog (see `_askProductAssociation`). */
+let _productAssociationResolver = null;
 const _OVERLAY_CLOSERS = {
     'modal-overlay': () => closeModal(),
     // The end-of-cook question over the cooking screen: Esc = "no, just leave".
@@ -21771,6 +21902,13 @@ function closeModal() {
     if (_spesaSpendModalOpen) _spesaSpendModalOpen = false;
 
     document.getElementById('modal-overlay').style.display = 'none';
+    // A dialog closed from its backdrop/Esc is an explicit «no»: resolve the waiting
+    // association question so the caller is never left hanging under a hidden overlay.
+    if (_productAssociationResolver) {
+        const pending = _productAssociationResolver;
+        _productAssociationResolver = null;
+        pending('cancel');
+    }
     clearMoveModalTimer();
     // A prompt that is gone must not be applied by a stale handler later on.
     _movePromptCtx = null;
@@ -23389,7 +23527,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216g';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216h';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23399,7 +23537,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261216g';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261216h';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -27935,14 +28073,16 @@ function showQuickNameResults(searchName, products) {
     }
 
     products.forEach(p => {
-        const catIcon = CATEGORY_ICONS[mapToLocalCategory(p.category, p.name)] || '📦';
+        const cat = mapToLocalCategory(p.category, p.name);
+        const catIcon = CATEGORY_ICONS[cat] || '📦';
+        const catLabel = CATEGORY_LABELS[cat] || categoryLabel(cat);
         const item = document.createElement('div');
         item.className = 'quick-name-result-item';
         item.innerHTML = `
             <span class="qnr-icon">${catIcon}</span>
             <div class="qnr-info">
                 <div class="qnr-name">${escapeHtml(p.name)}</div>
-                <div class="qnr-detail">${p.brand ? escapeHtml(p.brand) + ' · ' : ''}${p.barcode ? '📊 ' + p.barcode : t('product.no_barcode')}</div>
+                <div class="qnr-detail">${p.brand ? escapeHtml(p.brand) + ' · ' : ''}${escapeHtml(catLabel)}${p.barcode ? ' · 📊 ' + escapeHtml(p.barcode) : ''}</div>
             </div>
         `;
         item.onclick = () => { closeScanNameSearch(); selectQuickProduct(p); };
@@ -27992,13 +28132,27 @@ async function createQuickProduct(name) {
     const category = guessCategoryFromName(name);
     
     try {
-        const result = await api('product_save', {}, 'POST', {
+        const result = await _saveNewProductAwaitingChoice({
             name: name,
             brand: '',
             category: category,
             unit: 'pz',
             default_quantity: 1,
         });
+        if (result?.cancelled) {
+            showLoading(false);
+            return;
+        }
+        if (result?.used_existing) {
+            // The household chose the existing article from the new-product search.
+            const full = await api('product_get', { id: result.id }).catch(() => null);
+            currentProduct = full?.product || result.existing || { id: result.id, name, brand: '', category, unit: 'pz', default_quantity: 1 };
+            showLoading(false);
+            clearQuickNameResults();
+            showToast(t('product.similar_used', { name: currentProduct.name || '' }), 'info');
+            showProductAction();
+            return;
+        }
         
         // Only a real id may reach the add form: `success` alone is not enough
         // for an insert keyed by product_id (issue #282).
@@ -28594,7 +28748,17 @@ async function submitProduct(e) {
     };
     
     try {
-        const result = await api('product_save', {}, 'POST', productData);
+        let result = await _saveNewProductAwaitingChoice(productData);
+        if (result?.cancelled) return;
+        if (result?.used_existing) {
+            // The household chose the article that already exists: open it, do not rewrite it.
+            const full = await api('product_get', { id: result.id }).catch(() => null);
+            currentProduct = full?.product || result.existing || { ...productData, id: result.id };
+            showLoading(false);
+            showToast(t('product.similar_used', { name: currentProduct.name || '' }), 'info');
+            showProductAction();
+            return;
+        }
         if (result.success) {
             // Tags are catalogue data: save them right after the product, so a
             // reused or merged row still receives the labels the user typed.
@@ -30465,6 +30629,94 @@ function _confirmExistingStockAdd(res, productName, addQty, unit, defQty, pkgUni
 }
 
 /**
+ * «Esiste già «Pomodori»»: ask before a name-only match reuses an existing article.
+ *
+ * A title alone is never a proof of identity: a jar of tomato sauce wrongly called
+ * «Pomodori» and the fresh tomatoes on the counter share the word. The server answers
+ * `needs_association` for a new row without a barcode (see `saveProductFromInput`),
+ * and this dialog makes the household choose: use the existing article, or create a
+ * new one (force_new, kept apart by `products.no_merge`).
+ *
+ * @returns {Promise<'existing'|'new'|'cancel'>}
+ */
+function _askProductAssociation(existing, typedName) {
+    return new Promise((resolve) => {
+        _productAssociationResolver = resolve;
+        const ex = existing || {};
+        const exName = String(ex.name || '').trim();
+        const typed = String(typedName || exName).trim();
+        const cat = mapToLocalCategory(ex.category || '', ex.name || '', ex.brand || '');
+        const catLabel = CATEGORY_LABELS[cat] || categoryLabel(cat);
+        const meta = [
+            ex.brand ? escapeHtml(String(ex.brand)) : '',
+            escapeHtml(catLabel),
+            ex.barcode ? '…' + escapeHtml(String(ex.barcode).slice(-4)) : '',
+        ].filter(Boolean).join(' · ');
+        document.getElementById('modal-content').innerHTML = `
+            <div class="product-associate-modal">
+                <div class="modal-header">
+                    <h3>${escapeHtml(t('product.similar_title'))}</h3>
+                    <button type="button" class="modal-close" onclick="_pickProductAssociation('cancel')">✕</button>
+                </div>
+                <p class="expiry-edit-hint">${escapeHtml(t('product.similar_hint', { name: typed }))}</p>
+                <div class="product-assoc-card">
+                    <span class="product-assoc-icon" aria-hidden="true">${CATEGORY_ICONS[cat] || '📦'}</span>
+                    <span class="product-assoc-info">
+                        <span class="product-assoc-name">${escapeHtml(exName)}</span>
+                        <span class="product-assoc-meta">${meta}</span>
+                    </span>
+                </div>
+                <button type="button" class="btn btn-secondary full-width" onclick="_pickProductAssociation('existing')">
+                    ✓ ${escapeHtml(t('product.similar_use', { name: exName }))}
+                </button>
+                <button type="button" class="btn btn-primary full-width" onclick="_pickProductAssociation('new')">
+                    ➕ ${escapeHtml(t('product.similar_create_new', { name: typed }))}
+                </button>
+                <button type="button" class="btn btn-secondary full-width" onclick="_pickProductAssociation('cancel')">
+                    ${escapeHtml(t('confirm.cancel'))}
+                </button>
+            </div>`;
+        _showModalOverlay();
+    });
+}
+
+/** Resolve the association dialog (button, ✕, Esc or backdrop). */
+function _pickProductAssociation(choice) {
+    const resolver = _productAssociationResolver;
+    _productAssociationResolver = null;
+    closeModal();
+    if (resolver) resolver(choice);
+}
+
+/**
+ * Save a NEW product, asking first when the server sees a name-only match.
+ * Existing article → returns `{success:true, id, used_existing:true, existing}` without
+ * rewriting it; «Crea nuovo» → retries with `force_new: true` (kept apart by no_merge).
+ */
+async function _saveNewProductAwaitingChoice(payload) {
+    let result = await api('product_save', {}, 'POST', payload);
+    if (!(result && result.needs_association && result.existing)) {
+        return result || {};
+    }
+    const typed = String(payload?.name || '').trim();
+    showLoading(false);
+    const choice = await _askProductAssociation(result.existing, typed);
+    if (choice === 'cancel') return { success: false, cancelled: true };
+    if (choice === 'existing') {
+        return {
+            success: true,
+            id: result.existing.id,
+            merged: true,
+            used_existing: true,
+            existing: result.existing,
+        };
+    }
+    showLoading(true);
+    result = await api('product_save', {}, 'POST', { ...payload, force_new: 1 });
+    return result || {};
+}
+
+/**
  * The pantry insert is keyed by `product_id`: the API answers 400 without it.
  * An AI-identified (or otherwise drafted) product can reach the add form before a
  * catalog row exists — that used to end in a raw, untranslatable
@@ -30486,7 +30738,7 @@ async function _ensureAddProductRow() {
 
     const category = mapToLocalCategory(currentProduct?.category || '', name, brand);
     try {
-        const saved = await api('product_save', {}, 'POST', {
+        const saved = await _saveNewProductAwaitingChoice({
             barcode: currentProduct?.barcode || null,
             name,
             brand,
@@ -30500,17 +30752,25 @@ async function _ensureAddProductRow() {
             // must not rename it (mergeIncomingProductFields honours the flag).
             name_user_set: 1,
         });
+        if (saved?.cancelled) return 'cancelled';
         const id = saved?.id || saved?.existing_id;
         if (!id) {
             console.error('[add] product_save returned no id', saved);
             return false;
         }
-        currentProduct = Object.assign({}, currentProduct, {
-            id,
-            name: saved?.name || name,
-            brand,
-            category,
-        });
+        if (saved.used_existing) {
+            // The household chose the existing article: keep ITS title/brand/category.
+            const full = await api('product_get', { id }).catch(() => null);
+            const existing = full?.product || saved.existing || {};
+            currentProduct = Object.assign({}, currentProduct, existing, { id });
+        } else {
+            currentProduct = Object.assign({}, currentProduct, {
+                id,
+                name: saved?.name || name,
+                brand,
+                category,
+            });
+        }
         _snapshotCatalogTitle();
         _renderAddProductPreview();
         return true;
@@ -30527,6 +30787,7 @@ function _apiErrorText(data) {
         return t('use.duplicate_recent');
     }
     if (key === 'error.product_id_required') return t('error.product_id_required');
+    if (key === 'product.similar_exists') return t('product.similar_exists');
     if (key === 'error.quantity_below_min') return t('error.quantity_below_min', data?.error_args || {});
     // The article is already counted in another unit on the shelf: the number would be
     // re-read with the new unit, so the write is refused instead of reinterpreted.
@@ -30577,6 +30838,7 @@ async function submitAdd(e) {
         showLoading(true);
         const ready = await _ensureAddProductRow();
         showLoading(false);
+        if (ready === 'cancelled') return;
         if (!ready) {
             showToast(t('product.name_required'), 'error');
             return;
@@ -33232,7 +33494,7 @@ async function saveAIProductDirect() {
         const cat = mapToLocalCategory(id.category || '', id.name || '', id.brand || '');
         // The AI also said how this product is counted and how much one purchase is.
         const storage = _aiStorageFields({ ...id, name: id.name, category: cat });
-        const result = await api('product_save', {}, 'POST', {
+        const result = await _saveNewProductAwaitingChoice({
             name: id.name,
             brand: id.brand || '',
             category: cat,
@@ -33240,6 +33502,19 @@ async function saveAIProductDirect() {
             default_quantity: storage.default_quantity,
             package_unit: storage.package_unit,
         });
+        if (result?.cancelled) {
+            showLoading(false);
+            return;
+        }
+        if (result?.used_existing) {
+            const full = await api('product_get', { id: result.id }).catch(() => null);
+            if (!full?.product) { showLoading(false); showToast(t('error.save'), 'error'); return; }
+            currentProduct = full.product;
+            showLoading(false);
+            showToast(t('product.similar_used', { name: currentProduct.name || '' }), 'info');
+            showProductAction();
+            return;
+        }
 
         // `barcode_already_used` carries the owning row: use the stored fields.
         if (result?.error === 'barcode_already_used' && result.existing_id) {

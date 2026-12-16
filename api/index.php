@@ -5485,6 +5485,8 @@ function saveProductFromInput(PDO $db, array $input): void {
     $barcode = normalizeProductBarcode($input['barcode'] ?? null);
     $id = !empty($input['id']) ? (int)$input['id'] : 0;
     $merged = false;
+    $forceNew = !empty($input['force_new']);
+    $confirmAssociation = !empty($input['confirm_association']);
 
     // An edit targets a specific row. Excluding it then falling back to a
     // same-name neighbour used to redirect the edit and merge the two rows.
@@ -5494,7 +5496,45 @@ function saveProductFromInput(PDO $db, array $input): void {
             return;
         }
     } else {
-        $id = findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode) ?? 0;
+        $duplicateId = $forceNew
+            ? 0
+            : (findDuplicateProductId($db, $input['name'], $input['brand'] ?? '', $barcode) ?? 0);
+        // A name alone is a weak identity: a jar wrongly called «Pomodori» and the fresh
+        // tomatoes on the counter share it. Ask before reusing the existing row instead of
+        // merging the two behind the household's back; `confirm_association` is the answer
+        // of a caller that already asked and really wants that article, while `force_new`
+        // creates a separate row kept apart by `products.no_merge`.
+        if ($duplicateId > 0 && $barcode === null && !$confirmAssociation) {
+            $existing = loadProductRow($db, $duplicateId);
+            if ($existing) {
+                EverLog::info('product_save name-only match asks first', [
+                    'event'       => 'product_save_similar_prompt',
+                    'name'        => (string)($input['name'] ?? ''),
+                    'existing_id' => $duplicateId,
+                    'existing'    => (string)($existing['name'] ?? ''),
+                ]);
+                http_response_code(409);
+                echo json_encode([
+                    'success'     => false,
+                    'error'       => 'similar_product_exists',
+                    'error_key'   => 'product.similar_exists',
+                    'needs_association' => true,
+                    'existing'    => [
+                        'id'               => (int)$existing['id'],
+                        'name'             => (string)($existing['name'] ?? ''),
+                        'brand'            => (string)($existing['brand'] ?? ''),
+                        'category'         => (string)($existing['category'] ?? ''),
+                        'unit'             => (string)($existing['unit'] ?? 'pz'),
+                        'default_quantity' => (float)($existing['default_quantity'] ?? 1),
+                        'package_unit'     => (string)($existing['package_unit'] ?? ''),
+                        'barcode'          => (string)($existing['barcode'] ?? ''),
+                        'image_url'        => (string)($existing['image_url'] ?? ''),
+                    ],
+                ], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+        }
+        $id = $duplicateId;
         $merged = $id !== 0;
     }
 
@@ -5528,6 +5568,15 @@ function saveProductFromInput(PDO $db, array $input): void {
         ');
         $stmt->execute($params);
         $id = (int)$db->lastInsertId();
+        if ($forceNew) {
+            // Explicit "different article, same name": the consolidator must keep it apart.
+            $db->prepare('UPDATE products SET no_merge = 1 WHERE id = ?')->execute([$id]);
+            EverLog::info('product created with force_new', [
+                'event' => 'product_force_new',
+                'id'    => $id,
+                'name'  => (string)($input['name'] ?? ''),
+            ]);
+        }
         $consolidated = safeConsolidateDuplicateProducts($db, $id);
         if ($consolidated['merged']) {
             $merged = true;
@@ -8521,9 +8570,31 @@ function isProduceCategory(string $category): bool {
 }
 
 /**
+ * Does a catalog row carry the marks of a PACKAGED article (tin, jar, box)?
+ *
+ * Category alone is not enough: a jar wrongly titled «Pomodori» with category `altro`
+ * (or guessed as fresh produce from its own name) looked like a loose vegetable and
+ * swallowed the fresh row. A brand, a barcode, a pack measure or a g/ml unit says it is
+ * a package, not the produce on the counter.
+ */
+function productRowHasPackagingEvidence(array $row): bool {
+    if (normalizeProductBarcode($row['barcode'] ?? null) !== null) {
+        return true;
+    }
+    if (trim((string)($row['brand'] ?? '')) !== '') {
+        return true;
+    }
+    if (trim((string)($row['package_unit'] ?? '')) !== '') {
+        return true;
+    }
+    $unit = strtolower(trim((string)($row['unit'] ?? '')));
+    return in_array($unit, ['g', 'kg', 'ml', 'l', 'conf'], true);
+}
+
+/**
  * Does a catalog row belong to a DIFFERENT article than the loose produce being saved?
  *
- * Returns a category slug when they clash, null when the row may be reused.
+ * Returns a category slug (or `packaged`) when they clash, null when the row may be reused.
  * The rule (shared by the duplicate finder and the consolidator): a fresh vegetable is
  * not the pantry's tin of the same word — and the check is bidirectional, so a packaged
  * seed cannot absorb a loose produce row either.
@@ -8535,7 +8606,8 @@ function isProduceCategory(string $category): bool {
 function productRowClashesWithLooseProduce(string $name, array $row, ?string $seedCategory = null): ?string {
     $rowName = (string)($row['name'] ?? $name);
     $rowCategory = sanitizeProductCategory((string)($row['category'] ?? ''), $rowName);
-    $rowIsPackaged = $rowCategory !== 'altro' && !isProduceCategory($rowCategory);
+    $rowPackaged = productRowHasPackagingEvidence($row);
+    $rowIsPackaged = ($rowCategory !== 'altro' && !isProduceCategory($rowCategory)) || $rowPackaged;
     $rowIsLoose = isSoldByPieceProduct($rowName) && !$rowIsPackaged;
 
     $seedCat = ($seedCategory !== null && $seedCategory !== '')
@@ -8548,9 +8620,9 @@ function productRowClashesWithLooseProduce(string $name, array $row, ?string $se
         $seedIsLoose = false;
     }
 
-    // Loose seed must never reuse a packaged row (passata / conserve / …).
+    // Loose seed must never reuse a packaged row (jar with a brand/code/weight, passata, …).
     if ($seedIsLoose && $rowIsPackaged) {
-        return $rowCategory;
+        return ($rowCategory !== 'altro' && !isProduceCategory($rowCategory)) ? $rowCategory : 'packaged';
     }
     // Packaged seed must never absorb a loose produce row of the same word.
     if ($seedCat !== null && $seedCat !== 'altro' && !isProduceCategory($seedCat) && $rowIsLoose) {
@@ -9200,10 +9272,16 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
     $seedName = (string)($row['name'] ?? '');
 
     $seedCategory = (string)($row['category'] ?? '');
+    // A row created with `force_new` is an explicit decision that two same-name
+    // articles are different (fresh tomatoes vs the jar called «Pomodori»): never
+    // merge it, and never merge another row into it.
+    if (!empty($row['no_merge'])) {
+        return $ids;
+    }
 
     if ($barcode !== null) {
         // Children are explicit variants: never a merge candidate of another row.
-        $stmt = $db->prepare("SELECT id, name, category FROM products WHERE barcode = ? AND id != ? AND parent_id IS NULL");
+        $stmt = $db->prepare("SELECT id, name, category FROM products WHERE barcode = ? AND id != ? AND parent_id IS NULL AND COALESCE(no_merge, 0) = 0");
         $stmt->execute([$barcode, $seedId]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $c) {
             $clash = productRowClashesWithLooseProduce($seedName, $c, $seedCategory);
@@ -9222,7 +9300,7 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
 
     $nName = normalizeProductName($seedName);
     if ($nName !== '') {
-        $stmt = $db->prepare("SELECT id, name, brand, category, barcode FROM products WHERE lower(trim(name)) = ? AND id != ? AND parent_id IS NULL");
+        $stmt = $db->prepare("SELECT id, name, brand, category, barcode FROM products WHERE lower(trim(name)) = ? AND id != ? AND parent_id IS NULL AND COALESCE(no_merge, 0) = 0");
         $stmt->execute([$nName, $seedId]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $c) {
             if (productBarcodesConflict([$row, $c])) {
@@ -9245,7 +9323,7 @@ function collectDuplicateProductIds(PDO $db, array $row): array {
 
     // Similar names when at least one row has a barcode (e.g. AI "Piadina" + OFF full name).
     if ($nName !== '' && mb_strlen($nName) >= 4) {
-        $stmt = $db->prepare('SELECT id, name, brand, barcode, category FROM products WHERE id != ? AND parent_id IS NULL');
+        $stmt = $db->prepare('SELECT id, name, brand, barcode, category FROM products WHERE id != ? AND parent_id IS NULL AND COALESCE(no_merge, 0) = 0');
         $stmt->execute([$seedId]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $other) {
             if (!brandsCompatible($row['brand'] ?? '', $other['brand'] ?? '')) {

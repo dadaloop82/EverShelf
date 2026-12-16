@@ -187,6 +187,7 @@ function initializeDB(PDO $db): void {
             parent_id INTEGER DEFAULT NULL,
             nutriments_json TEXT DEFAULT NULL,
             name_user_set INTEGER DEFAULT 0,
+            no_merge INTEGER DEFAULT 0,
             is_favorite INTEGER DEFAULT 0,
             kind TEXT DEFAULT '',
             favorite_user_override INTEGER DEFAULT 0,
@@ -1190,6 +1191,12 @@ function migrateDB(PDO $db): void {
     $prodCols3 = array_column($db->query("PRAGMA table_info(products)")->fetchAll(), 'name');
     if (!in_array('name_user_set', $prodCols3)) {
         try { $db->exec("ALTER TABLE products ADD COLUMN name_user_set INTEGER DEFAULT 0"); }
+        catch (PDOException $e) { if (strpos($e->getMessage(), 'duplicate column') === false) throw $e; }
+    }
+    // An explicit "create new, same name is a different article" choice (e.g. fresh
+    // tomatoes next to a jar wrongly called «Pomodori»): the consolidator must keep it apart.
+    if (!in_array('no_merge', $prodCols3)) {
+        try { $db->exec("ALTER TABLE products ADD COLUMN no_merge INTEGER DEFAULT 0"); }
         catch (PDOException $e) { if (strpos($e->getMessage(), 'duplicate column') === false) throw $e; }
     }
 
