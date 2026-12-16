@@ -5380,6 +5380,28 @@ button.scan-med-name-hit:focus-visible {
     text-align: center;
 }
 
+/* ── «Esiste già un prodotto simile»: the confirmation before reusing an article ── */
+.product-associate-modal .product-assoc-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    margin: 0 0 14px;
+    border: 1px solid var(--surface-border);
+    border-radius: 12px;
+    background: var(--surface-bg);
+}
+.product-assoc-icon { font-size: 1.6rem; line-height: 1; flex: 0 0 auto; }
+.product-assoc-info { display: flex; flex-direction: column; min-width: 0; }
+.product-assoc-name {
+    font-weight: 700;
+    color: var(--text-main);
+    overflow-wrap: anywhere;
+}
+.product-assoc-meta { font-size: 0.8rem; color: var(--text-muted); }
+.product-associate-modal .btn { margin-top: 8px; }
+.shelfy-pick.shelfy-pick-new { border-color: var(--brand-primary); }
+
 /* ── Unified waste sheet (qty + 4 reasons) ───────────────────────────────── */
 .waste-modal { padding-bottom: 4px; }
 .waste-modal-product {

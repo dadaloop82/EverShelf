@@ -2289,12 +2289,10 @@ function _auditItemSaved(id) {
  * (100 g, half a pack) and looked like a third way to confirm. Whoever has a little left says
  * the real amount through «Modifica quantità», and the shopping list follows the shelf.
  *
- * ONE answer per ARTICLE PER PLACE. The pantry really does hold several packs of the same product
- * on the same shelf — 17 such groups in this household's own data (Amido di mais ×3, Limone ×3,
- * Riso basmati ×3, i dadi, il tonno…) — and one card per pack read as «poi mi richiede le stesse
- * cose che ho già confermato». The packs of a place are ONE question: «C'è» confirms them all,
- * «Finito»/«Andato a male» empties them all (one queued write per pack, because the API empties
- * one row per call). Another SHELF is another question, and stays one.
+ * ONE answer per LOT. The same article can stand in several packs of the same shelf
+ * (Amido di mais ×3, Limone ×3…), each with its own quantity and date: the card asks about
+ * the pack on screen, and «Finito»/«Andato a male» writes ONE row pinned by `inventory_id`
+ * (`inventory_use` + `use_all`), never every row of that place.
  */
 /**
  * «Aperto» on a FOOD card: the same write the product sheet performs.
@@ -2446,6 +2444,10 @@ function _auditAnswer(kind, confirmed = false) {
         const row = {
             kind: kind === 'finished' ? 'use' : 'waste',
             product_id: it.product_id,
+            // Pin the LOT the card showed: `inventory_use` with `use_all` and no pin empties
+            // every row of the article in that place, which deleted the sibling lot too
+            // («due elementi… ne ho cancellato uno e mi ha cancellato anche l'altro»).
+            inventory_id: Number(it.id) || 0,
             location: it.location,
             label,
         };
@@ -2638,18 +2640,22 @@ async function _auditFlush() {
             try {
                 let res;
                 if (row.kind === 'use') {
-                    res = await api('inventory_use', {}, 'POST', {
+                    const body = {
                         product_id: row.product_id,
                         use_all: true,
                         location: row.location,
-                    });
+                    };
+                    if (Number(row.inventory_id) > 0) body.inventory_id = Number(row.inventory_id);
+                    res = await api('inventory_use', {}, 'POST', body);
                 } else if (row.kind === 'waste') {
-                    res = await api('inventory_use', {}, 'POST', {
+                    const body = {
                         product_id: row.product_id,
                         use_all: true,
                         location: row.location,
                         notes: row.notes,
-                    });
+                    };
+                    if (Number(row.inventory_id) > 0) body.inventory_id = Number(row.inventory_id);
+                    res = await api('inventory_use', {}, 'POST', body);
                 } else {
                     res = await api('inventory_update', {}, 'POST', { id: row.id, quantity: row.quantity });
                 }

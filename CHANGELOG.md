@@ -5,6 +5,31 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.5] - 2026-12-16
+
+### «Pomodori» is not the jar named like them, and one lot is one lot
+
+- **Name-only product association now asks.** Creating a new product without a barcode whose
+  title matches an existing article returns `needs_association` instead of silently reusing
+  the row; the dialog shows the existing product (brand, category, code) and offers **Usa
+  «…»** or **➕ Crea nuovo «…»**. The choice is wired into the product form, quick name
+  creation, AI add, the add form's draft row and SHELFY's «Aggiungi …» (which now lists the
+  matching products with category/place and a «Crea nuovo» card).
+- **A loose vegetable never reuses a packaged row.** `productRowClashesWithLooseProduce()`
+  now also treats a brand, barcode, pack measure or g/ml/conf unit as packaging evidence, so
+  a jar wrongly named «Pomodori» (even with category `altro`) cannot swallow fresh produce;
+  the client nature filter mirrors the rule.
+- **«Crea nuovo» really creates a separate article.** `product_save` accepts
+  `force_new: true`; the row is marked `products.no_merge` (new column + migration) so the
+  duplicate consolidator keeps the two same-name articles apart. `confirm_association: true`
+  remains available for callers that already asked.
+- **Stocktake: one answer, one lot.** `Finito` / `Andato a male` in the stocktake now sends
+  the card's `inventory_id` with `inventory_use` + `use_all`; without that pin the server
+  emptied every row of the article in that place and deleted the sibling lot too («due
+  elementi… ne ho cancellato uno e mi ha cancellato anche l'altro»).
+- Guards: `scripts/check-product-association.php` (23 checks), `scripts/check-audit-lot.php`
+  (6 checks).
+
 ## [2.3.4] - 2026-12-16
 
 ### Opened-too-long banner: «Estendi scadenza» with remembered 15 / 30 / 50 / 90 days
