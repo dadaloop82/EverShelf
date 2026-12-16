@@ -13985,6 +13985,60 @@ function geminiChatPharmacyMedicines(PDO $db): array {
     return $out;
 }
 
+/**
+ * Ingredients a kitchen-chat reply names that the pantry no longer holds.
+ *
+ * The chat is the most-used AI surface and its reply is free text: the prompt asks the model to
+ * use only the pantry list, but a model can still recycle an ingredient from an older message
+ * (or invent one), and the household read the result as «mi propone ricette con ingredienti che
+ * non ho più». This validator reads the reply's own ingredient section with the deterministic
+ * parser (`recipeParseChatIngredients()`) and links every row with the same matcher the recipes
+ * use (`recipeScorePantryMatch()` ≥ RECIPE_PANTRY_MIN_MATCH_SCORE against the in-stock items of
+ * `recipeFetchPantryItems()`), skipping the free staples (water, salt, pepper, oil).
+ *
+ * @return list<string> Names the reply mentions that no shelved product matches.
+ */
+function geminiChatRecipeMissingIngredients(string $reply, array $items): array {
+    $rows = recipeParseChatIngredients($reply);
+    if (count($rows) < 2) {
+        return [];
+    }
+    $productNames = [];
+    foreach ($items as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        if ((float)($item['quantity'] ?? 0) <= 0 || isInventoryDepletedForRecipe($item)) {
+            continue;
+        }
+        $name = trim((string)($item['name'] ?? ''));
+        if ($name !== '') {
+            $productNames[$name] = true;
+        }
+    }
+    $missing = [];
+    foreach ($rows as $row) {
+        $name = trim((string)($row['name'] ?? ''));
+        if ($name === '' || recipeIsFreeStaple($name)) {
+            continue;
+        }
+        $best = 0;
+        foreach (array_keys($productNames) as $productName) {
+            $score = recipeScorePantryMatch($name, (string)$productName);
+            if ($score > $best) {
+                $best = $score;
+            }
+            if ($best >= RECIPE_PANTRY_MIN_MATCH_SCORE) {
+                break;
+            }
+        }
+        if ($best < RECIPE_PANTRY_MIN_MATCH_SCORE) {
+            $missing[] = $name;
+        }
+    }
+    return array_values(array_unique($missing));
+}
+
 function geminiChat(PDO $db): void {
     $apiKey = aiCredential();
     if (empty($apiKey)) {
@@ -14005,10 +14059,10 @@ function geminiChat(PDO $db): void {
     // A fresh recipe ask from SHELFY must not inherit yesterday's thread: empty history wins
     // even if the client still sent a stale array.
     $fresh = !empty($input['fresh']);
-    $recipeAsk = $fresh || !empty($input['recipe_ask']);
     if ($fresh) {
         $history = [];
     }
+    $pantryItems = [];
 
     if (empty($message)) {
         echo json_encode(['success' => false, 'error' => 'Empty message']);
@@ -14047,6 +14101,7 @@ PROMPT;
     } else {
         // Fetch cookable inventory context for the chat assistant
         $items = recipeFetchPantryItems($db);
+        $pantryItems = $items;
 
         $ingredientLines = [];
         foreach ($items as $item) {
@@ -14081,18 +14136,16 @@ PROMPT;
 
         $historyRule = $fresh
             ? '9. This is a NEW conversation: ignore any prior recipes or preferences you might assume — answer only from the pantry list above and this message.'
-            : '9. Remember the context of the previous conversation';
-        $recipeStrictBlock = '';
-        if ($recipeAsk) {
-            $recipeStrictBlock = <<<STRICT
+            : '9. Remember the context of the previous conversation, but the pantry list above is the ONLY truth about what is in the house: an ingredient mentioned in an earlier message may be finished — never reuse it unless it appears in the list above.';
+        $recipeStrictBlock = <<<STRICT
 
 RECIPE ASK — STRICT PANTRY RULES (binding):
 A. Propose ONLY a dish that is fully cookable RIGHT NOW from the pantry list above + water/salt/pepper/oil (and a pinch of herbs).
 B. Every ingredient you name in the Ingredients section MUST be copied EXACTLY from the pantry list (same product name). FORBIDDEN to invent butter, cream, eggs, cheese, flour, milk, yogurt, pasta, rice, meat, etc. if they are not in the list.
 C. If the request cannot be fulfilled with what is in the pantry, say so honestly in 1–3 short sentences and do NOT write a recipe with missing ingredients. Suggest at most one alternative that IS cookable from the list.
 D. Do not pad the recipe with shopping items. The household will not buy for this answer.
+E. Before you write any recipe, re-read the pantry list above: every ingredient line must match a product that is STILL in that list (an older message is not proof of stock).
 STRICT;
-        }
         $systemPrompt = <<<PROMPT
 You are an expert kitchen assistant, friendly and concise. The user has a pantry and asks you for advice on what to prepare.
 IMPORTANT: Always respond in {$langName}, using a colloquial and friendly tone.
@@ -14103,7 +14156,7 @@ CONTEXT - AVAILABLE PANTRY INGREDIENTS:
 
 RULES:
 1. Always respond in {$langName}
-2. Use ONLY ingredients from the user's pantry (plus water, salt, pepper, oil which are assumed always available). NEVER invent an ingredient that is not in the list above.
+2. Use ONLY ingredients from the user's pantry (plus water, salt, pepper, oil which are assumed always available). NEVER invent an ingredient that is not in the list above. The pantry list above is the ONLY truth about stock: an ingredient mentioned in an earlier message is NOT available any more unless it appears in the list above.
 3. Prioritize ingredients that expire soonest (sorted at the top). Ignore freezer urgency. Never invent expiry dates — use only the dates written next to each item (e.g. "EXPIRES TOMORROW (2026-07-27)"). Same product name with different dates = different batches; prefer the sooner date.
 4. Be concise: no lengthy lists, get to the point
 5. If the user asks for a recipe or preparation, give clear instructions with quantities, and name pantry products with their EXACT list names
@@ -14160,6 +14213,47 @@ PROMPT;
     if (empty($reply)) {
         echo json_encode(['success' => false, 'error' => 'Empty response from Gemini']);
         return;
+    }
+
+    // The prompt asks the model to stay on the shelves, but a recipe reply is free text and a
+    // model can still recycle an ingredient from an earlier turn (or invent one). Validate the
+    // reply's OWN ingredient section against the live pantry and, when something is missing,
+    // ask for ONE rewrite carrying the missing names. A second miss is refused: the household
+    // never sees a recipe it cannot cook.
+    if ($mode !== 'pharmacy') {
+        $missing = geminiChatRecipeMissingIngredients($reply, $pantryItems);
+        if (!empty($missing)) {
+            EverLog::warn('Chat reply used ingredients not in the pantry', [
+                'event'   => 'chat_reply_pantry_retry',
+                'missing' => array_slice($missing, 0, 8),
+            ]);
+            $correction = 'Your previous answer listed ingredients that are NOT in the pantry list above: '
+                . implode(', ', $missing)
+                . '. Rewrite the whole answer from scratch. Use ONLY products that appear in the pantry list above'
+                . ' (plus water, salt, pepper and oil). If a dish cannot be made with what is in the pantry, say so'
+                . ' honestly in 1–3 short sentences and do NOT write a recipe with missing ingredients.'
+                . ' Always reply in ' . $langName . '.';
+            $retryContents = $contents;
+            $retryContents[] = ['role' => 'model', 'parts' => [['text' => $reply]]];
+            $retryContents[] = ['role' => 'user', 'parts' => [['text' => $correction]]];
+            $retryPayload = $payload;
+            $retryPayload['contents'] = $retryContents;
+            $retry = callGeminiWithFallback($apiKey, $retryPayload, 90, 'chat');
+            $retryReply = $retry['http_code'] === 200
+                ? (string)($retry['data']['candidates'][0]['content']['parts'][0]['text'] ?? '')
+                : '';
+            if ($retryReply !== '') {
+                $reply = $retryReply;
+                $missing = geminiChatRecipeMissingIngredients($reply, $pantryItems);
+            }
+            if (!empty($missing)) {
+                EverLog::warn('Chat reply not cookable with the pantry', [
+                    'event'   => 'chat_reply_not_cookable',
+                    'missing' => array_slice($missing, 0, 8),
+                ]);
+                $reply = recipeText($lang, 'error_not_cookable');
+            }
+        }
     }
 
     echo json_encode(['success' => true, 'reply' => $reply]);
