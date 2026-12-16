@@ -125,4 +125,59 @@ assert.deepEqual({ ...ctx.parseQtyFromSpec('500 ml') }, { kg: 0.5, label: '500ml
 assert.deepEqual({ ...ctx.parseQtyFromSpec('6 x 330 ml') }, { kg: 1.98, label: '1980ml', type: 'weight' });
 assert.deepEqual({ ...ctx.parseQtyFromSpec('2 pz') }, { count: 2, label: '2 pz', type: 'units' });
 
-console.log(`PASS: all ${cases.length} quantity parser cases + wiring, extensibility, and spec integration checks passed.`);
+// 5. computeProductFormUnitTransition() unit-switching ergonomics
+const { computeProductFormUnitTransition } = ctx;
+assert.equal(typeof computeProductFormUnitTransition, 'function', 'computeProductFormUnitTransition should be exported');
+
+// 500 g -> conf carries 500 g into confSize/confUnit and resets qty to 1
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'g', nextUnit: 'conf', curQty: 500, confSize: '', confUnit: 'g' }) },
+    { qty: 1, confSize: 500, confUnit: 'g', showConfRow: true }
+);
+// 1000 ml -> conf carries 1000 ml into confSize/confUnit and resets qty to 1
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'ml', nextUnit: 'conf', curQty: '1000', confSize: '', confUnit: 'g' }) },
+    { qty: 1, confSize: 1000, confUnit: 'ml', showConfRow: true }
+);
+// Round-trip conf (500 g) -> g restores 500 into qty
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'conf', nextUnit: 'g', curQty: 1, confSize: 500, confUnit: 'g' }) },
+    { qty: 500, confSize: null, confUnit: null, showConfRow: false }
+);
+// conf with empty confSize -> g falls back to category bulk suggestion
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'conf', nextUnit: 'g', curQty: 1, confSize: '', confUnit: 'g', fallbackBulkQty: 450 }) },
+    { qty: 450, confSize: null, confUnit: null, showConfRow: false }
+);
+// 500 g -> pz resets bulk qty to 1 piece
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'g', nextUnit: 'pz', curQty: 500 }) },
+    { qty: 1, confSize: null, confUnit: null, showConfRow: false }
+);
+// Small count 3 g -> pz leaves qty untouched
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'g', nextUnit: 'pz', curQty: 3 }) },
+    { qty: null, confSize: null, confUnit: null, showConfRow: false }
+);
+// Default 1 pz -> g adopts category bulk suggestion
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'pz', nextUnit: 'g', curQty: 1, fallbackBulkQty: 500 }) },
+    { qty: 500, confSize: null, confUnit: null, showConfRow: false }
+);
+// Explicit 3 pz -> g does not overwrite user count
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'pz', nextUnit: 'g', curQty: 3, fallbackBulkQty: 500 }) },
+    { qty: null, confSize: null, confUnit: null, showConfRow: false }
+);
+// 2 pz -> conf preserves count and shows conf row
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'pz', nextUnit: 'conf', curQty: 2, confSize: '', confUnit: 'g' }) },
+    { qty: null, confSize: null, confUnit: null, showConfRow: true }
+);
+// Same-unit transition is a no-op except for showConfRow
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'conf', nextUnit: 'conf', curQty: 500, confSize: '', confUnit: 'g' }) },
+    { qty: null, confSize: null, confUnit: null, showConfRow: true }
+);
+
+console.log(`PASS: all ${cases.length} quantity parser cases + wiring, extensibility, spec integration, and product-form unit transition checks passed.`);

@@ -27782,7 +27782,10 @@ function startManualEntry(barcode = '') {
     document.getElementById('pf-name').value = '';
     document.getElementById('pf-brand').value = '';
     document.getElementById('pf-category').value = '';
-    document.getElementById('pf-unit').value = 'pz';
+    const pfUnitNew = document.getElementById('pf-unit');
+    pfUnitNew.value = 'pz';
+    pfUnitNew.dataset.prevUnit = 'pz';
+    pfUnitNew.dataset.manuallySet = 'false';
     document.getElementById('pf-defqty').value = '1';
     document.getElementById('pf-notes').value = '';
     document.getElementById('pf-barcode').value = barcode || '';
@@ -27903,8 +27906,12 @@ function onCategoryChange(fromAutoDetect = false) {
         const unitManuallySet = unitSelect.dataset.manuallySet === 'true';
         if (qtyInput.dataset.manuallySet !== 'true' && !unitManuallySet) {
             unitSelect.value = suggested.unit;
+            unitSelect.dataset.prevUnit = suggested.unit;
             qtyInput.value = suggested.qty;
-        } else if (qtyInput.dataset.manuallySet !== 'true' && unitManuallySet) {
+            const confRow = document.getElementById('pf-conf-size-row');
+            if (confRow) confRow.style.display = suggested.unit === 'conf' ? 'block' : 'none';
+        } else if (qtyInput.dataset.manuallySet !== 'true' && unitManuallySet && suggested.unit === unitSelect.value) {
+            // Never overwrite a manually-selected conf/pz quantity with a bulk g/ml default
             qtyInput.value = suggested.qty;
         }
     }
@@ -27912,10 +27919,42 @@ function onCategoryChange(fromAutoDetect = false) {
 
 function onPfUnitChange() {
     const unitEl = document.getElementById('pf-unit');
-    if (unitEl) unitEl.dataset.manuallySet = 'true';
-    const unit = unitEl?.value;
+    if (!unitEl) return;
+    const prevUnit = unitEl.dataset.prevUnit || '';
+    const nextUnit = unitEl.value;
+    unitEl.dataset.manuallySet = 'true';
+    unitEl.dataset.prevUnit = nextUnit;
+
+    const qtyEl = document.getElementById('pf-defqty');
     const confRow = document.getElementById('pf-conf-size-row');
-    if (confRow) confRow.style.display = unit === 'conf' ? 'block' : 'none';
+    const confSizeEl = document.getElementById('pf-conf-size');
+    const confUnitEl = document.getElementById('pf-conf-unit');
+
+    let fallbackBulkQty = null;
+    if ((nextUnit === 'g' || nextUnit === 'ml') && typeof suggestCategoryUnitQty === 'function') {
+        const cat = document.getElementById('pf-category')?.value || '';
+        const name = document.getElementById('pf-name')?.value || '';
+        const suggested = suggestCategoryUnitQty(cat, name);
+        if (suggested && suggested.unit === nextUnit) {
+            fallbackBulkQty = suggested.qty;
+        }
+    }
+
+    const transition = typeof computeProductFormUnitTransition === 'function'
+        ? computeProductFormUnitTransition({
+            prevUnit,
+            nextUnit,
+            curQty: qtyEl?.value,
+            confSize: confSizeEl?.value,
+            confUnit: confUnitEl?.value,
+            fallbackBulkQty,
+        })
+        : { qty: null, confSize: null, confUnit: null, showConfRow: nextUnit === 'conf' };
+
+    if (confRow) confRow.style.display = transition.showConfRow ? 'block' : 'none';
+    if (confSizeEl && transition.confSize !== null) confSizeEl.value = transition.confSize;
+    if (confUnitEl && transition.confUnit !== null) confUnitEl.value = transition.confUnit;
+    if (qtyEl && transition.qty !== null) qtyEl.value = transition.qty;
 }
 
 function _updateBarcodeHint() {
@@ -28722,7 +28761,10 @@ function editProductFromAction() {
     if (pfTagsEdit) pfTagsEdit.value = Array.isArray(currentProduct.tags) ? currentProduct.tags.join(', ') : '';
     const pfParentEdit = document.getElementById('pf-parent');
     if (pfParentEdit) pfParentEdit.value = currentProduct.parent_name || '';
-    document.getElementById('pf-unit').value = currentProduct.unit || 'pz';
+    const pfUnitEdit = document.getElementById('pf-unit');
+    pfUnitEdit.value = currentProduct.unit || 'pz';
+    pfUnitEdit.dataset.prevUnit = pfUnitEdit.value;
+    pfUnitEdit.dataset.manuallySet = 'true';
     document.getElementById('pf-defqty').value = currentProduct.default_quantity || 1;
     document.getElementById('product-form-title').textContent = t('product.title_edit');
     _syncProductMedicalUi(currentProduct);
@@ -33116,8 +33158,18 @@ function _pfAiFillFields(name, brand, category, barcode, imageUrl, quantityInfo)
     if (quantityInfo) {
         const cat = document.getElementById('pf-category')?.value || mapToLocalCategory(category || '', name || '');
         const detected = detectProductUnitAndQuantity(name, cat, quantityInfo);
-        document.getElementById('pf-unit').value = detected.unit;
-        document.getElementById('pf-defqty').value = detected.quantity;
+        const pfUnitAi = document.getElementById('pf-unit');
+        pfUnitAi.value = detected.unit;
+        pfUnitAi.dataset.prevUnit = detected.unit;
+        if (detected.unit === 'conf') {
+            document.getElementById('pf-defqty').value = detected.confCount || 1;
+            const confSizeEl = document.getElementById('pf-conf-size');
+            const confUnitEl = document.getElementById('pf-conf-unit');
+            if (confSizeEl && detected.quantity) confSizeEl.value = detected.quantity;
+            if (confUnitEl && detected.packageUnit) confUnitEl.value = detected.packageUnit;
+        } else {
+            document.getElementById('pf-defqty').value = detected.quantity;
+        }
         document.getElementById('pf-defqty').dataset.manuallySet = 'true';
         onPfUnitChange();
     }
