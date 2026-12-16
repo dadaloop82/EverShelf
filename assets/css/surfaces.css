@@ -5604,3 +5604,71 @@ button.scan-med-name-hit:focus-visible {
 /* The medicine edit sheet wears the food sheet's shell (`edit-inventory-modal`): the old
    `.is-medical-edit` compaction (6 px groups, tighter labels/inputs) and the `.med-edit-pair`
    block went with the old markup — two panels that do the same job must measure the same. */
+
+/* ===== PRODUCT SHEET — QUIET MOVEMENT HISTORY ===== */
+.item-detail-history-wrap {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--surface-border);
+}
+.item-detail-history-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+.item-detail-history-toggle:hover,
+.item-detail-history-toggle:focus-visible { color: var(--text-main); }
+.item-detail-history {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 260px;
+    overflow-y: auto;
+    margin-top: 8px;
+}
+.item-detail-history[hidden] { display: none; }
+.item-detail-history-note {
+    margin: 0 0 4px;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+.item-detail-history-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--surface-border);
+    font-size: 0.78rem;
+}
+.item-detail-history-row.is-undone { opacity: 0.55; }
+.item-detail-history-main { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.item-detail-history-info { display: flex; flex-direction: column; min-width: 0; }
+.item-detail-history-what { overflow-wrap: anywhere; }
+.item-detail-history-meta { font-size: 0.68rem; color: var(--text-muted); }
+.item-detail-history-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.item-detail-history-undo,
+.item-detail-history-undo-from {
+    border: 1px solid var(--surface-border);
+    border-radius: 6px;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 2px 6px;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.item-detail-history-undo:hover,
+.item-detail-history-undo-from:hover { color: var(--text-main); border-color: var(--text-muted); }
+@media (max-width: 480px) {
+    .item-detail-history-row { flex-wrap: wrap; }
+    .item-detail-history-actions { margin-left: auto; }
+}
+

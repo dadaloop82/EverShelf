@@ -494,6 +494,16 @@
     "freeze_category_blocked": "Esta categoría no va al congelador"
   },
   "inventory": {
+    "detail_movements": "🕘 Movimientos recientes",
+    "detail_movements_loading": "Cargando movimientos…",
+    "detail_movements_empty": "No hay movimientos registrados para este artículo.",
+    "detail_movements_hint": "La reversión está disponible para las últimas 24 horas.",
+    "detail_undo_from_here": "↩ Deshacer desde aquí",
+    "undo_from_title": "Deshacer desde aquí",
+    "undo_from_confirm": "¿Deshacer {n} movimientos desde este en adelante? El stock vuelve al estado anterior.",
+    "undo_from_done": "{n} movimientos deshechos",
+    "undo_from_too_old": "Algunos movimientos tienen más de 24 horas y no se pueden deshacer.",
+    "undo_from_none": "No hay movimientos que deshacer aquí.",
     "filter_expired": "⛔ Caducados",
     "filter_7d": "📅 En 7 días",
     "filter_30d": "🗓️ En 30 días",

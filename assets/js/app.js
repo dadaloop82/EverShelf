@@ -2270,7 +2270,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261216c'; // bump when translations change
+const _I18N_VERSION = '20261216d'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -18747,6 +18747,161 @@ async function itemDetailToggleOpened(inventoryId, opened) {
     }
 }
 
+// Discreet per-article movement history inside the product sheet (#287-style quiet panel).
+// Shows the ledger rows of this product (all packs) and lets the household undo one movement
+// or everything from a chosen row onward — same 24 h rule as the History page.
+let _itemDetailHistoryState = { productId: 0, open: false, rows: [], seq: 0 };
+
+async function _itemDetailHistoryToggle(productId) {
+    const panel = document.getElementById('item-detail-history');
+    const btn = document.getElementById('item-detail-history-toggle');
+    if (!panel || !btn || !productId) return;
+    const opening = !_itemDetailHistoryState.open || Number(_itemDetailHistoryState.productId) !== Number(productId);
+    if (!opening) {
+        panel.hidden = true;
+        _itemDetailHistoryState.open = false;
+        btn.setAttribute('aria-expanded', 'false');
+        return;
+    }
+    const seq = (_itemDetailHistoryState.seq || 0) + 1;
+    _itemDetailHistoryState = { productId: Number(productId), open: true, rows: [], seq };
+    panel.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    panel.innerHTML = `<p class="item-detail-history-note">${escapeHtml(t('inventory.detail_movements_loading'))}</p>`;
+    try {
+        const res = await api('transactions_list', { product_id: Number(productId), limit: 100 });
+        if (seq !== _itemDetailHistoryState.seq) return;
+        _itemDetailHistoryState.rows = Array.isArray(res?.transactions) ? res.transactions : [];
+        _itemDetailHistoryRender();
+    } catch (e) {
+        if (seq !== _itemDetailHistoryState.seq) return;
+        panel.innerHTML = `<p class="item-detail-history-note">${escapeHtml(t('log.load_error'))}</p>`;
+    }
+}
+
+function _itemDetailHistoryRender() {
+    const panel = document.getElementById('item-detail-history');
+    if (!panel) return;
+    const rows = _itemDetailHistoryState.rows || [];
+    if (!rows.length) {
+        panel.innerHTML = `<p class="item-detail-history-note">${escapeHtml(t('inventory.detail_movements_empty'))}</p>`;
+        return;
+    }
+    const locale = typeof _collationLocale === 'function' ? _collationLocale() : undefined;
+    const html = rows.map((tx) => {
+        const type = String(tx.type || '');
+        const undone = Number(tx.undone) === 1 || String(tx.notes || '').includes('[Undone]');
+        const isBring = type === 'bring';
+        const icon = type === 'in' ? '➕' : (isBring ? '🛒' : (type === 'waste' ? '🗑️' : '➖'));
+        const typeLabel = type === 'in'
+            ? t('log.type_added')
+            : (isBring
+                ? t(_isShoppingBringMode() ? 'log.type_bring' : 'log.type_list')
+                : (type === 'waste' ? t('log.type_waste') : t('log.type_used')));
+        const dt = new Date(String(tx.created_at || '') + 'Z');
+        const ageMs = Date.now() - dt.getTime();
+        const dtLabel = Number.isFinite(dt.getTime())
+            ? dt.toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+            : String(tx.created_at || '');
+        const canUndo = !undone && !isBring && Number.isFinite(ageMs) && ageMs < 86400000;
+        const qtyTxt = stripHtml(formatQuantity(parseFloat(tx.quantity), tx.unit, tx.default_quantity, tx.package_unit));
+        const locRaw = String(tx.location || '');
+        const locInfo = LOCATIONS[normalizeLocationKey(locRaw)] || { icon: '📦', label: locRaw };
+        const notesRaw = String(tx.notes || '').trim();
+        const notes = notesRaw && !undone && !notesRaw.includes('[Undone]')
+            ? ` · ${escapeHtml(notesRaw)}`
+            : '';
+        const typeEsc = escapeAttr(type);
+        return `<div class="item-detail-history-row${undone ? ' is-undone' : ''}">
+            <div class="item-detail-history-main">
+                <span aria-hidden="true">${icon}</span>
+                <div class="item-detail-history-info">
+                    <span class="item-detail-history-what">${escapeHtml(typeLabel)} <strong>${escapeHtml(qtyTxt)}</strong> · ${escapeHtml(locInfo.label || '')}</span>
+                    <span class="item-detail-history-meta">${escapeHtml(dtLabel)}${notes}${undone ? ` · ${escapeHtml(t('log.undone_badge'))}` : ''}</span>
+                </div>
+            </div>
+            <div class="item-detail-history-actions">
+                ${canUndo ? `<button type="button" class="item-detail-history-undo" onclick="itemDetailUndoOne(${Number(tx.id)}, '${typeEsc}')" title="${escapeAttr(t('log.undo_title'))}" aria-label="${escapeAttr(t('log.undo_title'))}">↩</button>` : ''}
+                ${canUndo ? `<button type="button" class="item-detail-history-undo-from" onclick="itemDetailUndoFrom(${Number(tx.id)})">${escapeHtml(t('inventory.detail_undo_from_here'))}</button>` : ''}
+            </div>
+        </div>`;
+    }).join('');
+    panel.innerHTML = `<p class="item-detail-history-note">${escapeHtml(t('inventory.detail_movements_hint'))}</p>${html}`;
+}
+
+function itemDetailUndoOne(id, type) {
+    const row = (_itemDetailHistoryState.rows || []).find((r) => Number(r.id) === Number(id));
+    const name = row ? (row.name || '') : '';
+    const action = type === 'in' ? t('log.undo_action_remove') : t('log.undo_action_restore');
+    const msg = t('log.undo_confirm').replace('{action}', action).replace('{name}', name);
+    _showDestructiveConfirm(
+        t('log.undo_title'),
+        msg,
+        () => _doItemDetailUndo(id, type, name),
+        null,
+        { tone: type === 'in' ? 'destructive' : 'positive' }
+    );
+}
+
+async function _doItemDetailUndo(id, type, name) {
+    try {
+        const res = await api('transaction_undo', {}, 'POST', { id: Number(id) });
+        if (res && res.success) {
+            showToast(t('log.undo_success').replace('{name}', res.name || name), 'success');
+            closeModal();
+            if (typeof refreshAppDataAfterMutation === 'function') refreshAppDataAfterMutation();
+        } else if (res && res.already_undone) {
+            showToast(t('log.already_undone'), 'info');
+        } else if (res && res.too_old) {
+            showToast(t('log.too_old'), 'error');
+        } else {
+            showToast((res && res.error) || t('log.undo_error'), 'error');
+        }
+    } catch (e) {
+        showToast(t('error.network'), 'error');
+    }
+}
+
+function itemDetailUndoFrom(txId) {
+    const productId = Number(_itemDetailHistoryState.productId) || 0;
+    if (!productId) return;
+    const rows = _itemDetailHistoryState.rows || [];
+    const selected = rows.filter((r) => Number(r.id) >= Number(txId)
+        && Number(r.undone) !== 1 && String(r.type || '') !== 'bring');
+    const n = selected.length;
+    if (!n) {
+        showToast(t('inventory.undo_from_none'), 'info');
+        return;
+    }
+    const tone = selected.some((r) => String(r.type || '') === 'in') ? 'destructive' : 'positive';
+    _showDestructiveConfirm(
+        t('inventory.undo_from_title'),
+        t('inventory.undo_from_confirm', { n }),
+        async () => {
+            try {
+                const res = await api('transaction_undo_from', {}, 'POST', {
+                    product_id: productId,
+                    transaction_id: Number(txId),
+                });
+                if (res && res.success) {
+                    showToast(t('inventory.undo_from_done', { n: Number(res.undone_count) || n }), 'success');
+                    closeModal();
+                    if (typeof refreshAppDataAfterMutation === 'function') refreshAppDataAfterMutation();
+                } else if (res && res.error_key) {
+                    const localized = t(res.error_key);
+                    showToast(localized && localized !== res.error_key ? localized : ((res && res.error) || t('error.generic')), 'error');
+                } else {
+                    showToast((res && res.error) || t('error.generic'), 'error');
+                }
+            } catch (e) {
+                showToast(t('error.connection'), 'error');
+            }
+        },
+        null,
+        { tone }
+    );
+}
+
 function showItemDetail(inventoryId, productId, presetQty) {
     const item = _findInventoryItem(inventoryId);
     if (!item) {
@@ -18929,8 +19084,17 @@ function showItemDetail(inventoryId, productId, presetQty) {
             <div class="item-detail-support${supportRowClass}">
                 ${supportHtml}
             </div>
+            <div class="item-detail-history-wrap">
+                <button type="button" class="item-detail-history-toggle" id="item-detail-history-toggle"
+                    onclick="_itemDetailHistoryToggle(${Number(item.product_id) || 0})" aria-expanded="false">
+                    <span aria-hidden="true">🕘</span>
+                    <span>${escapeHtml(t('inventory.detail_movements'))}</span>
+                </button>
+                <div id="item-detail-history" class="item-detail-history" hidden></div>
+            </div>
         </div>
     `;
+    _itemDetailHistoryState = { productId: 0, open: false, rows: [], seq: 0 };
     _showModalOverlay();
     // A verdict was painted in the block above: the next sheet is about another moment.
     _barcodeVerifyNotice = null;
@@ -23140,7 +23304,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216c';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216d';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23150,7 +23314,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261216c';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261216d';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });

@@ -494,6 +494,16 @@
     "freeze_category_blocked": "Cette catégorie ne va pas au congélateur"
   },
   "inventory": {
+    "detail_movements": "🕘 Mouvements récents",
+    "detail_movements_loading": "Chargement des mouvements…",
+    "detail_movements_empty": "Aucun mouvement enregistré pour cet article.",
+    "detail_movements_hint": "L’annulation est disponible pour les dernières 24 heures.",
+    "detail_undo_from_here": "↩ Annuler à partir d’ici",
+    "undo_from_title": "Annuler à partir d’ici",
+    "undo_from_confirm": "Annuler {n} mouvements à partir de celui-ci ? Le stock revient à l’état précédent.",
+    "undo_from_done": "{n} mouvements annulés",
+    "undo_from_too_old": "Certains mouvements ont plus de 24 heures et ne peuvent pas être annulés.",
+    "undo_from_none": "Aucun mouvement à annuler ici.",
     "filter_expired": "⛔ Expirés",
     "filter_7d": "📅 D’ici 7 jours",
     "filter_30d": "🗓️ D’ici 30 jours",
