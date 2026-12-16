@@ -1274,6 +1274,25 @@ try {
         case 'household_members_save':
             householdMembersSaveAction($db);
             break;
+        // Weekly visual meal planner (#283): 7-day grid, pantry verdict and shopping gap.
+        case 'planner_week':
+            plannerWeekAction($db);
+            break;
+        case 'planner_save':
+            plannerSaveAction($db);
+            break;
+        case 'planner_search':
+            plannerSearchAction($db);
+            break;
+        case 'planner_detail':
+            plannerDetailAction($db);
+            break;
+        case 'planner_missing':
+            plannerMissingAction($db);
+            break;
+        case 'planner_add_missing':
+            plannerAddMissingAction($db);
+            break;
 
         // ===== BRING! SHOPPING LIST (live API — refused when SHOPPING_MODE=internal) =====
         case 'bring_list':
@@ -15778,6 +15797,70 @@ function householdMembersSaveAction(PDO $db): void {
         $res['error'] = evershelfTr($key, evershelfEffectiveLang());
     }
     echo json_encode($res, JSON_UNESCAPED_UNICODE);
+}
+
+function plannerWeekAction(PDO $db): void {
+    $start = mealPlannerWeekStart((string)($_GET['start'] ?? ''));
+    $plan = mealPlannerWeekPlan($db, $start);
+    $plan['available_sources'] = mealPlannerAvailableSources();
+    $plan['missing'] = mealPlannerWeekMissing($db, $start);
+    echo json_encode($plan, JSON_UNESCAPED_UNICODE);
+}
+
+function plannerSaveAction(PDO $db): void {
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($input)) {
+        echo json_encode(['success' => false, 'error' => 'invalid_json']);
+        return;
+    }
+    $res = mealPlannerEntrySave($db, $input);
+    if (!empty($res['success'])) {
+        EverLog::info('meal plan entry saved', [
+            'event'  => 'planner_save',
+            'date'   => (string)($input['date'] ?? ''),
+            'slot'   => (string)($input['slot'] ?? ''),
+            'clear'  => !empty($input['clear']),
+            'move'   => !empty($input['move']),
+        ]);
+    }
+    echo json_encode($res, JSON_UNESCAPED_UNICODE);
+}
+
+function plannerSearchAction(PDO $db): void {
+    $source = (string)($_GET['source'] ?? 'local');
+    $q = (string)($_GET['q'] ?? '');
+    echo json_encode(mealPlannerRecipeSearch($db, $source, $q), JSON_UNESCAPED_UNICODE);
+}
+
+function plannerDetailAction(PDO $db): void {
+    $source = (string)($_GET['source'] ?? 'local');
+    $ref = (string)($_GET['ref'] ?? '');
+    echo json_encode(mealPlannerRecipeDetail($db, $source, $ref), JSON_UNESCAPED_UNICODE);
+}
+
+function plannerMissingAction(PDO $db): void {
+    $start = mealPlannerWeekStart((string)($_GET['start'] ?? ''));
+    echo json_encode([
+        'success' => true,
+        'start'   => $start,
+        'missing' => mealPlannerWeekMissing($db, $start),
+    ], JSON_UNESCAPED_UNICODE);
+}
+
+function plannerAddMissingAction(PDO $db): void {
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($input)) {
+        $input = $_GET;
+    }
+    $start = mealPlannerWeekStart((string)($input['start'] ?? ''));
+    $res = mealPlannerAddMissingToShopping($db, $start);
+    EverLog::info('meal plan missing ingredients added to shopping', [
+        'event'   => 'planner_add_missing',
+        'start'   => $start,
+        'added'   => (int)($res['added'] ?? 0),
+        'skipped' => (int)($res['skipped'] ?? 0),
+    ]);
+    echo json_encode($res + ['start' => $start], JSON_UNESCAPED_UNICODE);
 }
 
 function healthIngestAction(PDO $db): void {

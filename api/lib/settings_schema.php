@@ -726,13 +726,26 @@ function evershelfSettingsSchema(): array
       'tab' => 'tab-health',
       'group' => 'cooking',
       'label' => 'settings.health.sex',
-      'hint' => 'settings.health.download_hint',
+      'hint' => 'household.hint',
       'card' => 'settings.health.title',
       'card_hint' => 'settings.health.hint',
       'keywords' => '',
       'type' => 'int',
     ),
     54 => 
+    array (
+      'id' => 'household-member-avoid',
+      'env' => '',
+      'tab' => 'tab-health',
+      'group' => 'cooking',
+      'label' => 'household.avoid',
+      'hint' => 'settings.health.download_hint',
+      'card' => 'settings.health.title',
+      'card_hint' => 'settings.health.hint',
+      'keywords' => '',
+      'type' => 'text',
+    ),
+    55 => 
     array (
       'id' => 'setting-meal-plan-enabled',
       'env' => 'MEAL_PLAN_ENABLED',
@@ -745,7 +758,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    55 => 
+    56 => 
     array (
       'id' => 'new-appliance-input',
       'env' => '',
@@ -758,7 +771,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    56 => 
+    57 => 
     array (
       'id' => 'setting-camera-facing',
       'env' => 'CAMERA_FACING',
@@ -771,7 +784,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'select',
     ),
-    57 => 
+    58 => 
     array (
       'id' => 'setting-settings-token',
       'env' => 'SETTINGS_TOKEN',
@@ -784,7 +797,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'secret',
     ),
-    58 => 
+    59 => 
     array (
       'id' => 'setting-tts-enabled',
       'env' => 'TTS_ENABLED',
@@ -797,7 +810,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    59 => 
+    60 => 
     array (
       'id' => 'setting-tts-engine',
       'env' => 'TTS_ENGINE',
@@ -810,7 +823,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'select',
     ),
-    60 => 
+    61 => 
     array (
       'id' => 'setting-tts-voice',
       'env' => '',
@@ -823,7 +836,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'select',
     ),
-    61 => 
+    62 => 
     array (
       'id' => 'setting-tts-rate',
       'env' => 'TTS_RATE',
@@ -836,7 +849,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    62 => 
+    63 => 
     array (
       'id' => 'setting-tts-pitch',
       'env' => 'TTS_PITCH',
@@ -849,7 +862,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    63 => 
+    64 => 
     array (
       'id' => 'setting-tts-url',
       'env' => 'TTS_URL',
@@ -862,7 +875,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    64 => 
+    65 => 
     array (
       'id' => 'setting-tts-method',
       'env' => 'TTS_METHOD',
@@ -875,7 +888,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'select',
     ),
-    65 => 
+    66 => 
     array (
       'id' => 'setting-tts-auth-type',
       'env' => 'TTS_AUTH_TYPE',
@@ -888,7 +901,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'select',
     ),
-    66 => 
+    67 => 
     array (
       'id' => 'setting-tts-token',
       'env' => 'TTS_TOKEN',
@@ -901,7 +914,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'secret',
     ),
-    67 => 
+    68 => 
     array (
       'id' => 'setting-tts-auth-header-name',
       'env' => 'TTS_AUTH_HEADER_NAME',
@@ -914,7 +927,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    68 => 
+    69 => 
     array (
       'id' => 'setting-tts-auth-header-value',
       'env' => 'TTS_AUTH_HEADER_VALUE',
@@ -927,7 +940,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    69 => 
+    70 => 
     array (
       'id' => 'setting-tts-content-type',
       'env' => 'TTS_CONTENT_TYPE',
@@ -940,7 +953,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'select',
     ),
-    70 => 
+    71 => 
     array (
       'id' => 'setting-tts-payload-key',
       'env' => 'TTS_PAYLOAD_KEY',
@@ -953,7 +966,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    71 => 
+    72 => 
     array (
       'id' => 'setting-tts-extra-fields',
       'env' => 'TTS_EXTRA_FIELDS',
@@ -966,7 +979,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    72 => 
+    73 => 
     array (
       'id' => 'setting-ha-enabled',
       'env' => 'HA_ENABLED',
@@ -979,7 +992,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    73 => 
+    74 => 
     array (
       'id' => 'setting-ha-url',
       'env' => 'HA_URL',
@@ -992,7 +1005,7 @@ function evershelfSettingsSchema(): array
       'keywords' => 'settings.search_kw.ha',
       'type' => 'text',
     ),
-    74 => 
+    75 => 
     array (
       'id' => 'setting-ha-token',
       'env' => 'HA_TOKEN',
@@ -1005,7 +1018,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'secret',
     ),
-    75 => 
+    76 => 
     array (
       'id' => 'setting-ha-tts-entity',
       'env' => 'HA_TTS_ENTITY',
@@ -1018,7 +1031,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    76 => 
+    77 => 
     array (
       'id' => 'setting-ha-tts-platform',
       'env' => '',
@@ -1031,7 +1044,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'select',
     ),
-    77 => 
+    78 => 
     array (
       'id' => 'setting-ha-webhook-id',
       'env' => 'HA_WEBHOOK_ID',
@@ -1044,7 +1057,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    78 => 
+    79 => 
     array (
       'id' => 'ha-event-expiry',
       'env' => '',
@@ -1057,7 +1070,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    79 => 
+    80 => 
     array (
       'id' => 'setting-ha-expiry-days',
       'env' => 'HA_EXPIRY_DAYS',
@@ -1070,7 +1083,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'int',
     ),
-    80 => 
+    81 => 
     array (
       'id' => 'setting-ha-notify-service',
       'env' => 'HA_NOTIFY_SERVICE',
@@ -1083,7 +1096,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    81 => 
+    82 => 
     array (
       'id' => 'setting-notify-enabled',
       'env' => 'NOTIFY_ENABLED',
@@ -1096,7 +1109,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    82 => 
+    83 => 
     array (
       'id' => 'notify-event-expiry',
       'env' => '',
@@ -1109,7 +1122,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    83 => 
+    84 => 
     array (
       'id' => 'setting-notify-language',
       'env' => 'NOTIFY_LANGUAGE',
@@ -1122,7 +1135,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'select',
     ),
-    84 => 
+    85 => 
     array (
       'id' => 'notify-channel-ntfy',
       'env' => '',
@@ -1135,7 +1148,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    85 => 
+    86 => 
     array (
       'id' => 'setting-ntfy-url',
       'env' => 'NTFY_URL',
@@ -1148,7 +1161,7 @@ function evershelfSettingsSchema(): array
       'keywords' => 'settings.search_kw.notify',
       'type' => 'text',
     ),
-    86 => 
+    87 => 
     array (
       'id' => 'setting-ntfy-topic',
       'env' => 'NTFY_TOPIC',
@@ -1161,7 +1174,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    87 => 
+    88 => 
     array (
       'id' => 'setting-ntfy-token',
       'env' => 'NTFY_TOKEN',
@@ -1174,7 +1187,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'secret',
     ),
-    88 => 
+    89 => 
     array (
       'id' => 'setting-ntfy-priority',
       'env' => 'NTFY_PRIORITY',
@@ -1187,7 +1200,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'select',
     ),
-    89 => 
+    90 => 
     array (
       'id' => 'setting-ntfy-tags',
       'env' => 'NTFY_TAGS',
@@ -1200,7 +1213,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    90 => 
+    91 => 
     array (
       'id' => 'notify-channel-webhook',
       'env' => '',
@@ -1213,7 +1226,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    91 => 
+    92 => 
     array (
       'id' => 'setting-notify-webhook-url',
       'env' => 'NOTIFY_WEBHOOK_URL',
@@ -1226,7 +1239,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    92 => 
+    93 => 
     array (
       'id' => 'setting-notify-webhook-token',
       'env' => 'NOTIFY_WEBHOOK_TOKEN',
@@ -1239,7 +1252,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'secret',
     ),
-    93 => 
+    94 => 
     array (
       'id' => 'setting-notify-webhook-header',
       'env' => 'NOTIFY_WEBHOOK_HEADER',
@@ -1252,7 +1265,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    94 => 
+    95 => 
     array (
       'id' => 'setting-notify-insecure-ssl',
       'env' => 'NOTIFY_INSECURE_SSL',
@@ -1265,7 +1278,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    95 => 
+    96 => 
     array (
       'id' => 'setting-notify-healthcheck-url',
       'env' => 'NOTIFY_HEALTHCHECK_URL',
@@ -1278,7 +1291,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'secret',
     ),
-    96 => 
+    97 => 
     array (
       'id' => 'setting-telegram-token',
       'env' => 'TELEGRAM_BOT_TOKEN',
@@ -1291,7 +1304,7 @@ function evershelfSettingsSchema(): array
       'keywords' => 'settings.search_kw.notify',
       'type' => 'secret',
     ),
-    97 => 
+    98 => 
     array (
       'id' => 'setting-telegram-chats',
       'env' => 'TELEGRAM_ALLOWED_CHAT_IDS',
@@ -1304,7 +1317,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    98 => 
+    99 => 
     array (
       'id' => 'setting-telegram-webhook',
       'env' => '',
@@ -1317,7 +1330,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    99 => 
+    100 => 
     array (
       'id' => 'setting-webpush-enabled',
       'env' => 'WEB_PUSH_ENABLED',
@@ -1330,7 +1343,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    100 => 
+    101 => 
     array (
       'id' => 'setting-ics-enabled',
       'env' => 'ICS_ENABLED',
@@ -1343,7 +1356,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    101 => 
+    102 => 
     array (
       'id' => 'setting-ics-days',
       'env' => 'ICS_DAYS',
@@ -1356,7 +1369,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'int',
     ),
-    102 => 
+    103 => 
     array (
       'id' => 'setting-ics-past-days',
       'env' => 'ICS_PAST_DAYS',
@@ -1369,7 +1382,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'int',
     ),
-    103 => 
+    104 => 
     array (
       'id' => 'setting-scale-enabled',
       'env' => 'SCALE_ENABLED',
@@ -1382,7 +1395,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    104 => 
+    105 => 
     array (
       'id' => 'setting-scale-url',
       'env' => 'SCALE_GATEWAY_URL',
@@ -1395,7 +1408,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    105 => 
+    106 => 
     array (
       'id' => 'setting-backup-enabled',
       'env' => 'BACKUP_ENABLED',
@@ -1408,7 +1421,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    106 => 
+    107 => 
     array (
       'id' => 'setting-backup-retention-days',
       'env' => 'BACKUP_RETENTION_DAYS',
@@ -1421,7 +1434,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'int',
     ),
-    107 => 
+    108 => 
     array (
       'id' => 'setting-gdrive-enabled',
       'env' => 'GDRIVE_ENABLED',
@@ -1434,7 +1447,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    108 => 
+    109 => 
     array (
       'id' => 'setting-gdrive-folder-id',
       'env' => 'GDRIVE_FOLDER_ID',
@@ -1447,7 +1460,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    109 => 
+    110 => 
     array (
       'id' => 'setting-gdrive-client-id',
       'env' => 'GDRIVE_CLIENT_ID',
@@ -1460,7 +1473,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    110 => 
+    111 => 
     array (
       'id' => 'setting-gdrive-client-secret',
       'env' => 'GDRIVE_CLIENT_SECRET',
@@ -1473,7 +1486,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'secret',
     ),
-    111 => 
+    112 => 
     array (
       'id' => 'gdrive-code-input',
       'env' => '',
@@ -1486,7 +1499,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    112 => 
+    113 => 
     array (
       'id' => 'setting-gdrive-retention-days',
       'env' => 'GDRIVE_RETENTION_DAYS',
@@ -1499,7 +1512,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'int',
     ),
-    113 => 
+    114 => 
     array (
       'id' => 'setting-screensaver-view-alerts',
       'env' => 'SCREENSAVER_VIEWS',
@@ -1512,7 +1525,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    114 => 
+    115 => 
     array (
       'id' => 'setting-screensaver-view-nutrition',
       'env' => 'SCREENSAVER_VIEWS',
@@ -1525,7 +1538,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    115 => 
+    116 => 
     array (
       'id' => 'setting-screensaver-view-fact',
       'env' => 'SCREENSAVER_VIEWS',
@@ -1538,7 +1551,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    116 => 
+    117 => 
     array (
       'id' => 'setting-shopping-remove-trip',
       'env' => 'SHOPPING_REMOVE_ON_BUY',
@@ -1551,7 +1564,7 @@ function evershelfSettingsSchema(): array
       'keywords' => 'settings.search_kw.shopping',
       'type' => 'action',
     ),
-    117 => 
+    118 => 
     array (
       'id' => 'setting-pref-pocafame',
       'env' => 'PREF_POCAFAME',
@@ -1564,7 +1577,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    118 => 
+    119 => 
     array (
       'id' => 'setting-pref-scadenze',
       'env' => 'PREF_SCADENZE',
@@ -1577,7 +1590,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    119 => 
+    120 => 
     array (
       'id' => 'setting-pref-healthy',
       'env' => 'PREF_HEALTHY',
@@ -1590,7 +1603,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    120 => 
+    121 => 
     array (
       'id' => 'setting-pref-opened',
       'env' => 'PREF_OPENED',
@@ -1603,7 +1616,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    121 => 
+    122 => 
     array (
       'id' => 'setting-pref-zerowaste',
       'env' => 'PREF_ZEROWASTE',
@@ -1616,7 +1629,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    122 => 
+    123 => 
     array (
       'id' => 'setting-weather-lat',
       'env' => 'WEATHER_LAT',
@@ -1629,7 +1642,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    123 => 
+    124 => 
     array (
       'id' => 'setting-weather-lon',
       'env' => 'WEATHER_LON',
@@ -1642,7 +1655,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    124 => 
+    125 => 
     array (
       'id' => 'setting-weather-city',
       'env' => 'WEATHER_CITY',
@@ -1670,390 +1683,410 @@ function evershelfSettingsSchema(): array
     ),
     2 => 
     array (
-      'env' => 'SHOPPING_MODE',
+      'env' => 'OPENAI_REASONING_EFFORT',
       'reason' => 'advanced',
     ),
     3 => 
     array (
-      'env' => 'SHOPPING_REMOVED_BLOCK_MODE',
+      'env' => 'SHOPPING_MODE',
       'reason' => 'advanced',
     ),
     4 => 
     array (
-      'env' => 'SHOPPING_REMOVED_BLOCK_DAYS',
+      'env' => 'SHOPPING_REMOVED_BLOCK_MODE',
       'reason' => 'advanced',
     ),
     5 => 
     array (
-      'env' => 'SHOPPING_DISMISS_DAYS',
+      'env' => 'SHOPPING_REMOVED_BLOCK_DAYS',
       'reason' => 'advanced',
     ),
     6 => 
     array (
-      'env' => 'TTS_ALLOWED_HOSTS',
+      'env' => 'SHOPPING_DISMISS_DAYS',
       'reason' => 'advanced',
     ),
     7 => 
     array (
-      'env' => 'TTS_INSECURE_SSL',
+      'env' => 'TTS_ALLOWED_HOSTS',
       'reason' => 'advanced',
     ),
     8 => 
     array (
-      'env' => 'APP_LANG',
+      'env' => 'TTS_INSECURE_SSL',
       'reason' => 'advanced',
     ),
     9 => 
     array (
-      'env' => 'APPLIANCES',
+      'env' => 'APP_LANG',
       'reason' => 'advanced',
     ),
     10 => 
     array (
-      'env' => 'CUSTOM_LOCATIONS',
+      'env' => 'APPLIANCES',
       'reason' => 'advanced',
     ),
     11 => 
     array (
-      'env' => 'UPC_LOOKUP_ENABLED',
+      'env' => 'CUSTOM_LOCATIONS',
       'reason' => 'advanced',
     ),
     12 => 
     array (
-      'env' => 'MED_LOOKUP_PROVIDER',
+      'env' => 'UPC_LOOKUP_ENABLED',
       'reason' => 'advanced',
     ),
     13 => 
     array (
-      'env' => 'MED_LOOKUP_URL',
+      'env' => 'MED_LOOKUP_PROVIDER',
       'reason' => 'advanced',
     ),
     14 => 
     array (
-      'env' => 'MED_LOOKUP_KEY',
+      'env' => 'MED_LOOKUP_URL',
       'reason' => 'advanced',
     ),
     15 => 
     array (
-      'env' => 'SUPPORT_MODE',
-      'reason' => 'support',
+      'env' => 'MED_LOOKUP_KEY',
+      'reason' => 'advanced',
     ),
     16 => 
     array (
-      'env' => 'SUPPORT_DECIDED',
+      'env' => 'SUPPORT_MODE',
       'reason' => 'support',
     ),
     17 => 
     array (
-      'env' => 'SUPPORT_ANSWERED_AT',
+      'env' => 'SUPPORT_DECIDED',
       'reason' => 'support',
     ),
     18 => 
     array (
-      'env' => 'SUPPORT_PAYPAL_URL',
+      'env' => 'SUPPORT_ANSWERED_AT',
       'reason' => 'support',
     ),
     19 => 
     array (
-      'env' => 'SUPPORT_PAYPAL_CURRENCY',
+      'env' => 'SUPPORT_PAYPAL_URL',
       'reason' => 'support',
     ),
     20 => 
     array (
-      'env' => 'SUPPORT_PAYPAL_AMOUNTS',
+      'env' => 'SUPPORT_PAYPAL_CURRENCY',
       'reason' => 'support',
     ),
     21 => 
     array (
-      'env' => 'SUPPORT_COST_CURRENCY',
+      'env' => 'SUPPORT_PAYPAL_AMOUNTS',
       'reason' => 'support',
     ),
     22 => 
     array (
-      'env' => 'SUPPORT_COST_HOSTING',
+      'env' => 'SUPPORT_COST_CURRENCY',
       'reason' => 'support',
     ),
     23 => 
     array (
-      'env' => 'SUPPORT_COST_DOMAIN',
+      'env' => 'SUPPORT_COST_HOSTING',
       'reason' => 'support',
     ),
     24 => 
     array (
-      'env' => 'SUPPORT_COST_DEVACCOUNT',
+      'env' => 'SUPPORT_COST_DOMAIN',
       'reason' => 'support',
     ),
     25 => 
     array (
-      'env' => 'SUPPORT_COST_API',
+      'env' => 'SUPPORT_COST_DEVACCOUNT',
       'reason' => 'support',
     ),
     26 => 
     array (
-      'env' => 'SUPPORT_BANNERS_AVAILABLE',
+      'env' => 'SUPPORT_COST_API',
       'reason' => 'support',
     ),
     27 => 
     array (
-      'env' => 'ADS_PROVIDER',
+      'env' => 'SUPPORT_BANNERS_AVAILABLE',
       'reason' => 'support',
     ),
     28 => 
     array (
-      'env' => 'ADSENSE_CLIENT',
+      'env' => 'ADS_PROVIDER',
       'reason' => 'support',
     ),
     29 => 
     array (
-      'env' => 'ADSENSE_SLOT_APP',
+      'env' => 'ADSENSE_CLIENT',
       'reason' => 'support',
     ),
     30 => 
     array (
-      'env' => 'ADSENSE_SLOT_SCREENSAVER',
+      'env' => 'ADSENSE_SLOT_APP',
       'reason' => 'support',
     ),
     31 => 
     array (
-      'env' => 'ADS_CUSTOM_APP_HTML',
+      'env' => 'ADSENSE_SLOT_SCREENSAVER',
       'reason' => 'support',
     ),
     32 => 
     array (
-      'env' => 'ADS_CUSTOM_SCREENSAVER_HTML',
+      'env' => 'ADS_CUSTOM_APP_HTML',
       'reason' => 'support',
     ),
     33 => 
     array (
-      'env' => 'VAPID_PUBLIC_KEY',
-      'reason' => 'security',
+      'env' => 'ADS_CUSTOM_SCREENSAVER_HTML',
+      'reason' => 'support',
     ),
     34 => 
     array (
-      'env' => 'VAPID_PRIVATE_PEM',
+      'env' => 'VAPID_PUBLIC_KEY',
       'reason' => 'security',
     ),
     35 => 
     array (
-      'env' => 'GDRIVE_SERVICE_ACCOUNT_JSON',
-      'reason' => 'storage',
+      'env' => 'VAPID_PRIVATE_PEM',
+      'reason' => 'security',
     ),
     36 => 
     array (
-      'env' => 'GDRIVE_SERVICE_ACCOUNT_FILE',
+      'env' => 'GDRIVE_SERVICE_ACCOUNT_JSON',
       'reason' => 'storage',
     ),
     37 => 
     array (
-      'env' => 'API_TOKEN',
-      'reason' => 'security',
+      'env' => 'GDRIVE_SERVICE_ACCOUNT_FILE',
+      'reason' => 'storage',
     ),
     38 => 
     array (
-      'env' => 'API_KEY',
+      'env' => 'API_TOKEN',
       'reason' => 'security',
     ),
     39 => 
     array (
-      'env' => 'ALLOW_OPEN_LAN',
+      'env' => 'API_KEY',
       'reason' => 'security',
     ),
     40 => 
     array (
-      'env' => 'ALLOWED_HOSTS',
+      'env' => 'ALLOW_OPEN_LAN',
       'reason' => 'security',
     ),
     41 => 
     array (
-      'env' => 'CORS_ORIGIN',
+      'env' => 'ALLOWED_HOSTS',
       'reason' => 'security',
     ),
     42 => 
     array (
-      'env' => 'TRUSTED_PROXIES',
+      'env' => 'CORS_ORIGIN',
       'reason' => 'security',
     ),
     43 => 
     array (
-      'env' => 'API_BOOTSTRAP_OPEN',
+      'env' => 'TRUSTED_PROXIES',
       'reason' => 'security',
     ),
     44 => 
     array (
-      'env' => 'GH_ISSUE_TOKEN',
+      'env' => 'API_BOOTSTRAP_OPEN',
       'reason' => 'security',
     ),
     45 => 
     array (
-      'env' => 'GH_ISSUE_TOKEN_ENC',
+      'env' => 'GH_ISSUE_TOKEN',
       'reason' => 'security',
     ),
     46 => 
     array (
-      'env' => 'GH_ISSUE_TOKEN_KEY',
+      'env' => 'GH_ISSUE_TOKEN_ENC',
       'reason' => 'security',
     ),
     47 => 
     array (
-      'env' => 'REPORT_ENABLED',
+      'env' => 'GH_ISSUE_TOKEN_KEY',
       'reason' => 'security',
     ),
     48 => 
     array (
-      'env' => 'INSTANCE_NAME',
-      'reason' => 'advanced',
+      'env' => 'REPORT_ENABLED',
+      'reason' => 'security',
     ),
     49 => 
     array (
-      'env' => 'HA_WEBHOOK_EVENTS',
+      'env' => 'INSTANCE_NAME',
       'reason' => 'advanced',
     ),
     50 => 
     array (
-      'env' => 'EXPIRY_ALERT_HOUR',
+      'env' => 'HA_WEBHOOK_EVENTS',
       'reason' => 'advanced',
     ),
     51 => 
     array (
-      'env' => 'NOTIFY_CHANNELS',
+      'env' => 'EXPIRY_ALERT_HOUR',
       'reason' => 'advanced',
     ),
     52 => 
     array (
-      'env' => 'NOTIFY_EVENTS',
+      'env' => 'NOTIFY_CHANNELS',
       'reason' => 'advanced',
     ),
     53 => 
     array (
-      'env' => 'TELEGRAM_WEBHOOK_SECRET',
-      'reason' => 'security',
+      'env' => 'NOTIFY_EVENTS',
+      'reason' => 'advanced',
     ),
     54 => 
     array (
-      'env' => 'ICS_TOKEN',
+      'env' => 'TELEGRAM_WEBHOOK_SECRET',
       'reason' => 'security',
     ),
     55 => 
     array (
-      'env' => 'BARCODE_AI_FALLBACK',
-      'reason' => 'advanced',
+      'env' => 'ICS_TOKEN',
+      'reason' => 'security',
     ),
     56 => 
     array (
-      'env' => 'BARCODE_OFFLINE_ENABLED',
+      'env' => 'BARCODE_AI_FALLBACK',
       'reason' => 'advanced',
     ),
     57 => 
     array (
-      'env' => 'BARCODE_OFFLINE_SYNC_DAYS',
+      'env' => 'BARCODE_OFFLINE_ENABLED',
       'reason' => 'advanced',
     ),
     58 => 
     array (
-      'env' => 'BARCODE_LOOKUP_TIMEOUT',
+      'env' => 'BARCODE_OFFLINE_SYNC_DAYS',
       'reason' => 'advanced',
     ),
     59 => 
     array (
-      'env' => 'DEMO_MODE',
-      'reason' => 'logging',
+      'env' => 'BARCODE_LOOKUP_TIMEOUT',
+      'reason' => 'advanced',
     ),
     60 => 
     array (
-      'env' => 'DEMO_BASE_PATH',
+      'env' => 'DEMO_MODE',
       'reason' => 'logging',
     ),
     61 => 
     array (
-      'env' => 'DEMO_FRAME_ANCESTORS',
+      'env' => 'DEMO_BASE_PATH',
       'reason' => 'logging',
     ),
     62 => 
     array (
-      'env' => 'DISPLAY_ERRORS',
+      'env' => 'DEMO_FRAME_ANCESTORS',
       'reason' => 'logging',
     ),
     63 => 
     array (
-      'env' => 'LOG_LEVEL',
+      'env' => 'DISPLAY_ERRORS',
       'reason' => 'logging',
     ),
     64 => 
     array (
-      'env' => 'EVERSHELF_LOG_KEEP_DAYS',
+      'env' => 'LOG_LEVEL',
       'reason' => 'logging',
     ),
     65 => 
     array (
-      'env' => 'LOG_ROTATE_HOURS',
+      'env' => 'EVERSHELF_LOG_KEEP_DAYS',
       'reason' => 'logging',
     ),
     66 => 
     array (
-      'env' => 'LOG_MAX_FILES',
+      'env' => 'LOG_ROTATE_HOURS',
       'reason' => 'logging',
     ),
     67 => 
     array (
-      'env' => 'GEMINI_COST_25F_IN',
-      'reason' => 'advanced',
+      'env' => 'LOG_MAX_FILES',
+      'reason' => 'logging',
     ),
     68 => 
     array (
-      'env' => 'GEMINI_COST_25F_OUT',
+      'env' => 'GEMINI_COST_25F_IN',
       'reason' => 'advanced',
     ),
     69 => 
     array (
-      'env' => 'GEMINI_COST_20F_IN',
+      'env' => 'GEMINI_COST_25F_OUT',
       'reason' => 'advanced',
     ),
     70 => 
     array (
-      'env' => 'GEMINI_COST_20F_OUT',
+      'env' => 'GEMINI_COST_20F_IN',
       'reason' => 'advanced',
     ),
     71 => 
     array (
-      'env' => 'GEMINI_COST_35F_IN',
+      'env' => 'GEMINI_COST_20F_OUT',
       'reason' => 'advanced',
     ),
     72 => 
     array (
-      'env' => 'GEMINI_COST_35F_OUT',
+      'env' => 'GEMINI_COST_35F_IN',
       'reason' => 'advanced',
     ),
     73 => 
     array (
-      'env' => 'GEMINI_CLASSIFY_DAILY_MAX',
+      'env' => 'GEMINI_COST_35F_OUT',
       'reason' => 'advanced',
     ),
     74 => 
     array (
-      'env' => 'RECEIPT_OCR_MAX_ITEMS',
+      'env' => 'GEMINI_CLASSIFY_DAILY_MAX',
       'reason' => 'advanced',
     ),
     75 => 
     array (
-      'env' => 'AUTO_FAVORITE_TOP_N',
+      'env' => 'RECEIPT_OCR_MAX_ITEMS',
       'reason' => 'advanced',
     ),
     76 => 
     array (
-      'env' => 'AUTO_FAVORITE_WINDOW_DAYS',
+      'env' => 'AUTO_FAVORITE_TOP_N',
       'reason' => 'advanced',
     ),
     77 => 
     array (
+      'env' => 'AUTO_FAVORITE_WINDOW_DAYS',
+      'reason' => 'advanced',
+    ),
+    78 => 
+    array (
       'env' => 'CRON_LOG_MAX_BYTES',
       'reason' => 'logging',
     ),
-    78 => 
+    79 => 
+    array (
+      'env' => 'MEALIE_RECIPE_MAX_MISSING',
+      'reason' => 'advanced',
+    ),
+    80 => 
+    array (
+      'env' => 'TANDOOR_URL',
+      'reason' => 'advanced',
+    ),
+    81 => 
+    array (
+      'env' => 'TANDOOR_TOKEN',
+      'reason' => 'advanced',
+    ),
+    82 => 
     array (
       'env' => 'MCP_HTTP_PORT',
       'reason' => 'security',
     ),
-    79 => 
+    83 => 
     array (
       'env' => 'MCP_HTTP_TOKEN',
       'reason' => 'security',

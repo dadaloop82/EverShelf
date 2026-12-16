@@ -446,6 +446,9 @@
                 <button type="button" role="tab" class="inv-view-chip" data-inv-filter="fav" aria-selected="false" onclick="setInventoryViewFilter('fav')" data-i18n="inventory.filter_fav">★ Preferiti</button>
                 <button type="button" role="tab" class="inv-view-chip" data-inv-filter="opened" aria-selected="false" onclick="setInventoryViewFilter('opened')" data-i18n="inventory.filter_opened">📦 Aperti</button>
                 <button type="button" role="tab" class="inv-view-chip" data-inv-filter="expiring" aria-selected="false" onclick="setInventoryViewFilter('expiring')" data-i18n="inventory.filter_expiring">⚠️ In scadenza</button>
+                <button type="button" role="tab" class="inv-view-chip" data-inv-filter="expired" aria-selected="false" onclick="setInventoryViewFilter('expired')" data-i18n="inventory.filter_expired">⛔ Scaduti</button>
+                <button type="button" role="tab" class="inv-view-chip" data-inv-filter="7" aria-selected="false" onclick="setInventoryViewFilter('7')" data-i18n="inventory.filter_7d">📅 Entro 7 giorni</button>
+                <button type="button" role="tab" class="inv-view-chip" data-inv-filter="30" aria-selected="false" onclick="setInventoryViewFilter('30')" data-i18n="inventory.filter_30d">🗓️ Entro 30 giorni</button>
             </div>
             <!-- One quiet row of tools under the status chips: the grouping switch when the
                  whole pantry is on screen, the stocktake button when a single place is open
@@ -1126,6 +1129,9 @@
             <button class="btn btn-large btn-success full-width recipe-generate-btn" onclick="openRecipeDialog()" data-i18n="recipes.generate">
                 ✨ Genera nuova ricetta
             </button>
+            <button type="button" class="btn btn-secondary full-width planner-entry-btn" onclick="showPage('planner')" data-i18n="planner.open">
+                📅 Piano settimanale
+            </button>
             <button type="button" id="recipe-mealie-entry" class="rc-entry-card" hidden onclick="_mealieOpen()">
                 <span class="rc-entry-icon" aria-hidden="true">📚</span>
                 <span class="rc-entry-text">
@@ -1142,6 +1148,40 @@
                         onclick="_setRecipeArchiveView('history')" data-i18n="recipes.tab_history">🗓️ Storico pasti</button>
             </div>
             <div id="recipe-archive" class="recipe-archive"></div>
+        </div>
+    </section>
+
+    <!-- ===== WEEKLY MEAL PLANNER (#283) ===== -->
+    <section class="page" id="page-planner">
+        <div class="page-header">
+            <button class="back-btn" onclick="goBack()" data-i18n="btn.back">← Indietro</button>
+            <h2 data-i18n="planner.title">📅 Piano settimanale</h2>
+        </div>
+        <div class="planner-container">
+            <div class="planner-toolbar">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="plannerShiftWeek(-1)" data-i18n-aria="planner.prev_week" aria-label="Prev week">←</button>
+                <span id="planner-week-label" class="planner-week-label"></span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="plannerShiftWeek(1)" data-i18n-aria="planner.next_week" aria-label="Next week">→</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="plannerToday()" data-i18n="planner.today">Oggi</button>
+            </div>
+            <div id="planner-grid" class="planner-grid"></div>
+            <div class="planner-actions">
+                <button type="button" class="btn btn-primary" id="planner-add-missing-btn" onclick="plannerAddMissing()" data-i18n="planner.add_missing">Aggiungi ingredienti mancanti alla spesa</button>
+                <button type="button" class="btn btn-secondary" onclick="plannerLoad(true)" data-i18n="planner.refresh">Aggiorna</button>
+            </div>
+            <div id="planner-missing" class="planner-missing"></div>
+        </div>
+        <div id="planner-picker" class="planner-picker" hidden>
+            <div class="planner-picker-head">
+                <strong id="planner-picker-title" data-i18n="planner.pick_recipe">Scegli una ricetta</strong>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="plannerPickerClose()" data-i18n="btn.close">Chiudi</button>
+            </div>
+            <div class="planner-picker-sources" id="planner-picker-sources" role="group"></div>
+            <div class="planner-picker-search">
+                <input type="text" id="planner-picker-q" class="form-input" oninput="plannerPickerSearch()" data-i18n-placeholder="planner.search_placeholder" placeholder="Cerca una ricetta…">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="plannerPickerSearch()" data-i18n="planner.search_btn">Cerca</button>
+            </div>
+            <div id="planner-picker-results" class="planner-picker-results"></div>
         </div>
     </section>
 

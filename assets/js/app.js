@@ -10062,6 +10062,7 @@ function refreshCurrentPage() {
             break;
         case 'products': loadAllProducts(); break;
         case 'recipe':   loadRecipeArchive(); break;
+        case 'planner':  plannerLoad(); break;
         case 'log':      loadLog(); break;
         // scan/ai/settings/chat: nessun dato live da ricaricare
     }
@@ -10342,6 +10343,7 @@ function showPage(pageId, param = null, options = {}) {
             loadShoppingList();
             break;
         case 'recipe': loadRecipeArchive(); break;
+        case 'planner': plannerLoad(); break;
         case 'log': loadLog(); break;
         case 'ai': initAICamera(); break;
         case 'settings': loadSettingsUI(); break;
@@ -17725,7 +17727,7 @@ function _medCabinetEmptyManual() {
     }, 400);
 }
 
-let _inventoryViewFilter = 'all'; // all | fav | opened | expiring
+let _inventoryViewFilter = 'all'; // all | fav | opened | expiring | expired | 7 | 30
 
 /**
  * How the pantry groups its rows: the genre (`category`, default) or the place (`location`).
@@ -17772,7 +17774,7 @@ function setInventoryGroupBy(mode) {
 }
 
 function setInventoryViewFilter(filter) {
-    const next = ['all', 'fav', 'opened', 'expiring'].includes(filter) ? filter : 'all';
+    const next = ['all', 'fav', 'opened', 'expiring', 'expired', '7', '30'].includes(String(filter)) ? String(filter) : 'all';
     _inventoryViewFilter = next;
     document.querySelectorAll('#inventory-view-chips .inv-view-chip').forEach(btn => {
         const on = btn.dataset.invFilter === next;
@@ -17798,6 +17800,17 @@ function _inventoryApplyViewFilter(items) {
             const d = daysUntilExpiry(i.expiry_date);
             return Number.isFinite(d) && d <= 7;
         });
+    } else if (['expired', '7', '30'].includes(_inventoryViewFilter)) {
+        // Expiry windows (from the fork feature): a window counts from today — expired is
+        // before today, '7' is today…day 7, '30' is today…day 30. Flattened soonest first.
+        const win = _inventoryViewFilter;
+        list = list.filter(i => {
+            if (!i.expiry_date) return false;
+            const d = daysUntilExpiry(i.expiry_date);
+            if (!Number.isFinite(d)) return false;
+            if (win === 'expired') return d < 0;
+            return d >= 0 && d <= Number(win);
+        }).sort((a, b) => daysUntilExpiry(a.expiry_date) - daysUntilExpiry(b.expiry_date));
     }
     // Pharmacy symptom chip (AI off): keep only boxes tagged for that category.
     if (_inventoryMedSymptomFilter && _inventoryIsMedicalContext()) {
@@ -17838,7 +17851,8 @@ function _invGroupHeaderHtml({ icon, label, count, extraClass = '' }) {
 function _invBuildListPlan(visible, options = {}) {
     const searching = !!options.searching || !!options.flat;
     const plan = [];
-    const groupByLocation = _inventoryGroupBy === 'location' && !options.flat && !searching && _inventoryGroupAvailable();
+    const expiryWindowActive = ['expired', '7', '30'].includes(_inventoryViewFilter);
+    const groupByLocation = _inventoryGroupBy === 'location' && !options.flat && !searching && _inventoryGroupAvailable() && !expiryWindowActive;
 
     if (groupByLocation) {
         const groups = {};
@@ -17864,7 +17878,7 @@ function _invBuildListPlan(visible, options = {}) {
     }
 
     if (options.flat || searching || _inventoryViewFilter !== 'all' || _inventoryIsMedicalContext()) {
-        const rows = (options.preserveOrder || searching) ? visible : _sortOpenedFirst(visible);
+        const rows = (options.preserveOrder || searching || expiryWindowActive) ? visible : _sortOpenedFirst(visible);
         rows.forEach(item => plan.push({ t: 'i', item, opts: {} }));
         return plan;
     }
@@ -38749,6 +38763,372 @@ function _recipeArchiveCardHtml(entry, archive, archiveIdx) {
     if (tags) html += `<span>${escapeHtml(tags)}</span>`;
     html += `</div></div>`;
     return html;
+}
+
+// ===== WEEKLY MEAL PLANNER (#283) =====
+let _plannerStart = '';
+let _plannerData = null;
+let _plannerMoveSource = null;
+let _plannerPicker = { date: '', slot: '', source: 'local' };
+let _plannerPickerResults = [];
+let _plannerPickerSeq = 0;
+
+function _plannerIso(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
+function _plannerMonday(dateStr) {
+    const d = dateStr ? new Date(dateStr + 'T12:00:00') : new Date();
+    const offset = (d.getDay() + 6) % 7; // Mon=0
+    d.setDate(d.getDate() - offset);
+    return _plannerIso(d);
+}
+
+function _plannerSlotLabel(slot) {
+    return slot === 'lunch' ? t('planner.lunch') : t('planner.dinner');
+}
+
+function _plannerDateLabel(iso, opts) {
+    try {
+        const locale = typeof _collationLocale === 'function' ? _collationLocale() : undefined;
+        return new Intl.DateTimeFormat(locale, opts || { weekday: 'short', day: 'numeric', month: 'short' })
+            .format(new Date(iso + 'T12:00:00'));
+    } catch (_) {
+        return iso;
+    }
+}
+
+function plannerToday() {
+    _plannerStart = _plannerMonday('');
+    plannerLoad();
+}
+
+function plannerShiftWeek(delta) {
+    const base = _plannerStart || _plannerMonday('');
+    const d = new Date(base + 'T12:00:00');
+    d.setDate(d.getDate() + delta * 7);
+    _plannerStart = _plannerIso(d);
+    plannerLoad();
+}
+
+async function plannerLoad() {
+    if (!_plannerStart) _plannerStart = _plannerMonday('');
+    try {
+        const res = await api('planner_week', { start: _plannerStart });
+        if (!res || !res.success) {
+            showToast(t('planner.load_error'), 'error');
+            return;
+        }
+        _plannerData = res;
+        _plannerStart = res.start || _plannerStart;
+        _plannerRender();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+function _plannerVerdictHtml(verdict) {
+    if (!verdict || verdict.status === 'empty') return '';
+    const map = {
+        all: ['is-all', '✅', t('planner.verdict_all')],
+        partial: ['is-partial', '⚠️', t('planner.verdict_partial')],
+        none: ['is-none', '❌', t('planner.verdict_none')],
+    };
+    const cfg = map[verdict.status];
+    if (!cfg) return '';
+    const missingNames = (verdict.missing || []).map((m) => m.name).filter(Boolean);
+    const title = missingNames.length ? missingNames.join(', ') : '';
+    return `<span class="planner-verdict ${cfg[0]}"${title ? ` title="${escapeAttr(title)}"` : ''}>${cfg[1]} ${escapeHtml(cfg[2])}</span>`;
+}
+
+function _plannerCellHtml(date, slot) {
+    const entry = _plannerData?.entries?.[date]?.[slot] || null;
+    const verdict = _plannerData?.verdicts?.[date]?.[slot] || null;
+    if (!entry) {
+        return `<button type="button" class="planner-cell planner-cell-empty" data-planner-date="${date}" data-planner-slot="${slot}" onclick="plannerCellTap('${date}','${slot}')" ondragover="event.preventDefault()" ondrop="plannerDropEvent(event,'${date}','${slot}')">+ ${escapeHtml(t('planner.add_to_cell'))}</button>`;
+    }
+    const moveArmed = _plannerMoveSource && _plannerMoveSource.date === date && _plannerMoveSource.slot === slot;
+    const missing = (verdict?.missing || []).map((m) => m.name).join(', ');
+    return `<div class="planner-cell planner-entry${moveArmed ? ' is-drop' : ''}" draggable="true"
+        data-planner-date="${date}" data-planner-slot="${slot}"
+        ondragstart="plannerDragStart(event,'${date}','${slot}')"
+        ondragover="event.preventDefault();this.classList.add('is-drop')"
+        ondragleave="this.classList.remove('is-drop')"
+        ondrop="plannerDropEvent(event,'${date}','${slot}')">
+        <div class="planner-cell-label">${escapeHtml(_plannerSlotLabel(slot))}</div>
+        <div class="planner-entry-title" onclick="plannerPickerOpen('${date}','${slot}')">${escapeHtml(entry.title)}</div>
+        <div class="planner-entry-meta">👥 ${Number(entry.portions) || 1}${missing ? ` · ❌ ${escapeHtml(missing)}` : ''}</div>
+        ${_plannerVerdictHtml(verdict)}
+        <div class="planner-entry-actions">
+            <button type="button" class="planner-portion-btn" onclick="plannerEntryPortions('${date}','${slot}',-1)" aria-label="-">−</button>
+            <button type="button" class="planner-portion-btn" onclick="plannerEntryPortions('${date}','${slot}',1)" aria-label="+">+</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="plannerStartMove('${date}','${slot}')" title="${escapeAttr(t('planner.move'))}">↪</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="plannerCellClear('${date}','${slot}')" title="${escapeAttr(t('planner.remove'))}">✕</button>
+        </div>
+    </div>`;
+}
+
+function _plannerRender() {
+    const grid = document.getElementById('planner-grid');
+    if (!grid || !_plannerData) return;
+    const days = Array.isArray(_plannerData.days) ? _plannerData.days : [];
+    const label = document.getElementById('planner-week-label');
+    if (label && days.length) {
+        const a = _plannerDateLabel(days[0], { day: 'numeric', month: 'short' });
+        const b = _plannerDateLabel(days[days.length - 1], { day: 'numeric', month: 'short', year: 'numeric' });
+        label.textContent = `${a} – ${b}`;
+    }
+    grid.innerHTML = days.map((date) => `<div class="planner-day">
+        <div class="planner-day-head">${escapeHtml(_plannerDateLabel(date))}</div>
+        ${_plannerCellHtml(date, 'lunch')}
+        ${_plannerCellHtml(date, 'dinner')}
+    </div>`).join('');
+    _plannerRenderMissing();
+}
+
+function _plannerRenderMissing() {
+    const host = document.getElementById('planner-missing');
+    const addBtn = document.getElementById('planner-add-missing-btn');
+    if (!host || !_plannerData) return;
+    const missing = Array.isArray(_plannerData.missing) ? _plannerData.missing : [];
+    const pending = missing.filter((m) => !m.on_shopping_list);
+    if (addBtn) addBtn.disabled = pending.length === 0;
+    if (!missing.length) {
+        host.innerHTML = `<p class="settings-hint">${escapeHtml(t('planner.missing_none'))}</p>`;
+        return;
+    }
+    host.innerHTML = `<h4>${escapeHtml(t('planner.missing_title'))} (${missing.length})</h4>` + missing.map((m) => `
+        <div class="planner-missing-row">
+            <span>${escapeHtml(m.name)}${m.qty ? ` · ${escapeHtml(m.qty)}` : ''}</span>
+            <span class="settings-hint">${escapeHtml((m.recipes || []).join(', '))}${m.on_shopping_list ? ' · 🛒' : ''}</span>
+        </div>`).join('');
+}
+
+function plannerCellTap(date, slot) {
+    if (_plannerMoveSource) {
+        plannerMoveTo(date, slot);
+        return;
+    }
+    plannerPickerOpen(date, slot);
+}
+
+function plannerDragStart(event, date, slot) {
+    _plannerMoveSource = { date, slot };
+    try { event.dataTransfer.setData('text/plain', `${date}|${slot}`); } catch (_) {}
+}
+
+function plannerDropEvent(event, date, slot) {
+    event.preventDefault();
+    try { event.currentTarget.classList.remove('is-drop'); } catch (_) {}
+    if (!_plannerMoveSource) return;
+    plannerMoveTo(date, slot);
+}
+
+async function plannerStartMove(date, slot) {
+    _plannerMoveSource = { date, slot };
+    showToast(t('planner.move_hint'), 'info');
+    _plannerRender();
+}
+
+async function plannerMoveTo(date, slot) {
+    const src = _plannerMoveSource;
+    _plannerMoveSource = null;
+    if (!src) return;
+    if (src.date === date && src.slot === slot) {
+        _plannerRender();
+        return;
+    }
+    try {
+        const res = await api('planner_save', {}, 'POST', {
+            date, slot, move: true, from_date: src.date, from_slot: src.slot,
+        });
+        if (!res || !res.success) showToast(t('error.generic'), 'error');
+        await plannerLoad();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+function _plannerPickerSourceLabel(src) {
+    switch (src) {
+        case 'mealie': return t('planner.source_mealie');
+        case 'tandoor': return t('planner.source_tandoor');
+        default: return t('planner.source_local');
+    }
+}
+
+function plannerPickerOpen(date, slot) {
+    _plannerPicker = { date, slot, source: 'local' };
+    const box = document.getElementById('planner-picker');
+    if (!box) return;
+    box.hidden = false;
+    const title = document.getElementById('planner-picker-title');
+    if (title) title.textContent = `${_plannerDateLabel(date)} · ${_plannerSlotLabel(slot)} – ${t('planner.pick_recipe')}`;
+    const input = document.getElementById('planner-picker-q');
+    if (input) input.value = '';
+    _plannerPickerSourcesRender();
+    plannerPickerSearch();
+    try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+}
+
+function plannerPickerClose() {
+    const box = document.getElementById('planner-picker');
+    if (box) box.hidden = true;
+}
+
+function _plannerPickerSourcesRender() {
+    const host = document.getElementById('planner-picker-sources');
+    if (!host) return;
+    const sources = Array.isArray(_plannerData?.available_sources) ? _plannerData.available_sources : [{ id: 'local', available: true }];
+    host.innerHTML = sources.filter((s) => s && s.available).map((s) => {
+        const id = String(s.id || 'local');
+        const on = id === _plannerPicker.source;
+        return `<button type="button" class="recipe-option-chip${on ? ' active' : ''}" onclick="plannerPickerSetSource('${escapeAttr(id)}')">${escapeHtml(_plannerPickerSourceLabel(id))}</button>`;
+    }).join('');
+}
+
+function plannerPickerSetSource(source) {
+    _plannerPicker.source = source || 'local';
+    _plannerPickerSourcesRender();
+    plannerPickerSearch();
+}
+
+let _plannerPickerTimer = null;
+function plannerPickerSearch() {
+    if (_plannerPickerTimer) clearTimeout(_plannerPickerTimer);
+    _plannerPickerTimer = setTimeout(_plannerPickerSearchNow, 220);
+}
+
+async function _plannerPickerSearchNow() {
+    _plannerPickerTimer = null;
+    const results = document.getElementById('planner-picker-results');
+    const q = (document.getElementById('planner-picker-q')?.value || '').trim();
+    const mySeq = ++_plannerPickerSeq;
+    if (results) results.innerHTML = `<p class="settings-hint">${escapeHtml(t('recipes.loading_msg'))}</p>`;
+    try {
+        const res = await api('planner_search', { source: _plannerPicker.source, q });
+        if (mySeq !== _plannerPickerSeq) return;
+        _plannerPickerResults = Array.isArray(res?.recipes) ? res.recipes : [];
+        if (!results) return;
+        if (!_plannerPickerResults.length) {
+            results.innerHTML = `<p class="settings-hint">${escapeHtml(t('planner.no_results'))}</p>`;
+            return;
+        }
+        results.innerHTML = _plannerPickerResults.map((r, i) => {
+            const meta = [ _plannerPickerSourceLabel(r.source) ];
+            if (r.servings) meta.push(`👥 ${Number(r.servings) || 2}`);
+            if (r.total_minutes) meta.push(`⏱ ${Number(r.total_minutes)} min`);
+            return `<button type="button" class="planner-picker-row" onclick="plannerPickIndex(${i})">
+                <span>${escapeHtml(r.title || '')}</span>
+                <span class="settings-hint">${escapeHtml(meta.join(' · '))}</span>
+            </button>`;
+        }).join('');
+    } catch (e) {
+        if (mySeq !== _plannerPickerSeq) return;
+        if (results) results.innerHTML = `<p class="settings-hint">${escapeHtml(t('error.connection'))}</p>`;
+    }
+}
+
+async function plannerPickIndex(index) {
+    const pick = _plannerPickerResults[Number(index)];
+    if (!pick) return;
+    const date = _plannerPicker.date;
+    const slot = _plannerPicker.slot;
+    try {
+        const res = await api('planner_detail', { source: pick.source, ref: pick.ref });
+        if (!res || !res.success || !res.recipe) {
+            showToast(t('planner.load_error'), 'error');
+            return;
+        }
+        const recipe = res.recipe;
+        const save = await api('planner_save', {}, 'POST', {
+            date, slot,
+            recipe: {
+                source: recipe.source || pick.source,
+                ref: recipe.ref || pick.ref,
+                title: recipe.title || pick.title || '',
+                portions: recipe.portions || pick.servings || 2,
+                total_minutes: recipe.total_minutes ?? pick.total_minutes ?? null,
+                ingredients: recipe.ingredients || [],
+                steps: recipe.steps || [],
+            },
+        });
+        if (!save || !save.success) {
+            showToast(t('error.generic'), 'error');
+            return;
+        }
+        plannerPickerClose();
+        showToast(t('planner.saved'), 'success');
+        await plannerLoad();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+function _plannerEntry(date, slot) {
+    return _plannerData?.entries?.[date]?.[slot] || null;
+}
+
+async function plannerEntryPortions(date, slot, delta) {
+    const entry = _plannerEntry(date, slot);
+    if (!entry) return;
+    const portions = Math.max(1, Math.min(20, (Number(entry.portions) || 2) + Number(delta || 0)));
+    if (portions === Number(entry.portions)) return;
+    try {
+        const res = await api('planner_save', {}, 'POST', {
+            date, slot,
+            recipe: {
+                source: entry.source,
+                ref: entry.ref,
+                title: entry.title,
+                portions,
+                total_minutes: entry.total_minutes,
+                ingredients: entry.ingredients || [],
+                steps: entry.steps || [],
+            },
+        });
+        if (!res || !res.success) showToast(t('error.generic'), 'error');
+        await plannerLoad();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+async function plannerCellClear(date, slot) {
+    try {
+        const res = await api('planner_save', {}, 'POST', { date, slot, clear: true });
+        if (!res || !res.success) {
+            showToast(t('error.generic'), 'error');
+            return;
+        }
+        showToast(t('planner.cleared'), 'success');
+        await plannerLoad();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+async function plannerAddMissing() {
+    try {
+        const res = await api('planner_add_missing', {}, 'POST', { start: _plannerStart || _plannerMonday('') });
+        if (!res || !res.success) {
+            showToast(t('error.generic'), 'error');
+            return;
+        }
+        const added = Number(res.added) || 0;
+        if (added > 0) {
+            showToast(t('planner.added_toast', { n: added }), 'success');
+        } else {
+            showToast(t('planner.no_missing_toast'), 'info');
+        }
+        try { if (typeof _refreshShoppingBadgeLight === 'function') _refreshShoppingBadgeLight(); } catch (_) {}
+        await plannerLoad();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
 }
 
 async function loadRecipeArchive() {

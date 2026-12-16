@@ -111,6 +111,15 @@ function evershelfSettingsEnvAllowlist(): array
         'RECIPE_RETENTION_DAYS'     => 'advanced',
         'TRANSACTION_RETENTION_DAYS' => 'advanced',
         'MEALIE_CACHE_SYNC_DAYS'    => 'advanced',
+        // A cookbook recipe may lack this many ingredients (default 0 = cookable NOW); a
+        // strictness knob next to the recipe engine, not a household preference.
+        'MEALIE_RECIPE_MAX_MISSING' => 'advanced',
+        // OpenAI-compatible reasoning effort override (none/low/medium/high): a provider
+        // tuning knob, decided per call when empty.
+        'OPENAI_REASONING_EFFORT'   => 'advanced',
+        // Optional read-only Tandoor Recipes import for the weekly meal planner (#283).
+        'TANDOOR_URL'               => 'advanced',
+        'TANDOOR_TOKEN'             => 'advanced',
         'GEMINI_CLASSIFY_DAILY_MAX' => 'advanced',
         'AUDIT_MODE_BATCH_SIZE'     => 'advanced',
         'RECEIPT_OCR_MAX_ITEMS'     => 'advanced',

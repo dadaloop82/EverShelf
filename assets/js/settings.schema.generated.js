@@ -668,11 +668,23 @@ window.EVERSHELF_SETTINGS_SCHEMA = {
             "tab": "tab-health",
             "group": "cooking",
             "label": "settings.health.sex",
-            "hint": "settings.health.download_hint",
+            "hint": "household.hint",
             "card": "settings.health.title",
             "card_hint": "settings.health.hint",
             "keywords": "",
             "type": "int"
+        },
+        {
+            "id": "household-member-avoid",
+            "env": "",
+            "tab": "tab-health",
+            "group": "cooking",
+            "label": "household.avoid",
+            "hint": "settings.health.download_hint",
+            "card": "settings.health.title",
+            "card_hint": "settings.health.hint",
+            "keywords": "",
+            "type": "text"
         },
         {
             "id": "setting-meal-plan-enabled",
@@ -1537,6 +1549,10 @@ window.EVERSHELF_SETTINGS_SCHEMA = {
             "reason": "advanced"
         },
         {
+            "env": "OPENAI_REASONING_EFFORT",
+            "reason": "advanced"
+        },
+        {
             "env": "SHOPPING_MODE",
             "reason": "advanced"
         },
@@ -1839,6 +1855,18 @@ window.EVERSHELF_SETTINGS_SCHEMA = {
         {
             "env": "CRON_LOG_MAX_BYTES",
             "reason": "logging"
+        },
+        {
+            "env": "MEALIE_RECIPE_MAX_MISSING",
+            "reason": "advanced"
+        },
+        {
+            "env": "TANDOOR_URL",
+            "reason": "advanced"
+        },
+        {
+            "env": "TANDOOR_TOKEN",
+            "reason": "advanced"
         },
         {
             "env": "MCP_HTTP_PORT",
