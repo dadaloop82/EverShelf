@@ -16528,3 +16528,15 @@ html.no-camera #scan-spesa-quick-btn { display: none !important; }
     cursor: not-allowed;
     pointer-events: none;
 }
+
+/* ===== HOUSEHOLD PROFILES (#287) ===== */
+.household-members-block { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--surface-border, #e5e7eb); }
+.household-member-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--surface-border, #eee); }
+.household-member-info { display: flex; flex-direction: column; min-width: 0; }
+.household-member-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.household-allergen-grid, .recipe-diners-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.household-member-form { margin-top: 10px; }
+.recipe-diners { margin: 8px 0; }
+.chat-diners { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px; align-items: center; }
+.chat-diners-label { font-size: 0.8rem; color: var(--text-muted); }
+

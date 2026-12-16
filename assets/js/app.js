@@ -666,6 +666,7 @@ function _openChatSheet(opts = {}) {
     if (!ov) return;
     ov.style.display = 'flex';
     if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
+    if (typeof _householdMembersLoad === 'function') _householdMembersLoad();
     try { initChat(opts); } catch (e) { /* chat init best-effort */ }
     setTimeout(() => {
         const input = document.getElementById('chat-input');
@@ -39166,9 +39167,235 @@ async function onHealthEnabledChange() {
     }
 }
 
+// ===== HOUSEHOLD NUTRITION PROFILES (#287) =====
+// The profiles live on the server (`household_members`), so every device reads the same family.
+// The client only renders them and sends the diner ids with a recipe/chat request; the server
+// resolves the ids and hard-validates the answer (an allergen is never served silently).
+let _householdMembers = [];
+let _householdMembersLoaded = false;
+let _householdSelectedDinerIds = null; // null = everybody at the table
+let _householdEditingId = 0;
+const _HOUSEHOLD_ALLERGEN_KEYS = ['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soybeans', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs'];
+
+function _householdAllergenLabel(key) {
+    switch (key) {
+        case 'gluten': return t('household.allergen_gluten');
+        case 'crustaceans': return t('household.allergen_crustaceans');
+        case 'eggs': return t('household.allergen_eggs');
+        case 'fish': return t('household.allergen_fish');
+        case 'peanuts': return t('household.allergen_peanuts');
+        case 'soybeans': return t('household.allergen_soybeans');
+        case 'milk': return t('household.allergen_milk');
+        case 'nuts': return t('household.allergen_nuts');
+        case 'celery': return t('household.allergen_celery');
+        case 'mustard': return t('household.allergen_mustard');
+        case 'sesame': return t('household.allergen_sesame');
+        case 'sulphites': return t('household.allergen_sulphites');
+        case 'lupin': return t('household.allergen_lupin');
+        case 'molluscs': return t('household.allergen_molluscs');
+        default: return key;
+    }
+}
+
+function _householdDietLabel(key) {
+    switch (key) {
+        case 'omnivore': return t('household.diet_omnivore');
+        case 'vegetarian': return t('household.diet_vegetarian');
+        case 'vegan': return t('household.diet_vegan');
+        case 'pescatarian': return t('household.diet_pescatarian');
+        case 'keto': return t('household.diet_keto');
+        case 'gluten_free': return t('household.diet_gluten_free');
+        default: return key;
+    }
+}
+
+async function _householdMembersLoad(force = false) {
+    if (_householdMembersLoaded && !force) {
+        _householdRenderAll();
+        return _householdMembers;
+    }
+    try {
+        const res = await api('household_members_list');
+        if (res && res.success) {
+            _householdMembers = Array.isArray(res.members) ? res.members : [];
+            _householdMembersLoaded = true;
+            _householdRenderAll();
+        }
+    } catch (_) { /* offline: keep what we have */ }
+    return _householdMembers;
+}
+
+function _householdRenderAll() {
+    _householdRenderList();
+    _householdRenderDinerSelectors();
+}
+
+function _householdRenderList() {
+    const host = document.getElementById('household-members-list');
+    if (!host) return;
+    if (!_householdMembers.length) {
+        host.innerHTML = `<p class="settings-hint">${escapeHtml(t('household.empty'))}</p>`;
+        return;
+    }
+    host.innerHTML = _householdMembers.map((m) => {
+        const bits = [_householdDietLabel(m.diet)];
+        if (m.age_band) bits.push(m.age_band);
+        if (m.kcal_target) bits.push(m.kcal_target + ' kcal');
+        if (Array.isArray(m.allergies) && m.allergies.length) {
+            bits.push(m.allergies.map(_householdAllergenLabel).join(', '));
+        }
+        if (Array.isArray(m.avoid) && m.avoid.length) bits.push(m.avoid.join(', '));
+        return `<div class="household-member-row">
+            <div class="household-member-info">
+                <strong>${escapeHtml(m.name)}</strong>
+                <span class="settings-hint">${escapeHtml(bits.filter(Boolean).join(' · '))}</span>
+            </div>
+            <div class="household-member-actions">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="householdMemberFormOpen(${Number(m.id) || 0})">${escapeHtml(t('household.edit'))}</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="householdMemberDelete(${Number(m.id) || 0})">${escapeHtml(t('household.delete'))}</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function _householdRenderDinerSelectors() {
+    const selectors = [
+        ['recipe-diners', 'recipe-diners-chips'],
+        ['chat-diners', 'chat-diners-chips'],
+    ];
+    const selected = _householdSelectedDinerIds
+        ? new Set(_householdSelectedDinerIds)
+        : new Set(_householdMembers.map((m) => Number(m.id)));
+    const html = _householdMembers.map((m) => {
+        const id = Number(m.id);
+        const on = selected.has(id);
+        return `<label class="recipe-option-chip"><input type="checkbox" data-diner-id="${id}"${on ? ' checked' : ''} onchange="householdToggleDiner(this)"> <span>${escapeHtml(m.name)}</span></label>`;
+    }).join('');
+    selectors.forEach(([boxId, chipsId]) => {
+        const box = document.getElementById(boxId);
+        const chips = document.getElementById(chipsId);
+        if (!box || !chips) return;
+        box.hidden = _householdMembers.length === 0;
+        chips.innerHTML = html;
+    });
+}
+
+function householdToggleDiner(el) {
+    const id = parseInt(el?.dataset?.dinerId || '0', 10);
+    if (!id) return;
+    const sel = _householdSelectedDinerIds
+        ? new Set(_householdSelectedDinerIds)
+        : new Set(_householdMembers.map((m) => Number(m.id)));
+    if (el.checked) sel.add(id); else sel.delete(id);
+    if (sel.size === 0) {
+        // At least one diner: unchecking the last one restores everybody.
+        sel.clear();
+        _householdMembers.forEach((m) => sel.add(Number(m.id)));
+    }
+    _householdSelectedDinerIds = [...sel];
+    _householdRenderDinerSelectors();
+}
+
+/** The `diners` payload for the recipe/chat requests (undefined = no members). */
+function _householdDinersPayload() {
+    if (!_householdMembers.length) return undefined;
+    if (!_householdSelectedDinerIds) return null;
+    const valid = _householdSelectedDinerIds.filter((id) => _householdMembers.some((m) => Number(m.id) === Number(id)));
+    return valid.length ? valid : null;
+}
+
+function householdMemberFormOpen(memberId = 0) {
+    _householdEditingId = Number(memberId) || 0;
+    const m = _householdMembers.find((x) => Number(x.id) === _householdEditingId) || null;
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal('household-member-name', m ? m.name : '');
+    setVal('household-member-age', m ? (m.age_band || '') : '');
+    setVal('household-member-diet', m ? (m.diet || 'omnivore') : 'omnivore');
+    setVal('household-member-kcal', m && m.kcal_target ? m.kcal_target : '');
+    setVal('household-member-avoid', m && Array.isArray(m.avoid) ? m.avoid.join(', ') : '');
+    const host = document.getElementById('household-member-allergens');
+    if (host) {
+        const picked = new Set(m ? (m.allergies || []) : []);
+        host.innerHTML = _HOUSEHOLD_ALLERGEN_KEYS.map((key) => (
+            `<label class="recipe-option-chip"><input type="checkbox" class="household-allergen-cb" value="${key}"${picked.has(key) ? ' checked' : ''}> <span>${escapeHtml(_householdAllergenLabel(key))}</span></label>`
+        )).join('');
+    }
+    const form = document.getElementById('household-member-form');
+    const addBtn = document.getElementById('household-member-add-btn');
+    if (form) form.hidden = false;
+    if (addBtn) addBtn.hidden = true;
+    const nameEl = document.getElementById('household-member-name');
+    if (nameEl) setTimeout(() => { try { nameEl.focus(); } catch (_) {} }, 50);
+}
+
+function householdMemberFormClose() {
+    _householdEditingId = 0;
+    const form = document.getElementById('household-member-form');
+    const addBtn = document.getElementById('household-member-add-btn');
+    if (form) form.hidden = true;
+    if (addBtn) addBtn.hidden = false;
+}
+
+async function householdMemberSave() {
+    const name = (document.getElementById('household-member-name')?.value || '').trim();
+    const payload = {
+        name,
+        age_band: document.getElementById('household-member-age')?.value || '',
+        diet: document.getElementById('household-member-diet')?.value || 'omnivore',
+        kcal_target: document.getElementById('household-member-kcal')?.value || null,
+        avoid: document.getElementById('household-member-avoid')?.value || '',
+        allergies: [...document.querySelectorAll('#household-member-allergens .household-allergen-cb:checked')].map((el) => el.value),
+    };
+    if (_householdEditingId) payload.id = _householdEditingId;
+    try {
+        const res = await api('household_members_save', {}, 'POST', payload);
+        if (!res || !res.success) {
+            showToast((res && res.error) || t('error.generic'), 'error');
+            return;
+        }
+        _householdMembers = Array.isArray(res.members) ? res.members : _householdMembers;
+        _householdMembersLoaded = true;
+        householdMemberFormClose();
+        _householdRenderAll();
+        showToast(t('household.saved'), 'success');
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+async function householdMemberDelete(memberId) {
+    const m = _householdMembers.find((x) => Number(x.id) === Number(memberId));
+    if (!m) return;
+    if (typeof _showDestructiveConfirm === 'function') {
+        _showDestructiveConfirm(t('household.delete'), t('household.delete_confirm', { name: m.name }), () => _householdMemberDeleteNow(memberId));
+        return;
+    }
+    if (!window.confirm(t('household.delete_confirm', { name: m.name }))) return;
+    await _householdMemberDeleteNow(memberId);
+}
+
+async function _householdMemberDeleteNow(memberId) {
+    try {
+        const res = await api('household_members_save', {}, 'POST', { id: Number(memberId), delete: true });
+        if (res && res.success) {
+            _householdMembers = Array.isArray(res.members) ? res.members : _householdMembers.filter((x) => Number(x.id) !== Number(memberId));
+            if (_householdSelectedDinerIds) {
+                _householdSelectedDinerIds = _householdSelectedDinerIds.filter((id) => Number(id) !== Number(memberId));
+            }
+            _householdRenderAll();
+            showToast(t('household.deleted'), 'success');
+        } else {
+            showToast((res && res.error) || t('error.generic'), 'error');
+        }
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
 async function loadHealthSettingsTab() {
     applyHealthUiState();
     await loadHealthProfileIntoSettings();
+    await _householdMembersLoad(true);
     const urlEl = document.getElementById('health-pairing-url');
     if (urlEl) {
         urlEl.textContent = (t('settings.health.server_url')) + ': ' + (window.location.origin + window.location.pathname.replace(/\/?$/, '/'));
@@ -41175,6 +41402,13 @@ async function renderRecipe(r) {
         html += `<span class="recipe-tag recipe-source-tag">${escapeHtml(t('recipes.source_mealie'))}</span>`;
     } else if (_recipeLastSource === 'gemini') {
         html += `<span class="recipe-tag recipe-source-tag">${escapeHtml(t('recipes.source_ai'))}</span>`;
+    }
+    // Provenance (#287): which household profile this dish was built for.
+    if (Array.isArray(r.household_profiles) && r.household_profiles.length) {
+        const names = r.household_profiles.map(p => p.name).filter(Boolean).join(', ');
+        if (names) {
+            html += `<span class="recipe-tag recipe-household-tag" title="${escapeAttr(t('household.recipe_badge_title', { names }))}">👪 ${escapeHtml(t('household.recipe_badge', { names }))}</span>`;
+        }
     }
     // Favorite star — archives on first tap when the recipe is still new
     if (_cachedRecipe) {
@@ -44972,6 +45206,7 @@ async function _startRecipeGeneration(source) {
     const meal = getSelectedMealType();
     const persons = parseInt(document.getElementById('recipe-persons').value) || 1;
     const settings = getSettings();
+    await _householdMembersLoad();
 
     // Reset rejected ingredients on first generation (not regeneration)
     if ((_recipeVariationCount[meal] || 0) === 0) {
@@ -45023,6 +45258,7 @@ async function _startRecipeGeneration(source) {
             options,
             appliances: settings.appliances || [],
             dietary_restrictions: settings.dietary_restrictions || '',
+            diners: _householdDinersPayload(),
             today_recipes: [...new Set([...await getTodayRecipeTitles(), ..._generatedTodayTitles])],
             meal_plan_type: mealPlanType,
             variation: _recipeVariationCount[meal] || 0,
@@ -45180,7 +45416,8 @@ async function chatTransferToRecipes(btn, replyText) {
         const settings = getSettings();
         const result = await api('chat_to_recipe', {}, 'POST', {
             text: replyText,
-            lang: settings.lang || 'it'
+            lang: settings.lang || 'it',
+            diners: _householdDinersPayload(),
         });
         if (!result || !result.success || !result.recipe) {
             resetBtn();
@@ -45306,6 +45543,7 @@ async function sendChatMessage(opts = {}) {
     const input = document.getElementById('chat-input');
     const text = input.value.trim();
     if (!text) return;
+    if (typeof _householdMembersLoad === 'function') await _householdMembersLoad();
     
     input.value = '';
     
@@ -45337,6 +45575,7 @@ async function sendChatMessage(opts = {}) {
             history: fresh ? [] : chatHistory.slice(0, -1).slice(-20),
             appliances: settings.appliances || [],
             dietary_restrictions: settings.dietary_restrictions || '',
+            diners: _householdDinersPayload(),
             lang: _currentLang,
             fresh: fresh,
             recipe_ask: recipeAsk,

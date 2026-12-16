@@ -2313,6 +2313,50 @@
                             </label>
                         </div>
 
+                        <div id="household-members-card" class="household-members-block" data-autosave="none">
+                            <h5 class="settings-subheading" data-i18n="household.title">Membri della famiglia</h5>
+                            <p class="settings-hint" data-i18n="household.hint">Chi vive qui: ricette e chef della chat rispettano allergie, diete e obiettivi dei commensali a tavola.</p>
+                            <div id="household-members-list" class="household-members-list"></div>
+                            <button type="button" id="household-member-add-btn" class="btn btn-secondary btn-sm" onclick="householdMemberFormOpen()" data-i18n="household.add">Aggiungi membro</button>
+                            <div id="household-member-form" class="household-member-form" hidden>
+                                <div class="recipe-fuel-manual-grid">
+                                    <label class="recipe-fuel-field"><span data-i18n="household.name">Nome</span><input type="text" id="household-member-name" class="form-input" maxlength="80" data-i18n-placeholder="household.name_placeholder"></label>
+                                    <label class="recipe-fuel-field"><span data-i18n="household.age_band">Fascia d’età</span>
+                                        <select id="household-member-age" class="form-input">
+                                            <option value="">—</option>
+                                            <option value="child" data-i18n="household.age_child">Bambino</option>
+                                            <option value="teen" data-i18n="household.age_teen">Ragazzo</option>
+                                            <option value="adult" data-i18n="household.age_adult">Adulto</option>
+                                            <option value="senior" data-i18n="household.age_senior">Anziano</option>
+                                        </select>
+                                    </label>
+                                    <label class="recipe-fuel-field"><span data-i18n="household.diet">Dieta</span>
+                                        <select id="household-member-diet" class="form-input">
+                                            <option value="omnivore" data-i18n="household.diet_omnivore">Onnivoro</option>
+                                            <option value="vegetarian" data-i18n="household.diet_vegetarian">Vegetariano</option>
+                                            <option value="vegan" data-i18n="household.diet_vegan">Vegano</option>
+                                            <option value="pescatarian" data-i18n="household.diet_pescatarian">Pescatariano</option>
+                                            <option value="keto" data-i18n="household.diet_keto">Chetogenico</option>
+                                            <option value="gluten_free" data-i18n="household.diet_gluten_free">Senza glutine</option>
+                                        </select>
+                                    </label>
+                                    <label class="recipe-fuel-field"><span data-i18n="household.kcal_target">Obiettivo kcal giornaliero (opzionale)</span><input type="number" id="household-member-kcal" class="form-input" min="500" max="6000" step="10"></label>
+                                </div>
+                                <div class="form-group">
+                                    <span data-i18n="household.allergies">Allergie / intolleranze</span>
+                                    <div id="household-member-allergens" class="household-allergen-grid"></div>
+                                </div>
+                                <div class="form-group">
+                                    <label data-i18n="household.avoid">Ingredienti da evitare</label>
+                                    <input type="text" id="household-member-avoid" class="form-input" maxlength="200" data-i18n-placeholder="household.avoid_placeholder">
+                                </div>
+                                <div style="display:flex;gap:8px;margin-top:8px">
+                                    <button type="button" class="btn btn-secondary" onclick="householdMemberFormClose()" data-i18n="household.cancel">Annulla</button>
+                                    <button type="button" class="btn btn-primary" onclick="householdMemberSave()" data-i18n="household.save">Salva membro</button>
+                                </div>
+                            </div>
+                        </div>
+
                         <h5 class="settings-subheading mt-2" data-i18n="settings.health.bridge_title">Health Bridge (telefono)</h5>
                         <div id="health-bridge-download" class="health-bridge-download">
                             <p class="settings-hint" data-i18n="settings.health.download_hint">Installa l’app Android sul telefono (stessa Wi‑Fi). Legge Health Connect / Google Fit e sincronizza le calorie con EverShelf.</p>
@@ -3349,6 +3393,10 @@
                 </div>
             </div>
         </div>
+        <div id="chat-diners" class="chat-diners" hidden>
+            <span class="chat-diners-label" data-i18n="household.diners_title">Chi è a tavola stasera?</span>
+            <div id="chat-diners-chips" class="recipe-diners-chips"></div>
+        </div>
         <div class="chat-input-bar">
             <input type="text" id="chat-input" class="chat-input" placeholder="Chiedi qualcosa..." onkeydown="if(event.key==='Enter')sendChatMessage()" data-i18n-placeholder="chat.placeholder">
             <button type="button" class="btn-chat-send" id="btn-chat-send" onclick="sendChatMessage()" aria-label="Send" data-i18n-aria="chat.send">
@@ -3427,6 +3475,13 @@
                 </div>
                 <div id="recipe-mealplan-hint" class="recipe-mealplan-hint" style="display:none"></div>
             </div>
+            <!-- Household profiles (#287): who is at the table tonight. Hidden when the household
+                 has no members; defaults to everybody. The server resolves the ids against the
+                 live profiles and hard-validates the answer. -->
+            <div id="recipe-diners" class="recipe-diners" hidden>
+                <p class="recipe-chip-group-label" data-i18n="household.diners_title">Chi è a tavola stasera?</p>
+                <div id="recipe-diners-chips" class="recipe-diners-chips"></div>
+            </div>
             <!-- Two groups of chips, no native checkboxes in sight: the input stays in the DOM
                  (it is the state and the accessible control) but it is invisible — the chip
                  itself is the pill that turns emerald when it is on. The meal-plan tag is the
@@ -3435,6 +3490,7 @@
                 <p class="recipe-chip-group-label" data-i18n="recipes.chip_group_goals">🎯 Obiettivi e preferenze</p>
                 <div class="recipe-options-grid">
                     <label class="recipe-option-chip recipe-opt-mealplan-chip" id="recipe-opt-mealplan-wrap" style="display:none"><input type="checkbox" id="recipe-opt-mealplan" checked onchange="onMealPlanChipChange(this)"> <span id="recipe-opt-mealplan-label"></span><button type="button" class="recipe-chip-x" data-i18n-aria="recipes.chip_remove_plan" aria-label="Togli il piano" onclick="event.preventDefault();event.stopPropagation();_clearMealPlanChip();">✕</button></label>
+                    <!-- (household diners selector is above the chip groups) -->
                     <label class="recipe-option-chip"><input type="checkbox" id="recipe-opt-veloce"> <span data-i18n="recipes.opt_fast">⚡ Pasto Veloce</span></label>
                     <label class="recipe-option-chip"><input type="checkbox" id="recipe-opt-healthy"> <span data-i18n="recipes.opt_healthy">💚 Extra Salutare</span></label>
                     <label class="recipe-option-chip"><input type="checkbox" id="recipe-opt-pocafame"> <span data-i18n="recipes.opt_light">🥗 Poca Fame</span></label>
