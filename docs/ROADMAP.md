@@ -56,6 +56,8 @@ far), `feature` / `enhancement` / `bug` / `i18n` / `docs`.
 | Built-in **Pets** category (🐾), selected by default for Open Pet Food Facts barcodes | [#349](https://github.com/dadaloop82/EverShelf/issues/349) | 2.2.41 (`animali`, `CATEGORY_ICONS`, `SHOPPING_SECTIONS`) |
 | The AI identification asks for the pack's barcode and links it to the article it creates | — | 2.2.27 (`_aiBarcodeAskHtml`, `_aiBarcodeAttach`) |
 | A recipe moved from the chat to the ricette keeps the chat's own ingredient list; the chat has no «Usa» strip | — | 2.2.24 (`recipeParseChatIngredients`, `verbatim`) |
+| Weekly visual meal planner — 7-day lunch/dinner grid, per-cell pantry verdict, one-tap missing → shopping, Mealie + Tandoor read-only import | [#283](https://github.com/dadaloop82/EverShelf/issues/283) | 2.3.0 (`planner_week`, `planner_save`, `planner_add_missing`, `api/lib/meal_planner.php`) |
+| Household nutrition profiles for the AI chef — members, allergies/diets/kcal targets, tonight's diners, prompt + hard validator, recipe provenance | [#287](https://github.com/dadaloop82/EverShelf/issues/287) | 2.3.0 (`household_members_save`, `api/lib/household.php`) |
 
 ## 🔜 Next (agreed, waiting for hands)
 
@@ -78,16 +80,9 @@ the camera at the receipt, get an editable review list, confirm once.
   detail. Unreadable lines are dropped, not invented.
 
 ### 2. Weekly visual meal planner (+ external recipe books) · **M**
-Issue: [#283](https://github.com/dadaloop82/EverShelf/issues/283)
-A week is how families actually plan. EverShelf already has `meal_plan` and a Mealie
-import; what is missing is the grid and the loop back into shopping.
-
-* 7×2 (lunch / dinner) calendar, drag a recipe into a slot, see whether the pantry
-  covers it.
-* Missing ingredients → internal list or Bring! in one tap (reuses the recipe →
-  shopping plumbing and its pantry deduction).
-* Bidirectional sync with Mealie, plus **Tandoor Recipes** as a second source.
-* Keep it offline-friendly: the grid is local state until it is saved.
+Issue: [#283](https://github.com/dadaloop82/EverShelf/issues/283) — ✅ **shipped in 2.3.0**
+(see the Shipped table above: `planner_week` / `planner_add_missing`, local + Mealie + read-only
+Tandoor picker).
 
 ### 3. Parent / child products (umbrella + aliases) · **M**
 Issue: [#284](https://github.com/dadaloop82/EverShelf/issues/284)
@@ -101,16 +96,8 @@ Barilla / Rummo / De Cecco are children with their own barcode.
   detection or the `kind` / `shopping_name` split.
 
 ### 4. Household nutrition profiles for the AI chef · **M**
-Issue: [#287](https://github.com/dadaloop82/EverShelf/issues/287)
-The Health Bridge already knows about diets and goals; the recipe generator should
-know about **everyone at the table**.
-
-* Per-member profiles: allergies, intolerances, vegetarian / vegan / keto, calorie
-  target, and who is actually eating tonight.
-* The constraints are applied to the recipe prompt **and** validated on the answer:
-  an allergy is a hard filter — the model is not trusted with it, and a dish that
-  cannot be verified is flagged instead of served.
-* Same choke point as the health pipeline, so one place owns the rules.
+Issue: [#287](https://github.com/dadaloop82/EverShelf/issues/287) — ✅ **shipped in 2.3.0**
+(see the Shipped table above: `api/lib/household.php`, enforced twice — prompt and answer).
 
 ### 5. Thermal label printing (ESC/POS + Brother) · **M** (ESC/POS **S**)
 Issue: [#288](https://github.com/dadaloop82/EverShelf/issues/288)
