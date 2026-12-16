@@ -5,6 +5,24 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.1] - 2026-12-16
+
+### Per-article movements in the product sheet, with undo from a point onward
+
+- **A quiet «🕘 Movimenti recenti» toggle at the bottom of the product sheet.** Collapsed by
+  default, muted small text (never a primary action): it loads the ledger rows of that article
+  across all its packs (`transactions_list?product_id=…`) and shows type, quantity, place,
+  date/time, notes and the «Annullato» state.
+- **Undo one movement** (same 24 h rule as the History page) or **«↩ Annulla da qui in poi»**:
+  undoes the chosen movement and every newer one of the same product, newest first, so the stock
+  walks back to the state before the chosen row. Confirmation is emerald when the undo puts stock
+  back, red when it takes stock away; move pairs are handled through the same single code path
+  (`undoTransactionApplyOne`). Backend action: `transaction_undo_from` (POST, auth-protected,
+  demo-blocked).
+- **Guard test:** `scripts/check-product-movements.php` (product-filtered ledger read, range
+  selection excludes bring/older rows, newest-first application restores 150 g, already-undone
+  rows are no-ops, other products untouched). Translations in all six locales.
+
 ## [2.3.0] - 2026-12-16
 
 ### Weekly meal planner, household nutrition profiles and safer AI recipes

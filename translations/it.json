@@ -494,6 +494,16 @@
     "freeze_category_blocked": "Questa categoria non va in freezer"
   },
   "inventory": {
+    "detail_movements": "🕘 Movimenti recenti",
+    "detail_movements_loading": "Carico i movimenti…",
+    "detail_movements_empty": "Nessun movimento registrato per questo articolo.",
+    "detail_movements_hint": "L’annullamento è disponibile per le ultime 24 ore.",
+    "detail_undo_from_here": "↩ Annulla da qui in poi",
+    "undo_from_title": "Annulla da qui in poi",
+    "undo_from_confirm": "Annullo {n} movimenti da questo in poi? Lo stock torna allo stato precedente.",
+    "undo_from_done": "Annullati {n} movimenti",
+    "undo_from_too_old": "Alcuni di questi movimenti sono più vecchi di 24 ore e non si possono annullare.",
+    "undo_from_none": "Nessun movimento da annullare qui.",
     "filter_expired": "⛔ Scaduti",
     "filter_7d": "📅 Entro 7 giorni",
     "filter_30d": "🗓️ Entro 30 giorni",

@@ -494,6 +494,16 @@
     "freeze_category_blocked": "Diese Kategorie gehört nicht in den Gefrierschrank"
   },
   "inventory": {
+    "detail_movements": "🕘 Letzte Bewegungen",
+    "detail_movements_loading": "Bewegungen werden geladen…",
+    "detail_movements_empty": "Keine Bewegungen für diesen Artikel.",
+    "detail_movements_hint": "Rückgängig machen ist für die letzten 24 Stunden möglich.",
+    "detail_undo_from_here": "↩ Ab hier rückgängig",
+    "undo_from_title": "Ab hier rückgängig machen",
+    "undo_from_confirm": "{n} Bewegungen ab dieser rückgängig machen? Der Bestand kehrt zum vorherigen Zustand zurück.",
+    "undo_from_done": "{n} Bewegungen rückgängig gemacht",
+    "undo_from_too_old": "Einige dieser Bewegungen sind älter als 24 Stunden und können nicht rückgängig gemacht werden.",
+    "undo_from_none": "Keine Bewegungen zum Rückgängigmachen.",
     "filter_expired": "⛔ Abgelaufen",
     "filter_7d": "📅 Innerhalb 7 Tage",
     "filter_30d": "🗓️ Innerhalb 30 Tage",

@@ -1158,6 +1158,10 @@ try {
             undoTransaction($db);
             break;
 
+        case 'transaction_undo_from':
+            undoTransactionsFrom($db);
+            break;
+
         // ===== STATS =====
         case 'stats':
             getStats($db);
@@ -9915,6 +9919,75 @@ function undoMovePairInventory(PDO $db, int $productId, float $quantity, string 
     }
 }
 
+/**
+ * Apply the inventory side of ONE transaction and mark it undone.
+ *
+ * The caller owns the DB transaction. Returns false when the row is already undone — a move
+ * pair marks its sibling, so a range undo skips the other half instead of applying it twice.
+ */
+function undoTransactionApplyOne(PDO $db, array $tx): bool {
+    $txId = (int)$tx['id'];
+    $fresh = $db->prepare('SELECT undone FROM transactions WHERE id = ?');
+    $fresh->execute([$txId]);
+    if ((int)($fresh->fetchColumn() ?: 0) === 1) {
+        return false;
+    }
+
+    $productId = (int)$tx['product_id'];
+    $quantity  = (float)$tx['quantity'];
+    $location  = $tx['location'] ?: 'dispensa';
+    $type      = $tx['type'];
+    $notes     = (string)($tx['notes'] ?? '');
+    $isMove    = strncmp($notes, '[Spostamento]', 13) === 0;
+
+    if ($isMove && preg_match('/\[Spostamento\]\s*(.+?)\s*→\s*(.+)$/u', $notes, $mLoc)) {
+        // Location moves write paired out+in. Undoing one half alone wipes stock
+        // (undo of "in" removes from destination while "out" still deducted origin).
+        $oldLoc = trim($mLoc[1]);
+        $newLoc = trim($mLoc[2]);
+        $oppType = $type === 'in' ? 'out' : 'in';
+        $sibStmt = $db->prepare(
+            "SELECT id FROM transactions
+             WHERE product_id = ? AND notes = ? AND quantity = ? AND type = ?
+               AND undone = 0 AND id != ?
+               AND abs(strftime('%s', created_at) - strftime('%s', ?)) <= 5
+             ORDER BY id ASC LIMIT 1"
+        );
+        $sibStmt->execute([$productId, $notes, $quantity, $oppType, $txId, $tx['created_at']]);
+        $sibId = (int)($sibStmt->fetchColumn() ?: 0);
+
+        // Only move stock back if the destination half is still active (not already undone).
+        // If the user previously undid only the "in", inventory is already gone from newLoc —
+        // undoing the remaining "out" must restore at oldLoc without a second remove.
+        $destStillActive = ($type === 'in') || ($sibId > 0 && $oppType === 'in');
+        $originStillActive = ($type === 'out') || ($sibId > 0 && $oppType === 'out');
+        if ($destStillActive && $originStillActive) {
+            undoMovePairInventory($db, $productId, $quantity, $oldLoc, $newLoc);
+        } elseif ($originStillActive && !$destStillActive) {
+            // Sibling "in" already undone: just put stock back at origin
+            undoTransactionInventorySide($db, 'out', $productId, $quantity, $oldLoc);
+        } elseif ($destStillActive && !$originStillActive) {
+            // Sibling "out" already undone: only remove from destination
+            undoTransactionInventorySide($db, 'in', $productId, $quantity, $newLoc);
+        }
+
+        $db->prepare("UPDATE transactions SET undone = 1 WHERE id = ?")->execute([$txId]);
+        if ($sibId > 0) {
+            $db->prepare("UPDATE transactions SET undone = 1 WHERE id = ?")->execute([$sibId]);
+        }
+        EverLog::info('undoTransaction move pair', [
+            'event' => 'transaction_undo_move',
+            'tx_id' => $txId,
+            'sib_id' => $sibId,
+            'product_id' => $productId,
+        ]);
+    } else {
+        undoTransactionInventorySide($db, $type, $productId, $quantity, $location);
+        $db->prepare("UPDATE transactions SET undone = 1 WHERE id = ?")->execute([$txId]);
+    }
+    return true;
+}
+
 function undoTransaction(PDO $db): void {
     $input = json_decode(file_get_contents('php://input'), true);
     $txId = (int)($input['id'] ?? 0);
@@ -9948,59 +10021,7 @@ function undoTransaction(PDO $db): void {
 
     $db->beginTransaction();
     try {
-        $productId = (int)$tx['product_id'];
-        $quantity  = (float)$tx['quantity'];
-        $location  = $tx['location'] ?: 'dispensa';
-        $type      = $tx['type'];
-        $notes     = (string)($tx['notes'] ?? '');
-        $isMove    = strncmp($notes, '[Spostamento]', 13) === 0;
-
-        if ($isMove && preg_match('/\[Spostamento\]\s*(.+?)\s*→\s*(.+)$/u', $notes, $mLoc)) {
-            // Location moves write paired out+in. Undoing one half alone wipes stock
-            // (undo of "in" removes from destination while "out" still deducted origin).
-            $oldLoc = trim($mLoc[1]);
-            $newLoc = trim($mLoc[2]);
-            $oppType = $type === 'in' ? 'out' : 'in';
-            $sibStmt = $db->prepare(
-                "SELECT id FROM transactions
-                 WHERE product_id = ? AND notes = ? AND quantity = ? AND type = ?
-                   AND undone = 0 AND id != ?
-                   AND abs(strftime('%s', created_at) - strftime('%s', ?)) <= 5
-                 ORDER BY id ASC LIMIT 1"
-            );
-            $sibStmt->execute([$productId, $notes, $quantity, $oppType, $txId, $tx['created_at']]);
-            $sibId = (int)($sibStmt->fetchColumn() ?: 0);
-
-            // Only move stock back if the destination half is still active (not already undone).
-            // If the user previously undid only the "in", inventory is already gone from newLoc —
-            // undoing the remaining "out" must restore at oldLoc without a second remove.
-            $destStillActive = ($type === 'in') || ($sibId > 0 && $oppType === 'in');
-            $originStillActive = ($type === 'out') || ($sibId > 0 && $oppType === 'out');
-            if ($destStillActive && $originStillActive) {
-                undoMovePairInventory($db, $productId, $quantity, $oldLoc, $newLoc);
-            } elseif ($originStillActive && !$destStillActive) {
-                // Sibling "in" already undone: just put stock back at origin
-                undoTransactionInventorySide($db, 'out', $productId, $quantity, $oldLoc);
-            } elseif ($destStillActive && !$originStillActive) {
-                // Sibling "out" already undone: only remove from destination
-                undoTransactionInventorySide($db, 'in', $productId, $quantity, $newLoc);
-            }
-
-            $db->prepare("UPDATE transactions SET undone = 1 WHERE id = ?")->execute([$txId]);
-            if ($sibId > 0) {
-                $db->prepare("UPDATE transactions SET undone = 1 WHERE id = ?")->execute([$sibId]);
-            }
-            EverLog::info('undoTransaction move pair', [
-                'event' => 'transaction_undo_move',
-                'tx_id' => $txId,
-                'sib_id' => $sibId,
-                'product_id' => $productId,
-            ]);
-        } else {
-            undoTransactionInventorySide($db, $type, $productId, $quantity, $location);
-            $db->prepare("UPDATE transactions SET undone = 1 WHERE id = ?")->execute([$txId]);
-        }
-
+        undoTransactionApplyOne($db, $tx);
         $db->commit();
         echo json_encode(['success' => true, 'name' => $tx['name']]);
     } catch (Exception $e) {
@@ -10008,6 +10029,107 @@ function undoTransaction(PDO $db): void {
         EverLog::error('undoTransaction: DB error (500)');
         http_response_code(500);
         echo json_encode(['error' => 'DB error: ' . $e->getMessage()]);
+        _phpErrorReport($e->getMessage(), $e->getFile(), $e->getLine(), $e->getTraceAsString(), get_class($e));
+    }
+}
+
+/**
+ * Rows a range undo ("annulla da qui in poi") would touch for one product: active, non-bring
+ * transactions with id >= the chosen row, newest first.
+ *
+ * @return list<array<string,mixed>>
+ */
+function undoTransactionsFromRows(PDO $db, int $productId, int $txId): array {
+    $stmt = $db->prepare(
+        "SELECT t.*, p.name FROM transactions t JOIN products p ON t.product_id = p.id
+         WHERE t.product_id = ? AND t.id >= ? AND COALESCE(t.undone, 0) = 0 AND t.type != 'bring'
+         ORDER BY t.id DESC"
+    );
+    $stmt->execute([$productId, $txId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+}
+
+/**
+ * Undo a transaction and every newer movement of the same product (POST transaction_undo_from).
+ * Same 24 h rule as the single undo; applied newest-first so the stock walks back cleanly.
+ */
+function undoTransactionsFrom(PDO $db): void {
+    $input = json_decode(file_get_contents('php://input'), true) ?: [];
+    $productId = (int)($input['product_id'] ?? 0);
+    $txId      = (int)($input['transaction_id'] ?? ($input['id'] ?? 0));
+    if ($productId <= 0 || $txId <= 0) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Product and transaction required']);
+        return;
+    }
+    $prodStmt = $db->prepare('SELECT id, name FROM products WHERE id = ?');
+    $prodStmt->execute([$productId]);
+    $prod = $prodStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$prod) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'Product not found', 'error_key' => 'error.not_found']);
+        return;
+    }
+    $chosenStmt = $db->prepare('SELECT id, product_id FROM transactions WHERE id = ?');
+    $chosenStmt->execute([$txId]);
+    $chosen = $chosenStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$chosen || (int)$chosen['product_id'] !== $productId) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'Transaction not found', 'error_key' => 'error.not_found']);
+        return;
+    }
+
+    $rows = undoTransactionsFromRows($db, $productId, $txId);
+    if (!$rows) {
+        echo json_encode([
+            'success'         => false,
+            'error'           => 'Nothing to undo',
+            'error_key'       => 'inventory.undo_from_none',
+            'nothing_to_undo' => true,
+        ], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    foreach ($rows as $row) {
+        $ageSeconds = time() - strtotime((string)$row['created_at'] . ' UTC');
+        if ($ageSeconds > 86400) {
+            echo json_encode([
+                'success'   => false,
+                'error'     => 'Can only undo transactions within 24 hours',
+                'error_key' => 'inventory.undo_from_too_old',
+                'too_old'   => true,
+            ], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+    }
+
+    $db->beginTransaction();
+    try {
+        $undoneIds = [];
+        foreach ($rows as $row) {
+            if (undoTransactionApplyOne($db, $row)) {
+                $undoneIds[] = (int)$row['id'];
+            }
+        }
+        $db->commit();
+        EverLog::info('undoTransaction range', [
+            'event'      => 'transaction_undo_from',
+            'product_id' => $productId,
+            'from_tx'    => $txId,
+            'undone'     => count($undoneIds),
+        ]);
+        echo json_encode([
+            'success'      => true,
+            'name'         => (string)$prod['name'],
+            'undone_count' => count($undoneIds),
+            'undone_ids'   => $undoneIds,
+        ], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        EverLog::error('undoTransactionsFrom: DB error', ['error' => $e->getMessage()]);
+        http_response_code(500);
+        echo json_encode(['success' => false, 'error' => 'DB error: ' . $e->getMessage()]);
         _phpErrorReport($e->getMessage(), $e->getFile(), $e->getLine(), $e->getTraceAsString(), get_class($e));
     }
 }

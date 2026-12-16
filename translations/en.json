@@ -494,6 +494,16 @@
     "freeze_category_blocked": "This category doesn't go in the freezer"
   },
   "inventory": {
+    "detail_movements": "🕘 Recent movements",
+    "detail_movements_loading": "Loading movements…",
+    "detail_movements_empty": "No movements recorded for this article.",
+    "detail_movements_hint": "Undo is available for the last 24 hours.",
+    "detail_undo_from_here": "↩ Undo from here onward",
+    "undo_from_title": "Undo from here onward",
+    "undo_from_confirm": "Undo {n} movements from this one onward? Stock goes back to the state before them.",
+    "undo_from_done": "Undid {n} movements",
+    "undo_from_too_old": "Some of these movements are older than 24 hours and cannot be undone.",
+    "undo_from_none": "No movements here to undo.",
     "filter_expired": "⛔ Expired",
     "filter_7d": "📅 Within 7 days",
     "filter_30d": "🗓️ Within 30 days",

@@ -494,6 +494,16 @@
     "freeze_category_blocked": "此类商品不宜放入冷冻"
   },
   "inventory": {
+    "detail_movements": "🕘 最近变动",
+    "detail_movements_loading": "正在加载变动…",
+    "detail_movements_empty": "该物品没有变动记录。",
+    "detail_movements_hint": "仅最近 24 小时内的变动可以撤销。",
+    "detail_undo_from_here": "↩ 从此处开始撤销",
+    "undo_from_title": "从此处开始撤销",
+    "undo_from_confirm": "撤销从这条起的 {n} 条变动？库存将恢复到之前的状态。",
+    "undo_from_done": "已撤销 {n} 条变动",
+    "undo_from_too_old": "部分变动超过 24 小时，无法撤销。",
+    "undo_from_none": "此处没有可撤销的变动。",
     "filter_expired": "⛔ 已过期",
     "filter_7d": "📅 7 天内",
     "filter_30d": "🗓️ 30 天内",
