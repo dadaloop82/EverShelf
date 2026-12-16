@@ -2270,7 +2270,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261216f'; // bump when translations change
+const _I18N_VERSION = '20261216g'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -4165,27 +4165,38 @@ function _openedCookHint(key) {
 
 /** "È ancora buono" asked today: the banner stays quiet this long, then the clock returns. */
 const OPENED_SNOOZE_DAYS = 3;
+/** Choices offered by the opened strip's «Estendi scadenza» (the last one is remembered). */
+const OPENED_EXTEND_DAY_OPTIONS = [15, 30, 50, 90];
+let _openedExtendDaysPref = 0;
 let _openedSnoozedCache = {};
 
 function _openedSnoozeKey(item) {
     return String((item && item.id) || '');
 }
 
+/** Milliseconds until a snooze entry ends (also reads the legacy numeric entries). */
+function _openedSnoozeUntil(raw) {
+    if (raw && typeof raw === 'object') return Number(raw.until || 0);
+    const ts = Number(raw || 0);
+    return ts > 0 ? ts + OPENED_SNOOZE_DAYS * 86400000 : 0;
+}
+
 function _openedIsSnoozed(item) {
     const key = _openedSnoozeKey(item);
     if (!key) return false;
-    const ts = Number((_openedSnoozedCache || {})[key] || 0);
-    return ts > 0 && (Date.now() - ts) < OPENED_SNOOZE_DAYS * 86400000;
+    return _openedSnoozeUntil((_openedSnoozedCache || {})[key]) > Date.now();
 }
 
-function _openedSnooze(item) {
+function _openedSnooze(item, days = OPENED_SNOOZE_DAYS) {
     const key = _openedSnoozeKey(item);
     if (!key) return;
+    const span = Math.max(1, Number(days) || OPENED_SNOOZE_DAYS);
+    const now = Date.now();
     const map = Object.assign({}, _openedSnoozedCache || {});
-    map[key] = Date.now();
-    // Prune what is older than a few windows, or the map grows for the life of the pantry.
-    const min = Date.now() - 10 * OPENED_SNOOZE_DAYS * 86400000;
-    Object.keys(map).forEach(k => { if (Number(map[k]) < min) delete map[k]; });
+    map[key] = { at: now, until: now + span * 86400000, days: span };
+    // Prune what ended long ago, or the map grows for the life of the pantry.
+    const floor = now - 7 * 86400000;
+    Object.keys(map).forEach(k => { if (_openedSnoozeUntil(map[k]) < floor) delete map[k]; });
     _openedSnoozedCache = map;
     _saveToServer('opened_check_snoozed', map);
 }
@@ -6383,6 +6394,10 @@ async function syncSettingsFromDB(serverSettings) {
             if (srv.bring_blocklist)     _bringBlocklistCache    = srv.bring_blocklist;
             if (srv.no_expiry_dismissed) _noExpiryDismissedCache = srv.no_expiry_dismissed;
             if (srv.opened_check_snoozed) _openedSnoozedCache = srv.opened_check_snoozed;
+            if (srv.opened_extend_days_pref) {
+                const extendPref = parseInt(srv.opened_extend_days_pref, 10);
+                if (OPENED_EXTEND_DAY_OPTIONS.includes(extendPref)) _openedExtendDaysPref = extendPref;
+            }
             if (srv.family_sibling_confirmed) _familySiblingConfirmedCache = srv.family_sibling_confirmed;
             if (srv.shopping_plan_days != null && srv.shopping_plan_days !== '') {
                 _shoppingPlanDaysCache = parseInt(srv.shopping_plan_days, 10) || null;
@@ -15237,6 +15252,7 @@ function renderBannerItem() {
         const throwPrimary = `<button type="button" class="btn-banner btn-banner-throw-primary" onclick="bannerThrowAway()">🗑️ ${escapeHtml(t('dashboard.banner_expired_action_throw'))}</button>`;
         const throwNeutral = `<button type="button" class="btn-banner btn-banner-throw" onclick="bannerThrowAway()">🗑️ ${escapeHtml(t('dashboard.banner_expired_action_throw'))}</button>`;
         const recipeSecond = `<button type="button" class="btn-banner btn-banner-recover" onclick="bannerUseInRecipe()">🍳 ${escapeHtml(t('dashboard.banner_opened_action_recipe'))}</button>`;
+        const extendButton = isMed ? '' : `<button type="button" class="btn-banner btn-banner-extend" onclick="bannerExtendOpened()">📅 ${escapeHtml(t('dashboard.banner_opened_action_extend'))}</button>`;
         // A medicine has ONE answer on the strip: dispose of it (`openWasteSheet` gives a drug its
         // short confirm, not the food questionnaire). No recipe — a drug is not an ingredient —
         // and no «✓ Segna come ancora buono» in the ⋮ either: how long an open pack stays usable
@@ -15246,7 +15262,7 @@ function renderBannerItem() {
             +   `<span class="alert-banner-menu-label">${escapeHtml(t('dashboard.banner_opened_menu_still_good'))}</span>`
             + `</button>`;
         actionsEl.innerHTML =
-            (isMed ? throwPrimary : (cookFirst ? cookButton + throwNeutral : throwPrimary + recipeSecond))
+            (isMed ? throwPrimary : (cookFirst ? cookButton + throwNeutral + extendButton : throwPrimary + recipeSecond + extendButton))
             + `<button type="button" class="btn-banner btn-banner-more" id="alert-banner-more-btn" onclick="event.stopPropagation();_bannerMenuToggle()" aria-expanded="false" aria-controls="alert-banner-menu" title="${moreLabel}" aria-label="${moreLabel}">⋮</button>`
             + `<div class="alert-banner-menu" id="alert-banner-menu" hidden role="menu">`
             +   stillGoodItem
@@ -16207,6 +16223,75 @@ function bannerStillGood() {
     _openedSnooze(item);
     dismissBannerItemAfterAction();
     showToast(t('dashboard.banner_opened_snoozed'), 'success');
+}
+
+/**
+ * «Estendi scadenza» on the opened-too-long strip: asks 15 / 30 / 50 / 90 days and
+ * remembers the answer on the server, so every device opens the chooser on the last choice.
+ */
+function bannerExtendOpened() {
+    const entry = _bannerQueue[_bannerIndex];
+    if (!entry || entry.type !== 'opened') return;
+    const item = entry.data || {};
+    if (_isMedicalRow(item)) return;
+    if (typeof _bannerMenuClose === 'function') _bannerMenuClose();
+    const pref = Number(_openedExtendDaysPref) || 0;
+    const options = OPENED_EXTEND_DAY_OPTIONS.map((n) => {
+        const active = pref === n;
+        return `<button type="button" class="expiry-edit-chip opened-extend-chip${active ? ' is-active' : ''}" data-opened-extend="${n}" onclick="bannerExtendOpenedPick(${n})">`
+            + `${escapeHtml(t('dashboard.banner_opened_extend_option', { n }))}</button>`;
+    }).join('');
+    const lastHint = pref > 0
+        ? `<p class="opened-extend-last">${escapeHtml(t('dashboard.banner_opened_extend_last', { n: pref }))}</p>`
+        : '';
+    document.getElementById('modal-content').innerHTML = `
+        <div class="opened-extend-modal" data-opened-extend-inv="${Number(item.id) || 0}">
+            <div class="modal-header">
+                <h3>${escapeHtml(t('dashboard.banner_opened_extend_title'))}</h3>
+                <button type="button" class="modal-close" onclick="closeModal()">✕</button>
+            </div>
+            <p class="expiry-edit-product">${escapeHtml(item.display_name || item.name || '')}</p>
+            <p class="expiry-edit-hint">${escapeHtml(t('dashboard.banner_opened_extend_hint'))}</p>
+            <div class="expiry-edit-chips opened-extend-chips" role="group" aria-label="${escapeAttr(t('dashboard.banner_opened_extend_title'))}">
+                ${options}
+            </div>
+            ${lastHint}
+            <button type="button" class="btn btn-secondary full-width" onclick="closeModal()">
+                ${escapeHtml(t('confirm.cancel'))}
+            </button>
+        </div>`;
+    _showModalOverlay();
+}
+
+/** Apply the chosen extension and keep the opened strip quiet for the same window. */
+async function bannerExtendOpenedPick(days) {
+    const n = Number(days) || 0;
+    if (!OPENED_EXTEND_DAY_OPTIONS.includes(n)) return;
+    const root = document.querySelector('.opened-extend-modal');
+    const invId = Number(root?.getAttribute('data-opened-extend-inv') || 0);
+    const entry = _bannerQueue[_bannerIndex];
+    const item = (entry && entry.data && Number(entry.data.id) === invId ? entry.data : null)
+        || _findInventoryItem(invId)
+        || (_allInventoryCache || []).find((row) => Number(row.id) === invId)
+        || (currentInventory || []).find((row) => Number(row.id) === invId);
+    if (!item) {
+        showToast(t('error.generic'), 'error');
+        return;
+    }
+    if (_isMedicalRow(item)) return;
+    _openedExtendDaysPref = n;
+    _saveToServer('opened_extend_days_pref', n);
+    const newExpiry = _computeExtendedExpiryDate(item, n);
+    const ok = await _applyInventoryExpiry(item, newExpiry);
+    if (!ok) return;
+    _openedSnooze(item, n);
+    closeModal();
+    const cur = _bannerQueue[_bannerIndex];
+    if (cur && cur.type === 'opened' && Number(cur.data && cur.data.id) === Number(item.id)) {
+        dismissBannerItemAfterAction();
+    }
+    if (typeof refreshAppDataAfterMutation === 'function') refreshAppDataAfterMutation();
+    else if (typeof loadDashboard === 'function') loadDashboard();
 }
 
 /** The compact ⋮ of the opened strip: reveals the secondary actions in place. */
@@ -23304,7 +23389,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216f';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216g';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23314,7 +23399,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261216f';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261216g';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });

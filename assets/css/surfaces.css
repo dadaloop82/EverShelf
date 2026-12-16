@@ -5360,6 +5360,26 @@ button.scan-med-name-hit:focus-visible {
 .expiry-edit-save { margin-bottom: 8px; }
 .expiry-edit-cancel { margin-top: 0; }
 
+/* ── «Aperto da troppo» → Estendi scadenza (15 / 30 / 50 / 90 giorni) ────────
+   Four choices in a 2×2 grid; the last answer is remembered on the server and
+   marked in emerald so the recurring question reads as a default, not a guess. */
+.opened-extend-chips { grid-template-columns: 1fr 1fr; }
+.opened-extend-chip.is-active {
+    border-color: var(--brand-primary);
+    background: color-mix(in srgb, var(--brand-primary) 12%, #F1F5F9);
+    color: var(--brand-primary);
+}
+[data-theme="dark"] .opened-extend-chip.is-active {
+    background: color-mix(in srgb, var(--brand-primary) 20%, #1E293B);
+    color: #86EFAC;
+}
+.opened-extend-last {
+    margin: -6px 0 12px;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    text-align: center;
+}
+
 /* ── Unified waste sheet (qty + 4 reasons) ───────────────────────────────── */
 .waste-modal { padding-bottom: 4px; }
 .waste-modal-product {
