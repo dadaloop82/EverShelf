@@ -173,7 +173,7 @@
 
         try {
             const opts = state.barcodeAbort ? { signal: state.barcodeAbort.signal } : {};
-            const res = await root.api('barcode_lookup', { barcode: digits }, 'GET', null, opts, 15000);
+            const res = await root.api('resolve_barcode', { barcode: digits }, 'GET', null, opts, 15000);
             if (mySeq !== state.barcodeSeq || !state.open) return;
             const prod = (res && res.product) ? res.product : (res && res.local_product ? res.local_product : null);
             const term = extractRecipeSearchTerm(prod);
