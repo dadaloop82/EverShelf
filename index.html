@@ -12,34 +12,36 @@
     <title>EverShelf</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="assets/img/logo/logo_icon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261214i">
-    <link rel="stylesheet" href="assets/css/corporate.css?v=20261214i">
-    <link rel="stylesheet" href="assets/css/elegant.css?v=20261214i">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261216a">
+    <link rel="stylesheet" href="assets/css/corporate.css?v=20261216a">
+    <link rel="stylesheet" href="assets/css/elegant.css?v=20261216a">
     <!-- Calm surfaces: neutral card chrome + one semantic tone per block. Loaded
          after the themes and BEFORE mobile.css, which must stay last (geometry). -->
-    <link rel="stylesheet" href="assets/css/surfaces.css?v=20261214i">
+    <link rel="stylesheet" href="assets/css/surfaces.css?v=20261216a">
     <!-- Tablet/kiosk type + denser lists (html.is-kiosk / is-touch-tablet). Before mobile.css. -->
-    <link rel="stylesheet" href="assets/css/tablet.css?v=20261214i">
-    <link rel="stylesheet" href="assets/css/mobile.css?v=20261214i">
-    <link rel="stylesheet" href="assets/css/recipes_catalog.css?v=20261214i">
+    <link rel="stylesheet" href="assets/css/tablet.css?v=20261216a">
+    <link rel="stylesheet" href="assets/css/mobile.css?v=20261216a">
+    <link rel="stylesheet" href="assets/css/recipes_catalog.css?v=20261216a">
     <!-- Core modules (auth, DOM helpers, quantity parser, the country-NEUTRAL medicine scanner) -->
-    <script src="assets/js/core/dom.js?v=20261214i"></script>
-    <script src="assets/js/core/quantity.js?v=20261214i"></script>
-    <script src="assets/js/core/auth.js?v=20261214i"></script>
-    <script src="assets/js/core/med.js?v=20261214i"></script>
+    <script src="assets/js/core/dom.js?v=20261216a"></script>
+    <script src="assets/js/core/quantity.js?v=20261216a"></script>
+    <script src="assets/js/core/scanner_power.js?v=20261216a"></script>
+    <script src="assets/js/core/category_classifier.js?v=20261216a"></script>
+    <script src="assets/js/core/auth.js?v=20261216a"></script>
+    <script src="assets/js/core/med.js?v=20261216a"></script>
     <!-- Medicine COUNTRY MODULES: one file per country, registered by the slug the schema
          declares ("module": "italy" in data/medical_code_schemas.json). The core above knows
          only the GS1 standard and the data file; everything national — Italy's printed AIC,
          the packaging codes to throw away, the AIFA columns — lives here. -->
-    <script src="assets/js/med/italy.js?v=20261214i"></script>
+    <script src="assets/js/med/italy.js?v=20261216a"></script>
     <!-- Optional support layer: the one-off donation question (see
          api/lib/support.php). Loaded before app.js so it can be kept out of that
          file; it only defines functions there. Advertising is not part of it: the
          banner slots are parked and commented out further down this file. -->
-    <script src="assets/js/core/support.js?v=20261214i"></script>
-    <script src="assets/js/core/recipe_units.js?v=20261214i"></script>
-    <script src="assets/js/recipes/catalog.js?v=20261214i"></script>
-    <script src="assets/js/recipes/detail.js?v=20261214i"></script>
+    <script src="assets/js/core/support.js?v=20261216a"></script>
+    <script src="assets/js/core/recipe_units.js?v=20261216a"></script>
+    <script src="assets/js/recipes/catalog.js?v=20261216a"></script>
+    <script src="assets/js/recipes/detail.js?v=20261216a"></script>
     <!-- ZBar WASM — loaded asynchronously (no document.write); skipped on kiosk WebView (OOM).
          Barcode scanning is only needed on user action, so app.js guards with typeof checks. -->
     <script>
@@ -47,7 +49,7 @@
         var kioskWv = /; wv\)/.test(navigator.userAgent);
         if (kioskWv) return;
         var s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261214i';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261216a';
         s1.async = false;
         s1.onload = function () {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
@@ -56,13 +58,13 @@
         };
         document.head.appendChild(s1);
         var s2 = document.createElement('script');
-        s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214i';
+        s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216a';
         s2.async = false;
         document.head.appendChild(s2);
     })();
     </script>
     <!-- QuaggaJS — legacy last-resort only (bundled locally, no CDN fallback) -->
-    <script src="assets/vendor/quagga/quagga.min.js?v=20261214i"></script>
+    <script src="assets/vendor/quagga/quagga.min.js?v=20261216a"></script>
     <!-- @xenova/transformers: ES-module bootstrap that exposes a lazy category-classifier as window._categoryPipelinePromise -->
     <script type="module">
         // Lazy-load the embedding pipeline only when first needed.
@@ -127,7 +129,7 @@
             <!-- Version chip: the splash is where the version gets read out on a bug report -->
             <span class="app-preloader-verchip">
                 <span class="app-preloader-verchip-label" data-i18n="startup.version">Versione</span>
-                <span class="app-preloader-verchip-value" id="preloader-version">v2.2.46</span>
+                <span class="app-preloader-verchip-value" id="preloader-version">v2.3.0</span>
                 <!-- Which line of work a work-in-progress build came from, in small. Empty on a
                      release: `scripts/bump-version.sh` fills it from git only for a feature branch. -->
                 <span class="app-preloader-verchip-branch" id="preloader-branch"></span>
@@ -228,7 +230,7 @@
         <!-- Title — left-aligned; grows to fill space -->
         <div class="header-title-wrap">
             <h1 class="header-title" onclick="showPage('dashboard')">
-                <img src="assets/img/logo/logo_icon.png" alt="" class="header-logo-icon" aria-hidden="true" /><span class="header-name" data-i18n="nav.title">EverShelf</span><span class="header-version">v2.2.46</span><span class="header-kiosk-version" id="header-kiosk-version" hidden></span><span class="header-branch" id="header-branch"></span>
+                <img src="assets/img/logo/logo_icon.png" alt="" class="header-logo-icon" aria-hidden="true" /><span class="header-name" data-i18n="nav.title">EverShelf</span><span class="header-version">v2.3.0</span><span class="header-kiosk-version" id="header-kiosk-version" hidden></span><span class="header-branch" id="header-branch"></span>
             </h1>
             <!-- Update badge — shown alongside title, never replaces it -->
             <span class="header-update-badge" id="header-update-badge" style="display:none"></span>
@@ -444,6 +446,9 @@
                 <button type="button" role="tab" class="inv-view-chip" data-inv-filter="fav" aria-selected="false" onclick="setInventoryViewFilter('fav')" data-i18n="inventory.filter_fav">★ Preferiti</button>
                 <button type="button" role="tab" class="inv-view-chip" data-inv-filter="opened" aria-selected="false" onclick="setInventoryViewFilter('opened')" data-i18n="inventory.filter_opened">📦 Aperti</button>
                 <button type="button" role="tab" class="inv-view-chip" data-inv-filter="expiring" aria-selected="false" onclick="setInventoryViewFilter('expiring')" data-i18n="inventory.filter_expiring">⚠️ In scadenza</button>
+                <button type="button" role="tab" class="inv-view-chip" data-inv-filter="expired" aria-selected="false" onclick="setInventoryViewFilter('expired')" data-i18n="inventory.filter_expired">⛔ Scaduti</button>
+                <button type="button" role="tab" class="inv-view-chip" data-inv-filter="7" aria-selected="false" onclick="setInventoryViewFilter('7')" data-i18n="inventory.filter_7d">📅 Entro 7 giorni</button>
+                <button type="button" role="tab" class="inv-view-chip" data-inv-filter="30" aria-selected="false" onclick="setInventoryViewFilter('30')" data-i18n="inventory.filter_30d">🗓️ Entro 30 giorni</button>
             </div>
             <!-- One quiet row of tools under the status chips: the grouping switch when the
                  whole pantry is on screen, the stocktake button when a single place is open
@@ -971,13 +976,13 @@
                 </div>
                 <div class="form-group flex-1">
                     <label data-i18n="product.default_qty_label">🔢 Quantità default</label>
-                    <input type="number" id="pf-defqty" class="form-input" value="1" min="0.1" step="any">
+                    <input type="number" id="pf-defqty" class="form-input" value="1" min="0.1" step="any" inputmode="decimal" onfocus="this.select()">
                 </div>
             </div>
             <div id="pf-conf-size-row" class="conf-size-row pf-food-only" style="display:none">
                 <label class="conf-size-label" data-i18n="product.conf_size_label">📦 Ogni confezione contiene:</label>
                 <div class="conf-size-inputs">
-                    <input type="number" id="pf-conf-size" class="form-input conf-size-input" min="1" step="any" placeholder="es. 300" data-i18n-placeholder="product.conf_size_placeholder">
+                    <input type="number" id="pf-conf-size" class="form-input conf-size-input" min="1" step="any" inputmode="decimal" placeholder="es. 300" data-i18n-placeholder="product.conf_size_placeholder">
                     <select id="pf-conf-unit" class="form-input conf-size-unit">
                         <option value="g">g</option>
                         <option value="ml">ml</option>
@@ -1124,6 +1129,9 @@
             <button class="btn btn-large btn-success full-width recipe-generate-btn" onclick="openRecipeDialog()" data-i18n="recipes.generate">
                 ✨ Genera nuova ricetta
             </button>
+            <button type="button" class="btn btn-secondary full-width planner-entry-btn" onclick="showPage('planner')" data-i18n="planner.open">
+                📅 Piano settimanale
+            </button>
             <button type="button" id="recipe-mealie-entry" class="rc-entry-card" hidden onclick="_mealieOpen()">
                 <span class="rc-entry-icon" aria-hidden="true">📚</span>
                 <span class="rc-entry-text">
@@ -1140,6 +1148,40 @@
                         onclick="_setRecipeArchiveView('history')" data-i18n="recipes.tab_history">🗓️ Storico pasti</button>
             </div>
             <div id="recipe-archive" class="recipe-archive"></div>
+        </div>
+    </section>
+
+    <!-- ===== WEEKLY MEAL PLANNER (#283) ===== -->
+    <section class="page" id="page-planner">
+        <div class="page-header">
+            <button class="back-btn" onclick="goBack()" data-i18n="btn.back">← Indietro</button>
+            <h2 data-i18n="planner.title">📅 Piano settimanale</h2>
+        </div>
+        <div class="planner-container">
+            <div class="planner-toolbar">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="plannerShiftWeek(-1)" data-i18n-aria="planner.prev_week" aria-label="Prev week">←</button>
+                <span id="planner-week-label" class="planner-week-label"></span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="plannerShiftWeek(1)" data-i18n-aria="planner.next_week" aria-label="Next week">→</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="plannerToday()" data-i18n="planner.today">Oggi</button>
+            </div>
+            <div id="planner-grid" class="planner-grid"></div>
+            <div class="planner-actions">
+                <button type="button" class="btn btn-primary" id="planner-add-missing-btn" onclick="plannerAddMissing()" data-i18n="planner.add_missing">Aggiungi ingredienti mancanti alla spesa</button>
+                <button type="button" class="btn btn-secondary" onclick="plannerLoad(true)" data-i18n="planner.refresh">Aggiorna</button>
+            </div>
+            <div id="planner-missing" class="planner-missing"></div>
+        </div>
+        <div id="planner-picker" class="planner-picker" hidden>
+            <div class="planner-picker-head">
+                <strong id="planner-picker-title" data-i18n="planner.pick_recipe">Scegli una ricetta</strong>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="plannerPickerClose()" data-i18n="btn.close">Chiudi</button>
+            </div>
+            <div class="planner-picker-sources" id="planner-picker-sources" role="group"></div>
+            <div class="planner-picker-search">
+                <input type="text" id="planner-picker-q" class="form-input" oninput="plannerPickerSearch()" data-i18n-placeholder="planner.search_placeholder" placeholder="Cerca una ricetta…">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="plannerPickerSearch()" data-i18n="planner.search_btn">Cerca</button>
+            </div>
+            <div id="planner-picker-results" class="planner-picker-results"></div>
         </div>
     </section>
 
@@ -2311,6 +2353,50 @@
                             </label>
                         </div>
 
+                        <div id="household-members-card" class="household-members-block" data-autosave="none">
+                            <h5 class="settings-subheading" data-i18n="household.title">Membri della famiglia</h5>
+                            <p class="settings-hint" data-i18n="household.hint">Chi vive qui: ricette e chef della chat rispettano allergie, diete e obiettivi dei commensali a tavola.</p>
+                            <div id="household-members-list" class="household-members-list"></div>
+                            <button type="button" id="household-member-add-btn" class="btn btn-secondary btn-sm" onclick="householdMemberFormOpen()" data-i18n="household.add">Aggiungi membro</button>
+                            <div id="household-member-form" class="household-member-form" hidden>
+                                <div class="recipe-fuel-manual-grid">
+                                    <label class="recipe-fuel-field"><span data-i18n="household.name">Nome</span><input type="text" id="household-member-name" class="form-input" maxlength="80" data-i18n-placeholder="household.name_placeholder"></label>
+                                    <label class="recipe-fuel-field"><span data-i18n="household.age_band">Fascia d’età</span>
+                                        <select id="household-member-age" class="form-input">
+                                            <option value="">—</option>
+                                            <option value="child" data-i18n="household.age_child">Bambino</option>
+                                            <option value="teen" data-i18n="household.age_teen">Ragazzo</option>
+                                            <option value="adult" data-i18n="household.age_adult">Adulto</option>
+                                            <option value="senior" data-i18n="household.age_senior">Anziano</option>
+                                        </select>
+                                    </label>
+                                    <label class="recipe-fuel-field"><span data-i18n="household.diet">Dieta</span>
+                                        <select id="household-member-diet" class="form-input">
+                                            <option value="omnivore" data-i18n="household.diet_omnivore">Onnivoro</option>
+                                            <option value="vegetarian" data-i18n="household.diet_vegetarian">Vegetariano</option>
+                                            <option value="vegan" data-i18n="household.diet_vegan">Vegano</option>
+                                            <option value="pescatarian" data-i18n="household.diet_pescatarian">Pescatariano</option>
+                                            <option value="keto" data-i18n="household.diet_keto">Chetogenico</option>
+                                            <option value="gluten_free" data-i18n="household.diet_gluten_free">Senza glutine</option>
+                                        </select>
+                                    </label>
+                                    <label class="recipe-fuel-field"><span data-i18n="household.kcal_target">Obiettivo kcal giornaliero (opzionale)</span><input type="number" id="household-member-kcal" class="form-input" min="500" max="6000" step="10"></label>
+                                </div>
+                                <div class="form-group">
+                                    <span data-i18n="household.allergies">Allergie / intolleranze</span>
+                                    <div id="household-member-allergens" class="household-allergen-grid"></div>
+                                </div>
+                                <div class="form-group">
+                                    <label data-i18n="household.avoid">Ingredienti da evitare</label>
+                                    <input type="text" id="household-member-avoid" class="form-input" maxlength="200" data-i18n-placeholder="household.avoid_placeholder">
+                                </div>
+                                <div style="display:flex;gap:8px;margin-top:8px">
+                                    <button type="button" class="btn btn-secondary" onclick="householdMemberFormClose()" data-i18n="household.cancel">Annulla</button>
+                                    <button type="button" class="btn btn-primary" onclick="householdMemberSave()" data-i18n="household.save">Salva membro</button>
+                                </div>
+                            </div>
+                        </div>
+
                         <h5 class="settings-subheading mt-2" data-i18n="settings.health.bridge_title">Health Bridge (telefono)</h5>
                         <div id="health-bridge-download" class="health-bridge-download">
                             <p class="settings-hint" data-i18n="settings.health.download_hint">Installa l’app Android sul telefono (stessa Wi‑Fi). Legge Health Connect / Google Fit e sincronizza le calorie con EverShelf.</p>
@@ -3347,6 +3433,10 @@
                 </div>
             </div>
         </div>
+        <div id="chat-diners" class="chat-diners" hidden>
+            <span class="chat-diners-label" data-i18n="household.diners_title">Chi è a tavola stasera?</span>
+            <div id="chat-diners-chips" class="recipe-diners-chips"></div>
+        </div>
         <div class="chat-input-bar">
             <input type="text" id="chat-input" class="chat-input" placeholder="Chiedi qualcosa..." onkeydown="if(event.key==='Enter')sendChatMessage()" data-i18n-placeholder="chat.placeholder">
             <button type="button" class="btn-chat-send" id="btn-chat-send" onclick="sendChatMessage()" aria-label="Send" data-i18n-aria="chat.send">
@@ -3425,6 +3515,13 @@
                 </div>
                 <div id="recipe-mealplan-hint" class="recipe-mealplan-hint" style="display:none"></div>
             </div>
+            <!-- Household profiles (#287): who is at the table tonight. Hidden when the household
+                 has no members; defaults to everybody. The server resolves the ids against the
+                 live profiles and hard-validates the answer. -->
+            <div id="recipe-diners" class="recipe-diners" hidden>
+                <p class="recipe-chip-group-label" data-i18n="household.diners_title">Chi è a tavola stasera?</p>
+                <div id="recipe-diners-chips" class="recipe-diners-chips"></div>
+            </div>
             <!-- Two groups of chips, no native checkboxes in sight: the input stays in the DOM
                  (it is the state and the accessible control) but it is invisible — the chip
                  itself is the pill that turns emerald when it is on. The meal-plan tag is the
@@ -3433,6 +3530,7 @@
                 <p class="recipe-chip-group-label" data-i18n="recipes.chip_group_goals">🎯 Obiettivi e preferenze</p>
                 <div class="recipe-options-grid">
                     <label class="recipe-option-chip recipe-opt-mealplan-chip" id="recipe-opt-mealplan-wrap" style="display:none"><input type="checkbox" id="recipe-opt-mealplan" checked onchange="onMealPlanChipChange(this)"> <span id="recipe-opt-mealplan-label"></span><button type="button" class="recipe-chip-x" data-i18n-aria="recipes.chip_remove_plan" aria-label="Togli il piano" onclick="event.preventDefault();event.stopPropagation();_clearMealPlanChip();">✕</button></label>
+                    <!-- (household diners selector is above the chip groups) -->
                     <label class="recipe-option-chip"><input type="checkbox" id="recipe-opt-veloce"> <span data-i18n="recipes.opt_fast">⚡ Pasto Veloce</span></label>
                     <label class="recipe-option-chip"><input type="checkbox" id="recipe-opt-healthy"> <span data-i18n="recipes.opt_healthy">💚 Extra Salutare</span></label>
                     <label class="recipe-option-chip"><input type="checkbox" id="recipe-opt-pocafame"> <span data-i18n="recipes.opt_light">🥗 Poca Fame</span></label>
@@ -3827,19 +3925,19 @@
     </div>
 </div>
 
-<script src="assets/js/vocab.generated.js?v=20261214i"></script>
-<script src="assets/js/food_facts.generated.js?v=20261214i"></script>
-<script src="assets/js/free_apis.generated.js?v=20261214i"></script>
-<script src="assets/js/storage_actions.generated.js?v=20261214i"></script>
-<script src="assets/js/off_categories.generated.js?v=20261214i"></script>
-<script src="assets/js/core/vocab.js?v=20261214i"></script>
-<script src="assets/js/app.js?v=20261214i"></script>
-<script src="assets/js/audit.js?v=20261214i"></script>
-<script src="assets/js/receipt.js?v=20261214i"></script>
-<script src="assets/js/settings.schema.generated.js?v=20261214i"></script>
-<script src="assets/js/settings_search.js?v=20261214i"></script>
+<script src="assets/js/vocab.generated.js?v=20261216a"></script>
+<script src="assets/js/food_facts.generated.js?v=20261216a"></script>
+<script src="assets/js/free_apis.generated.js?v=20261216a"></script>
+<script src="assets/js/storage_actions.generated.js?v=20261216a"></script>
+<script src="assets/js/off_categories.generated.js?v=20261216a"></script>
+<script src="assets/js/core/vocab.js?v=20261216a"></script>
+<script src="assets/js/app.js?v=20261216a"></script>
+<script src="assets/js/audit.js?v=20261216a"></script>
+<script src="assets/js/receipt.js?v=20261216a"></script>
+<script src="assets/js/settings.schema.generated.js?v=20261216a"></script>
+<script src="assets/js/settings_search.js?v=20261216a"></script>
     <!-- The idle screen: an ambient kitchen dashboard (its own file, like audit.js). -->
-    <script src="assets/js/screensaver.js?v=20261214i"></script>
+    <script src="assets/js/screensaver.js?v=20261216a"></script>
 <div id="audit-overlay" class="audit-overlay" hidden></div>
 <div id="receipt-overlay" class="audit-overlay" hidden></div>
 </body>

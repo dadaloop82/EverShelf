@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.2.46-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.3.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -226,6 +226,16 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.3.0 — weekly meal planner, household profiles and safer AI recipes.** The chat chef now
+validates every recipe against the live pantry (one rewrite, then an honest refusal) and both the
+recipe generator and the chat respect **household nutrition profiles** — members, allergies,
+diets, disliked ingredients and kcal targets, hard-validated on the answer, with the profile
+named on the recipe card. A **7-day meal planner** (lunch / dinner) shows a pantry verdict per
+cell, moves/edits recipes and pushes the whole week's missing ingredients to the shopping list in
+one tap, reading the local archive, Mealie and (read-only) Tandoor. Merged contributor PRs #356–#364
+(scanner/category performance, native back, AI APIs, automation APIs, Public REST API v1) plus
+OpenAI reasoning-model compatibility and pantry expiry-window filters from community forks.
 
 **v2.2.46 — stocktake «Aperto» flag.** The stocktake card now says whether a pack is already
 open — «Aperto dal …» / «Non aperto» — and carries a switch to update it at the shelf, using the

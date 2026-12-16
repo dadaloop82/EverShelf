@@ -2192,5 +2192,222 @@
         }
       ]
     }
+  },
+
+  "household": {
+    "allergens": {
+      "gluten": [
+        "trigo",
+        "harina",
+        "pan",
+        "pasta",
+        "espaguetis",
+        "fideos",
+        "cuscús",
+        "cebada",
+        "centeno",
+        "avena",
+        "sémola",
+        "pan rallado",
+        "seitan",
+        "pastelería",
+        "pastel",
+        "galletas",
+        "cerveza",
+        "bulgur",
+        "cracker",
+        "pizza",
+        "baguette"
+      ],
+      "crustaceans": [
+        "gamba",
+        "gambas",
+        "langostino",
+        "langostinos",
+        "cangrejo",
+        "bogavante",
+        "langosta",
+        "cigala"
+      ],
+      "eggs": [
+        "huevo",
+        "huevos",
+        "mayonesa",
+        "tortilla",
+        "merengue"
+      ],
+      "fish": [
+        "pescado",
+        "atún",
+        "salmón",
+        "bacalao",
+        "anchoa",
+        "anchoas",
+        "sardina",
+        "sardinas",
+        "caballa",
+        "trucha",
+        "lubina",
+        "pez espada",
+        "merluza",
+        "abadejo"
+      ],
+      "peanuts": [
+        "cacahuete",
+        "cacahuetes",
+        "maní",
+        "maníes",
+        "crema de cacahuete"
+      ],
+      "soybeans": [
+        "soja",
+        "tofu",
+        "tempeh",
+        "edamame",
+        "miso",
+        "brotes de soja"
+      ],
+      "milk": [
+        "leche",
+        "queso",
+        "mantequilla",
+        "nata",
+        "crema",
+        "yogur",
+        "requesón",
+        "ricota",
+        "mozzarella",
+        "parmesano",
+        "cheddar",
+        "feta",
+        "mascarpone",
+        "brie",
+        "gouda",
+        "kéfir",
+        "suero de leche",
+        "bechamel",
+        "helado"
+      ],
+      "nuts": [
+        "almendra",
+        "almendras",
+        "nuez",
+        "nueces",
+        "avellana",
+        "avellanas",
+        "anacardo",
+        "anacardos",
+        "pistacho",
+        "pistachos",
+        "pacana",
+        "macadamia",
+        "piñones"
+      ],
+      "celery": [
+        "apio",
+        "apionabo"
+      ],
+      "mustard": [
+        "mostaza",
+        "semillas de mostaza"
+      ],
+      "sesame": [
+        "sésamo",
+        "ajonjolí",
+        "tahini"
+      ],
+      "sulphites": [
+        "sulfito",
+        "sulfitos",
+        "vino",
+        "cerveza",
+        "vinagre",
+        "frutos secos",
+        "orejones"
+      ],
+      "lupin": [
+        "altramuz",
+        "altramuces",
+        "harina de altramuz"
+      ],
+      "molluscs": [
+        "mejillón",
+        "mejillones",
+        "almeja",
+        "almejas",
+        "ostra",
+        "ostras",
+        "calamar",
+        "calamares",
+        "pulpo",
+        "vieira",
+        "caracol",
+        "sepia"
+      ]
+    },
+    "diet_terms": {
+      "vegan": [
+        "carne",
+        "pollo",
+        "ternera",
+        "cerdo",
+        "jamón",
+        "salami",
+        "salchicha",
+        "beicon",
+        "pavo",
+        "cordero",
+        "hamburguesa",
+        "miel",
+        "gelatina",
+        "manteca"
+      ],
+      "vegetarian": [
+        "carne",
+        "pollo",
+        "ternera",
+        "cerdo",
+        "jamón",
+        "salami",
+        "salchicha",
+        "beicon",
+        "pavo",
+        "cordero",
+        "hamburguesa"
+      ],
+      "pescatarian": [
+        "carne",
+        "pollo",
+        "ternera",
+        "cerdo",
+        "jamón",
+        "salami",
+        "salchicha",
+        "beicon",
+        "pavo",
+        "cordero",
+        "hamburguesa"
+      ],
+      "keto": [
+        "azúcar",
+        "pan",
+        "pasta",
+        "arroz",
+        "patata",
+        "patatas",
+        "harina",
+        "maíz",
+        "pizza",
+        "pastel",
+        "galletas",
+        "miel",
+        "mermelada",
+        "plátano",
+        "uvas",
+        "cuscús",
+        "polenta"
+      ],
+      "gluten_free": []
+    }
   }
 }

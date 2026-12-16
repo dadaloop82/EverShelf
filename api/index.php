@@ -1266,6 +1266,33 @@ try {
         case 'health_meal_log':
             healthMealLogAction($db);
             break;
+        // Household nutrition profiles (#287): who lives here, what they cannot eat, who is
+        // at the table tonight. Local SQLite only; the demo path answers it as a write no-op.
+        case 'household_members_list':
+            householdMembersListAction($db);
+            break;
+        case 'household_members_save':
+            householdMembersSaveAction($db);
+            break;
+        // Weekly visual meal planner (#283): 7-day grid, pantry verdict and shopping gap.
+        case 'planner_week':
+            plannerWeekAction($db);
+            break;
+        case 'planner_save':
+            plannerSaveAction($db);
+            break;
+        case 'planner_search':
+            plannerSearchAction($db);
+            break;
+        case 'planner_detail':
+            plannerDetailAction($db);
+            break;
+        case 'planner_missing':
+            plannerMissingAction($db);
+            break;
+        case 'planner_add_missing':
+            plannerAddMissingAction($db);
+            break;
 
         // ===== BRING! SHOPPING LIST (live API — refused when SHOPPING_MODE=internal) =====
         case 'bring_list':
@@ -1564,6 +1591,11 @@ try {
             break;
         }
 
+        case 'api_manifest':
+            require_once __DIR__ . '/lib/api_manifest.php';
+            echo json_encode(evershelfBuildApiManifest(), JSON_UNESCAPED_UNICODE);
+            break;
+
         case 'mealie_list':
             $q = trim($_GET['query'] ?? '');
             $limit = (int)($_GET['limit'] ?? 20);
@@ -1577,8 +1609,83 @@ try {
 
         case 'mealie_recipe':
             require_once __DIR__ . '/lib/recipe_catalog.php';
-            echo json_encode(recipeCatalogGetDetail($db, trim((string)($_GET['slug'] ?? ''))), JSON_UNESCAPED_UNICODE);
+            echo json_encode(recipeCatalogGetDetail($db, trim((string)($_GET['slug'] ?? '')), $_GET), JSON_UNESCAPED_UNICODE);
             break;
+
+        case 'pantry_check': {
+            require_once __DIR__ . '/lib/meal_planner_api.php';
+            $body = $_SERVER['REQUEST_METHOD'] === 'POST'
+                ? (json_decode((string)file_get_contents('php://input'), true) ?: [])
+                : [];
+            $rawItems = $body['items'] ?? ($_GET['items'] ?? '');
+            $title = trim((string)($body['title'] ?? ($_GET['title'] ?? '')));
+            echo json_encode(pantryCheckIngredients($db, mealPlannerParseList($rawItems, 50), $title), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
+        case 'mealie_shopping_plan': {
+            require_once __DIR__ . '/lib/meal_planner_api.php';
+            $body = $_SERVER['REQUEST_METHOD'] === 'POST'
+                ? (json_decode((string)file_get_contents('php://input'), true) ?: [])
+                : [];
+            $rawSlugs = $body['slugs'] ?? ($_GET['slugs'] ?? '');
+            echo json_encode(mealieBuildShoppingPlan($db, mealPlannerParseList($rawSlugs, 20)), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
+        case 'meal_planner_context':
+            require_once __DIR__ . '/lib/meal_planner_api.php';
+            echo json_encode(mealPlannerBuildContext($db, $_GET), JSON_UNESCAPED_UNICODE);
+            break;
+
+        case 'inventory_batch_use': {
+            require_once __DIR__ . '/lib/automation_api.php';
+            $body = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            $items = is_array($body['items'] ?? null) ? $body['items'] : [];
+            $notes = trim((string)($body['notes'] ?? ''));
+            echo json_encode(inventoryBatchUse($db, $items, $notes), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
+        case 'inventory_batch_add': {
+            require_once __DIR__ . '/lib/automation_api.php';
+            $body = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            $items = is_array($body['items'] ?? null) ? $body['items'] : [];
+            $notes = trim((string)($body['notes'] ?? ''));
+            echo json_encode(inventoryBatchAdd($db, $items, $notes), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
+        case 'shopping_batch_add': {
+            require_once __DIR__ . '/lib/automation_api.php';
+            $body = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            $items = is_array($body['items'] ?? null) ? $body['items'] : [];
+            echo json_encode(shoppingBatchAdd($db, $items), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
+        case 'events_since':
+            require_once __DIR__ . '/lib/automation_api.php';
+            echo json_encode(
+                evershelfEventsSince(
+                    $db,
+                    (string)($_GET['since'] ?? ''),
+                    (int)($_GET['expiring_days'] ?? 5),
+                    (int)($_GET['limit'] ?? 100)
+                ),
+                JSON_UNESCAPED_UNICODE
+            );
+            break;
+
+        case 'recipe_substitutions': {
+            require_once __DIR__ . '/lib/automation_api.php';
+            $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+            $body = strtoupper($method) === 'POST'
+                ? (json_decode((string)file_get_contents('php://input'), true) ?: [])
+                : [];
+            echo json_encode(recipeSubstitutionsApi($method, $body), JSON_UNESCAPED_UNICODE);
+            break;
+        }
 
         case 'mealie_image': {
             require_once __DIR__ . '/lib/recipe_catalog.php';
@@ -5871,10 +5978,15 @@ function listInventory(PDO $db): void {
         'location' => $location ?: 'all',
         'include_depleted' => $includeDepleted,
     ]);
-    // Custom tags (#97) ride along with every row so the client can draw the
-    // pills without a second round trip.
-    tagsAttachToRows($db, $rows);
-    familyAttachToRows($db, $rows);
+    require_once __DIR__ . '/lib/api_manifest.php';
+    $compact = strtolower(trim((string)($_GET['fields'] ?? ''))) === 'compact';
+    if (!$compact) {
+        // Custom tags (#97) ride along with every row so the client can draw the
+        // pills without a second round trip.
+        tagsAttachToRows($db, $rows);
+        familyAttachToRows($db, $rows);
+    }
+    $rows = inventoryFilterAndProject($rows, $_GET);
     echo json_encode(['inventory' => $rows]);
 }
 
@@ -13985,6 +14097,86 @@ function geminiChatPharmacyMedicines(PDO $db): array {
     return $out;
 }
 
+/**
+ * Ingredients a kitchen-chat reply names that the pantry no longer holds.
+ *
+ * The chat is the most-used AI surface and its reply is free text: the prompt asks the model to
+ * use only the pantry list, but a model can still recycle an ingredient from an older message
+ * (or invent one), and the household read the result as «mi propone ricette con ingredienti che
+ * non ho più». This validator reads the reply's own ingredient section with the deterministic
+ * parser (`recipeParseChatIngredients()`) and links every row with the same matcher the recipes
+ * use (`recipeScorePantryMatch()` ≥ RECIPE_PANTRY_MIN_MATCH_SCORE against the in-stock items of
+ * `recipeFetchPantryItems()`), skipping the free staples (water, salt, pepper, oil).
+ *
+ * @return list<string> Names the reply mentions that no shelved product matches.
+ */
+function geminiChatRecipeMissingIngredients(string $reply, array $items): array {
+    $rows = recipeParseChatIngredients($reply);
+    if (count($rows) < 2) {
+        return [];
+    }
+    $productNames = [];
+    foreach ($items as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        if ((float)($item['quantity'] ?? 0) <= 0 || isInventoryDepletedForRecipe($item)) {
+            continue;
+        }
+        $name = trim((string)($item['name'] ?? ''));
+        if ($name !== '') {
+            $productNames[$name] = true;
+        }
+    }
+    $missing = [];
+    foreach ($rows as $row) {
+        $name = trim((string)($row['name'] ?? ''));
+        if ($name === '' || recipeIsFreeStaple($name)) {
+            continue;
+        }
+        $best = 0;
+        foreach (array_keys($productNames) as $productName) {
+            $score = recipeScorePantryMatch($name, (string)$productName);
+            if ($score > $best) {
+                $best = $score;
+            }
+            if ($best >= RECIPE_PANTRY_MIN_MATCH_SCORE) {
+                break;
+            }
+        }
+        if ($best < RECIPE_PANTRY_MIN_MATCH_SCORE) {
+            $missing[] = $name;
+        }
+    }
+    return array_values(array_unique($missing));
+}
+
+/**
+ * Household-profile violations in a kitchen-chat reply (allergies, diets, dislikes, kcal).
+ *
+ * Only a reply that carries a real ingredient list is judged (a general kitchen tip has nothing
+ * to validate); the check reads the reply's own list with `recipeParseChatIngredients()`.
+ */
+function geminiChatHouseholdViolations(string $reply, array $diners): array {
+    if (!$diners) {
+        return [];
+    }
+    $rows = recipeParseChatIngredients($reply);
+    if (count($rows) < 2) {
+        return [];
+    }
+    $ingredients = [];
+    foreach ($rows as $row) {
+        $ingredients[] = ['name' => (string)($row['name'] ?? '')];
+    }
+    $title = function_exists('recipeGuessTitleFromText') ? recipeGuessTitleFromText($reply) : '';
+    return householdRecipeViolations([
+        'title'       => $title,
+        'ingredients' => $ingredients,
+        'steps'       => [],
+    ], $diners);
+}
+
 function geminiChat(PDO $db): void {
     $apiKey = aiCredential();
     if (empty($apiKey)) {
@@ -14005,10 +14197,11 @@ function geminiChat(PDO $db): void {
     // A fresh recipe ask from SHELFY must not inherit yesterday's thread: empty history wins
     // even if the client still sent a stale array.
     $fresh = !empty($input['fresh']);
-    $recipeAsk = $fresh || !empty($input['recipe_ask']);
     if ($fresh) {
         $history = [];
     }
+    $pantryItems = [];
+    $diners = [];
 
     if (empty($message)) {
         echo json_encode(['success' => false, 'error' => 'Empty message']);
@@ -14047,6 +14240,7 @@ PROMPT;
     } else {
         // Fetch cookable inventory context for the chat assistant
         $items = recipeFetchPantryItems($db);
+        $pantryItems = $items;
 
         $ingredientLines = [];
         foreach ($items as $item) {
@@ -14078,21 +14272,24 @@ PROMPT;
         if (!empty($dietaryRestrictions)) {
             $dietaryText = "\nUser dietary restrictions: {$dietaryRestrictions}. Always respect these restrictions.";
         }
+        $diners = householdResolveDiners($db, $input['diners'] ?? null);
+        $householdText = householdPromptBlock($diners, $lang);
+        if ($householdText !== '') {
+            $dietaryText .= $householdText;
+        }
 
         $historyRule = $fresh
             ? '9. This is a NEW conversation: ignore any prior recipes or preferences you might assume — answer only from the pantry list above and this message.'
-            : '9. Remember the context of the previous conversation';
-        $recipeStrictBlock = '';
-        if ($recipeAsk) {
-            $recipeStrictBlock = <<<STRICT
+            : '9. Remember the context of the previous conversation, but the pantry list above is the ONLY truth about what is in the house: an ingredient mentioned in an earlier message may be finished — never reuse it unless it appears in the list above.';
+        $recipeStrictBlock = <<<STRICT
 
 RECIPE ASK — STRICT PANTRY RULES (binding):
 A. Propose ONLY a dish that is fully cookable RIGHT NOW from the pantry list above + water/salt/pepper/oil (and a pinch of herbs).
 B. Every ingredient you name in the Ingredients section MUST be copied EXACTLY from the pantry list (same product name). FORBIDDEN to invent butter, cream, eggs, cheese, flour, milk, yogurt, pasta, rice, meat, etc. if they are not in the list.
 C. If the request cannot be fulfilled with what is in the pantry, say so honestly in 1–3 short sentences and do NOT write a recipe with missing ingredients. Suggest at most one alternative that IS cookable from the list.
 D. Do not pad the recipe with shopping items. The household will not buy for this answer.
+E. Before you write any recipe, re-read the pantry list above: every ingredient line must match a product that is STILL in that list (an older message is not proof of stock).
 STRICT;
-        }
         $systemPrompt = <<<PROMPT
 You are an expert kitchen assistant, friendly and concise. The user has a pantry and asks you for advice on what to prepare.
 IMPORTANT: Always respond in {$langName}, using a colloquial and friendly tone.
@@ -14103,7 +14300,7 @@ CONTEXT - AVAILABLE PANTRY INGREDIENTS:
 
 RULES:
 1. Always respond in {$langName}
-2. Use ONLY ingredients from the user's pantry (plus water, salt, pepper, oil which are assumed always available). NEVER invent an ingredient that is not in the list above.
+2. Use ONLY ingredients from the user's pantry (plus water, salt, pepper, oil which are assumed always available). NEVER invent an ingredient that is not in the list above. The pantry list above is the ONLY truth about stock: an ingredient mentioned in an earlier message is NOT available any more unless it appears in the list above.
 3. Prioritize ingredients that expire soonest (sorted at the top). Ignore freezer urgency. Never invent expiry dates — use only the dates written next to each item (e.g. "EXPIRES TOMORROW (2026-07-27)"). Same product name with different dates = different batches; prefer the sooner date.
 4. Be concise: no lengthy lists, get to the point
 5. If the user asks for a recipe or preparation, give clear instructions with quantities, and name pantry products with their EXACT list names
@@ -14160,6 +14357,64 @@ PROMPT;
     if (empty($reply)) {
         echo json_encode(['success' => false, 'error' => 'Empty response from Gemini']);
         return;
+    }
+
+    // The prompt asks the model to stay on the shelves, but a recipe reply is free text and a
+    // model can still recycle an ingredient from an earlier turn (or invent one). Validate the
+    // reply's OWN ingredient section against the live pantry and, when something is missing,
+    // ask for ONE rewrite carrying the missing names. A second miss is refused: the household
+    // never sees a recipe it cannot cook.
+    if ($mode !== 'pharmacy') {
+        $missing = geminiChatRecipeMissingIngredients($reply, $pantryItems);
+        $householdViolations = geminiChatHouseholdViolations($reply, $diners);
+        if (!empty($missing) || !empty($householdViolations)) {
+            EverLog::warn('Chat reply failed pantry or household validation', [
+                'event'   => 'chat_reply_pantry_retry',
+                'missing' => array_slice($missing, 0, 8),
+                'profiles' => array_values(array_unique(array_column($householdViolations, 'name'))),
+            ]);
+            $correction = 'Your previous answer is not acceptable. Rewrite the whole answer from scratch.';
+            if (!empty($missing)) {
+                $correction .= ' These ingredients are NOT in the pantry list above: ' . implode(', ', $missing)
+                    . '. Use ONLY products that appear in the pantry list above (plus water, salt, pepper and oil).'
+                    . ' If a dish cannot be made with what is in the pantry, say so honestly in 1–3 short sentences'
+                    . ' and do NOT write a recipe with missing ingredients.';
+            }
+            if (!empty($householdViolations)) {
+                $correction .= ' It breaks these household profiles (STRICT, never serve them): '
+                    . householdViolationDetails($householdViolations, $lang)
+                    . '. Every ingredient and step must respect ALL profiles (no declared allergen at all).';
+            }
+            $correction .= ' Always reply in ' . $langName . '.';
+            $retryContents = $contents;
+            $retryContents[] = ['role' => 'model', 'parts' => [['text' => $reply]]];
+            $retryContents[] = ['role' => 'user', 'parts' => [['text' => $correction]]];
+            $retryPayload = $payload;
+            $retryPayload['contents'] = $retryContents;
+            $retry = callGeminiWithFallback($apiKey, $retryPayload, 90, 'chat');
+            $retryReply = $retry['http_code'] === 200
+                ? (string)($retry['data']['candidates'][0]['content']['parts'][0]['text'] ?? '')
+                : '';
+            if ($retryReply !== '') {
+                $reply = $retryReply;
+                $missing = geminiChatRecipeMissingIngredients($reply, $pantryItems);
+                $householdViolations = geminiChatHouseholdViolations($reply, $diners);
+            }
+            if (!empty($missing)) {
+                EverLog::warn('Chat reply not cookable with the pantry', [
+                    'event'   => 'chat_reply_not_cookable',
+                    'missing' => array_slice($missing, 0, 8),
+                ]);
+                $reply = recipeText($lang, 'error_not_cookable');
+            } elseif (!empty($householdViolations)) {
+                EverLog::warn('Chat reply refused by household profiles', [
+                    'event'    => 'chat_reply_household_refused',
+                    'profiles' => array_values(array_unique(array_column($householdViolations, 'name'))),
+                    'kinds'    => array_values(array_unique(array_column($householdViolations, 'type'))),
+                ]);
+                $reply = householdViolationMessage($householdViolations, $lang);
+            }
+        }
     }
 
     echo json_encode(['success' => true, 'reply' => $reply]);
@@ -15519,6 +15774,95 @@ function healthBridgeSummaryAction(PDO $db): void {
     ], JSON_UNESCAPED_UNICODE);
 }
 
+function householdMembersListAction(PDO $db): void {
+    echo json_encode([
+        'success'     => true,
+        'members'     => householdMembersList($db),
+        'allergens'   => householdAllergenKeys(),
+        'diets'       => householdDietKeys(),
+        'age_bands'   => householdAgeBands(),
+    ], JSON_UNESCAPED_UNICODE);
+}
+
+function householdMembersSaveAction(PDO $db): void {
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($input)) {
+        echo json_encode(['success' => false, 'error' => 'invalid_json']);
+        return;
+    }
+    $res = householdMemberSave($db, $input);
+    if (empty($res['success'])) {
+        $key = (string)($res['error_key'] ?? 'error.generic');
+        $res['error_key'] = $key;
+        $res['error'] = evershelfTr($key, evershelfEffectiveLang());
+    }
+    echo json_encode($res, JSON_UNESCAPED_UNICODE);
+}
+
+function plannerWeekAction(PDO $db): void {
+    $start = mealPlannerWeekStart((string)($_GET['start'] ?? ''));
+    $plan = mealPlannerWeekPlan($db, $start);
+    $plan['available_sources'] = mealPlannerAvailableSources();
+    $plan['missing'] = mealPlannerWeekMissing($db, $start);
+    echo json_encode($plan, JSON_UNESCAPED_UNICODE);
+}
+
+function plannerSaveAction(PDO $db): void {
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($input)) {
+        echo json_encode(['success' => false, 'error' => 'invalid_json']);
+        return;
+    }
+    $res = mealPlannerEntrySave($db, $input);
+    if (!empty($res['success'])) {
+        EverLog::info('meal plan entry saved', [
+            'event'  => 'planner_save',
+            'date'   => (string)($input['date'] ?? ''),
+            'slot'   => (string)($input['slot'] ?? ''),
+            'clear'  => !empty($input['clear']),
+            'move'   => !empty($input['move']),
+        ]);
+    }
+    echo json_encode($res, JSON_UNESCAPED_UNICODE);
+}
+
+function plannerSearchAction(PDO $db): void {
+    $source = (string)($_GET['source'] ?? 'local');
+    $q = (string)($_GET['q'] ?? '');
+    echo json_encode(mealPlannerRecipeSearch($db, $source, $q), JSON_UNESCAPED_UNICODE);
+}
+
+function plannerDetailAction(PDO $db): void {
+    $source = (string)($_GET['source'] ?? 'local');
+    $ref = (string)($_GET['ref'] ?? '');
+    echo json_encode(mealPlannerRecipeDetail($db, $source, $ref), JSON_UNESCAPED_UNICODE);
+}
+
+function plannerMissingAction(PDO $db): void {
+    $start = mealPlannerWeekStart((string)($_GET['start'] ?? ''));
+    echo json_encode([
+        'success' => true,
+        'start'   => $start,
+        'missing' => mealPlannerWeekMissing($db, $start),
+    ], JSON_UNESCAPED_UNICODE);
+}
+
+function plannerAddMissingAction(PDO $db): void {
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($input)) {
+        $input = $_GET;
+    }
+    $start = mealPlannerWeekStart((string)($input['start'] ?? ''));
+    $res = mealPlannerAddMissingToShopping($db, $start);
+    EverLog::info('meal plan missing ingredients added to shopping', [
+        'event'   => 'planner_add_missing',
+        'start'   => $start,
+        'added'   => (int)($res['added'] ?? 0),
+        'skipped' => (int)($res['skipped'] ?? 0),
+    ]);
+    echo json_encode($res + ['start' => $start], JSON_UNESCAPED_UNICODE);
+}
+
 function healthIngestAction(PDO $db): void {
     $input = json_decode(file_get_contents('php://input'), true);
     if (!is_array($input)) {
@@ -15753,6 +16097,7 @@ function generateRecipe(PDO $db): void {
     $mealPlanType = $input['meal_plan_type'] ?? ''; // e.g. 'pasta', 'pesce', 'legumi', ...
     $variation    = max(0, intval($input['variation'] ?? 0)); // 0=first attempt, 1+=re-generation
     $rejectedIngredients = $input['rejected_ingredients'] ?? [];  // ingredient names from previous rejected recipes
+    $diners = householdResolveDiners($db, $input['diners'] ?? null);
 
     $extra = recipePromptExtra($lang);
 
@@ -15915,6 +16260,12 @@ function generateRecipe(PDO $db): void {
     if (!empty($dietaryRestrictions)) {
         $dietaryText = evershelfPromptText($lang, 'recipe_extra.dietary_block', ['restrictions' => $dietaryRestrictions]);
     }
+    // Household profiles at the table (#287): hard constraints in the prompt and the answer is
+    // validated again below — a declared allergen is never served silently.
+    $householdText = householdPromptBlock($diners, $lang);
+    if ($householdText !== '') {
+        $dietaryText .= $householdText;
+    }
 
     // Weekly meal plan type hint
     $mealPlanTypeLabels = $extra['meal_plan_types'] ?? [];
@@ -16061,6 +16412,22 @@ function generateRecipe(PDO $db): void {
 
     if ($recipe && !empty($recipe['title'])) {
         $removed = recipePostProcessGenerated($db, $recipe, $items);
+        $violations = householdRecipeViolations($recipe, $diners);
+        if (!empty($violations)) {
+            EverLog::warn('Recipe refused by household profiles', [
+                'event'     => 'recipe_household_refused',
+                'title'     => (string)($recipe['title'] ?? ''),
+                'profiles'  => array_column($violations, 'name'),
+                'kinds'     => array_values(array_unique(array_column($violations, 'type'))),
+            ]);
+            recipeRespond([
+                'success'   => false,
+                'error'     => householdViolationMessage($violations, $lang),
+                'error_key' => 'household.error_constraint',
+            ]);
+            return;
+        }
+        householdAttachProvenance($recipe, $diners);
         if ($fuelBudget) {
             $recipe['fuel_budget'] = $fuelBudget;
         }
@@ -16477,6 +16844,7 @@ function chatToRecipe(PDO $db): void {
     $input = json_decode(file_get_contents('php://input'), true);
     $replyText = trim($input['text'] ?? '');
     $lang = recipeNormalizeLang($input['lang'] ?? 'en');
+    $diners = householdResolveDiners($db, $input['diners'] ?? null);
 
     if (empty($replyText)) {
         echo json_encode(['success' => false, 'error' => 'empty_text']);
@@ -16599,6 +16967,22 @@ PROMPT;
     }
     recipeNormalizeArchiveMetadata($recipe, $replyText);
 
+    $violations = householdRecipeViolations($recipe, $diners);
+    if (!empty($violations)) {
+        EverLog::warn('Chat recipe refused by household profiles', [
+            'event'    => 'chat_to_recipe_household_refused',
+            'title'    => (string)($recipe['title'] ?? ''),
+            'profiles' => array_values(array_unique(array_column($violations, 'name'))),
+        ]);
+        echo json_encode([
+            'success'   => false,
+            'error'     => householdViolationMessage($violations, $lang),
+            'error_key' => 'household.error_constraint',
+        ], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    householdAttachProvenance($recipe, $diners);
+
     if (recipePantryIngredientCount($recipe) < RECIPE_MIN_PANTRY_INGREDIENTS) {
         EverLog::warn('Chat recipe not cookable with the pantry', [
             'event'   => 'chat_to_recipe_not_cookable',
@@ -16656,6 +17040,7 @@ function recipeFromIngredient(PDO $db): void {
     }
     $lang = recipeNormalizeLang($input['lang'] ?? 'en');
     $persons = max(1, intval($input['persons'] ?? 1));
+    $diners = householdResolveDiners($db, $input['diners'] ?? null);
 
     $items = recipeFetchPantryItems($db);
     $ingredientName = recipeResolveIngredientQuery($ingredientName, $items);
@@ -16664,6 +17049,16 @@ function recipeFromIngredient(PDO $db): void {
     if ($source !== 'gemini') {
         $mealieRecipe = mealieTryRecipeGeneration($db, $items, $persons, ['ingredient' => $ingredientName]);
         if ($mealieRecipe) {
+            $violations = householdRecipeViolations($mealieRecipe, $diners);
+            if (!empty($violations)) {
+                echo json_encode([
+                    'success'   => false,
+                    'error'     => householdViolationMessage($violations, $lang),
+                    'error_key' => 'household.error_constraint',
+                ], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+            householdAttachProvenance($mealieRecipe, $diners);
             EverLog::info('recipe_from_ingredient mealie', ['ingredient' => $ingredientName, 'title' => $mealieRecipe['title'] ?? '?']);
             echo json_encode(['success' => true, 'recipe' => $mealieRecipe, 'source' => 'mealie']);
             return;
@@ -16708,7 +17103,7 @@ function recipeFromIngredient(PDO $db): void {
         'extra_rules_text' => "\n" . evershelfPromptText($lang, 'recipe_extra.from_ingredient_rule', ['name' => $safeName]),
         'fuel_text' => '',
         'appliances_text' => '',
-        'dietary_text' => '',
+        'dietary_text' => householdPromptBlock($diners, $lang),
         'sub_type_text' => '',
         'meal_plan_text' => '',
         'variety_text' => '',
@@ -16752,6 +17147,21 @@ function recipeFromIngredient(PDO $db): void {
     }
 
     recipePostProcessGenerated($db, $recipe, $items);
+    $violations = householdRecipeViolations($recipe, $diners);
+    if (!empty($violations)) {
+        EverLog::warn('Recipe refused by household profiles', [
+            'event'    => 'recipe_household_refused',
+            'title'    => (string)($recipe['title'] ?? ''),
+            'profiles' => array_values(array_unique(array_column($violations, 'name'))),
+        ]);
+        echo json_encode([
+            'success'   => false,
+            'error'     => householdViolationMessage($violations, $lang),
+            'error_key' => 'household.error_constraint',
+        ], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    householdAttachProvenance($recipe, $diners);
 
     EverLog::info('recipe_from_ingredient ok', ['ingredient' => $ingredientName, 'title' => $recipe['title'] ?? '?', 'persons' => $persons]);
     echo json_encode(['success' => true, 'recipe' => $recipe]);
@@ -16794,6 +17204,7 @@ function generateRecipeStream(PDO $db): void {
     $mealPlanType        = $input['meal_plan_type'] ?? '';
     $variation           = max(0, intval($input['variation'] ?? 0));
     $rejectedIngredients = $input['rejected_ingredients'] ?? [];
+    $diners              = householdResolveDiners($db, $input['diners'] ?? null);
     $extra               = recipePromptExtra($lang);
 
     // ── AGENTE PASSO 1: Analisi dispensa ─────────────────────────────────────
@@ -16811,6 +17222,20 @@ function generateRecipeStream(PDO $db): void {
             'exclude_titles' => array_merge($todayRecipes, array_map(static fn($n) => (string)$n, $rejectedIngredients)),
         ]);
         if ($mealieRecipe) {
+            $violations = householdRecipeViolations($mealieRecipe, $diners);
+            if (!empty($violations)) {
+                EverLog::warn('Mealie recipe refused by household profiles', [
+                    'event'    => 'recipe_household_refused',
+                    'title'    => (string)($mealieRecipe['title'] ?? ''),
+                    'profiles' => array_column($violations, 'name'),
+                ]);
+                $send('error', [
+                    'error'     => householdViolationMessage($violations, $lang),
+                    'error_key' => 'household.error_constraint',
+                ]);
+                return;
+            }
+            householdAttachProvenance($mealieRecipe, $diners);
             $send('status', ['step' => 3, 'message' => recipeText($lang, 'status_mealie_found')]);
             $send('recipe', ['recipe' => $mealieRecipe, 'source' => 'mealie']);
             return;
@@ -16971,6 +17396,10 @@ function generateRecipeStream(PDO $db): void {
     }
     $appliancesText = _buildAppliancesPrompt($appliances, compact: false, lang: $lang);
     $dietaryText    = !empty($dietaryRestrictions) ? evershelfPromptText($lang, 'recipe_extra.dietary_block', ['restrictions' => $dietaryRestrictions]) : '';
+    $householdText  = householdPromptBlock($diners, $lang);
+    if ($householdText !== '') {
+        $dietaryText .= $householdText;
+    }
 
     $mealPlanTypeLabels = $extra['meal_plan_types'] ?? [];
     $typeKeywords = evershelfMealPlanKeywords();
@@ -17128,6 +17557,19 @@ function generateRecipeStream(PDO $db): void {
             return;
         }
         recipePostProcessGenerated($db, $recipe, $items);
+        $violations = householdRecipeViolations($recipe, $diners);
+        if (!empty($violations)) {
+            EverLog::warn('Recipe refused by household profiles', [
+                'event'    => 'recipe_household_refused',
+                'title'    => (string)($recipe['title'] ?? ''),
+                'profiles' => array_column($violations, 'name'),
+            ]);
+            $send('error', [
+                'error'     => householdViolationMessage($violations, $lang),
+                'error_key' => 'household.error_constraint',
+            ]);
+            return;
+        }
         if (!empty($fuelBudget)) {
             $recipe['fuel_budget'] = $fuelBudget;
         }
@@ -17150,6 +17592,7 @@ function generateRecipeStream(PDO $db): void {
             $send('error', ['error' => recipeText($lang, 'error_not_cookable')]);
             return;
         }
+        householdAttachProvenance($recipe, $diners);
         $send('status', ['step' => 4, 'message' => (string)($extra['recipe_ready'] ?? '')]);
         $send('recipe', ['recipe' => $recipe]);
         return;
@@ -17266,6 +17709,19 @@ function generateRecipeStream(PDO $db): void {
     }
 
     recipePostProcessGenerated($db, $recipe, $items);
+    $violations = householdRecipeViolations($recipe, $diners);
+    if (!empty($violations)) {
+        EverLog::warn('Recipe refused by household profiles', [
+            'event'    => 'recipe_household_refused',
+            'title'    => (string)($recipe['title'] ?? ''),
+            'profiles' => array_column($violations, 'name'),
+        ]);
+        $send('error', [
+            'error'     => householdViolationMessage($violations, $lang),
+            'error_key' => 'household.error_constraint',
+        ]);
+        return;
+    }
     if (!empty($fuelBudget)) {
         $recipe['fuel_budget'] = $fuelBudget;
     }
@@ -17287,6 +17743,7 @@ function generateRecipeStream(PDO $db): void {
         return;
     }
 
+    householdAttachProvenance($recipe, $diners);
     $send('status', ['step' => 4, 'message' => (string)($extra['recipe_ready'] ?? '')]);
     $send('recipe', ['recipe' => $recipe]);
 

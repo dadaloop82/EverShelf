@@ -6,7 +6,7 @@
  * pin a stale app.js indefinitely. The cache below is only a safety net when the
  * server cannot be reached.
  */
-const CACHE = 'evershelf-v2.2.46i';
+const CACHE = 'evershelf-v2.3.0a';
 const BASE = (() => {
     const p = self.location.pathname || '/';
     return p.endsWith('sw.js') ? p.slice(0, -'sw.js'.length) : '/';
@@ -58,6 +58,8 @@ const SHELL = [
     BASE + 'assets/js/core/auth.js',
     BASE + 'assets/js/core/dom.js',
     BASE + 'assets/js/core/quantity.js',
+    BASE + 'assets/js/core/scanner_power.js',
+    BASE + 'assets/js/core/category_classifier.js',
     BASE + 'assets/js/core/support.js',
     BASE + 'assets/css/recipes_catalog.css',
     BASE + 'assets/js/core/recipe_units.js',

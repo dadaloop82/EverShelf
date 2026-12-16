@@ -2338,6 +2338,45 @@
           "note": ""
         }
       ],
+      "starch": [
+        {
+          "alt": "cornstarch",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "potato starch",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "tapioca starch",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "garlic": [
+        {
+          "alt": "garlic paste",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "ginger garlic paste",
+          "ratio": "1:1",
+          "note": "adds mild ginger note"
+        },
+        {
+          "alt": "freeze dried garlic",
+          "ratio": "1:1",
+          "note": "rehydrate briefly in liquid"
+        },
+        {
+          "alt": "garlic powder",
+          "ratio": "1/4 tsp per clove",
+          "note": ""
+        }
+      ],
       "cornstarch": [
         {
           "alt": "potato starch",
@@ -2435,6 +2474,232 @@
           "note": ""
         }
       ]
+    }
+  },
+
+  "household": {
+    "allergens": {
+      "gluten": [
+        "wheat",
+        "flour",
+        "bread",
+        "pasta",
+        "spaghetti",
+        "noodles",
+        "couscous",
+        "barley",
+        "rye",
+        "oats",
+        "semolina",
+        "breadcrumbs",
+        "seitan",
+        "pastry",
+        "cake",
+        "cookies",
+        "biscuit",
+        "beer",
+        "bulgur",
+        "cracker",
+        "pizza"
+      ],
+      "crustaceans": [
+        "shrimp",
+        "prawn",
+        "prawns",
+        "crab",
+        "lobster",
+        "crayfish",
+        "langoustine",
+        "scampi"
+      ],
+      "eggs": [
+        "egg",
+        "eggs",
+        "mayonnaise",
+        "omelette",
+        "meringue"
+      ],
+      "fish": [
+        "fish",
+        "tuna",
+        "salmon",
+        "cod",
+        "anchovy",
+        "sardine",
+        "mackerel",
+        "trout",
+        "sea bass",
+        "swordfish",
+        "hake",
+        "plaice"
+      ],
+      "peanuts": [
+        "peanut",
+        "peanuts",
+        "peanut butter"
+      ],
+      "soybeans": [
+        "soy",
+        "soya",
+        "tofu",
+        "tempeh",
+        "edamame",
+        "miso",
+        "soy sprouts"
+      ],
+      "milk": [
+        "milk",
+        "cheese",
+        "butter",
+        "cream",
+        "yogurt",
+        "yoghurt",
+        "ricotta",
+        "mozzarella",
+        "parmesan",
+        "cheddar",
+        "feta",
+        "mascarpone",
+        "brie",
+        "gouda",
+        "kefir",
+        "buttermilk",
+        "custard",
+        "bechamel"
+      ],
+      "nuts": [
+        "almond",
+        "almonds",
+        "walnut",
+        "walnuts",
+        "hazelnut",
+        "hazelnuts",
+        "cashew",
+        "cashews",
+        "pistachio",
+        "pistachios",
+        "pecan",
+        "macadamia",
+        "pine nut",
+        "pine nuts"
+      ],
+      "celery": [
+        "celery",
+        "celeriac"
+      ],
+      "mustard": [
+        "mustard",
+        "mustard seed"
+      ],
+      "sesame": [
+        "sesame",
+        "tahini"
+      ],
+      "sulphites": [
+        "sulphite",
+        "sulfite",
+        "sulphites",
+        "wine",
+        "beer",
+        "vinegar",
+        "dried fruit",
+        "dried apricots"
+      ],
+      "lupin": [
+        "lupin",
+        "lupini",
+        "lupine flour"
+      ],
+      "molluscs": [
+        "mussel",
+        "mussels",
+        "clam",
+        "clams",
+        "oyster",
+        "oysters",
+        "squid",
+        "calamari",
+        "octopus",
+        "scallop",
+        "snails",
+        "cutlassfish",
+        "cuttlefish",
+        "seafood"
+      ]
+    },
+    "diet_terms": {
+      "vegan": [
+        "meat",
+        "chicken",
+        "beef",
+        "pork",
+        "ham",
+        "bacon",
+        "sausage",
+        "salami",
+        "prosciutto",
+        "turkey",
+        "lamb",
+        "honey",
+        "gelatin",
+        "lard",
+        "honey",
+        "gelatin"
+      ],
+      "vegetarian": [
+        "meat",
+        "chicken",
+        "beef",
+        "pork",
+        "ham",
+        "bacon",
+        "sausage",
+        "salami",
+        "prosciutto",
+        "turkey",
+        "lamb",
+        "honey",
+        "gelatin",
+        "lard"
+      ],
+      "pescatarian": [
+        "meat",
+        "chicken",
+        "beef",
+        "pork",
+        "ham",
+        "bacon",
+        "sausage",
+        "salami",
+        "prosciutto",
+        "turkey",
+        "lamb",
+        "honey",
+        "gelatin",
+        "lard"
+      ],
+      "keto": [
+        "sugar",
+        "bread",
+        "pasta",
+        "rice",
+        "potato",
+        "potatoes",
+        "flour",
+        "corn",
+        "noodles",
+        "pizza",
+        "cake",
+        "cookies",
+        "honey",
+        "jam",
+        "marmalade",
+        "banana",
+        "grapes",
+        "couscous",
+        "polenta"
+      ],
+      "gluten_free": []
     }
   }
 }

@@ -43,1782 +43,1827 @@ Use with: `sed -n "<line>p" assets/js/app.js` to jump to a function.
 654:function _updateGeminiButtonState
 658:function _openGeminiChat
 663:function _openChatSheet
-679:function _closeChatSheet
-687:function _chatSheetIsOpen
-692:function _applyDemoModeUI
-728:function _demoSuppressOnboarding
-732:function _semverGt
-743:function _checkWebappUpdate
-810:function _shelfyMarkOpen
-817:function _logBootDiagnostics
-853:function _remoteLogSync
-882:function _kioskTrace
-898:function _reloadPage
-1003:function _scaleToGrams
-1012:function scaleInit
-1029:function _scaleAuthQuery
-1034:function _scaleConnect
-1057:function _scaleOnMessage
-1154:function _scaleMsgToGrams
-1166:function _scaleNavTargetForPage
-1192:function _scaleNavigatePreserveWeight
-1213:function _scaleResetNavRiseState
-1219:function _scaleHandleChoiceScreenRise
-1283:function _scaleAutoFillAdd
-1330:function _scaleDensityForProduct
-1363:function _scaleUpdateLiveBox
-1422:function _scaleAutoFillUse
-1520:function _fmtRecipeUseQty
-1530:function _updateRecipeUseScaleCompare
-1575:function _scaleAutoFillRecipeUse
-1702:function _cancelScaleAutoConfirmOnTouch
-1711:function _cancelScaleTimersOnly
-1745:function _cancelScaleAutoConfirm
-1756:function _cancelScaleStabilityWait
-1770:function _startScaleStabilityWait
-1793:function _startScaleAutoConfirm
-1834:function _scaleUpdateStatus
-1879:function _scaleDisplayReading
-1907:function _scaleResetLiveWindow
-1913:function _scaleIsLive
-1920:function _scaleRenderPill
-1947:function _scaleRenderPopover
-1977:function _scaleTogglePopover
-1992:function _scaleClosePopover
-2000:function _scaleTare
-2013:function _scaleToggleConnection
-2033:function _scaleShowInfo
-2052:function readScaleWeight
-2082:function readScaleForEdit
-2122:function _scaleShowReadingModal
-2143:function _scaleBlockedForMedicine
-2154:function updateScaleReadButtons
-2181:function onScaleEnabledChange
-2190:function testScaleConnection
-2228:async function discoverScaleGateway
-2286:function _urlLangOverride
-2319:function _collationLocale
-2340:function _flattenI18n
-2354:function t
-2365:async function loadTranslations
-2393:function _fillCommonProductsDatalist
-2403:function _applyI18nToLabels
-2431:function translatePage
-2472:function _populateLanguageSelector
-2486:function changeLanguage
-2501:function _applyTheme
-2521:function _setThemeMode
-2541:function exportInventory
-2569:function exportMonthlyReport
-2578:function _showExportModal
-2605:function _importIssueLabel
-2619:function _importErrLabel
-2625:function _importLocationLabel
-2631:function _showImportModal
-2672:async function _onImportFileSelected
-2719:function _renderImportPreview
-2787:async function _confirmImportInventory
-2846:function normalizeLocationKey
-2864:function slugifyCustomLocation
-2880:function resolveLocationKey
-2907:function storageKindOfLocation
-2936:function _existingLocationFor
-2963:function markLocationButton
-2977:function _medicalLocationKeys
-2982:function isMedicalLocation
-2995:function _deletedLocationKeys
-3001:function mergeCustomLocations
-3040:function _syncLocationFilterUi
-3060:function _syncInventoryTitle
-3088:function _locationsForDomain
-3101:function _editDomainIsMedical
-3116:function _locationsForEdit
-3128:function _renderLocationSelector
-3152:function rebuildLocationPickers
-3165:function _locFoodKeys
-3170:function _locCabinetKey
-3174:function _locRefreshCountsFromCache
-3195:function _locMacroBarHtml
-3284:function _locFoodMenuClose
-3302:function _locFoodMenuPlace
-3324:function _locFoodMenuToggle
-3344:function _locFoodPick
-3355:function _locMacroGoFood
-3369:function _locMacroGoMed
-3396:function _locFoodMenuCloseOnMove
-3414:async function _saveCustomLocations
-3432:function renderCustomLocations
-3486:function renameCustomLocation
-3531:function _closeLocationRename
-3539:async function _submitCustomLocationRename
-3576:async function addCustomLocation
-3610:function renderDeletedLocations
-3640:async function restoreLocation
-3670:async function removeLocation
-3722:function _storageActionsForCategory
-3737:function _itemAllowsFreeze
-3748:function _itemAllowsVacuumAction
-3755:function _stripLeadingEmoji
-3760:function categoryLabel
-3768:function categoryText
-3774:function iconLabel
-3812:function _sectionForCategory
-3827:function _shopRowIsMedical
-3850:function getItemSection
-3883:function mapToLocalCategory
-3907:function _isPreparedSaladName
-3912:function guessCategoryFromName
-3930:function _cosineSim
-3943:function _meanPool
-3961:async function classifyCategoryByEmbedding
-4008:function getExpiredSafety
-4114:function _openedPao
-4144:function _openedLimitText
-4165:function _openedCookHint
-4178:function _openedSnoozeKey
-4182:function _openedIsSnoozed
-4189:function _openedSnooze
-4202:function shouldShowExpiredBanner
-4245:function isSoldByPiece
-4251:function detectProductUnitAndQuantity
-4259:function suggestCategoryUnitQty
-4293:function estimateExpiryDays
-4392:function formatEstimatedExpiry
-4403:function estimateOpenedExpiryDays
-4523:function addDays
-4530:function guessLocationFromName
-4541:function guessLocation
-4596:function _rememberInventorySearchFromInput
-4605:function _restoreInventorySearchInput
-4614:function _syncSearchClearBtn
-4621:function clearInventorySearch
-4633:function clearProductsSearch
-4696:async function _applyFixedZoom
-4735:async function toggleTorch
-4758:async function flipCamera
-4771:function _blurActiveTextInput
-4781:function switchScanTab
-4782:function switchScanTabName
-4785:function _setScanHudState
-4808:function _barcodeBoxToViewport
-4840:function _scoutBarcodeRegion
-4917:function _updateScanCloudScout
-4926:function _updateScanCloudScoutLegacy
-4940:function _setScanTrackTarget
-4952:function _showScanLockBox
-4964:function _hideScanLockBox
-4971:function _flashScanLockBox
-4979:function _ensureScanCloud
-5012:function _tickScanCloud
-5090:function _startScanCloud
-5097:function _stopScanCloud
-5111:function openScanNameSearch
-5120:function closeScanNameSearch
-5133:function addToScanRecents
-5142:function _scanChipHtml
-5150:async function updateScanRecents
-5155:async function updateScanQuickRail
-5217:function _warmScanCaches
-5230:function _scheduleSpeculativeBarcodePrefetch
-5244:async function _productHasLiveStock
-5253:async function _selectRecentProduct
-5283:function _showScanLiveCode
-5291:function _hideScanLiveCode
-5296:function _showScanConfirm
-5311:async function _tryGeminiNumberOCR
-5376:function _showScanAiOverlay
-5383:function _hideScanAiOverlay
-5391:function _resetAiFallbackForNewScan
-5398:function _updateScanAiButton
-5413:function _clearAiMatchPanel
-5430:function _dismissAiMatchPanel
-5447:function _aiBarcodeWaiting
-5452:function _aiMatchPanelPause
-5463:function _aiBarcodeAskStart
-5482:function _aiBarcodeDecline
-5489:function _aiBarcodeForget
-5496:function _aiBarcodeCancelScan
-5505:async function _aiBarcodeAccept
-5533:function _aiBarcodeAskHtml
-5584:async function _aiBarcodeAttach
-5623:function _renderAiCandidateThumb
-5630:function _renderAiCandidateRow
-5655:function _renderAiCandidateSection
-5665:function _showAiMatchChoices
-5721:async function _fetchAiMatchCandidates
-5751:function _aiMatchKeepSameNature
-5770:function _isProduceCategory
-5780:function _aiSuggestedUnit
-5795:function _aiSuggestedQuantity
-5806:function _aiStorageFields
-5835:function _normalizeAiMatchName
-5844:function _aiNameLooksProcessed
-5848:function _aiSignificantTokens
-5857:function _findBestAiCatalogMatch
-5908:async function _openAiSavedProduct
-5978:async function _confirmAiDetectedProduct
-6032:async function _selectAiProductCandidate
-6073:async function _triggerManualAiScan
-6099:async function _tryGeminiVisualBarcode
-6194:function getCameraConstraints
-6217:function isFrontCamera
-6222:async function enumerateCameras
-6238:function getSettings
-6259:function saveSettingsToStorage
-6270:async function _saveSettingToServer
-6305:function debounce
-6309:async function syncSettingsFromDB
-6393:function _applySyncedSettings
-6469:async function _loadBackupTab
-6507:async function _renderBackupTab
-6561:async function _backupNow
-6582:async function _backupDelete
-6589:async function _backupRestore
-6609:async function _gdriveTest
-6631:async function _gdrivePushNow
-6658:async function _gdriveAuthorize
-6686:async function _gdriveSubmitCode
-6725:async function _loadInfoTab
-6735:async function _renderInfoTab
-6893:async function _loadAboutSection
-6911:function reportBugManual
-6971:async function _submitBugReport
-7047:function _freeApiActive
-7063:function _creditsSeenIds
-7073:function _creditsRememberActive
-7084:function _activeFreeApis
-7096:function _syncCreditSources
-7109:function _freeApiLogoHtml
-7131:function _freeApiUsage
-7145:function _freeApiWhere
-7159:function _freeApiCardHtml
-7181:function _dataSourcesHtml
-7207:function _freeApiPageHtml
-7227:async function _loadFreeApis
-7270:function _openCreditsPage
-7289:function _openFreeApisDialog
-7339:function _closeFreeApisDialog
-7359:function _renderPreloaderApis
-7363:async function loadSettingsUI
-7697:function _kioskReconfigureScale
-7710:function _openKioskNativeSettings
-7731:function _formatPairingCountdown
-7738:function _renderPairingBodies
-7745:function _tickPairingCountdown
-7758:async function _loadPairingCodePanel
-7791:async function _refreshPairingCode
-7802:async function _copyPairingCode
-7826:function _kioskLocalApkUrl
-7836:async function _refreshKioskApkLinks
-7931:function _kioskCheckForUpdates
-7961:function _kioskInstallUpdate
-8006:function _kioskAppVersion
-8017:function _kioskVersionLabel
-8035:function _paintKioskVersion
-8090:function _initHeaderVersionFit
-8099:function _injectKioskOverlay
-8178:function _applianceDisplayName
-8185:function renderAppliances
-8199:async function loadCameraDevices
-8216:function addAppliance
-8233:function addApplianceQuick
-8246:function removeAppliance
-8254:function _isShoppingBringMode
-8259:function _applyShoppingListLabels
-8275:function _applyShoppingSettingsUI
-8305:function _applyProductRuleSettingsUI
-8337:function _selectNearestOption
-8355:function _applyScreensaverViewSettings
-8366:function _applyRetentionSettingsUI
-8382:async function applyProductAutoRules
-8413:function onShoppingEnabledChange
-8420:function onShoppingModeChange
-8446:async function saveSettings
-8468:async function _saveSettingsInner
-8816:async function _loadCalendarTab
-8841:function _renderIcsFeedBox
-8859:async function saveCalendarSettings
-8905:async function rotateCalendarToken
-8924:async function copyCalendarLink
-8948:function openCalendarLink
-8955:function switchSettingsTab
-8989:function _syncSettingsTabsVisibility
-9000:function switchSettingsGroup
-9019:function _syncSettingsGroupForTab
-9033:function _restoreSettingsNav
-9063:function _initSettingsAccordions
-9108:function _toggleSettingsCard
-9114:function _setSettingsCardOpen
-9122:function _closeSettingsCards
-9129:function _openSettingsCardFor
-9158:function _isSettingsControl
-9171:function _settingsAutosaveOwner
-9180:function _initSettingsAutosave
-9201:function _settingsAutosaveSchedule
-9215:async function _settingsAutosaveFlush
-9250:function _settingsSaveState
-9283:function _essTokenValue
-9288:function _essMaskToken
-9293:function _essRenderToken
-9318:function _essTokenReveal
-9324:async function _essCopy
-9344:async function _essTokenCopy
-9349:function _essRenderVersion
-9361:function _essGoTo
-9375:async function _essRenderBackup
-9408:async function _essBackupNow
-9430:function _renderSettingsEssentials
-9438:function _openCaHelpDialog
-9446:function _closeCaHelpDialog
-9455:function _renderSettingsSectionBadges
-9471:function _getSelectedAiProvider
-9476:function _setSelectedAiProvider
-9483:function _onAiProviderChange
-9494:function _syncAiProviderUi
-9511:async function testAiConnection
-9560:function togglePasswordVisibility
-9586:function _apiDropReadCache
-9590:function _apiReadKey
-9601:async function api
-9631:async function _apiFetchJson
-9793:function _aiCostIsBillableAction
-9799:function _aiCostIsMeterAction
-9804:function _aiCostNoteUsage
-9814:function _aiCostFmtTokens
-9821:function _aiCostFmtMoney
-9842:function _aiCostPillPaint
-9900:async function _aiCostPillRefresh
-9915:function _aiCostPillOpenInfo
-9943:function _syncScanCloseWatcher
-9977:function goBack
-9985:function _goBackNow
-9997:function refreshCurrentPage
-10023:function _fadeAlertRow
-10036:function _dashboardLiveRefresh
-10072:function _afterPantryWrite
-10091:function _scheduleAppWideSync
-10096:async function _runAppWideSync
-10137:function _refreshShoppingBadgeLight
-10151:function refreshAppDataAfterMutation
-10164:function showPage
-10367:async function _awLoadFacts
-10390:function _awGetFacts
-10396:function _awFetchAndRender
-10409:function _updateAwLiveDot
-10417:function _startAntiWasteAutoRefresh
-10427:function _startBadgeRotation
-10456:function _awTrendCard
-10474:function _awTrendArrow
-10482:function _renderAntiWasteSection
-10674:function _buildNutritionData
-10723:function _renderNutritionSection
-10796:function _nutrScoreBar
-10809:function _renderMonthlyStatsSection
-10913:function _renderSpendEmpty
-10931:function _renderSpendSection
-11009:function _renderOverviewSection
-11054:function _renderFreshnessSection
-11091:function _renderTrendSection
-11133:function _renderMacrosSection
-11184:function _startInsightAlternation
-11197:function _applyInsightPhase
-11281:function _dashboardAlertCap
-11296:function _alertMoreNoteHtml
-11312:function _paintAlertList
-11343:function _expandAlertList
-11364:function _growAlertList
-11399:function _growAlertLists
-11424:function _maybeShowLocationAltroNotice
-11444:function _renderMonthStrip
-11465:function _rowMenuButtons
-11486:function _stockHubCounts
-11510:function _stockHubLoading
-11537:function _stockHubSettled
-11550:function _syncStockHub
-11579:function _stockHubSelect
-11609:function _syncUrgencyHub
-11652:function renderLocationRail
-11682:function _paintLocationRailSkeleton
-11693:function _openLocationsSettings
-11704:function _setNavBadge
-11735:function _openCaptureSheet
-11751:function _openCaptureSheetInner
-11853:function _techReasonText
-11859:function _techReason
-11880:function _cameraUsable
-11884:function _applyCameraChrome
-11898:function _syncScanNoCameraChrome
-11924:function _explainCameraUnavailable
-11933:function _markCameraBlocked
-11944:function _detectCameraAvailability
-11972:function _isKioskDevice
-12004:function _kioskVoiceDiag
-12019:function _kioskVoiceShimClass
-12072:function _captureRecognizerCtor
-12077:function _closeCaptureSheet
-12101:function _logKioskMemory
-12125:function _captureStatus
-12131:function _captureStatusText
-12147:function _micDiagDetail
-12165:function _captureShowType
-12189:function _captureNotUnderstood
-12221:function _captureSyncMicAvailability
-12275:function _captureSetState
-12313:function _capturePhase
-12336:function _captureWatchdogStop
-12341:function _captureWatchdogStart
-12355:function _captureStatusStep
-12361:function _captureFailureText
-12366:function _captureTimeout
-12374:function _captureHideFallback
-12388:function _chatAgentAvailable
-12406:function _captureShowFallback
-12450:async function _shelfyHandOverToChat
-12465:function _captureContinueInChat
-12474:function _captureRetryVoice
-12508:function _capturePaintLevel
-12521:function _captureMeterPulseStart
-12540:function _captureStopMeter
-12556:function _captureVoiceStop
-12579:function _captureShowTranscript
-12599:function _captureShowUnderstood
-12629:function _captureShowChoices
-12687:function _captureTrace
-12701:function _captureExamples
-12715:function _captureRenderExamples
-12727:function _captureToggleExamples
-12744:function _shelfyIntroSeen
-12747:function _shelfyMarkIntroSeen
-12758:function _shelfyOpenIntro
-12778:function _shelfyCloseIntro
-12790:function _shelfyDisarm
-12810:function _shelfyArmButton
-12856:function _shelfyClearConfirm
-12868:function _shelfyQtyLabel
-12875:async function _shelfyApplyConsume
-12904:function _shelfyOfferConsume
-12972:async function _shelfyRunConsume
-13011:async function _shelfyAddShopping
-13040:function _shelfyAddUnit
-13063:async function _shelfyOpenAdd
-13113:function _captureSpeechLang
-13138:async function _captureProbeLocal
-13190:function _captureJoinText
-13260:async function _captureStartVoice
-13508:function _captureUnitInfo
-13520:function _captureFindUnit
-13529:function _captureHasUnit
-13536:function _captureFractions
-13541:function _captureAllWords
-13546:function _captureWordRe
-13553:function _captureIntentWords
-13562:function _captureHasWord
-13565:function _captureStripWord
-13570:function _captureMatchIntent
-13587:function _captureParse
-13656:function _captureSameWord
-13678:function _captureScoreName
-13714:function _captureItemMatchScore
-13750:async function _captureInventoryRows
-13778:async function _captureFindProducts
-13791:async function _captureFindProduct
-13809:function _rowPackInUnit
-13820:function _captureQtyFor
-13863:function _captureChoose
-13879:function _captureIsActionable
-13892:async function _captureSubmit
-13997:function _relativeDaysAhead
-14003:function _relativeDaysAgo
-14010:function _alertItemHead
-14028:function _openedAgeHtml
-14048:function _alertItemMeta
-14087:function _alertStateBadge
-14100:function _daysSinceOpened
-14113:function _startStaleRotation
-14121:async function loadDashboard
-14393:function openedFraction
-14402:async function quickRecipeSuggestion
-14421:async function loadStaleDashboardItems
-14486:function _localizeSeasonalTip
-14513:function _localizeSeasonalReason
-14525:async function loadSeasonalReview
-14591:async function addSeasonalSuggestion
-14609:async function removeSeasonalOutOfSeason
-14630:async function removeAllSeasonalOutOfSeason
-14662:function isSuspiciousQty
-14669:function isSuspiciousDefaultQty
-14679:function getReviewConfirmed
-14697:function _saveToServer
-14701:function setReviewConfirmed
-14709:function _getNoExpiryDismissed
-14719:function _noExpiryBannerEnabled
-14723:function _dismissNoExpiry
-14741:function _bannerEntryKey
-14768:async function loadBannerAlerts
-15045:function _bannerPriority
-15097:function _bannerLocationParts
-15107:function _bannerLocationLine
-15112:function _bannerLocationText
-15118:function renderBannerItem
-15467:function _bannerMarkAnomalyDismissed
-15474:function dismissBannerItem
-15494:function confirmBannerReview
-15502:function confirmNoExpiryNeeded
-15508:function editBannerNoExpiry
-15518:function editBannerReview
-15525:function confirmBannerPrediction
-15533:function editBannerPrediction
-15547:function editBannerAnomalyQuantity
-15571:function confirmBannerAnomaly
-15582:function dismissDuplicateLossCheck
-15591:async function openDuplicateLossCheck
-15608:function weighBannerItem
-15622:function editReviewItem
-15630:function bannerQuickUse
-15639:function bannerThrowAway
-15648:async function bannerMarkVacuum
-15690:function _shouldOfferExtendExpiry
-15710:function _computeExtendedExpiryDate
-15730:function intelligentExtendDays
-15735:function _freezerLocationKey
-15743:async function freezeInventoryItem
-15808:async function thawInventoryItem
-15843:async function bannerFreezeItem
-15858:function itemDetailEditExpiry
-15865:function extendInventoryExpiry
-15888:function bannerExtendExpiry
-15895:function _expiryEditAddDays
-15904:function _showExpiryEditModal
-15952:function _expiryEditCancel
-15963:async function _expiryEditSave
-15996:async function _applyInventoryExpiry
-16029:function bannerFinishAll
-16053:function editBannerExpiry
-16060:function dismissBannerExpired
-16067:function dismissBannerExpiring
-16074:async function confirmBannerFinished
-16093:function dismissBannerItemAfterAction
-16105:function _openedQueueSiblings
-16111:function _showOpenedTab
-16134:function bannerUseInRecipe
-16143:function bannerStillGood
-16153:function _bannerMenuToggle
-16165:function _bannerMenuClose
-16173:async function keepBannerFinishedStock
-16194:async function notFinishedBannerAction
-16232:function initBannerSwipe
-16258:function bannerNext
-16268:function bannerPrev
-16279:function renderGroupedByCategory
-16329:function renderGroupedByLocation
-16362:function renderDashItem
-16404:function dashItemTap
-16412:function _bindDashItemHoldOpen
-16422:function showAlertItemDetail
-16430:function _bindAlertItemsHoldOpen
-16442:function formatSubRemainder
-16450:function _pzFractionLabel
-16469:function isInventoryDepleted
-16485:async function _loadKnownTags
-16498:async function _saveProductTags
-16513:async function _loadFamilies
-16525:async function _saveProductFamily
-16538:function toggleInventoryTagFilter
-16548:function _renderInventoryTagFilter
-16573:function _inventoryVisibleItems
-16595:function alertQtyDisplay
-16601:function _isWeightVolumeUnit
-16607:function _qtyApproxMark
-16622:function _packMeasure
-16638:function formatQuantity
-16675:function formatQuantityForItem
-16684:function getUnitDisplayLabel
-16699:function ensureQtyUnitBadge
-16722:function setQtyInputUnitLabel
-16738:function syncAddQtyUnitBadge
-16744:function getActiveUseUnitLabel
-16752:function getActiveRecipeUseUnitLabel
-16760:function syncUseQtyUnitBadge
-16764:function syncRecipeUseQtyUnitBadge
-16770:function formatQuantityParts
-16818:function formatQuantityPartsForItem
-16828:function formatPackageFraction
-16850:async function loadInventory
-16910:function _syncInventoryAuditBanner
-16930:function _medCategoryBadgesHtml
-16947:function _inventoryExpiryBadgeHtml
-17043:function renderInventoryItem
-17115:function _inventoryQtyTone
-17142:function _guardTapClick
-17160:function _bindRowHoldOpen
-17257:function _openInventoryRow
-17269:function _findInventoryItem
-17292:function _initInventoryRowSwipe
-17477:function _playInventorySwipeDemo
-17501:function _inventoryIsMedicalContext
-17510:function _syncInventoryMedChips
-17536:function _medInventoryChip
-17549:function _medItemMatchesSymptom
-17565:function _medCabinetContextPayload
-17596:function _medAskShelfySymptom
-17615:function _medCabinetEmptyHtml
-17631:function _inventoryEmptyHtml
-17658:function _medCabinetEmptyScan
-17662:function _medCabinetEmptyManual
-17688:function _inventoryGroupAvailable
-17694:function _syncInventoryGroupUi
-17707:function setInventoryGroupBy
-17716:function setInventoryViewFilter
-17728:function _clearMedSymptomFilter
-17734:function _inventoryApplyViewFilter
-17760:function _invListTeardownScroll
-17767:function _invGroupHeaderHtml
-17780:function _invBuildListPlan
-17846:function _invListObserve
-17861:function _invListPaintChunk
-17895:function renderInventory
-17928:function _sortOpenedFirst
-17945:function _inventoryOpenedRowClass
-17967:async function toggleInventoryFavorite
-18000:async function _medToggleFavFromSheet
-18019:function _inventorySearchEntry
-18046:function _inventorySearchHasWord
-18062:function _inventorySearchScore
-18091:async function _refineCategoryBadgesAsync
-18108:function filterLocation
-18131:function filterInventory
-18144:function _filterInventoryNow
-18199:function _syncInventorySearchMic
-18210:function toggleInventorySearchVoice
-18218:function _stopInventorySearchVoice
-18239:function _startInventorySearchVoice
-18328:async function loadQuickAccess
-18367:function renderQuickAccessBtn
-18384:async function _finishExhaustedProduct
-18408:async function _showExhaustedProductModal
-18440:function quickAccessSelect
-18467:function openProductImageLightbox
-18490:function _closeImageLightbox
-18497:function _itemDetailExpiryChip
-18536:function _itemDetailOtherPlacesHtml
-18576:function _itemDetailSwitchPack
-18587:function _itemDetailTotalPacksHtml
-18620:async function _inventorySetOpened
-18662:async function itemDetailToggleOpened
-18678:function showItemDetail
-18869:function itemDetailThrow
-18873:async function itemDetailFreeze
-18881:async function itemDetailThaw
-18889:async function itemDetailToggleVacuum
-18951:async function itemDetailUseAll
-18968:async function _finishStockWithUndo
-19020:function _itemDetailQtyInit
-19075:function _itemDetailPackEntry
-19081:function _itemDetailEntryStep
-19086:function _itemDetailEntryMax
-19092:function _itemDetailEntryValue
-19099:function _itemDetailConfValue
-19113:function _itemDetailPackSwitchHtml
-19132:function _itemDetailSetEntryUnit
-19148:function _itemDetailSwitchesToPackEntry
-19155:function _itemDetailApplyEntryAmount
-19162:function _itemDetailUnitLabel
-19174:function _itemDetailFmtQty
-19181:function _itemDetailParseQty
-19187:function _itemDetailQtyNumber
-19193:function _itemDetailQtyLabel
-19200:function _itemDetailScaleWeightText
-19211:function _itemDetailMedSummaryHtml
-19259:function _itemDetailScaleCapable
-19269:function _itemDetailScaleEligible
-19277:function _itemDetailScalePillHtml
-19298:function _itemDetailSyncScaleUi
-19329:function _itemDetailApplyScaleReading
-19344:function _itemDetailMassUnit
-19361:function _itemDetailScaleAmount
-19375:function _updateItemDetailScaleCompare
-19411:function _scaleApplyToItemDetail
-19449:function _scaleAutoFillItemDetail
-19463:function _itemDetailAtMax
-19469:function _itemDetailPrimaryLabelText
-19482:function _itemDetailFinishLabelText
-19502:function _itemDetailSyncActionLabels
-19538:function _fractionChipOptions
-19606:function _itemDetailFractionOptions
-19627:function _itemDetailFractionsHtml
-19638:function _itemDetailSyncQtyUi
-19657:function _itemDetailSyncChips
-19666:function _itemDetailOnQtyInput
-19685:function _itemDetailReadInput
-19698:function _itemDetailSetQty
-19709:function _itemDetailStep
-19727:function _askDuplicateUseConfirm
-19768:function _confirmDuplicateUse
-19777:async function _itemDetailConsume
-19875:function _visibleOverlays
-19882:function _topOverlay
-19900:function _medDebugOn
-19909:async function _medImportCatalogFile
-19947:async function _medRefreshStatus
-19997:function _medDaysSince
-20013:async function _medMaybeAutoSyncCatalog
-20032:async function _medSyncCatalog
-20053:function _medOn
-20065:function _medScanSupported
-20080:function _medScanBarcodes
-20087:function _medScanHintText
-20101:function _medBlockedPopup
-20130:function _medCloseBlocked
-20144:function _medShowParafNotice
-20161:function _medCloseParafNotice
-20169:function _medConfirmParafNotice
-20187:function _medOpenParafManualForm
-20233:function _scanModeIsMedical
-20240:function _scanModeForLocation
-20255:function _setScanMode
-20266:function _setScanModeInner
-20370:function _medShowCrossHint
-20375:function _medHideCrossHint
-20387:function _medGoToCabinetScan
-20412:function _medNationalCode
-20432:function _localRowForBarcode
-20445:function _medCountryLabel
-20457:function _isMedicalRow
-20476:function _medLocationKey
-20493:function _medLocationChoices
-20502:function _applyMedUi
-20524:function _medRenderLocationPicker
-20536:function _medRenderCountryPicker
-20556:async function onMedCountryChange
-20563:function _renderMedLocations
-20578:function _medLocationLabel
-20585:async function onMedLocationPick
-20590:async function onMedLocationUnmark
-20597:async function onMedLocationCreate
-20622:async function _medSetLocations
-20638:async function onMedLocationChange
-20657:async function _renderMedClassify
-20720:async function _medClassify
-20751:function _syncProductMedicalUi
-20772:function _pfRenderMedCats
-20784:function onProductMedicalToggle
-20815:function _pfMedicalPayload
-20842:function _medPackIsWhole
-20860:function _medOpenSinceBlockHtml
-20897:function _medRepaintOpenSince
-20914:async function _medMarkUnopened
-20944:async function _medOpenSincePick
-20954:async function _medMarkOpened
-21004:async function _medSaveInstanceSettings
-21019:function _medSetupRender
-21046:function _medSetupSyncAccept
-21053:function _medSetupLocationPick
-21058:function _medSetupLocationTyped
-21066:function _medSetupBody
-21127:function _medMaybeAskSetup
-21140:function _medCloseSetup
-21146:async function _medSetupLater
-21157:async function _medSetupFinish
-21209:async function _medReopenSetup
-21218:async function onMedEnabledChange
-21243:function _medOpenSearch
-21286:function _medCloseSearch
-21288:function _medOpenItem
-21295:function _renderMedicalBlock
-21328:function _medDiscard
-21361:function _overlayFocusables
-21373:function _closeTopOverlay
-21431:function _showModalOverlay
-21438:function closeModalBackdrop
-21444:function closeModal
-21472:async function _loadUseProduct
-21506:function _inventoryIdFor
-21527:async function quickUse
-21586:function openWasteSheet
-21600:function throwWasteForProduct
-21654:function _wasteNotesForReason
-21660:function _wasteReasonGridHtml
-21677:function _bindWasteReasonPicks
-21690:function _showWasteRecordModal
-21738:async function _submitWasteRecord
-21792:async function _deleteInventoryRow
-21807:async function deleteInventoryItem
-21862:async function _discardOnePiece
-21869:async function _discardAllFromModal
-21876:function _initExpiryManualTracking
-21891:function _isExpiryManuallySet
-21895:function _expiryUserSetPayload
-21912:function recalcEditExpiry
-21931:function editInventoryItem
-22141:function _paoPaintEdit
-22168:function _paoLoadForEdit
-22177:async function _paoResetForEdit
-22196:function _editPickLocation
-22212:function _editLocationExpiryDeltaDays
-22229:function _editLocExpiryHintHtml
-22238:function _editRefreshLocExpiryHints
-22255:function _editOnCategoryChange
-22280:function _isMobileUi
-22291:function _medEditSelectedTags
-22297:function _editMedicalInventoryItem
-22465:function startEditProductTitle
-22476:function finishEditProductTitle
-22495:function onEditUnitChange
-22521:function _patchLiveInventoryItem
-22532:async function submitEditInventory
-22770:function scanLog
-22786:function flushScanLog
-22797:function toggleScanDebug
-22805:function _scannerAiAllowed
-22809:function pauseScanner
-22814:function resumeScanner
-22841:function _cameraRetry
-22850:async function initScanner
-23006:function validateEANChecksum
-23021:function _setScanStatus
-23052:function _loadZbarVendor
-23088:function _startBestScanner
-23106:async function _createScanDetector
-23112:async function _initializeScanDetector
-23127:async function _prepareZbarDetector
-23138:function _ensureBarcodeEngines
-23168:function preloadBarcodeEngines
-23185:function _isEanFormat
-23193:function _finalizeBarcode
-23217:function _scanClassifyPayload
-23266:async function _scanApplyOwnLabel
-23294:function _tryConfirmBarcode
-23443:function _extractEanCandidates
-23457:function _capScanCanvasSize
-23468:function _buildScanCropFrame
-23504:function _medBarcodeCrop
-23520:function _captureDigitStrip
-23570:async function _ensureTesseractWorker
-23611:async function _tesseractConfigure
-23642:async function _tryLocalEanDigitOcr
-23696:function _medGuideRect
-23747:function _medLabelStrips
-23794:function _ocrGrayPixels
-23809:function _ocrWriteGray
-23827:function _binarizeScanCanvas
-23870:function _contrastScanCanvas
-23906:function _captureMedLabelFrame
-23959:async function _medReadLabelOcr
-23969:async function _medReadLabelOcrInner
-24086:async function _medOcrSelfTest
-24127:function _medOcrGeometryNote
-24144:function _medPreviewSample
-24212:function _medFamilyRows
-24231:function _medOpenFamily
-24240:function _medShowFamilyPicker
-24267:function _medHideFamilyPicker
-24276:function _medPickFamily
-24297:async function _medOpenVerifiedForm
-24339:function _medNearChoices
-24360:async function _medConfirmRead
-24460:async function _medTryLooseReads
-24495:async function _medOcrFallback
-24527:function _medOcrKick
-24554:function _medShowAsk
-24599:function _medCodeDigitsOnly
-24609:function _medNameMoreSet
-24619:function _medRevealNameAsk
-24639:async function _medSearchName
-24651:async function _medSearchNameMore
-24656:async function _medFetchNamePage
-24693:function _medPickNameRow
-24703:function _medAskCodeSoon
-24730:function _medCodeRowOpen
-24758:function _medResumeScan
-24772:async function _medSubmitCode
-24858:function _medDebugFrameJpeg
-24874:function _medDebugPass
-24900:function _medDebugPanel
-24935:function _medOcrRun
-24995:function _medCatalogueChoiceMeta
-25014:function _medCatalogueChoiceDetailHtml
-25023:function _medDisplayName
-25031:function _medFillFromCatalogue
-25079:function _medCategoryFromAtc
-25100:function _medNeighboursHtml
-25119:function _medUseCode
-25149:async function _medLookupCatalogue
-25172:async function _medShowCatalogueMatch
-25224:function _medShowAlternatives
-25233:function _medMatchCard
-25260:function _medUseMatch
-25276:function _renderMedDataset
-25347:function _scanDetectGapMs
-25352:function _scanDetectFrame
-25373:function _codesToVideoSpace
-25388:function startUnifiedScanner
-25631:function startQuaggaScanner
-25809:function enhanceCanvasForBarcode
-25841:function stopScanner
-25887:function _barcodeCacheKey
-25891:function _barcodePersistGet
-25903:function _barcodePersistSet
-25918:function _applyLocalBarcodeProductFixes
-25959:function _externalBarcodeNotes
-25970:function _currentProductFromExternal
-25997:async function _confirmShoppingScanMatch
-26020:function _packPickOrder
-26040:function _inventoryRowsForProduct
-26066:function _inventoryRowForProduct
-26080:function _scanPackNeedsChoice
-26098:function _showScanPackChoice
-26158:function _scanStepAside
-26170:async function _finishBarcodeResolved
-26228:async function _saveExternalBarcodeProduct
-26288:function _barcodeRememberProduct
-26324:function _barcodeCandidates
-26341:function _barcodeSameCode
-26354:function _barcodeForgetCode
-26368:function _barcodeVerifyStart
-26398:function _syncBarcodeVerifyUi
-26445:function _barcodeVerifyTyped
-26460:async function _barcodeVerifyHandle
-26511:function _barcodeApplyNewCode
-26542:function _barcodeVerifyFinish
-26561:function _barcodeVerifyCancel
-26579:function _itemDetailBarcodeNoticeHtml
-26608:function _itemDetailBarcodeHtml
-26632:function _beginScanLookup
-26644:function _scanLookupPrompt
-26657:function cancelScanLookup
-26671:async function _resolveBarcodeLookup
-26712:async function _handleBarcodeResolve
-26746:function _scanNotFoundCooling
-26760:function _scheduleScanResume
-26784:function _scanReportNotFound
-26797:async function onBarcodeDetected
-26952:async function _medStartManualEntry
-26985:function _medFormSetMode
-27102:function _medFormIsMedicine
-27139:function _medFormStockState
-27154:function _medFormStockSyncPackRow
-27183:function _medFormStockFrac
-27205:function _medFormStockSyncPackUnit
-27212:function _medFormStockUnitChanged
-27217:function _medFormPackTyped
-27223:function _medFormStockReset
-27292:function _medExpiryMonthOptionsHtml
-27314:function _medExpiryPaintMonthOptions
-27338:function _medExpiryFillPickers
-27379:function _medExpiryIso
-27404:function _medExpiryErrorText
-27411:function _medExpiryPick
-27428:function _medFormStockPrefill
-27461:function _medFormStockTyped
-27474:function _medFormStockFieldsVisible
-27483:function _medArmProductForm
-27501:function submitManualBarcode
-27506:function autoSubmitEAN
-27530:async function submitQuickName
-27564:function showQuickNameResults
-27610:function selectQuickProduct
-27633:async function createQuickProduct
-27696:function clearQuickNameResults
-27709:function startManualEntry
-27765:function markQtyManuallySet
-27769:function autoDetectCategory
-27800:function onCategoryChange
-27829:function onPfUnitChange
-27837:function _updateBarcodeHint
-27850:async function scanBarcodeForForm
-27957:function _expiryDaysLeft
-27992:async function _medEnsureCabinet
-28018:async function _medStockAddDirect
-28075:async function submitProduct
-28284:function showProductAction
-28600:async function checkInventoryForProduct
-28625:function editProductFromAction
-28680:function openInventoryEdit
-28720:function editActionInventoryItem
-28731:function onActionEditUnitChange
-28738:async function submitActionEditInventory
-28782:async function deleteActionInventoryItem
-28809:function _showDestructiveConfirm
-28875:function toggleActionEdit
-28884:async function saveEditedProductInfo
-28945:function _snapshotCatalogTitle
-28954:function _addProductTitleChanged
-28963:function _openInlineTitleEdit
-28974:function _closeInlineTitleEdit
-28982:function _wireInlineTitleEdit
-28992:function _readInlineTitleEdit
-28996:function _paintTitleText
-29002:function _paintBrandLine
-29010:function _renderAddProductPreview
-29036:function startEditAddTitle
-29040:function finishEditAddTitle
-29058:function startEditAddBrand
-29062:function finishEditAddBrand
-29079:async function _commitAddProductRename
-29118:function startEditScanAiTitle
-29122:function finishEditScanAiTitle
-29140:function startEditScanAiBrand
-29144:function finishEditScanAiBrand
-29169:function _renderAddMedStock
-29216:function _medAddStockState
-29230:function _medAddStockPieces
-29251:function _medAddExpiryHtml
-29271:function _addVacuumToggleHtml
-29295:function _addExpiryDateVacuumRowHtml
-29307:function showAddForm
-29503:function toggleVacuumSealed
-29509:function onVacuumSealedChange
-29532:function recalculateAddExpiry
-29568:async function _fetchExpiryHistoryAndUpdate
-29640:async function _applyAIProductHint
-29715:function getVacuumExpiryDays
-29724:function onAddUnitChange
-29790:function _addMinQtyForUnit
-29796:function _addUnitLabel
-29802:function updateAddQtyStep
-29811:function markAddQtyManuallySet
-29815:function adjustAddQty
-29833:function selectPurchaseType
-29917:function setRemainingPct
-29934:function addExpiryBatch
-29942:function removeExpiryBatch
-29947:function adjustBatchQty
-29952:function _rebuildMultiBatchUI
-29975:function selectLocation
-29991:function _pruneRecentInventoryAdds
-29996:function _findRecentInventoryAdd
-30007:function _recordRecentInventoryAdd
-30012:function _formatQtyPlain
-30016:function _formatRecentAddWhen
-30022:function _confirmRecentDuplicateAdd
-30034:function _confirmExistingStockAdd
-30060:async function _ensureAddProductRow
-30108:function _apiErrorText
-30142:async function submitAdd
-30426:function showUseForm
-30496:function renderUsePreview
-30512:function openUseInventoryEdit
-30542:function _updateUseHeroMeta
-30590:function _renderUseExpiryHint
-30671:function _isOpenedInventoryItem
-30683:function _useAllTotalQty
-30687:function _locationHasOpenedPackage
-30691:async function loadUseInventoryInfo
-30869:function switchUseUnit
-30906:function setConfFraction
-30917:function getSubUnitStep
-30925:function adjustUseQty
-30969:function _useQtyAtSelectedLocation
-30977:function setUseWeightFraction
-30991:function _appendUseWeightFractionButtons
-31010:function selectUseLocation
-31036:function _moveHistKey
-31037:function _kindHistKey
-31039:function _getMoveLocHistory
-31045:function _getKindMoveLocHistory
-31052:function _topMoveLoc
-31070:function _recordMoveLocChoice
-31094:function _preferredMoveChoice
-31117:function _moveHistoryConfidence
-31149:function _movePromptSeconds
-31156:function _getPrefLocHistory
-31161:function _recordUseLocationChoice
-31172:function _getPreferredUseLocation
-31182:function _expandUseLocationSelector
-31188:function setPzFraction
-31199:function isLowStock
-31214:function _nameTokens
-31228:function _findSimilarItem
-31247:function _matchBringToSmart
-31282:function _showVacuumPrompt
-31336:function showLowStockBringPrompt
-31451:async function addLowStockToBring
-31484:function closeLowStockPrompt
-31495:function clearMoveModalTimer
-31512:function _isAddFormLeaveGuardActive
-31516:function _setAddFormGuardActive
-31520:function _clearAddFormGuard
-31524:function _promptAddFormLeave
-31566:function _bindAddFormBeforeUnloadGuard
-31584:function _useFormIdleEligible
-31598:function clearUseFormIdleCountdown
-31614:function _maybeStartUseFormIdleCountdown
-31681:function clearAddFormIdleCountdown
-31695:function startAddFormIdleCountdown
-31755:function startMoveModalCountdown
-31784:function _moveCountdownMetaHtml
-31808:function _movePromptHasPortion
-31829:function _leftoverAfterUse
-31851:function _showMovePrompt
-31924:function _movePromptChoose
-31934:function _movePromptStay
-31947:function _movePromptClose
-31969:function showMoveAfterUseModal
-32004:async function _saveVacuumAndStay
-32032:async function confirmMoveAfterUse
-32086:async function submitUseAll
-32126:function _confirmDepleteSafety
-32160:function _showUseAllSlideConfirm
-32291:async function _doSubmitUseAll
-32304:function _showUseAllDisambiguation
-32352:async function _submitUseOneConf
-32398:function _confirmThenSubmitUseAllAt
-32403:async function _submitUseAllAt
-32439:async function submitUse
-32521:async function captureForAI
-32532:async function initAICamera
-32559:function takePhotoForAI
-32588:function retakePhotoAI
-32593:async function analyzeWithAI
-32703:async function selectLocalMatch
-32721:async function selectAIMatch
-32810:async function saveAIProductDirect
-32871:async function captureForAIFormFill
-32912:function closePfAiScanner
-32917:function pfAiCapture
-32938:function pfAiRetake
-32955:async function _pfAiAnalyze
-33016:function _pfAiFillFields
-33046:function _pfAiFillFromAI
-33052:async function _pfAiFillFromMatch
-33071:async function loadAllProducts
-33080:async function searchAllProducts
-33091:function renderProductsList
-33126:async function selectProductForAction
-33157:async function _getShoppingInventoryCache
-33169:function switchShoppingTab
-33176:function updateShoppingTabCounts
-33190:function getShoppingTags
-33195:function toggleShoppingTag
-33227:function _stockBaseForGap
-33233:function _sanitizePieceMonthly
-33245:function _sanitizePieceDailyRate
-33254:function _periodNeedForPlanDays
-33272:function _isSoldByPieceProductName
-33276:function _maxSuggestedPieces
-33282:function _floorPieceSuggestion
-33316:function _purchaseHorizonDays
-33347:function _capPricePayloadQty
-33365:function _ceilDiscreteQty
-33370:function _suggestedConfQty
-33376:function _computeSuggestedQtyForPlanDays
-33501:function _snapToSaleUnit
-33509:function _effectiveSmartQty
-33529:function _discreteFooterQty
-33542:function _shoppingSuggestedToAddQty
-33558:function _shoppingBuyQtyDisplay
-33572:async function markShoppingItemBoughtAtHome
-33603:function openScanForItem
-33612:async function confirmShoppingItemFound
-33634:function _urgencyToSpec
-33645:function _shoppingListGenericTitle
-33654:function _lookupCatalogShoppingName
-33676:function _getAutoAddedBring
-33689:function _markAutoAddedBring
-33696:function _unmarkAutoAddedBring
-33705:function _bringBlocklistNormalizeEntry
-33716:function _bringPurchasedExpired
-33726:function _getBringPurchasedBlocklist
-33740:function _markBringPurchased
-33748:function _isBringPurchased
-33758:function _smartItemMatchesHighUseRestock
-33774:function _smartItemOverridesPurchaseBlock
-33784:function _filterPurchasedSmartItems
-33793:async function autoAddCriticalItems
-33830:async function shoppingTripComplete
-33847:async function forceSyncBring
-33878:function _formatShoppingTotalLabel
-33883:function _setCanonicalShoppingTotal
-33903:function dataTotalLabelOrFormat
-33913:function _loadCanonicalTotalFromSession
-33948:function _setTotalLoading
-33954:function _applyShoppingTotalDisplay
-33969:function _clearCanonicalShoppingTotal
-33987:async function syncShoppingPriceTotal
-34027:function _buildPricePayload
-34096:function _formatInvQtyDisplay
-34111:function _shoppingFamilyInventoryRows
-34127:function _inferShoppingGeneric
-34139:function _productMatchesShoppingFamily
-34152:function _resolveShoppingDisplayName
-34165:function _dedupeShoppingByGeneric
-34187:function _buildPriceSparklineSVG
-34211:function _buildPriceBadgeHTML
-34234:function _applyPriceBadgesFromCache
-34260:function _applyPriceBadges
-34274:function _currencySymbol
-34289:async function fetchAllPrices
-34418:async function cleanupObsoleteBringItems
-34540:function logOperation
-34554:function buildSearchQuery
-34561:function parseQtyFromSpec
-34584:function estimateItemPrice
-34619:function _updateSmartUrgencyBadge
-34631:function _updateDashboardPriceTotal
-34642:function _syncOnBringFlags
-34663:function _renderSmartLastUpdate
-34670:function startBgShoppingRefresh
-34674:function getShoppingPlanDaysDefault
-34685:function getShoppingPlanDays
-34692:function isShoppingPlanDaysCustom
-34697:function setShoppingPlanDays
-34704:function resetShoppingPlanDays
-34711:async function applyShoppingPlanDays
-34727:function _previewShoppingPlanDaysBar
-34739:function _initShoppingPageInteractionTracking
-34753:function _shoppingScrollEl
-34759:function _shoppingScrollY
-34767:function _restoreShoppingScroll
-34776:function _shoppingRenderSignature
-34787:function _shopRowVisualHtmlFromSmart
-34808:function _shopThumbHtml
-34823:function _renderShoppingPlanDaysBar
-34850:async function loadSmartShopping
-34933:function _renderShoppingDismissed
-34960:function _shopIsDismissed
-34968:async function loadShoppingDismissed
-34980:async function restoreShoppingDismissed
-34997:async function restoreAllShoppingDismissed
-35010:function filterSmart
-35017:function renderSmartShopping
-35085:function _renderSmartSuggestedStrip
-35109:function _initSmartSuggestedChips
-35157:function renderSmartItem
-35270:async function migrateBringNames
-35298:async function addSmartToBring
-35351:async function loadShoppingCount
-35377:function _syncTagsFromBringSpec
-35425:function _localizeSmartReason
-35456:function _formatSuggestQty
-35475:function _buildSmartSpec
-35491:function _shoppingPrimaryReason
-35530:function _specNeedsGenericCleanup
-35534:async function autoSyncUrgencySpecs
-35562:function _shoppingSkeletonHtml
-35582:function _showShoppingSkeleton
-35590:function _hideShoppingSkeleton
-35608:function _listSkeletonHtml
-35635:function _showListSkeleton
-35645:function _hideListSkeleton
-35651:async function loadShoppingList
-35790:function _specDisplayText
-35809:function _cleanSpecForSearch
-35821:function _resolveShoppingItemUrgency
-35837:function _shopRowUrgencyClass
-35842:function _updateShoppingFooter
-35858:function showPriceDetail
-35877:async function addSmartItemQuick
-35918:function _shopQtyOverrides
-35928:function _shopQtyKey
-35933:function _shopRowQtyStep
-35944:function _shopRowBuyQty
-35954:function _shopRowBuyQtyLabel
-35962:function _shopRowQtyAdjust
-35996:async function _shopRowBought
-36041:async function _shopRowAction
-36057:function _initShopRowActions
-36083:function _shopQtyPopover
-36137:function _shopRowQtyHtml
-36149:function _shoppingListSubtitle
-36159:function _shopRowFrequencyLabel
-36174:function _shopRowStateBadge
-36184:function _shopRowStockHtml
-36205:function _shopRowReasonText
-36221:function _shopRowStockLabel
-36241:function _shopWasteChipHtml
-36261:function _shopWasteHintHtml
-36284:function _shopRowMetaHtml
-36317:function _shopRowInnerHtml
-36353:function _shopSwipeThresholds
-36367:function _initShopRowSwipe
-36475:function _initShoppingPullRefresh
-36504:function _renderShoppingSectionHead
-36512:function _renderShoppingSuggestionsInline
-36567:function _shopSearchNorm
-36576:function _shopRowMatchesSearch
-36585:function _initShopSearchInput
-36595:function _shopUrgencyPillsMeta
-36605:function _renderShopFilterRow
-36625:function setShopUrgencyFilter
-36630:function _initShopFilterRow
-36641:async function renderShoppingItems
-36823:function toggleShoppingTagMenu
-36833:async function removeBringItem
-36864:async function openShoppingTemplates
-36880:function _renderTemplatesListBody
-36904:async function applyShoppingTemplate
-36925:async function deleteShoppingTemplate
-36933:function openTemplateEditor
-36977:function _renderTemplateDraftItems
-36992:function templateDraftAddPicked
-37007:function templateDraftAddManual
-37017:function templateDraftRemove
-37022:async function saveShoppingTemplate
-37043:async function generateSuggestions
-37103:function renderSuggestions
-37133:async function _enrichSuggestionsWithAI
-37164:function toggleSuggestion
-37176:function updateSuggestionActionBtn
-37190:async function addSelectedSuggestions
-37238:async function scanExpiryWithAI
-37282:function closeExpiryScanner
-37290:function captureExpiry
-37324:function retakeExpiry
-37340:async function analyzeExpiryImage
-37375:function stripHtml
-37380:function formatDate
-37389:function formatDateTime
-37397:function daysUntilExpiry
-37405:function adjustQty
-37412:function showLoading
-37417:function _plainUiText
-37426:function showToast
-37450:function showActionToast
-37484:async function loadLog
-37574:async function undoTransactionEntry
-37589:async function _doUndoTransaction
-37631:async function _checkMealPlanIngredientAvailable
-37672:function getMealPlanTypes
-37676:function getMealPlanTypeMap
-37682:function getWeekDaysShortLabels
-37705:function getMealPlan
-37711:function getTodayMealPlanType
-37720:function onMealPlanEnabledChange
-37733:function onPriceCountryChange
-37752:function renderMealPlanEditor
-37784:function openMealPlanPicker
-37809:function _mplanPickerOutside
-37813:function closeMealPlanPicker
-37819:function selectMealPlanType
-37830:function resetMealPlan
-37852:function getMealTypes
-37857:function getMealPickerTypes
-37861:function getMealSubTypes
-37880:function getMealLabels
-37886:function getMealType
-37895:function _normalizeMealId
-37904:function _mealLabel
-37913:function getSelectedMealType
-37921:async function getRecipeArchive
-37933:async function saveRecipeToArchive
-37970:async function getTodayRecipeTitles
-37991:function _recipeMinutes
-38009:function _recipeTotalMinutes
-38016:function _recipeNeedsAppliance
-38029:function _recipeArchiveFilterMatches
-38049:function _renderRecipeFilterBar
-38083:function _setRecipeArchiveFilter
-38099:function _mealieClose
-38104:async function _mealieOpen
-38130:async function _mealieLoadList
-38155:async function _mealieImport
-38178:async function _mealieImportAll
-38202:async function _mealieSync
-38214:async function _mealiePushAll
-38233:async function _mealiePushCooked
-38243:function _setRecipeArchiveView
-38265:async function _recipeLiveProductIdSet
-38302:function _recipePantryHasName
-38326:function _recipeScrubbedItems
-38353:function _recipeIsFreeStaple
-38374:function _recipeArchiveMissingInfo
-38421:function _recipeArchiveMissingCount
-38429:function _recipeMissingPopoverClose
-38433:function _recipeMissingPopoverOutside
-38438:async function _recipeMissingPopover
-38478:function _recipeNameKey
-38487:async function _recipeShoppingListedNames
-38502:async function _recipeMissingAddShopping
-38531:function _recipeArchiveCardHtml
-38591:async function loadRecipeArchive
-38671:function _recipeRepeatMeal
-38681:function viewArchivedRecipe
-38705:function openRecipeDialog
-38769:function toggleRecipeOption
-38773:async function onRecipeFuelToggle
-38785:function updateRecipeFuelGenerateBtn
-38799:async function maybeAutoLogRecipeMeal
-38827:function healthTodayKey
-38835:function applyHealthUiState
-38853:function _loadWeatherSettingsIntoForm
-38871:function applyWeatherUiState
-38880:async function onWeatherEnabledChange
-38896:function _updateWeatherLocationLabel
-38913:async function searchWeatherCity
-38940:async function pickWeatherCity
-38965:async function refreshWeatherPreview
-38993:async function onHealthEnabledChange
-39007:async function loadHealthSettingsTab
-39028:async function loadHealthProfileIntoSettings
-39046:async function saveHealthProfileFromSettings
-39067:async function createHealthBridgeToken
-39118:async function unlinkHealthBridge
-39136:function closeRecipeDialog
-39140:function adjustRecipePersons
-39151:function _parseRecipeQtyString
-39167:function _normalizeRecipeIngQtyNumber
-39202:function _recipeRoundPieceQty
-39206:function _recipeFormatPieceQtyLabel
-39216:function _recipeResolvePieceQty
-39233:function _recipeGetServingCapForIngredient
-39253:function _recipeClampQtyForServings
-39267:function _recipeGetClosedProductBaseQty
-39288:function _recipeShouldUseAllRemainder
-39304:function _computeRecipeIngStockHint
-39359:function _formatRecipeStockQty
-39367:function _recipeIngStockHintHtml
-39376:function _recipeQtyThresholdForCook
-39382:function _isDepletedForRecipe
-39395:function _recipeIsWeakToken
-39412:function _recipeTokensMatch
-39434:function _recipeIngredientMatchScore
-39480:async function enrichRecipeIngredientsStock
-39605:function _updateRecipeStockHintsAfterScale
-39643:async function useRecipeIngredient
-39855:function _recipeUseSelectedPack
-39876:function _recipeUseItemAtLoc
-39887:function _recipeUseHeadHtml
-39926:function _recipeUseSyncHead
-39933:function selectRecipeUsePack
-39972:function selectRecipeUseLoc
-39990:function _recipeUseStockAtLoc
-39996:function _recipeUseAllChipLabel
-40007:function _recipeUseFractionMaxEntry
-40029:function _recipeUseFractionOptions
-40071:function _recipeUseFractionsHtml
-40087:function _recipeUseSyncFractions
-40094:function _recipeUseSetFraction
-40106:function switchRecipeUseUnit
-40150:function adjustRecipeUseQty
-40175:function _recipeUseConfirmFinishPack
-40201:async function submitRecipeUse
-40327:function showRecipeMoveModal
-40349:function _recipeMoveCancelStay
-40355:async function confirmRecipeMove
-40409:function _extractToolsFromSteps
-40437:function _recipeRatingStarsHtml
-40452:function _repaintRecipeRating
-40466:async function rateRecipe
-40488:async function toggleRecipeFavorite
-40521:function scaleRecipePersons
-40557:function _scaledRecipeIngQty
-40569:function formatRecipeShareText
-40640:function _closeRecipeShareSheet
-40645:async function copyRecipeShareText
-40670:function shareRecipeViaWhatsApp
-40685:function _showRecipeShareSheet
-40706:async function shareRecipe
-40735:function _recipeShoppingRecipeScaled
-40765:async function loadRecipeShoppingPlan
-40801:function renderRecipeShoppingPlan
-40844:async function addRecipeShoppingPlan
-40883:function _recipeScalablePantryCount
-40890:function _recipeUsedPantryCount
-40904:function _recipeCookFooterMode
-40917:function _refreshRecipeCookFooter
-40948:async function _recipeRedoIngredients
-40967:async function renderRecipe
-41296:function _recipeIngUsePayload
-41324:async function cookRecipeDeductSelected
-41387:function _bindRecipeIngredientOpens
-41470:function _stepApplianceName
-41486:function _layoutCookingWheelCards
-41544:function _cookingModeOpen
-41549:async function _cookingWakeLockOn
-41562:function _cookingWakeLockOff
-41587:function _recipeSheetSource
-41599:function _syncCookingRecipeUsedFlags
-41610:function _cookingFinishPendingCount
-41616:function _cookingFinishPrompt
-41645:function _closeCookingFinishPrompt
-41651:function _cookingFinishSkip
-41666:function _cookingVoiceStopRec
-41692:function _cookingVoiceArm
-41702:function _cookingTtsBusy
-41707:function _cookingVoiceStart
-41773:function _cookingVoiceHintHide
-41781:function _cookingVoiceHintOutside
-41797:function _cookingVoiceHint
-41847:function _cookingVoiceCommand
-41869:function _cookingVoiceDispatch
-41886:function _cookingRedo
-41893:async function _cookingFinishConfirm
-41905:function startCookingMode
-41971:function closeCookingMode
-41996:function restartCookingMode
-42005:function _setCookingWheelTilt
-42022:function _resetCookingWheelTilt
-42030:function _pulseCookingWheel
-42039:function _cookingStepFeedback
-42046:function _bindCookingWheelControls
-42151:function _animateCookingWheelTransition
-42166:function _cookingScrapTip
-42192:function _cookingHighlightText
-42231:function _renderCookingStepText
-42268:function _renderCookingStepIngredients
-42304:function renderCookingStep
-42388:function _renderZeroWasteTip
-42408:function _dismissZeroWasteTip
-42414:function _buildTtsRequest
-42445:function _buildHaTtsRequest
-42456:async function _ttsViaProxy
-42476:function _hasKioskTts
-42481:function _applyKioskTtsOverrides
-42487:async function speakCookingStep
-42519:function replayCookingTTS
-42526:function onTtsAuthTypeChange
-42533:function onTtsEngineChange
-42542:function onHaEnabledChange
-42548:function _applyHaSettingsUI
-42574:function _loadHaTab
-42580:function _renderHaSensorYaml
-42639:function copyHaSensorYaml
-42649:async function testHaConnection
-42674:function applyHaTtsPreset
-42718:function showHaWebhookHelp
-42723:async function saveHaSettings
-42812:function _notifyErrorText
-42825:function onNotifyEnabledChange
-42832:function _renderNotifyLanguageOptions
-42842:function _applyNotifySettingsUI
-42886:function _applyTelegramSettingsUI
-42905:async function saveTelegramSettings
-42924:function onPriceEnabledChange
-42930:function _applyWebPushSettingsUI
-42942:async function saveWebPushSettings
-42961:function _urlBase64ToUint8Array
-42970:async function subscribeWebPush
-43020:function _handPushInboxToken
-43039:async function _ensurePushInboxToken
-43055:async function testWebPush
-43071:function _notifyStatus
-43084:async function _loadNotifyTab
-43103:function _randomNtfyTopic
-43114:function generateNtfyTopic
-43127:async function saveNotifySettings
-43186:async function testNotify
-43224:function _healthcheckJobLabel
-43234:function _healthcheckAgo
-43248:function _renderHealthcheckJobs
-43274:function _healthcheckErrorText
-43288:async function testHealthcheck
-43322:async function clearHealthcheckUrl
-43340:function _initBrowserTtsVoices
-43410:function _pickTtsVoice
-43444:function _cookingAutoScrollStop
-43449:function _cookingAutoScrollStart
-43485:function _cookingReading
-43491:function _speakBrowser
-43553:function testSound
-43564:async function testTTS
-43735:function _ensureAudioUnlocked
-43748:function _playCookingTimerSound
-43788:function _notifyCookingTimer
-43819:function _parseStepTimers
-43848:function _parseStepTimer
-43852:function _formatTimerDisplay
-43861:function _extractTimerLabel
-43961:function setupCookingTimerSuggestion
-43995:function _cookingPaintStepAction
-44012:function addSuggestedCookingTimer
-44021:function addCookingTimer
-44036:function _cookingVoiceStop
-44044:function removeCookingTimer
-44052:function toggleCookingTimerById
-44079:function resetCookingTimerById
-44089:function _cookingTimerDoneById
-44107:function _cookingTimerRingPct
-44112:function _updateTimerCard
-44139:function _updateScreenFlash
-44156:function renderTimersBar
-44183:function clearAllCookingTimers
-44195:function toggleCookingTTS
-44206:function navigateCookingStep
-44233:function cookingUseIngredient
-44240:function updateRecipeMealTitle
-44251:function _renderMealSubTypes
-44266:function getSelectedSubType
-44278:function _clearMealPlanChip
-44285:function onMealPlanChipChange
-44293:function _renderMealPlanHint
-44344:function showRegenChoice
-44349:function cancelRegenChoice
-44354:function doRegenerateReplace
-44359:async function doRegenerateSave
-44367:function _doRegenerate
-44383:function regenerateRecipe
-44387:async function syncMealieCache
-44414:function _updateMealieCacheStatus
-44428:function _setMealieInstallProgress
-44437:function _mealieInstallErrorMessage
-44457:function _updateRecipeEngineHelp
-44469:function _updateMealieSetupStatus
-44505:async function discoverMealie
-44573:async function installMealie
-44692:function _recipeLoadingStageText
-44698:function _recipeLoadingStagesStop
-44704:function _recipeLoadingStagesStart
-44726:async function generateRecipe
-44769:function _recipeEngineOptions
-44776:function _showRecipeEngineChoice
-44793:function _hideRecipeEngineChoice
-44803:async function _startRecipeGeneration
-44968:function initChat
-44996:function sendChatSuggestion
-45002:function _looksLikeRecipe
-45010:async function chatTransferToRecipes
-45052:async function openIngredientDetail
-45068:async function openIngredientUse
-45080:function _recipeApiErrorMessage
-45096:function _chatLooksLikeRecipeAsk
-45102:async function generateRecipeForIngredient
-45133:function startRecipeFromProduct
-45143:async function sendChatMessage
-45222:function appendChatBubble
-45238:function formatChatReply
-45257:function renderChatHistory
-45278:function scrollChatBottom
-45284:function _chatWelcomeHtml
-45304:async function _chatStartFresh
-45315:function clearChat
-45325:function saveChatHistory
-45369:function _offlineCacheGet
-45372:function _offlineCacheSet
-45375:function _offlineCacheGetSettings
-45378:function _offlineCacheSetSettings
-45381:function _offlineProductsGet
-45384:function _offlineProductsSet
-45387:function _offlineProductFromInventoryItem
-45402:function _offlineSearchBarcode
-45416:function _offlineQueueGet
-45419:function _offlineQueueSet
-45423:function _offlineShoppingCacheGet
-45426:function _offlineShoppingCacheSet
-45429:function _offlineSmartCacheGet
-45432:function _offlineSmartCacheSet
-45442:function _shoppingSectionsCollapsedGet
-45445:function _shoppingSectionsCollapsedSet
-45448:function toggleShoppingSection
-45480:function _newClientOpId
-45494:function _queueWriteAfterNetworkFail
-45505:function _offlineQueuePush
-45535:function _handleOfflineApi
-45655:function _applyOptimisticUpdate
-45722:function _applyShoppingOptimisticUpdate
-45750:function _enterOfflineMode
-45771:async function _exitOfflineMode
-45785:function _renderOfflineBanner
-45821:function _offlineQueueDrop
-45830:async function _syncOfflineQueue
-45869:function _showNetworkOverlay
-45883:function _hideNetworkOverlay
-45918:function _paintOfflineStrip
-45953:async function _networkPingOnce
-45994:function _flushOfflineQueueSoon
-46023:function _inventorySearchActive
-46030:function _autoHomeDelayMs
-46039:function _clearInventorySearchSilently
-46051:function _resetAutoHomeTimer
-46057:function _cancelAutoHomeTimer
-46062:function _triggerAutoHome
-46084:function _screensaverTimeoutMs
-46113:function _screensaverForceSeconds
-46138:function _startForcedScreensaver
-46153:function _syncScreensaverPinUi
-46181:function _cycleScreensaverView
-46188:function _exitForcedScreensaver
-46198:function _previewScreensaver
-46215:function _maybeForceScreensaver
-46232:function _screensaverBlockedPage
-46257:function _noteVoiceActivity
-46262:function resetInactivityTimer
-46274:function _screensaverStopCameras
-46287:function activateScreensaver
-46307:function updateScreensaverClock
-46314:function dismissScreensaver
-46365:function _spesaScanUiBlocked
-46372:function _clearSpesaAiFallbackTimers
-46384:function _maybeStartSpesaAiFallbackTimer
-46388:function _showSpesaAiFallbackModal
-46393:function _spesaAiFallbackCancel
-46402:function toggleSpesaMode
-46407:function toggleSpesaModeFromCamera
-46412:function _spesaModeHasShoppingItem
-46432:function _syncSpesaQuickBtn
-46442:function _spesaCurrencySymbol
-46457:function _spesaFinishPrompt
-46486:function _spesaKeypad
-46498:async function _spesaFinishSave
-46513:function _spesaFinishSkip
-46519:function _spesaBeginScanning
-46533:function initSpesaMode
-46564:async function startSpesaMode
-46600:function endSpesaMode
-46617:function updateSpesaBanner
-46629:function _applySpesaScanUI
-46651:function _renderSpesaSessionList
-46686:async function _spesaSessionFieldChange
-46723:function _applyShoppingListRemovals
-46742:async function shoppingBoughtAfterAdd
-46774:async function spesaModeAfterAdd
-46832:async function _spesaRemovePurchasedFromList
-46873:function _familySiblingConfirmKey
-46877:function _getFamilySiblingConfirmed
-46891:function _isFamilySiblingRecentlyConfirmed
-46898:function _recordFamilySiblingConfirmed
-46908:function _dismissFamilySiblingPrompt
-46915:function _formatFamilySiblingDate
-46924:function _inferPackageSizeFromName
-46935:function _formatFamilySiblingStockLine
-46956:function _showFamilySiblingSuggest
-47016:function _spesaBannerStat
-47037:function _initScreensaverShortcutBtn
-47071:function initScreensaverShortcuts
-47078:function initInactivityWatcher
-47249:function _setupSeen
-47260:function _markSetupSeen
-47273:function _checklistPendingBeforeSave
-47284:function _ackSavedChecklistItems
-47297:function _checklistItemForStep
-47301:function _checklistState
-47312:function _checklistTodoItems
-47328:function _checklistNewsItems
-47340:function _assistantPendingSteps
-47359:function _renderSettingsChecklist
-47410:function _syncChecklistToggle
-47415:function _toggleChecklistItems
-47425:function _checklistGoTo
-47434:function _flashSettingsCard
-47451:function startSetupAssistant
-47469:function _setupDoneStep
-47476:function _getMissingSetupSteps
-47519:function _gdriveWizardNeeded
-47525:function _setupSteps
-47739:function showSetupWizard
-47756:function _renderSetupStep
-47787:function _setupSelectLang
-47794:function _setupGenerateTopic
-47800:function _setupPaint
-47812:async function _setupTestNotify
-47847:async function _setupTestHealthcheck
-47871:function _setupSkipStep
-47880:function _setupCollectCurrent
-47939:function setupWizardNav
-47970:async function _finishSetup
-48056:async function _runHeartbeat
-48072:function _setServerOffline
-48097:async function _flushOfflineReports
-48123:async function _handleServerRestored
-48138:function _heartbeatRetry
-48192:function _preloaderStage
-48212:function _preloaderUpdateRailProgress
-48231:async function _preloaderAwaitDwell
-48258:async function _runStartupCheck
-48599:function _startupHintText
-48607:function _showStartupWarningPopup
-48652:function _showStartupErrorPopup
-48660:function _startupRetry
-48665:function startHeartbeat
-48669:async function _initApp
-48947:async function _backgroundBringSync
+681:function _closeChatSheet
+690:function _chatSheetIsOpen
+695:function _applyDemoModeUI
+731:function _demoSuppressOnboarding
+735:function _semverGt
+746:function _checkWebappUpdate
+813:function _shelfyMarkOpen
+820:function _logBootDiagnostics
+856:function _remoteLogSync
+885:function _kioskTrace
+901:function _reloadPage
+1006:function _scaleToGrams
+1015:function scaleInit
+1032:function _scaleAuthQuery
+1037:function _scaleConnect
+1060:function _scaleOnMessage
+1157:function _scaleMsgToGrams
+1169:function _scaleNavTargetForPage
+1195:function _scaleNavigatePreserveWeight
+1216:function _scaleResetNavRiseState
+1222:function _scaleHandleChoiceScreenRise
+1286:function _scaleAutoFillAdd
+1333:function _scaleDensityForProduct
+1366:function _scaleUpdateLiveBox
+1425:function _scaleAutoFillUse
+1523:function _fmtRecipeUseQty
+1533:function _updateRecipeUseScaleCompare
+1578:function _scaleAutoFillRecipeUse
+1705:function _cancelScaleAutoConfirmOnTouch
+1714:function _cancelScaleTimersOnly
+1748:function _cancelScaleAutoConfirm
+1759:function _cancelScaleStabilityWait
+1773:function _startScaleStabilityWait
+1796:function _startScaleAutoConfirm
+1837:function _scaleUpdateStatus
+1882:function _scaleDisplayReading
+1910:function _scaleResetLiveWindow
+1916:function _scaleIsLive
+1923:function _scaleRenderPill
+1950:function _scaleRenderPopover
+1980:function _scaleTogglePopover
+1995:function _scaleClosePopover
+2003:function _scaleTare
+2016:function _scaleToggleConnection
+2036:function _scaleShowInfo
+2055:function readScaleWeight
+2085:function readScaleForEdit
+2125:function _scaleShowReadingModal
+2146:function _scaleBlockedForMedicine
+2157:function updateScaleReadButtons
+2184:function onScaleEnabledChange
+2193:function testScaleConnection
+2231:async function discoverScaleGateway
+2289:function _urlLangOverride
+2322:function _collationLocale
+2343:function _flattenI18n
+2357:function t
+2368:async function loadTranslations
+2396:function _fillCommonProductsDatalist
+2406:function _applyI18nToLabels
+2434:function translatePage
+2475:function _populateLanguageSelector
+2489:function changeLanguage
+2504:function _applyTheme
+2524:function _setThemeMode
+2544:function exportInventory
+2572:function exportMonthlyReport
+2581:function _showExportModal
+2608:function _importIssueLabel
+2622:function _importErrLabel
+2628:function _importLocationLabel
+2634:function _showImportModal
+2675:async function _onImportFileSelected
+2722:function _renderImportPreview
+2790:async function _confirmImportInventory
+2849:function normalizeLocationKey
+2867:function slugifyCustomLocation
+2883:function resolveLocationKey
+2910:function storageKindOfLocation
+2939:function _existingLocationFor
+2966:function markLocationButton
+2980:function _medicalLocationKeys
+2985:function isMedicalLocation
+2998:function _deletedLocationKeys
+3004:function mergeCustomLocations
+3043:function _syncLocationFilterUi
+3063:function _syncInventoryTitle
+3091:function _locationsForDomain
+3104:function _editDomainIsMedical
+3119:function _locationsForEdit
+3131:function _renderLocationSelector
+3155:function rebuildLocationPickers
+3168:function _locFoodKeys
+3173:function _locCabinetKey
+3177:function _locRefreshCountsFromCache
+3198:function _locMacroBarHtml
+3287:function _locFoodMenuClose
+3305:function _locFoodMenuPlace
+3327:function _locFoodMenuToggle
+3347:function _locFoodPick
+3358:function _locMacroGoFood
+3372:function _locMacroGoMed
+3399:function _locFoodMenuCloseOnMove
+3417:async function _saveCustomLocations
+3435:function renderCustomLocations
+3489:function renameCustomLocation
+3534:function _closeLocationRename
+3542:async function _submitCustomLocationRename
+3579:async function addCustomLocation
+3613:function renderDeletedLocations
+3643:async function restoreLocation
+3673:async function removeLocation
+3725:function _storageActionsForCategory
+3740:function _itemAllowsFreeze
+3751:function _itemAllowsVacuumAction
+3758:function _stripLeadingEmoji
+3763:function categoryLabel
+3771:function categoryText
+3777:function iconLabel
+3815:function _sectionForCategory
+3830:function _shopRowIsMedical
+3853:function getItemSection
+3886:function mapToLocalCategory
+3910:function _isPreparedSaladName
+3915:function guessCategoryFromName
+3933:function _cosineSim
+3946:function _meanPool
+3965:function _getEmbeddingCategoryClassifier
+3979:async function classifyCategoryByEmbedding
+4000:function getExpiredSafety
+4106:function _openedPao
+4136:function _openedLimitText
+4157:function _openedCookHint
+4170:function _openedSnoozeKey
+4174:function _openedIsSnoozed
+4181:function _openedSnooze
+4194:function shouldShowExpiredBanner
+4237:function isSoldByPiece
+4243:function detectProductUnitAndQuantity
+4251:function suggestCategoryUnitQty
+4285:function estimateExpiryDays
+4384:function formatEstimatedExpiry
+4395:function estimateOpenedExpiryDays
+4515:function addDays
+4522:function guessLocationFromName
+4533:function guessLocation
+4588:function _rememberInventorySearchFromInput
+4597:function _restoreInventorySearchInput
+4606:function _syncSearchClearBtn
+4613:function clearInventorySearch
+4625:function clearProductsSearch
+4667:function _activeScanPowerProfile
+4719:async function _applyFixedZoom
+4758:async function toggleTorch
+4781:async function flipCamera
+4794:function _blurActiveTextInput
+4804:function switchScanTab
+4805:function switchScanTabName
+4808:function _setScanHudState
+4831:function _barcodeBoxToViewport
+4863:function _scoutBarcodeRegion
+4940:function _updateScanCloudScout
+4949:function _updateScanCloudScoutLegacy
+4963:function _setScanTrackTarget
+4975:function _showScanLockBox
+4987:function _hideScanLockBox
+4994:function _flashScanLockBox
+5002:function _ensureScanCloud
+5035:function _tickScanCloud
+5121:function _startScanCloud
+5128:function _stopScanCloud
+5142:function openScanNameSearch
+5152:function closeScanNameSearch
+5166:function addToScanRecents
+5175:function _scanChipHtml
+5183:async function updateScanRecents
+5188:async function updateScanQuickRail
+5250:function _warmScanCaches
+5263:function _scheduleSpeculativeBarcodePrefetch
+5277:async function _productHasLiveStock
+5286:async function _selectRecentProduct
+5316:function _showScanLiveCode
+5324:function _hideScanLiveCode
+5329:function _showScanConfirm
+5344:async function _tryGeminiNumberOCR
+5409:function _showScanAiOverlay
+5416:function _hideScanAiOverlay
+5424:function _resetAiFallbackForNewScan
+5431:function _updateScanAiButton
+5446:function _clearAiMatchPanel
+5463:function _dismissAiMatchPanel
+5480:function _aiBarcodeWaiting
+5485:function _aiMatchPanelPause
+5496:function _aiBarcodeAskStart
+5515:function _aiBarcodeDecline
+5522:function _aiBarcodeForget
+5529:function _aiBarcodeCancelScan
+5538:async function _aiBarcodeAccept
+5566:function _aiBarcodeAskHtml
+5617:async function _aiBarcodeAttach
+5656:function _renderAiCandidateThumb
+5663:function _renderAiCandidateRow
+5688:function _renderAiCandidateSection
+5698:function _showAiMatchChoices
+5754:async function _fetchAiMatchCandidates
+5784:function _aiMatchKeepSameNature
+5803:function _isProduceCategory
+5813:function _aiSuggestedUnit
+5828:function _aiSuggestedQuantity
+5839:function _aiStorageFields
+5868:function _normalizeAiMatchName
+5877:function _aiNameLooksProcessed
+5881:function _aiSignificantTokens
+5890:function _findBestAiCatalogMatch
+5941:async function _openAiSavedProduct
+6011:async function _confirmAiDetectedProduct
+6065:async function _selectAiProductCandidate
+6106:async function _triggerManualAiScan
+6132:async function _tryGeminiVisualBarcode
+6227:function getCameraConstraints
+6258:function isFrontCamera
+6263:async function enumerateCameras
+6279:function getSettings
+6300:function saveSettingsToStorage
+6311:async function _saveSettingToServer
+6346:function debounce
+6350:async function syncSettingsFromDB
+6434:function _applySyncedSettings
+6510:async function _loadBackupTab
+6548:async function _renderBackupTab
+6602:async function _backupNow
+6623:async function _backupDelete
+6630:async function _backupRestore
+6650:async function _gdriveTest
+6672:async function _gdrivePushNow
+6699:async function _gdriveAuthorize
+6727:async function _gdriveSubmitCode
+6766:async function _loadInfoTab
+6776:async function _renderInfoTab
+6934:async function _loadAboutSection
+6952:function reportBugManual
+7012:async function _submitBugReport
+7088:function _freeApiActive
+7104:function _creditsSeenIds
+7114:function _creditsRememberActive
+7125:function _activeFreeApis
+7137:function _syncCreditSources
+7150:function _freeApiLogoHtml
+7172:function _freeApiUsage
+7186:function _freeApiWhere
+7200:function _freeApiCardHtml
+7222:function _dataSourcesHtml
+7248:function _freeApiPageHtml
+7268:async function _loadFreeApis
+7311:function _openCreditsPage
+7330:function _openFreeApisDialog
+7380:function _closeFreeApisDialog
+7400:function _renderPreloaderApis
+7404:async function loadSettingsUI
+7738:function _kioskReconfigureScale
+7751:function _openKioskNativeSettings
+7772:function _formatPairingCountdown
+7779:function _renderPairingBodies
+7786:function _tickPairingCountdown
+7799:async function _loadPairingCodePanel
+7832:async function _refreshPairingCode
+7843:async function _copyPairingCode
+7867:function _kioskLocalApkUrl
+7877:async function _refreshKioskApkLinks
+7972:function _kioskCheckForUpdates
+8002:function _kioskInstallUpdate
+8047:function _kioskAppVersion
+8058:function _kioskVersionLabel
+8076:function _paintKioskVersion
+8131:function _initHeaderVersionFit
+8140:function _injectKioskOverlay
+8219:function _applianceDisplayName
+8226:function renderAppliances
+8240:async function loadCameraDevices
+8257:function addAppliance
+8274:function addApplianceQuick
+8287:function removeAppliance
+8295:function _isShoppingBringMode
+8300:function _applyShoppingListLabels
+8316:function _applyShoppingSettingsUI
+8346:function _applyProductRuleSettingsUI
+8378:function _selectNearestOption
+8396:function _applyScreensaverViewSettings
+8407:function _applyRetentionSettingsUI
+8423:async function applyProductAutoRules
+8454:function onShoppingEnabledChange
+8461:function onShoppingModeChange
+8487:async function saveSettings
+8509:async function _saveSettingsInner
+8857:async function _loadCalendarTab
+8882:function _renderIcsFeedBox
+8900:async function saveCalendarSettings
+8946:async function rotateCalendarToken
+8965:async function copyCalendarLink
+8989:function openCalendarLink
+8996:function switchSettingsTab
+9030:function _syncSettingsTabsVisibility
+9041:function switchSettingsGroup
+9060:function _syncSettingsGroupForTab
+9074:function _restoreSettingsNav
+9104:function _initSettingsAccordions
+9149:function _toggleSettingsCard
+9155:function _setSettingsCardOpen
+9163:function _closeSettingsCards
+9170:function _openSettingsCardFor
+9199:function _isSettingsControl
+9212:function _settingsAutosaveOwner
+9221:function _initSettingsAutosave
+9242:function _settingsAutosaveSchedule
+9256:async function _settingsAutosaveFlush
+9291:function _settingsSaveState
+9324:function _essTokenValue
+9329:function _essMaskToken
+9334:function _essRenderToken
+9359:function _essTokenReveal
+9365:async function _essCopy
+9385:async function _essTokenCopy
+9390:function _essRenderVersion
+9402:function _essGoTo
+9416:async function _essRenderBackup
+9449:async function _essBackupNow
+9471:function _renderSettingsEssentials
+9479:function _openCaHelpDialog
+9487:function _closeCaHelpDialog
+9496:function _renderSettingsSectionBadges
+9512:function _getSelectedAiProvider
+9517:function _setSelectedAiProvider
+9524:function _onAiProviderChange
+9535:function _syncAiProviderUi
+9552:async function testAiConnection
+9601:function togglePasswordVisibility
+9627:function _apiDropReadCache
+9631:function _apiReadKey
+9642:async function api
+9672:async function _apiFetchJson
+9834:function _aiCostIsBillableAction
+9840:function _aiCostIsMeterAction
+9845:function _aiCostNoteUsage
+9855:function _aiCostFmtTokens
+9862:function _aiCostFmtMoney
+9883:function _aiCostPillPaint
+9941:async function _aiCostPillRefresh
+9956:function _aiCostPillOpenInfo
+9987:function _syncScanCloseWatcher
+10031:function _syncCloseWatcher
+10035:function goBack
+10043:function _goBackNow
+10055:function refreshCurrentPage
+10082:function _fadeAlertRow
+10095:function _dashboardLiveRefresh
+10131:function _afterPantryWrite
+10150:function _scheduleAppWideSync
+10155:async function _runAppWideSync
+10196:function _refreshShoppingBadgeLight
+10210:function refreshAppDataAfterMutation
+10223:function showPage
+10427:async function _awLoadFacts
+10450:function _awGetFacts
+10456:function _awFetchAndRender
+10469:function _updateAwLiveDot
+10477:function _startAntiWasteAutoRefresh
+10487:function _startBadgeRotation
+10516:function _awTrendCard
+10534:function _awTrendArrow
+10542:function _renderAntiWasteSection
+10734:function _buildNutritionData
+10783:function _renderNutritionSection
+10856:function _nutrScoreBar
+10869:function _renderMonthlyStatsSection
+10973:function _renderSpendEmpty
+10991:function _renderSpendSection
+11069:function _renderOverviewSection
+11114:function _renderFreshnessSection
+11151:function _renderTrendSection
+11193:function _renderMacrosSection
+11244:function _startInsightAlternation
+11257:function _applyInsightPhase
+11341:function _dashboardAlertCap
+11356:function _alertMoreNoteHtml
+11372:function _paintAlertList
+11403:function _expandAlertList
+11424:function _growAlertList
+11459:function _growAlertLists
+11484:function _maybeShowLocationAltroNotice
+11504:function _renderMonthStrip
+11525:function _rowMenuButtons
+11546:function _stockHubCounts
+11570:function _stockHubLoading
+11597:function _stockHubSettled
+11610:function _syncStockHub
+11639:function _stockHubSelect
+11669:function _syncUrgencyHub
+11712:function renderLocationRail
+11742:function _paintLocationRailSkeleton
+11753:function _openLocationsSettings
+11764:function _setNavBadge
+11795:function _openCaptureSheet
+11811:function _openCaptureSheetInner
+11913:function _techReasonText
+11919:function _techReason
+11940:function _cameraUsable
+11944:function _applyCameraChrome
+11958:function _syncScanNoCameraChrome
+11984:function _explainCameraUnavailable
+11993:function _markCameraBlocked
+12004:function _detectCameraAvailability
+12032:function _isKioskDevice
+12064:function _kioskVoiceDiag
+12079:function _kioskVoiceShimClass
+12132:function _captureRecognizerCtor
+12137:function _closeCaptureSheet
+12161:function _logKioskMemory
+12185:function _captureStatus
+12191:function _captureStatusText
+12207:function _micDiagDetail
+12225:function _captureShowType
+12249:function _captureNotUnderstood
+12281:function _captureSyncMicAvailability
+12335:function _captureSetState
+12373:function _capturePhase
+12396:function _captureWatchdogStop
+12401:function _captureWatchdogStart
+12415:function _captureStatusStep
+12421:function _captureFailureText
+12426:function _captureTimeout
+12434:function _captureHideFallback
+12448:function _chatAgentAvailable
+12466:function _captureShowFallback
+12510:async function _shelfyHandOverToChat
+12525:function _captureContinueInChat
+12534:function _captureRetryVoice
+12568:function _capturePaintLevel
+12581:function _captureMeterPulseStart
+12600:function _captureStopMeter
+12616:function _captureVoiceStop
+12639:function _captureShowTranscript
+12659:function _captureShowUnderstood
+12689:function _captureShowChoices
+12747:function _captureTrace
+12761:function _captureExamples
+12775:function _captureRenderExamples
+12787:function _captureToggleExamples
+12804:function _shelfyIntroSeen
+12807:function _shelfyMarkIntroSeen
+12818:function _shelfyOpenIntro
+12838:function _shelfyCloseIntro
+12850:function _shelfyDisarm
+12870:function _shelfyArmButton
+12916:function _shelfyClearConfirm
+12928:function _shelfyQtyLabel
+12935:async function _shelfyApplyConsume
+12964:function _shelfyOfferConsume
+13032:async function _shelfyRunConsume
+13071:async function _shelfyAddShopping
+13100:function _shelfyAddUnit
+13123:async function _shelfyOpenAdd
+13173:function _captureSpeechLang
+13198:async function _captureProbeLocal
+13250:function _captureJoinText
+13320:async function _captureStartVoice
+13568:function _captureUnitInfo
+13580:function _captureFindUnit
+13589:function _captureHasUnit
+13596:function _captureFractions
+13601:function _captureAllWords
+13606:function _captureWordRe
+13613:function _captureIntentWords
+13622:function _captureHasWord
+13625:function _captureStripWord
+13630:function _captureMatchIntent
+13647:function _captureParse
+13716:function _captureSameWord
+13738:function _captureScoreName
+13774:function _captureItemMatchScore
+13810:async function _captureInventoryRows
+13838:async function _captureFindProducts
+13851:async function _captureFindProduct
+13869:function _rowPackInUnit
+13880:function _captureQtyFor
+13923:function _captureChoose
+13939:function _captureIsActionable
+13952:async function _captureSubmit
+14057:function _relativeDaysAhead
+14063:function _relativeDaysAgo
+14070:function _alertItemHead
+14088:function _openedAgeHtml
+14108:function _alertItemMeta
+14147:function _alertStateBadge
+14160:function _daysSinceOpened
+14173:function _startStaleRotation
+14181:async function loadDashboard
+14453:function openedFraction
+14462:async function quickRecipeSuggestion
+14481:async function loadStaleDashboardItems
+14546:function _localizeSeasonalTip
+14573:function _localizeSeasonalReason
+14585:async function loadSeasonalReview
+14651:async function addSeasonalSuggestion
+14669:async function removeSeasonalOutOfSeason
+14690:async function removeAllSeasonalOutOfSeason
+14722:function isSuspiciousQty
+14729:function isSuspiciousDefaultQty
+14739:function getReviewConfirmed
+14757:function _saveToServer
+14761:function setReviewConfirmed
+14769:function _getNoExpiryDismissed
+14779:function _noExpiryBannerEnabled
+14783:function _dismissNoExpiry
+14801:function _bannerEntryKey
+14828:async function loadBannerAlerts
+15105:function _bannerPriority
+15157:function _bannerLocationParts
+15167:function _bannerLocationLine
+15172:function _bannerLocationText
+15178:function renderBannerItem
+15527:function _bannerMarkAnomalyDismissed
+15534:function dismissBannerItem
+15554:function confirmBannerReview
+15562:function confirmNoExpiryNeeded
+15568:function editBannerNoExpiry
+15578:function editBannerReview
+15585:function confirmBannerPrediction
+15593:function editBannerPrediction
+15607:function editBannerAnomalyQuantity
+15631:function confirmBannerAnomaly
+15642:function dismissDuplicateLossCheck
+15651:async function openDuplicateLossCheck
+15668:function weighBannerItem
+15682:function editReviewItem
+15690:function bannerQuickUse
+15699:function bannerThrowAway
+15708:async function bannerMarkVacuum
+15750:function _shouldOfferExtendExpiry
+15770:function _computeExtendedExpiryDate
+15790:function intelligentExtendDays
+15795:function _freezerLocationKey
+15803:async function freezeInventoryItem
+15868:async function thawInventoryItem
+15903:async function bannerFreezeItem
+15918:function itemDetailEditExpiry
+15925:function extendInventoryExpiry
+15948:function bannerExtendExpiry
+15955:function _expiryEditAddDays
+15964:function _showExpiryEditModal
+16012:function _expiryEditCancel
+16023:async function _expiryEditSave
+16056:async function _applyInventoryExpiry
+16089:function bannerFinishAll
+16113:function editBannerExpiry
+16120:function dismissBannerExpired
+16127:function dismissBannerExpiring
+16134:async function confirmBannerFinished
+16153:function dismissBannerItemAfterAction
+16165:function _openedQueueSiblings
+16171:function _showOpenedTab
+16194:function bannerUseInRecipe
+16203:function bannerStillGood
+16213:function _bannerMenuToggle
+16225:function _bannerMenuClose
+16233:async function keepBannerFinishedStock
+16254:async function notFinishedBannerAction
+16292:function initBannerSwipe
+16318:function bannerNext
+16328:function bannerPrev
+16339:function renderGroupedByCategory
+16389:function renderGroupedByLocation
+16422:function renderDashItem
+16464:function dashItemTap
+16472:function _bindDashItemHoldOpen
+16482:function showAlertItemDetail
+16490:function _bindAlertItemsHoldOpen
+16502:function formatSubRemainder
+16510:function _pzFractionLabel
+16529:function isInventoryDepleted
+16545:async function _loadKnownTags
+16558:async function _saveProductTags
+16573:async function _loadFamilies
+16585:async function _saveProductFamily
+16598:function toggleInventoryTagFilter
+16608:function _renderInventoryTagFilter
+16633:function _inventoryVisibleItems
+16655:function alertQtyDisplay
+16661:function _isWeightVolumeUnit
+16667:function _qtyApproxMark
+16682:function _packMeasure
+16698:function formatQuantity
+16735:function formatQuantityForItem
+16744:function getUnitDisplayLabel
+16759:function ensureQtyUnitBadge
+16782:function setQtyInputUnitLabel
+16798:function syncAddQtyUnitBadge
+16804:function getActiveUseUnitLabel
+16812:function getActiveRecipeUseUnitLabel
+16820:function syncUseQtyUnitBadge
+16824:function syncRecipeUseQtyUnitBadge
+16830:function formatQuantityParts
+16878:function formatQuantityPartsForItem
+16888:function formatPackageFraction
+16910:async function loadInventory
+16970:function _syncInventoryAuditBanner
+16990:function _medCategoryBadgesHtml
+17007:function _inventoryExpiryBadgeHtml
+17103:function renderInventoryItem
+17175:function _inventoryQtyTone
+17202:function _guardTapClick
+17220:function _bindRowHoldOpen
+17317:function _openInventoryRow
+17329:function _findInventoryItem
+17352:function _initInventoryRowSwipe
+17537:function _playInventorySwipeDemo
+17561:function _inventoryIsMedicalContext
+17570:function _syncInventoryMedChips
+17596:function _medInventoryChip
+17609:function _medItemMatchesSymptom
+17625:function _medCabinetContextPayload
+17656:function _medAskShelfySymptom
+17675:function _medCabinetEmptyHtml
+17691:function _inventoryEmptyHtml
+17718:function _medCabinetEmptyScan
+17722:function _medCabinetEmptyManual
+17748:function _inventoryGroupAvailable
+17754:function _syncInventoryGroupUi
+17767:function setInventoryGroupBy
+17776:function setInventoryViewFilter
+17788:function _clearMedSymptomFilter
+17794:function _inventoryApplyViewFilter
+17831:function _invListTeardownScroll
+17838:function _invGroupHeaderHtml
+17851:function _invBuildListPlan
+17918:function _invListObserve
+17933:function _invListPaintChunk
+17967:function renderInventory
+18000:function _sortOpenedFirst
+18017:function _inventoryOpenedRowClass
+18039:async function toggleInventoryFavorite
+18072:async function _medToggleFavFromSheet
+18091:function _inventorySearchEntry
+18118:function _inventorySearchHasWord
+18134:function _inventorySearchScore
+18163:async function _refineCategoryBadgesAsync
+18180:function filterLocation
+18203:function filterInventory
+18216:function _filterInventoryNow
+18271:function _syncInventorySearchMic
+18282:function toggleInventorySearchVoice
+18290:function _stopInventorySearchVoice
+18311:function _startInventorySearchVoice
+18400:async function loadQuickAccess
+18439:function renderQuickAccessBtn
+18456:async function _finishExhaustedProduct
+18480:async function _showExhaustedProductModal
+18512:function quickAccessSelect
+18539:function openProductImageLightbox
+18562:function _closeImageLightbox
+18569:function _itemDetailExpiryChip
+18608:function _itemDetailOtherPlacesHtml
+18648:function _itemDetailSwitchPack
+18659:function _itemDetailTotalPacksHtml
+18692:async function _inventorySetOpened
+18734:async function itemDetailToggleOpened
+18750:function showItemDetail
+18941:function itemDetailThrow
+18945:async function itemDetailFreeze
+18953:async function itemDetailThaw
+18961:async function itemDetailToggleVacuum
+19023:async function itemDetailUseAll
+19040:async function _finishStockWithUndo
+19092:function _itemDetailQtyInit
+19147:function _itemDetailPackEntry
+19153:function _itemDetailEntryStep
+19158:function _itemDetailEntryMax
+19164:function _itemDetailEntryValue
+19171:function _itemDetailConfValue
+19185:function _itemDetailPackSwitchHtml
+19204:function _itemDetailSetEntryUnit
+19220:function _itemDetailSwitchesToPackEntry
+19227:function _itemDetailApplyEntryAmount
+19234:function _itemDetailUnitLabel
+19246:function _itemDetailFmtQty
+19253:function _itemDetailParseQty
+19259:function _itemDetailQtyNumber
+19265:function _itemDetailQtyLabel
+19272:function _itemDetailScaleWeightText
+19283:function _itemDetailMedSummaryHtml
+19331:function _itemDetailScaleCapable
+19341:function _itemDetailScaleEligible
+19349:function _itemDetailScalePillHtml
+19370:function _itemDetailSyncScaleUi
+19401:function _itemDetailApplyScaleReading
+19416:function _itemDetailMassUnit
+19433:function _itemDetailScaleAmount
+19447:function _updateItemDetailScaleCompare
+19483:function _scaleApplyToItemDetail
+19521:function _scaleAutoFillItemDetail
+19535:function _itemDetailAtMax
+19541:function _itemDetailPrimaryLabelText
+19554:function _itemDetailFinishLabelText
+19574:function _itemDetailSyncActionLabels
+19610:function _fractionChipOptions
+19678:function _itemDetailFractionOptions
+19699:function _itemDetailFractionsHtml
+19710:function _itemDetailSyncQtyUi
+19729:function _itemDetailSyncChips
+19738:function _itemDetailOnQtyInput
+19757:function _itemDetailReadInput
+19770:function _itemDetailSetQty
+19781:function _itemDetailStep
+19799:function _askDuplicateUseConfirm
+19840:function _confirmDuplicateUse
+19849:async function _itemDetailConsume
+19947:function _visibleOverlays
+19954:function _topOverlay
+19972:function _medDebugOn
+19981:async function _medImportCatalogFile
+20019:async function _medRefreshStatus
+20069:function _medDaysSince
+20085:async function _medMaybeAutoSyncCatalog
+20104:async function _medSyncCatalog
+20125:function _medOn
+20137:function _medScanSupported
+20152:function _medScanBarcodes
+20159:function _medScanHintText
+20173:function _medBlockedPopup
+20202:function _medCloseBlocked
+20216:function _medShowParafNotice
+20233:function _medCloseParafNotice
+20241:function _medConfirmParafNotice
+20259:function _medOpenParafManualForm
+20305:function _scanModeIsMedical
+20312:function _scanModeForLocation
+20327:function _setScanMode
+20338:function _setScanModeInner
+20442:function _medShowCrossHint
+20447:function _medHideCrossHint
+20459:function _medGoToCabinetScan
+20484:function _medNationalCode
+20504:function _localRowForBarcode
+20517:function _medCountryLabel
+20529:function _isMedicalRow
+20548:function _medLocationKey
+20565:function _medLocationChoices
+20574:function _applyMedUi
+20596:function _medRenderLocationPicker
+20608:function _medRenderCountryPicker
+20628:async function onMedCountryChange
+20635:function _renderMedLocations
+20650:function _medLocationLabel
+20657:async function onMedLocationPick
+20662:async function onMedLocationUnmark
+20669:async function onMedLocationCreate
+20694:async function _medSetLocations
+20710:async function onMedLocationChange
+20729:async function _renderMedClassify
+20792:async function _medClassify
+20823:function _syncProductMedicalUi
+20844:function _pfRenderMedCats
+20856:function onProductMedicalToggle
+20887:function _pfMedicalPayload
+20914:function _medPackIsWhole
+20932:function _medOpenSinceBlockHtml
+20969:function _medRepaintOpenSince
+20986:async function _medMarkUnopened
+21016:async function _medOpenSincePick
+21026:async function _medMarkOpened
+21076:async function _medSaveInstanceSettings
+21091:function _medSetupRender
+21118:function _medSetupSyncAccept
+21125:function _medSetupLocationPick
+21130:function _medSetupLocationTyped
+21138:function _medSetupBody
+21199:function _medMaybeAskSetup
+21212:function _medCloseSetup
+21218:async function _medSetupLater
+21229:async function _medSetupFinish
+21281:async function _medReopenSetup
+21290:async function onMedEnabledChange
+21315:function _medOpenSearch
+21358:function _medCloseSearch
+21360:function _medOpenItem
+21367:function _renderMedicalBlock
+21400:function _medDiscard
+21433:function _overlayFocusables
+21445:function _closeTopOverlay
+21504:function _showModalOverlay
+21512:function closeModalBackdrop
+21518:function closeModal
+21547:async function _loadUseProduct
+21581:function _inventoryIdFor
+21602:async function quickUse
+21661:function openWasteSheet
+21675:function throwWasteForProduct
+21729:function _wasteNotesForReason
+21735:function _wasteReasonGridHtml
+21752:function _bindWasteReasonPicks
+21765:function _showWasteRecordModal
+21813:async function _submitWasteRecord
+21867:async function _deleteInventoryRow
+21882:async function deleteInventoryItem
+21937:async function _discardOnePiece
+21944:async function _discardAllFromModal
+21951:function _initExpiryManualTracking
+21966:function _isExpiryManuallySet
+21970:function _expiryUserSetPayload
+21987:function recalcEditExpiry
+22006:function editInventoryItem
+22216:function _paoPaintEdit
+22243:function _paoLoadForEdit
+22252:async function _paoResetForEdit
+22271:function _editPickLocation
+22287:function _editLocationExpiryDeltaDays
+22304:function _editLocExpiryHintHtml
+22313:function _editRefreshLocExpiryHints
+22330:function _editOnCategoryChange
+22355:function _isMobileUi
+22366:function _medEditSelectedTags
+22372:function _editMedicalInventoryItem
+22540:function startEditProductTitle
+22551:function finishEditProductTitle
+22570:function onEditUnitChange
+22596:function _patchLiveInventoryItem
+22607:async function submitEditInventory
+22845:function scanLog
+22861:function flushScanLog
+22872:function toggleScanDebug
+22880:function _scannerAiAllowed
+22884:function pauseScanner
+22890:function resumeScanner
+22922:function _cameraRetry
+22931:async function initScanner
+23087:function validateEANChecksum
+23102:function _setScanStatus
+23133:function _loadZbarVendor
+23169:function _startBestScanner
+23187:async function _createScanDetector
+23193:async function _initializeScanDetector
+23208:async function _prepareZbarDetector
+23219:function _ensureBarcodeEngines
+23249:function preloadBarcodeEngines
+23266:function _isEanFormat
+23274:function _finalizeBarcode
+23298:function _scanClassifyPayload
+23347:async function _scanApplyOwnLabel
+23375:function _tryConfirmBarcode
+23524:function _extractEanCandidates
+23538:function _capScanCanvasSize
+23549:function _buildScanCropFrame
+23585:function _medBarcodeCrop
+23601:function _captureDigitStrip
+23651:async function _ensureTesseractWorker
+23692:async function _tesseractConfigure
+23723:async function _tryLocalEanDigitOcr
+23777:function _medGuideRect
+23828:function _medLabelStrips
+23875:function _ocrGrayPixels
+23890:function _ocrWriteGray
+23908:function _binarizeScanCanvas
+23951:function _contrastScanCanvas
+23987:function _captureMedLabelFrame
+24040:async function _medReadLabelOcr
+24050:async function _medReadLabelOcrInner
+24167:async function _medOcrSelfTest
+24208:function _medOcrGeometryNote
+24225:function _medPreviewSample
+24293:function _medFamilyRows
+24312:function _medOpenFamily
+24321:function _medShowFamilyPicker
+24349:function _medHideFamilyPicker
+24359:function _medPickFamily
+24380:async function _medOpenVerifiedForm
+24422:function _medNearChoices
+24443:async function _medConfirmRead
+24543:async function _medTryLooseReads
+24578:async function _medOcrFallback
+24610:function _medOcrKick
+24637:function _medShowAsk
+24682:function _medCodeDigitsOnly
+24692:function _medNameMoreSet
+24702:function _medRevealNameAsk
+24722:async function _medSearchName
+24734:async function _medSearchNameMore
+24739:async function _medFetchNamePage
+24776:function _medPickNameRow
+24786:function _medAskCodeSoon
+24813:function _medCodeRowOpen
+24841:function _medResumeScan
+24855:async function _medSubmitCode
+24941:function _medDebugFrameJpeg
+24957:function _medDebugPass
+24983:function _medDebugPanel
+25018:function _medOcrRun
+25078:function _medCatalogueChoiceMeta
+25097:function _medCatalogueChoiceDetailHtml
+25106:function _medDisplayName
+25114:function _medFillFromCatalogue
+25162:function _medCategoryFromAtc
+25183:function _medNeighboursHtml
+25202:function _medUseCode
+25232:async function _medLookupCatalogue
+25255:async function _medShowCatalogueMatch
+25307:function _medShowAlternatives
+25316:function _medMatchCard
+25343:function _medUseMatch
+25359:function _renderMedDataset
+25430:function _scanDetectGapMs
+25435:function _scanDetectFrame
+25456:function _codesToVideoSpace
+25471:function startUnifiedScanner
+25726:function startQuaggaScanner
+25904:function enhanceCanvasForBarcode
+25936:function stopScanner
+25993:function _barcodeCacheKey
+25997:function _barcodePersistGet
+26009:function _barcodePersistSet
+26024:function _applyLocalBarcodeProductFixes
+26065:function _externalBarcodeNotes
+26076:function _currentProductFromExternal
+26103:async function _confirmShoppingScanMatch
+26126:function _packPickOrder
+26146:function _inventoryRowsForProduct
+26172:function _inventoryRowForProduct
+26186:function _scanPackNeedsChoice
+26204:function _showScanPackChoice
+26264:function _scanStepAside
+26276:async function _finishBarcodeResolved
+26334:async function _saveExternalBarcodeProduct
+26394:function _barcodeRememberProduct
+26430:function _barcodeCandidates
+26447:function _barcodeSameCode
+26460:function _barcodeForgetCode
+26474:function _barcodeVerifyStart
+26504:function _syncBarcodeVerifyUi
+26551:function _barcodeVerifyTyped
+26566:async function _barcodeVerifyHandle
+26617:function _barcodeApplyNewCode
+26648:function _barcodeVerifyFinish
+26667:function _barcodeVerifyCancel
+26685:function _itemDetailBarcodeNoticeHtml
+26714:function _itemDetailBarcodeHtml
+26738:function _beginScanLookup
+26750:function _scanLookupPrompt
+26763:function cancelScanLookup
+26777:async function _resolveBarcodeLookup
+26818:async function _handleBarcodeResolve
+26852:function _scanNotFoundCooling
+26866:function _scheduleScanResume
+26890:function _scanReportNotFound
+26903:async function onBarcodeDetected
+27058:async function _medStartManualEntry
+27091:function _medFormSetMode
+27208:function _medFormIsMedicine
+27245:function _medFormStockState
+27260:function _medFormStockSyncPackRow
+27289:function _medFormStockFrac
+27311:function _medFormStockSyncPackUnit
+27318:function _medFormStockUnitChanged
+27323:function _medFormPackTyped
+27329:function _medFormStockReset
+27398:function _medExpiryMonthOptionsHtml
+27420:function _medExpiryPaintMonthOptions
+27444:function _medExpiryFillPickers
+27485:function _medExpiryIso
+27510:function _medExpiryErrorText
+27517:function _medExpiryPick
+27534:function _medFormStockPrefill
+27567:function _medFormStockTyped
+27580:function _medFormStockFieldsVisible
+27589:function _medArmProductForm
+27607:function submitManualBarcode
+27612:function autoSubmitEAN
+27636:async function submitQuickName
+27670:function showQuickNameResults
+27716:function selectQuickProduct
+27739:async function createQuickProduct
+27802:function clearQuickNameResults
+27815:function startManualEntry
+27879:function markQtyManuallySet
+27884:function _getPfAutoDetectClassifier
+27905:function autoDetectCategory
+27928:function onCategoryChange
+27961:function onPfUnitChange
+28001:function _updateBarcodeHint
+28014:async function scanBarcodeForForm
+28121:function _expiryDaysLeft
+28156:async function _medEnsureCabinet
+28182:async function _medStockAddDirect
+28239:async function submitProduct
+28448:function showProductAction
+28764:async function checkInventoryForProduct
+28789:function editProductFromAction
+28847:function openInventoryEdit
+28887:function editActionInventoryItem
+28898:function onActionEditUnitChange
+28905:async function submitActionEditInventory
+28949:async function deleteActionInventoryItem
+28976:function _showDestructiveConfirm
+29042:function toggleActionEdit
+29051:async function saveEditedProductInfo
+29112:function _snapshotCatalogTitle
+29121:function _addProductTitleChanged
+29130:function _openInlineTitleEdit
+29141:function _closeInlineTitleEdit
+29149:function _wireInlineTitleEdit
+29159:function _readInlineTitleEdit
+29163:function _paintTitleText
+29169:function _paintBrandLine
+29177:function _renderAddProductPreview
+29203:function startEditAddTitle
+29207:function finishEditAddTitle
+29225:function startEditAddBrand
+29229:function finishEditAddBrand
+29246:async function _commitAddProductRename
+29285:function startEditScanAiTitle
+29289:function finishEditScanAiTitle
+29307:function startEditScanAiBrand
+29311:function finishEditScanAiBrand
+29336:function _renderAddMedStock
+29383:function _medAddStockState
+29397:function _medAddStockPieces
+29418:function _medAddExpiryHtml
+29438:function _addVacuumToggleHtml
+29462:function _addExpiryDateVacuumRowHtml
+29474:function showAddForm
+29670:function toggleVacuumSealed
+29676:function onVacuumSealedChange
+29699:function recalculateAddExpiry
+29735:async function _fetchExpiryHistoryAndUpdate
+29807:async function _applyAIProductHint
+29882:function getVacuumExpiryDays
+29891:function onAddUnitChange
+29957:function _addMinQtyForUnit
+29963:function _addUnitLabel
+29969:function updateAddQtyStep
+29978:function markAddQtyManuallySet
+29982:function adjustAddQty
+30000:function selectPurchaseType
+30084:function setRemainingPct
+30101:function addExpiryBatch
+30109:function removeExpiryBatch
+30114:function adjustBatchQty
+30119:function _rebuildMultiBatchUI
+30142:function selectLocation
+30158:function _pruneRecentInventoryAdds
+30163:function _findRecentInventoryAdd
+30174:function _recordRecentInventoryAdd
+30179:function _formatQtyPlain
+30183:function _formatRecentAddWhen
+30189:function _confirmRecentDuplicateAdd
+30201:function _confirmExistingStockAdd
+30227:async function _ensureAddProductRow
+30275:function _apiErrorText
+30309:async function submitAdd
+30593:function showUseForm
+30663:function renderUsePreview
+30679:function openUseInventoryEdit
+30709:function _updateUseHeroMeta
+30757:function _renderUseExpiryHint
+30838:function _isOpenedInventoryItem
+30850:function _useAllTotalQty
+30854:function _locationHasOpenedPackage
+30858:async function loadUseInventoryInfo
+31036:function switchUseUnit
+31073:function setConfFraction
+31084:function getSubUnitStep
+31092:function adjustUseQty
+31136:function _useQtyAtSelectedLocation
+31144:function setUseWeightFraction
+31158:function _appendUseWeightFractionButtons
+31177:function selectUseLocation
+31203:function _moveHistKey
+31204:function _kindHistKey
+31206:function _getMoveLocHistory
+31212:function _getKindMoveLocHistory
+31219:function _topMoveLoc
+31237:function _recordMoveLocChoice
+31261:function _preferredMoveChoice
+31284:function _moveHistoryConfidence
+31316:function _movePromptSeconds
+31323:function _getPrefLocHistory
+31328:function _recordUseLocationChoice
+31339:function _getPreferredUseLocation
+31349:function _expandUseLocationSelector
+31355:function setPzFraction
+31366:function isLowStock
+31381:function _nameTokens
+31395:function _findSimilarItem
+31414:function _matchBringToSmart
+31449:function _showVacuumPrompt
+31503:function showLowStockBringPrompt
+31618:async function addLowStockToBring
+31651:function closeLowStockPrompt
+31662:function clearMoveModalTimer
+31679:function _isAddFormLeaveGuardActive
+31683:function _setAddFormGuardActive
+31687:function _clearAddFormGuard
+31691:function _promptAddFormLeave
+31733:function _bindAddFormBeforeUnloadGuard
+31751:function _useFormIdleEligible
+31765:function clearUseFormIdleCountdown
+31781:function _maybeStartUseFormIdleCountdown
+31848:function clearAddFormIdleCountdown
+31862:function startAddFormIdleCountdown
+31922:function startMoveModalCountdown
+31951:function _moveCountdownMetaHtml
+31975:function _movePromptHasPortion
+31996:function _leftoverAfterUse
+32018:function _showMovePrompt
+32091:function _movePromptChoose
+32101:function _movePromptStay
+32114:function _movePromptClose
+32136:function showMoveAfterUseModal
+32171:async function _saveVacuumAndStay
+32199:async function confirmMoveAfterUse
+32253:async function submitUseAll
+32293:function _confirmDepleteSafety
+32327:function _showUseAllSlideConfirm
+32458:async function _doSubmitUseAll
+32471:function _showUseAllDisambiguation
+32519:async function _submitUseOneConf
+32565:function _confirmThenSubmitUseAllAt
+32570:async function _submitUseAllAt
+32606:async function submitUse
+32688:async function captureForAI
+32699:async function initAICamera
+32726:function takePhotoForAI
+32755:function retakePhotoAI
+32760:async function analyzeWithAI
+32870:async function selectLocalMatch
+32888:async function selectAIMatch
+32977:async function saveAIProductDirect
+33038:async function captureForAIFormFill
+33079:function closePfAiScanner
+33084:function pfAiCapture
+33105:function pfAiRetake
+33122:async function _pfAiAnalyze
+33183:function _pfAiFillFields
+33223:function _pfAiFillFromAI
+33229:async function _pfAiFillFromMatch
+33248:async function loadAllProducts
+33257:async function searchAllProducts
+33268:function renderProductsList
+33303:async function selectProductForAction
+33334:async function _getShoppingInventoryCache
+33346:function switchShoppingTab
+33353:function updateShoppingTabCounts
+33367:function getShoppingTags
+33372:function toggleShoppingTag
+33404:function _stockBaseForGap
+33410:function _sanitizePieceMonthly
+33422:function _sanitizePieceDailyRate
+33431:function _periodNeedForPlanDays
+33449:function _isSoldByPieceProductName
+33453:function _maxSuggestedPieces
+33459:function _floorPieceSuggestion
+33493:function _purchaseHorizonDays
+33524:function _capPricePayloadQty
+33542:function _ceilDiscreteQty
+33547:function _suggestedConfQty
+33553:function _computeSuggestedQtyForPlanDays
+33678:function _snapToSaleUnit
+33686:function _effectiveSmartQty
+33706:function _discreteFooterQty
+33719:function _shoppingSuggestedToAddQty
+33735:function _shoppingBuyQtyDisplay
+33749:async function markShoppingItemBoughtAtHome
+33780:function openScanForItem
+33789:async function confirmShoppingItemFound
+33811:function _urgencyToSpec
+33822:function _shoppingListGenericTitle
+33831:function _lookupCatalogShoppingName
+33853:function _getAutoAddedBring
+33866:function _markAutoAddedBring
+33873:function _unmarkAutoAddedBring
+33882:function _bringBlocklistNormalizeEntry
+33893:function _bringPurchasedExpired
+33903:function _getBringPurchasedBlocklist
+33917:function _markBringPurchased
+33925:function _isBringPurchased
+33935:function _smartItemMatchesHighUseRestock
+33951:function _smartItemOverridesPurchaseBlock
+33961:function _filterPurchasedSmartItems
+33970:async function autoAddCriticalItems
+34007:async function shoppingTripComplete
+34024:async function forceSyncBring
+34055:function _formatShoppingTotalLabel
+34060:function _setCanonicalShoppingTotal
+34080:function dataTotalLabelOrFormat
+34090:function _loadCanonicalTotalFromSession
+34125:function _setTotalLoading
+34131:function _applyShoppingTotalDisplay
+34146:function _clearCanonicalShoppingTotal
+34164:async function syncShoppingPriceTotal
+34204:function _buildPricePayload
+34273:function _formatInvQtyDisplay
+34288:function _shoppingFamilyInventoryRows
+34304:function _inferShoppingGeneric
+34316:function _productMatchesShoppingFamily
+34329:function _resolveShoppingDisplayName
+34342:function _dedupeShoppingByGeneric
+34364:function _buildPriceSparklineSVG
+34388:function _buildPriceBadgeHTML
+34411:function _applyPriceBadgesFromCache
+34437:function _applyPriceBadges
+34451:function _currencySymbol
+34466:async function fetchAllPrices
+34595:async function cleanupObsoleteBringItems
+34717:function logOperation
+34731:function buildSearchQuery
+34738:function parseQtyFromSpec
+34761:function estimateItemPrice
+34796:function _updateSmartUrgencyBadge
+34808:function _updateDashboardPriceTotal
+34819:function _syncOnBringFlags
+34840:function _renderSmartLastUpdate
+34847:function startBgShoppingRefresh
+34851:function getShoppingPlanDaysDefault
+34862:function getShoppingPlanDays
+34869:function isShoppingPlanDaysCustom
+34874:function setShoppingPlanDays
+34881:function resetShoppingPlanDays
+34888:async function applyShoppingPlanDays
+34904:function _previewShoppingPlanDaysBar
+34916:function _initShoppingPageInteractionTracking
+34930:function _shoppingScrollEl
+34936:function _shoppingScrollY
+34944:function _restoreShoppingScroll
+34953:function _shoppingRenderSignature
+34964:function _shopRowVisualHtmlFromSmart
+34985:function _shopThumbHtml
+35000:function _renderShoppingPlanDaysBar
+35027:async function loadSmartShopping
+35110:function _renderShoppingDismissed
+35137:function _shopIsDismissed
+35145:async function loadShoppingDismissed
+35157:async function restoreShoppingDismissed
+35174:async function restoreAllShoppingDismissed
+35187:function filterSmart
+35194:function renderSmartShopping
+35262:function _renderSmartSuggestedStrip
+35286:function _initSmartSuggestedChips
+35334:function renderSmartItem
+35447:async function migrateBringNames
+35475:async function addSmartToBring
+35528:async function loadShoppingCount
+35554:function _syncTagsFromBringSpec
+35602:function _localizeSmartReason
+35633:function _formatSuggestQty
+35652:function _buildSmartSpec
+35668:function _shoppingPrimaryReason
+35707:function _specNeedsGenericCleanup
+35711:async function autoSyncUrgencySpecs
+35739:function _shoppingSkeletonHtml
+35759:function _showShoppingSkeleton
+35767:function _hideShoppingSkeleton
+35785:function _listSkeletonHtml
+35812:function _showListSkeleton
+35822:function _hideListSkeleton
+35828:async function loadShoppingList
+35967:function _specDisplayText
+35986:function _cleanSpecForSearch
+35998:function _resolveShoppingItemUrgency
+36014:function _shopRowUrgencyClass
+36019:function _updateShoppingFooter
+36035:function showPriceDetail
+36054:async function addSmartItemQuick
+36095:function _shopQtyOverrides
+36105:function _shopQtyKey
+36110:function _shopRowQtyStep
+36121:function _shopRowBuyQty
+36131:function _shopRowBuyQtyLabel
+36139:function _shopRowQtyAdjust
+36173:async function _shopRowBought
+36218:async function _shopRowAction
+36234:function _initShopRowActions
+36260:function _shopQtyPopover
+36314:function _shopRowQtyHtml
+36326:function _shoppingListSubtitle
+36336:function _shopRowFrequencyLabel
+36351:function _shopRowStateBadge
+36361:function _shopRowStockHtml
+36382:function _shopRowReasonText
+36398:function _shopRowStockLabel
+36418:function _shopWasteChipHtml
+36438:function _shopWasteHintHtml
+36461:function _shopRowMetaHtml
+36494:function _shopRowInnerHtml
+36530:function _shopSwipeThresholds
+36544:function _initShopRowSwipe
+36652:function _initShoppingPullRefresh
+36681:function _renderShoppingSectionHead
+36689:function _renderShoppingSuggestionsInline
+36744:function _shopSearchNorm
+36753:function _shopRowMatchesSearch
+36762:function _initShopSearchInput
+36772:function _shopUrgencyPillsMeta
+36782:function _renderShopFilterRow
+36802:function setShopUrgencyFilter
+36807:function _initShopFilterRow
+36818:async function renderShoppingItems
+37000:function toggleShoppingTagMenu
+37010:async function removeBringItem
+37041:async function openShoppingTemplates
+37057:function _renderTemplatesListBody
+37081:async function applyShoppingTemplate
+37102:async function deleteShoppingTemplate
+37110:function openTemplateEditor
+37154:function _renderTemplateDraftItems
+37169:function templateDraftAddPicked
+37184:function templateDraftAddManual
+37194:function templateDraftRemove
+37199:async function saveShoppingTemplate
+37220:async function generateSuggestions
+37280:function renderSuggestions
+37310:async function _enrichSuggestionsWithAI
+37341:function toggleSuggestion
+37353:function updateSuggestionActionBtn
+37367:async function addSelectedSuggestions
+37415:async function scanExpiryWithAI
+37459:function closeExpiryScanner
+37467:function captureExpiry
+37501:function retakeExpiry
+37517:async function analyzeExpiryImage
+37552:function stripHtml
+37557:function formatDate
+37566:function formatDateTime
+37574:function daysUntilExpiry
+37582:function adjustQty
+37589:function showLoading
+37594:function _plainUiText
+37603:function showToast
+37627:function showActionToast
+37661:async function loadLog
+37751:async function undoTransactionEntry
+37766:async function _doUndoTransaction
+37808:async function _checkMealPlanIngredientAvailable
+37849:function getMealPlanTypes
+37853:function getMealPlanTypeMap
+37859:function getWeekDaysShortLabels
+37882:function getMealPlan
+37888:function getTodayMealPlanType
+37897:function onMealPlanEnabledChange
+37910:function onPriceCountryChange
+37929:function renderMealPlanEditor
+37961:function openMealPlanPicker
+37986:function _mplanPickerOutside
+37990:function closeMealPlanPicker
+37996:function selectMealPlanType
+38007:function resetMealPlan
+38029:function getMealTypes
+38034:function getMealPickerTypes
+38038:function getMealSubTypes
+38057:function getMealLabels
+38063:function getMealType
+38072:function _normalizeMealId
+38081:function _mealLabel
+38090:function getSelectedMealType
+38098:async function getRecipeArchive
+38110:async function saveRecipeToArchive
+38147:async function getTodayRecipeTitles
+38168:function _recipeMinutes
+38186:function _recipeTotalMinutes
+38193:function _recipeNeedsAppliance
+38206:function _recipeArchiveFilterMatches
+38226:function _renderRecipeFilterBar
+38260:function _setRecipeArchiveFilter
+38276:function _mealieClose
+38281:async function _mealieOpen
+38307:async function _mealieLoadList
+38332:async function _mealieImport
+38355:async function _mealieImportAll
+38379:async function _mealieSync
+38391:async function _mealiePushAll
+38410:async function _mealiePushCooked
+38420:function _setRecipeArchiveView
+38442:async function _recipeLiveProductIdSet
+38479:function _recipePantryHasName
+38503:function _recipeScrubbedItems
+38530:function _recipeIsFreeStaple
+38551:function _recipeArchiveMissingInfo
+38598:function _recipeArchiveMissingCount
+38606:function _recipeMissingPopoverClose
+38610:function _recipeMissingPopoverOutside
+38615:async function _recipeMissingPopover
+38655:function _recipeNameKey
+38664:async function _recipeShoppingListedNames
+38679:async function _recipeMissingAddShopping
+38708:function _recipeArchiveCardHtml
+38776:function _plannerIso
+38783:function _plannerMonday
+38790:function _plannerSlotLabel
+38794:function _plannerDateLabel
+38804:function plannerToday
+38809:function plannerShiftWeek
+38817:async function plannerLoad
+38833:function _plannerVerdictHtml
+38847:function _plannerCellHtml
+38874:function _plannerRender
+38892:function _plannerRenderMissing
+38910:function plannerCellTap
+38918:function plannerDragStart
+38923:function plannerDropEvent
+38930:async function plannerStartMove
+38936:async function plannerMoveTo
+38955:function _plannerPickerSourceLabel
+38963:function plannerPickerOpen
+38977:function plannerPickerClose
+38982:function _plannerPickerSourcesRender
+38993:function plannerPickerSetSource
+39000:function plannerPickerSearch
+39005:async function _plannerPickerSearchNow
+39035:async function plannerPickIndex
+39071:function _plannerEntry
+39075:async function plannerEntryPortions
+39100:async function plannerCellClear
+39114:async function plannerAddMissing
+39134:async function loadRecipeArchive
+39214:function _recipeRepeatMeal
+39224:function viewArchivedRecipe
+39248:function openRecipeDialog
+39312:function toggleRecipeOption
+39316:async function onRecipeFuelToggle
+39328:function updateRecipeFuelGenerateBtn
+39342:async function maybeAutoLogRecipeMeal
+39370:function healthTodayKey
+39378:function applyHealthUiState
+39396:function _loadWeatherSettingsIntoForm
+39414:function applyWeatherUiState
+39423:async function onWeatherEnabledChange
+39439:function _updateWeatherLocationLabel
+39456:async function searchWeatherCity
+39483:async function pickWeatherCity
+39508:async function refreshWeatherPreview
+39536:async function onHealthEnabledChange
+39560:function _householdAllergenLabel
+39580:function _householdDietLabel
+39592:async function _householdMembersLoad
+39608:function _householdRenderAll
+39613:function _householdRenderList
+39641:function _householdRenderDinerSelectors
+39663:function householdToggleDiner
+39680:function _householdDinersPayload
+39687:function householdMemberFormOpen
+39711:function householdMemberFormClose
+39719:async function householdMemberSave
+39746:async function householdMemberDelete
+39757:async function _householdMemberDeleteNow
+39775:async function loadHealthSettingsTab
+39797:async function loadHealthProfileIntoSettings
+39815:async function saveHealthProfileFromSettings
+39836:async function createHealthBridgeToken
+39887:async function unlinkHealthBridge
+39905:function closeRecipeDialog
+39909:function adjustRecipePersons
+39920:function _parseRecipeQtyString
+39936:function _normalizeRecipeIngQtyNumber
+39971:function _recipeRoundPieceQty
+39975:function _recipeFormatPieceQtyLabel
+39985:function _recipeResolvePieceQty
+40002:function _recipeGetServingCapForIngredient
+40022:function _recipeClampQtyForServings
+40036:function _recipeGetClosedProductBaseQty
+40057:function _recipeShouldUseAllRemainder
+40073:function _computeRecipeIngStockHint
+40128:function _formatRecipeStockQty
+40136:function _recipeIngStockHintHtml
+40145:function _recipeQtyThresholdForCook
+40151:function _isDepletedForRecipe
+40164:function _recipeIsWeakToken
+40181:function _recipeTokensMatch
+40203:function _recipeIngredientMatchScore
+40249:async function enrichRecipeIngredientsStock
+40374:function _updateRecipeStockHintsAfterScale
+40412:async function useRecipeIngredient
+40624:function _recipeUseSelectedPack
+40645:function _recipeUseItemAtLoc
+40656:function _recipeUseHeadHtml
+40695:function _recipeUseSyncHead
+40702:function selectRecipeUsePack
+40741:function selectRecipeUseLoc
+40759:function _recipeUseStockAtLoc
+40765:function _recipeUseAllChipLabel
+40776:function _recipeUseFractionMaxEntry
+40798:function _recipeUseFractionOptions
+40840:function _recipeUseFractionsHtml
+40856:function _recipeUseSyncFractions
+40863:function _recipeUseSetFraction
+40875:function switchRecipeUseUnit
+40919:function adjustRecipeUseQty
+40944:function _recipeUseConfirmFinishPack
+40970:async function submitRecipeUse
+41096:function showRecipeMoveModal
+41118:function _recipeMoveCancelStay
+41124:async function confirmRecipeMove
+41178:function _extractToolsFromSteps
+41206:function _recipeRatingStarsHtml
+41221:function _repaintRecipeRating
+41235:async function rateRecipe
+41257:async function toggleRecipeFavorite
+41290:function scaleRecipePersons
+41326:function _scaledRecipeIngQty
+41338:function formatRecipeShareText
+41409:function _closeRecipeShareSheet
+41414:async function copyRecipeShareText
+41439:function shareRecipeViaWhatsApp
+41454:function _showRecipeShareSheet
+41475:async function shareRecipe
+41504:function _recipeShoppingRecipeScaled
+41534:async function loadRecipeShoppingPlan
+41570:function renderRecipeShoppingPlan
+41613:async function addRecipeShoppingPlan
+41652:function _recipeScalablePantryCount
+41659:function _recipeUsedPantryCount
+41673:function _recipeCookFooterMode
+41686:function _refreshRecipeCookFooter
+41717:async function _recipeRedoIngredients
+41736:async function renderRecipe
+42072:function _recipeIngUsePayload
+42100:async function cookRecipeDeductSelected
+42163:function _bindRecipeIngredientOpens
+42246:function _stepApplianceName
+42262:function _layoutCookingWheelCards
+42320:function _cookingModeOpen
+42325:async function _cookingWakeLockOn
+42338:function _cookingWakeLockOff
+42363:function _recipeSheetSource
+42375:function _syncCookingRecipeUsedFlags
+42386:function _cookingFinishPendingCount
+42392:function _cookingFinishPrompt
+42421:function _closeCookingFinishPrompt
+42427:function _cookingFinishSkip
+42442:function _cookingVoiceStopRec
+42468:function _cookingVoiceArm
+42478:function _cookingTtsBusy
+42483:function _cookingVoiceStart
+42549:function _cookingVoiceHintHide
+42557:function _cookingVoiceHintOutside
+42573:function _cookingVoiceHint
+42623:function _cookingVoiceCommand
+42645:function _cookingVoiceDispatch
+42662:function _cookingRedo
+42669:async function _cookingFinishConfirm
+42681:function startCookingMode
+42747:function closeCookingMode
+42772:function restartCookingMode
+42781:function _setCookingWheelTilt
+42798:function _resetCookingWheelTilt
+42806:function _pulseCookingWheel
+42815:function _cookingStepFeedback
+42822:function _bindCookingWheelControls
+42927:function _animateCookingWheelTransition
+42942:function _cookingScrapTip
+42968:function _cookingHighlightText
+43007:function _renderCookingStepText
+43044:function _renderCookingStepIngredients
+43080:function renderCookingStep
+43164:function _renderZeroWasteTip
+43184:function _dismissZeroWasteTip
+43190:function _buildTtsRequest
+43221:function _buildHaTtsRequest
+43232:async function _ttsViaProxy
+43252:function _hasKioskTts
+43257:function _applyKioskTtsOverrides
+43263:async function speakCookingStep
+43295:function replayCookingTTS
+43302:function onTtsAuthTypeChange
+43309:function onTtsEngineChange
+43318:function onHaEnabledChange
+43324:function _applyHaSettingsUI
+43350:function _loadHaTab
+43356:function _renderHaSensorYaml
+43415:function copyHaSensorYaml
+43425:async function testHaConnection
+43450:function applyHaTtsPreset
+43494:function showHaWebhookHelp
+43499:async function saveHaSettings
+43588:function _notifyErrorText
+43601:function onNotifyEnabledChange
+43608:function _renderNotifyLanguageOptions
+43618:function _applyNotifySettingsUI
+43662:function _applyTelegramSettingsUI
+43681:async function saveTelegramSettings
+43700:function onPriceEnabledChange
+43706:function _applyWebPushSettingsUI
+43718:async function saveWebPushSettings
+43737:function _urlBase64ToUint8Array
+43746:async function subscribeWebPush
+43796:function _handPushInboxToken
+43815:async function _ensurePushInboxToken
+43831:async function testWebPush
+43847:function _notifyStatus
+43860:async function _loadNotifyTab
+43879:function _randomNtfyTopic
+43890:function generateNtfyTopic
+43903:async function saveNotifySettings
+43962:async function testNotify
+44000:function _healthcheckJobLabel
+44010:function _healthcheckAgo
+44024:function _renderHealthcheckJobs
+44050:function _healthcheckErrorText
+44064:async function testHealthcheck
+44098:async function clearHealthcheckUrl
+44116:function _initBrowserTtsVoices
+44186:function _pickTtsVoice
+44220:function _cookingAutoScrollStop
+44225:function _cookingAutoScrollStart
+44261:function _cookingReading
+44267:function _speakBrowser
+44329:function testSound
+44340:async function testTTS
+44511:function _ensureAudioUnlocked
+44524:function _playCookingTimerSound
+44564:function _notifyCookingTimer
+44595:function _parseStepTimers
+44624:function _parseStepTimer
+44628:function _formatTimerDisplay
+44637:function _extractTimerLabel
+44737:function setupCookingTimerSuggestion
+44771:function _cookingPaintStepAction
+44788:function addSuggestedCookingTimer
+44797:function addCookingTimer
+44812:function _cookingVoiceStop
+44820:function removeCookingTimer
+44828:function toggleCookingTimerById
+44855:function resetCookingTimerById
+44865:function _cookingTimerDoneById
+44883:function _cookingTimerRingPct
+44888:function _updateTimerCard
+44915:function _updateScreenFlash
+44932:function renderTimersBar
+44959:function clearAllCookingTimers
+44971:function toggleCookingTTS
+44982:function navigateCookingStep
+45009:function cookingUseIngredient
+45016:function updateRecipeMealTitle
+45027:function _renderMealSubTypes
+45042:function getSelectedSubType
+45054:function _clearMealPlanChip
+45061:function onMealPlanChipChange
+45069:function _renderMealPlanHint
+45120:function showRegenChoice
+45125:function cancelRegenChoice
+45130:function doRegenerateReplace
+45135:async function doRegenerateSave
+45143:function _doRegenerate
+45159:function regenerateRecipe
+45163:async function syncMealieCache
+45190:function _updateMealieCacheStatus
+45204:function _setMealieInstallProgress
+45213:function _mealieInstallErrorMessage
+45233:function _updateRecipeEngineHelp
+45245:function _updateMealieSetupStatus
+45281:async function discoverMealie
+45349:async function installMealie
+45468:function _recipeLoadingStageText
+45474:function _recipeLoadingStagesStop
+45480:function _recipeLoadingStagesStart
+45502:async function generateRecipe
+45545:function _recipeEngineOptions
+45552:function _showRecipeEngineChoice
+45569:function _hideRecipeEngineChoice
+45579:async function _startRecipeGeneration
+45746:function initChat
+45774:function sendChatSuggestion
+45780:function _looksLikeRecipe
+45788:async function chatTransferToRecipes
+45831:async function openIngredientDetail
+45847:async function openIngredientUse
+45859:function _recipeApiErrorMessage
+45875:function _chatLooksLikeRecipeAsk
+45881:async function generateRecipeForIngredient
+45912:function startRecipeFromProduct
+45922:async function sendChatMessage
+46003:function appendChatBubble
+46019:function formatChatReply
+46038:function renderChatHistory
+46059:function scrollChatBottom
+46065:function _chatWelcomeHtml
+46085:async function _chatStartFresh
+46096:function clearChat
+46106:function saveChatHistory
+46150:function _offlineCacheGet
+46153:function _offlineCacheSet
+46156:function _offlineCacheGetSettings
+46159:function _offlineCacheSetSettings
+46162:function _offlineProductsGet
+46165:function _offlineProductsSet
+46168:function _offlineProductFromInventoryItem
+46183:function _offlineSearchBarcode
+46197:function _offlineQueueGet
+46200:function _offlineQueueSet
+46204:function _offlineShoppingCacheGet
+46207:function _offlineShoppingCacheSet
+46210:function _offlineSmartCacheGet
+46213:function _offlineSmartCacheSet
+46223:function _shoppingSectionsCollapsedGet
+46226:function _shoppingSectionsCollapsedSet
+46229:function toggleShoppingSection
+46261:function _newClientOpId
+46275:function _queueWriteAfterNetworkFail
+46286:function _offlineQueuePush
+46316:function _handleOfflineApi
+46436:function _applyOptimisticUpdate
+46503:function _applyShoppingOptimisticUpdate
+46531:function _enterOfflineMode
+46552:async function _exitOfflineMode
+46566:function _renderOfflineBanner
+46602:function _offlineQueueDrop
+46611:async function _syncOfflineQueue
+46650:function _showNetworkOverlay
+46664:function _hideNetworkOverlay
+46699:function _paintOfflineStrip
+46734:async function _networkPingOnce
+46775:function _flushOfflineQueueSoon
+46804:function _inventorySearchActive
+46811:function _autoHomeDelayMs
+46820:function _clearInventorySearchSilently
+46832:function _resetAutoHomeTimer
+46838:function _cancelAutoHomeTimer
+46843:function _triggerAutoHome
+46865:function _screensaverTimeoutMs
+46894:function _screensaverForceSeconds
+46919:function _startForcedScreensaver
+46934:function _syncScreensaverPinUi
+46962:function _cycleScreensaverView
+46969:function _exitForcedScreensaver
+46979:function _previewScreensaver
+46996:function _maybeForceScreensaver
+47013:function _screensaverBlockedPage
+47038:function _noteVoiceActivity
+47043:function resetInactivityTimer
+47055:function _screensaverStopCameras
+47068:function activateScreensaver
+47088:function updateScreensaverClock
+47095:function dismissScreensaver
+47146:function _spesaScanUiBlocked
+47153:function _clearSpesaAiFallbackTimers
+47165:function _maybeStartSpesaAiFallbackTimer
+47169:function _showSpesaAiFallbackModal
+47174:function _spesaAiFallbackCancel
+47183:function toggleSpesaMode
+47188:function toggleSpesaModeFromCamera
+47193:function _spesaModeHasShoppingItem
+47213:function _syncSpesaQuickBtn
+47223:function _spesaCurrencySymbol
+47238:function _spesaFinishPrompt
+47267:function _spesaKeypad
+47279:async function _spesaFinishSave
+47294:function _spesaFinishSkip
+47300:function _spesaBeginScanning
+47314:function initSpesaMode
+47345:async function startSpesaMode
+47381:function endSpesaMode
+47398:function updateSpesaBanner
+47410:function _applySpesaScanUI
+47432:function _renderSpesaSessionList
+47467:async function _spesaSessionFieldChange
+47504:function _applyShoppingListRemovals
+47523:async function shoppingBoughtAfterAdd
+47555:async function spesaModeAfterAdd
+47613:async function _spesaRemovePurchasedFromList
+47654:function _familySiblingConfirmKey
+47658:function _getFamilySiblingConfirmed
+47672:function _isFamilySiblingRecentlyConfirmed
+47679:function _recordFamilySiblingConfirmed
+47689:function _dismissFamilySiblingPrompt
+47696:function _formatFamilySiblingDate
+47705:function _inferPackageSizeFromName
+47716:function _formatFamilySiblingStockLine
+47737:function _showFamilySiblingSuggest
+47797:function _spesaBannerStat
+47818:function _initScreensaverShortcutBtn
+47852:function initScreensaverShortcuts
+47859:function initInactivityWatcher
+48030:function _setupSeen
+48041:function _markSetupSeen
+48054:function _checklistPendingBeforeSave
+48065:function _ackSavedChecklistItems
+48078:function _checklistItemForStep
+48082:function _checklistState
+48093:function _checklistTodoItems
+48109:function _checklistNewsItems
+48121:function _assistantPendingSteps
+48140:function _renderSettingsChecklist
+48191:function _syncChecklistToggle
+48196:function _toggleChecklistItems
+48206:function _checklistGoTo
+48215:function _flashSettingsCard
+48232:function startSetupAssistant
+48250:function _setupDoneStep
+48257:function _getMissingSetupSteps
+48300:function _gdriveWizardNeeded
+48306:function _setupSteps
+48520:function showSetupWizard
+48537:function _renderSetupStep
+48568:function _setupSelectLang
+48575:function _setupGenerateTopic
+48581:function _setupPaint
+48593:async function _setupTestNotify
+48628:async function _setupTestHealthcheck
+48652:function _setupSkipStep
+48661:function _setupCollectCurrent
+48720:function setupWizardNav
+48751:async function _finishSetup
+48837:async function _runHeartbeat
+48853:function _setServerOffline
+48878:async function _flushOfflineReports
+48904:async function _handleServerRestored
+48919:function _heartbeatRetry
+48973:function _preloaderStage
+48993:function _preloaderUpdateRailProgress
+49012:async function _preloaderAwaitDwell
+49039:async function _runStartupCheck
+49380:function _startupHintText
+49388:function _showStartupWarningPopup
+49433:function _showStartupErrorPopup
+49441:function _startupRetry
+49446:function startHeartbeat
+49450:async function _initApp
+49728:async function _backgroundBringSync
 ```

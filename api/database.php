@@ -1210,6 +1210,9 @@ function migrateDB(PDO $db): void {
     // Fuel Mode / Health Bridge snapshots (#fuel)
     require_once __DIR__ . '/lib/health.php';
     healthEnsureTables($db);
+    // Weekly meal planner (#283): the 7-day grid lives on the server, like every household state.
+    require_once __DIR__ . '/lib/meal_planner.php';
+    mealPlannerEnsureTables($db);
     // Repair: undo used to mark original undone=1 AND insert a compensating [Undone]
     // tx, which double-counted in ledger balance (ghost fractions like 0.233 conf).
     $undoRepair = $db->query("SELECT value FROM app_settings WHERE key = 'migration_undone_double_count_v1'")->fetchColumn();

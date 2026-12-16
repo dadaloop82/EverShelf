@@ -78,6 +78,12 @@ function healthEnsureTables(PDO $db): void {
             $db->exec("ALTER TABLE health_meals ADD COLUMN source TEXT NOT NULL DEFAULT 'recipe'");
         }
     } catch (Throwable $e) { /* ignore */ }
+
+    // Household nutrition profiles (issue #287) live next to the health module: the recipe
+    // generator and the chat chef both read them from here.
+    if (function_exists('householdEnsureTables')) {
+        householdEnsureTables($db);
+    }
 }
 
 function healthTodayDate(): string {

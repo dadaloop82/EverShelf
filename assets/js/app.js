@@ -665,6 +665,8 @@ function _openChatSheet(opts = {}) {
     const ov = document.getElementById('chat-overlay');
     if (!ov) return;
     ov.style.display = 'flex';
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
+    if (typeof _householdMembersLoad === 'function') _householdMembersLoad();
     try { initChat(opts); } catch (e) { /* chat init best-effort */ }
     setTimeout(() => {
         const input = document.getElementById('chat-input');
@@ -682,6 +684,7 @@ function _closeChatSheet() {
     _chatPharmacyMode = false;
     _chatPharmacyMedicines = null;
     _blurActiveTextInput();
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 }
 
 function _chatSheetIsOpen() {
@@ -2267,7 +2270,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261214i'; // bump when translations change
+const _I18N_VERSION = '20261216a'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -3958,6 +3961,21 @@ function _meanPool(tensor) {
  * Returns null if the model is unavailable or similarity is too low.
  * THRESHOLD 0.30 — below this the regex fallback is more reliable.
  */
+let _embeddingCategoryClassifier = null;
+function _getEmbeddingCategoryClassifier() {
+    if (_embeddingCategoryClassifier) return _embeddingCategoryClassifier;
+    if (typeof createEmbeddingCategoryClassifier !== 'function') return null;
+    _embeddingCategoryClassifier = createEmbeddingCategoryClassifier({
+        getDescriptions: () => _CATEGORY_DESCRIPTIONS,
+        getPipeline: () => (typeof window._getCategoryPipeline === 'function' ? window._getCategoryPipeline() : Promise.resolve(null)),
+        meanPool: typeof _meanPool === 'function' ? _meanPool : null,
+        cosineSim: typeof _cosineSim === 'function' ? _cosineSim : null,
+        minScore: 0.30,
+        maxCache: 200,
+    });
+    return _embeddingCategoryClassifier;
+}
+
 async function classifyCategoryByEmbedding(productName) {
     if (!productName) return null;
     // A wall tablet never pays ~24 MB of model + ONNX WASM for a category guess: the two callers
@@ -3966,37 +3984,11 @@ async function classifyCategoryByEmbedding(productName) {
     // of the ways a low-RAM WebView renderer dies mid-sentence (the kiosk then recreates the
     // Activity, which the household sees as "the app restarted").
     if (_isKioskDevice()) return null;
-    const key = productName.toLowerCase().trim();
-    if (_embeddingCache.has(key)) return _embeddingCache.get(key);
 
-    if (typeof window._getCategoryPipeline !== 'function') return null;
-    const pipe = await window._getCategoryPipeline();
-    if (!pipe) return null;
-
+    const clf = _getEmbeddingCategoryClassifier();
+    if (!clf) return null;
     try {
-        const labels = Object.keys(_CATEGORY_DESCRIPTIONS);
-        const texts  = [key, ...labels.map(l => _CATEGORY_DESCRIPTIONS[l])];
-
-        // Embed all texts in one batched call for efficiency
-        const output  = await pipe(texts, { pooling: 'mean', normalize: true });
-        const vectors = labels.map((_, i) => {
-            const t = output[i + 1];
-            // output[i] may be a Tensor or already a plain array-like
-            return t.dims ? _meanPool(t) : new Float32Array(t.data ?? t);
-        });
-        const queryVec = output[0].dims
-            ? _meanPool(output[0])
-            : new Float32Array(output[0].data ?? output[0]);
-
-        let bestLabel = null, bestSim = 0;
-        for (let i = 0; i < labels.length; i++) {
-            const sim = _cosineSim(queryVec, vectors[i]);
-            if (sim > bestSim) { bestSim = sim; bestLabel = labels[i]; }
-        }
-
-        const result = (bestSim >= 0.30 && bestLabel !== 'altro') ? bestLabel : null;
-        _embeddingCache.set(key, result);
-        return result;
+        return await clf.classify(productName);
     } catch (e) {
         console.warn('[EverShelf] Embedding classify error:', e);
         return null;
@@ -4654,6 +4646,37 @@ let _torchActive = false;
 let _aiVisualGen = 0; // bumped on each new scan session — stale AI responses are ignored
 let _scannerPaused = false; // pause decode loops without stopping the camera stream
 let _scannerGen = 0;
+let _scanPowerScheduler = null;
+let _scanPowerLowBattery = false;
+if (typeof navigator !== 'undefined' && typeof navigator.getBattery === 'function') {
+    navigator.getBattery().then((bat) => {
+        const update = () => { _scanPowerLowBattery = !bat.charging && bat.level < 0.20; };
+        update();
+        if (typeof bat.addEventListener === 'function') {
+            bat.addEventListener('levelchange', update);
+            bat.addEventListener('chargingchange', update);
+        }
+    }).catch(() => {});
+}
+if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+        if (_scanPowerScheduler) _scanPowerScheduler.setTabHidden(document.hidden);
+    });
+}
+
+function _activeScanPowerProfile() {
+    if (typeof resolveScanPowerProfile !== 'function') return null;
+    const isKiosk = typeof _isKioskDevice === 'function' ? _isKioskDevice() : false;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 900;
+    const reducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return resolveScanPowerProfile({
+        isKiosk,
+        isMobile,
+        reducedMotion,
+        lowBattery: _scanPowerLowBattery,
+    });
+}
 let _detectorNative = null;
 let _detectorZbar = null;
 let _barcodeEnginesReady = null;
@@ -5015,6 +5038,14 @@ function _tickScanCloud() {
         _scanCloudRaf = 0;
         return;
     }
+    if (_scanPowerScheduler && !_scanPowerScheduler.shouldDrawCloud()) {
+        if (!_scannerPaused && !document.hidden) {
+            _scanCloudRaf = requestAnimationFrame(_tickScanCloud);
+        } else {
+            _scanCloudRaf = 0;
+        }
+        return;
+    }
     const { ctx, w, h } = pack;
     ctx.clearRect(0, 0, w, h);
 
@@ -5113,6 +5144,7 @@ function openScanNameSearch() {
     if (!sheet) return;
     sheet.hidden = false;
     sheet.style.display = '';
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
     const el = document.getElementById('quick-product-name');
     if (el) setTimeout(() => el.focus(), 80);
 }
@@ -5125,6 +5157,7 @@ function closeScanNameSearch() {
     }
     clearQuickNameResults();
     _blurActiveTextInput();
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 }
 
 // ===== SCAN HISTORY (server-synced via app_settings key "scan_history") =====
@@ -6196,9 +6229,17 @@ function getCameraConstraints(extraVideo = {}) {
     const mode = s.camera_facing || 'environment';
     // Front cameras on older devices often have lower resolution — don't over-request
     const isFront = (mode === 'user');
+    const profile = _activeScanPowerProfile();
+    if (profile && typeof buildCameraConstraintFallbacks === 'function') {
+        const opts = { isFront, extraVideo };
+        if (mode === 'environment' || mode === 'user') opts.facingMode = mode;
+        else opts.deviceId = mode;
+        return buildCameraConstraintFallbacks(profile, opts)[0];
+    }
     const videoConstraints = {
-        width: { ideal: isFront ? 640 : 1920 },
-        height: { ideal: isFront ? 480 : 1080 },
+        width: { ideal: isFront ? 640 : 1280 },
+        height: { ideal: isFront ? 480 : 720 },
+        frameRate: { ideal: 15 },
         ...extraVideo
     };
     // Prefer continuous AF when the UA understands the ideal (ignored if unsupported)
@@ -9936,12 +9977,25 @@ let _currentPageId = 'dashboard';
 let _currentPageParam = null;
 let _pageHistory = [{ pageId: 'dashboard', param: null }];
 
-// One platform close request per scanner visit. Keep the existing page stack
-// authoritative, including _scanStepAside() when a product replaces the scan.
+// One platform close request whenever a sub-page or dismissible overlay/sheet is
+// active (not only while on the scanner). Keeps the existing page stack
+// authoritative — including _scanStepAside() when a scanned product opens
+// #modal-overlay over the root page or navigates to page-action / page-add —
+// and releases the watcher at the root page so Back exits the app normally.
 let _scanCloseWatcher = null;
 
 function _syncScanCloseWatcher() {
-    if (_currentPageId !== 'scan' || _pageHistory.length < 2 || _isKioskDevice()) {
+    const topOverlay = typeof _topOverlay === 'function' ? _topOverlay() : null;
+    const hasDismissibleSurface =
+        _pageHistory.length >= 2 ||
+        (typeof _screensaverActive !== 'undefined' && _screensaverActive) ||
+        (typeof _scanLookup !== 'undefined' && !!_scanLookup?.pending) ||
+        (typeof _medFamilyOpen !== 'undefined' && _medFamilyOpen) ||
+        (!!topOverlay && topOverlay.id !== 'setup-wizard') ||
+        (typeof _chatSheetIsOpen === 'function' && _chatSheetIsOpen()) ||
+        document.getElementById('scan-search-sheet')?.hidden === false;
+
+    if (!hasDismissibleSurface || _isKioskDevice()) {
         _scanCloseWatcher?.destroy();
         _scanCloseWatcher = null;
         return;
@@ -9966,12 +10020,16 @@ function _syncScanCloseWatcher() {
             else if (_topOverlay()) _closeTopOverlay();
             else if (_chatSheetIsOpen()) _closeChatSheet();
             else if (document.getElementById('scan-search-sheet')?.hidden === false) closeScanNameSearch();
-            else goBack();
+            else if (_pageHistory.length >= 2) goBack();
         } finally {
-            // Close watchers are single-use. A sheet may have left the scanner open.
+            // Close watchers are single-use. Re-arm if another surface or sub-page remains.
             _syncScanCloseWatcher();
         }
     });
+}
+
+function _syncCloseWatcher() {
+    _syncScanCloseWatcher();
 }
 
 function goBack(fallbackPage = 'dashboard') {
@@ -10004,6 +10062,7 @@ function refreshCurrentPage() {
             break;
         case 'products': loadAllProducts(); break;
         case 'recipe':   loadRecipeArchive(); break;
+        case 'planner':  plannerLoad(); break;
         case 'log':      loadLog(); break;
         // scan/ai/settings/chat: nessun dato live da ricaricare
     }
@@ -10284,6 +10343,7 @@ function showPage(pageId, param = null, options = {}) {
             loadShoppingList();
             break;
         case 'recipe': loadRecipeArchive(); break;
+        case 'planner': plannerLoad(); break;
         case 'log': loadLog(); break;
         case 'ai': initAICamera(); break;
         case 'settings': loadSettingsUI(); break;
@@ -17667,7 +17727,7 @@ function _medCabinetEmptyManual() {
     }, 400);
 }
 
-let _inventoryViewFilter = 'all'; // all | fav | opened | expiring
+let _inventoryViewFilter = 'all'; // all | fav | opened | expiring | expired | 7 | 30
 
 /**
  * How the pantry groups its rows: the genre (`category`, default) or the place (`location`).
@@ -17714,7 +17774,7 @@ function setInventoryGroupBy(mode) {
 }
 
 function setInventoryViewFilter(filter) {
-    const next = ['all', 'fav', 'opened', 'expiring'].includes(filter) ? filter : 'all';
+    const next = ['all', 'fav', 'opened', 'expiring', 'expired', '7', '30'].includes(String(filter)) ? String(filter) : 'all';
     _inventoryViewFilter = next;
     document.querySelectorAll('#inventory-view-chips .inv-view-chip').forEach(btn => {
         const on = btn.dataset.invFilter === next;
@@ -17740,6 +17800,17 @@ function _inventoryApplyViewFilter(items) {
             const d = daysUntilExpiry(i.expiry_date);
             return Number.isFinite(d) && d <= 7;
         });
+    } else if (['expired', '7', '30'].includes(_inventoryViewFilter)) {
+        // Expiry windows (from the fork feature): a window counts from today — expired is
+        // before today, '7' is today…day 7, '30' is today…day 30. Flattened soonest first.
+        const win = _inventoryViewFilter;
+        list = list.filter(i => {
+            if (!i.expiry_date) return false;
+            const d = daysUntilExpiry(i.expiry_date);
+            if (!Number.isFinite(d)) return false;
+            if (win === 'expired') return d < 0;
+            return d >= 0 && d <= Number(win);
+        }).sort((a, b) => daysUntilExpiry(a.expiry_date) - daysUntilExpiry(b.expiry_date));
     }
     // Pharmacy symptom chip (AI off): keep only boxes tagged for that category.
     if (_inventoryMedSymptomFilter && _inventoryIsMedicalContext()) {
@@ -17780,7 +17851,8 @@ function _invGroupHeaderHtml({ icon, label, count, extraClass = '' }) {
 function _invBuildListPlan(visible, options = {}) {
     const searching = !!options.searching || !!options.flat;
     const plan = [];
-    const groupByLocation = _inventoryGroupBy === 'location' && !options.flat && !searching && _inventoryGroupAvailable();
+    const expiryWindowActive = ['expired', '7', '30'].includes(_inventoryViewFilter);
+    const groupByLocation = _inventoryGroupBy === 'location' && !options.flat && !searching && _inventoryGroupAvailable() && !expiryWindowActive;
 
     if (groupByLocation) {
         const groups = {};
@@ -17806,7 +17878,7 @@ function _invBuildListPlan(visible, options = {}) {
     }
 
     if (options.flat || searching || _inventoryViewFilter !== 'all' || _inventoryIsMedicalContext()) {
-        const rows = (options.preserveOrder || searching) ? visible : _sortOpenedFirst(visible);
+        const rows = (options.preserveOrder || searching || expiryWindowActive) ? visible : _sortOpenedFirst(visible);
         rows.forEach(item => plan.push({ t: 'i', item, opts: {} }));
         return plan;
     }
@@ -21383,6 +21455,7 @@ function _closeTopOverlay() {
     if (_lastFocusedOutside && document.contains(_lastFocusedOutside)) {
         try { _lastFocusedOutside.focus({ preventScroll: true }); } catch (e) { /* gone */ }
     }
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
     return true;
 }
 
@@ -21432,6 +21505,7 @@ function _showModalOverlay() {
     _modalOpenedAt = Date.now();
     const el = document.getElementById('modal-overlay');
     if (el) el.style.display = 'flex';
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 }
 
 /** Backdrop click only — ignores the ghost click from the opening tap. */
@@ -21456,6 +21530,7 @@ function closeModal() {
     _scaleUserDismissed = false;
     _scaleWeightCallback = null;
     _bannerEditPending = false;
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 
     if (startSpesaAfterSpend) _spesaBeginScanning();
 }
@@ -22808,6 +22883,7 @@ function _scannerAiAllowed() {
 
 function pauseScanner() {
     _scannerPaused = true;
+    if (_scanPowerScheduler) _scanPowerScheduler.setUiPaused(true);
     _updateScanAiButton();
 }
 
@@ -22818,11 +22894,16 @@ function resumeScanner() {
     }
     if (_spesaScanUiBlocked()) {
         _scannerPaused = true;
+        if (_scanPowerScheduler) _scanPowerScheduler.setUiPaused(true);
         return;
     }
     _scannerPaused = false;
     const video = document.getElementById('scanner-video');
     if (video && video.paused) video.play().catch(() => {});
+    if (_scanPowerScheduler) {
+        _scanPowerScheduler.setUiPaused(false);
+        _startScanCloud();
+    }
     if (!quaggaRunning) {
         _startBestScanner(video);
     }
@@ -23059,7 +23140,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261214i';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216a';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23069,7 +23150,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261214i';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261216a';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -24262,6 +24343,7 @@ function _medShowFamilyPicker(rows) {
     host.hidden = false;
     const vp = document.getElementById('scanner-viewport');
     if (vp) vp.classList.add('is-family');
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 }
 
 function _medHideFamilyPicker() {
@@ -24270,6 +24352,7 @@ function _medHideFamilyPicker() {
     if (host) { host.hidden = true; const list = document.getElementById('scan-med-family-list'); if (list) list.innerHTML = ''; }
     const vp = document.getElementById('scanner-viewport');
     if (vp) vp.classList.remove('is-family');
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 }
 
 /** Household picked one real pack: confirm that AIC (catalogue-backed) and open its form. */
@@ -25387,12 +25470,17 @@ function _codesToVideoSpace(codes, frame) {
 
 function startUnifiedScanner(videoEl) {
     const gen = ++_scannerGen;
+    if (_scanPowerScheduler) {
+        _scanPowerScheduler.stop();
+        _scanPowerScheduler = null;
+    }
     quaggaRunning = true;
     _scanLastCode = '';
     _scanConsecCount = 0;
     // A new session starts eager: the backoff only ever belongs to the points of view that failed.
     _digitOcrMisses = 0;
     const startTime = Date.now();
+    const powerProfile = _activeScanPowerProfile();
     let frameCount = 0;
     let digitOcrBusy = false;
     let lastDigitOcrAt = 0;
@@ -25402,7 +25490,7 @@ function startUnifiedScanner(videoEl) {
     let missFrames = 0;
     const scannerLine = document.querySelector('.scanner-line');
 
-    scanLog('Unified scanner started');
+    scanLog(`Unified scanner started (profile=${powerProfile ? powerProfile.name : 'legacy'})`);
     _startScanCloud();
     _setScanHudState('scanning');
 
@@ -25414,6 +25502,7 @@ function startUnifiedScanner(videoEl) {
 
     function handleCodes(codes, method) {
         if (!codes || !codes.length) return false;
+        if (_scanPowerScheduler) _scanPowerScheduler.markActivity();
         feedback('detecting');
         const hit = codes[0];
         const geo = hit.boundingBox
@@ -25422,18 +25511,18 @@ function startUnifiedScanner(videoEl) {
         return _tryConfirmBarcode(hit.rawValue, hit.format, method, geo);
     }
 
-    async function loop() {
+    async function runTick(nowMs) {
         if (gen !== _scannerGen || !scannerStream) {
             quaggaRunning = false;
-            return;
+            return false;
         }
         if (_scannerPaused) {
-            requestAnimationFrame(loop);
-            return;
+            return true;
         }
 
         frameCount++;
-        const elapsed = Date.now() - startTime;
+        const now = nowMs || Date.now();
+        const elapsed = now - startTime;
         if (frameCount === 1) {
             feedback('scanning');
             // The medicine panel reads a LABEL, not a code: say what it is doing.
@@ -25442,14 +25531,14 @@ function startUnifiedScanner(videoEl) {
         }
 
         let foundThisFrame = false;
-        // In a country whose drug number is PRINTED, the medicine panel does not decode
-        // anything: no native detector, no ZBar, no Quagga, no digits under the bars. Only the
-        // label OCR below runs (step 5) — the barcode path is what confused the boxes.
+        let sharedFrame = null;
+        const getSharedFrame = () => {
+            if (!sharedFrame) sharedFrame = _scanDetectFrame(videoEl);
+            return sharedFrame;
+        };
         const decodeBarcodes = !_scanModeIsMedical() || _medScanBarcodes();
 
-        // 0) MEDICINE PANEL: the print's own BARCODE, on a magnified crop of the guide. This is
-        //    the path a pharmacist takes (the AIC is a Code 39 on the bollino), and it is exact:
-        //    the number that comes back IS the catalogue key, no OCR guesswork.
+        // 0) MEDICINE PANEL: the print's own BARCODE, on a magnified crop of the guide.
         if (_scanModeIsMedical() && decodeBarcodes && frameCount % 2 === 1) {
             const barcodeCrop = _medBarcodeCrop(videoEl);
             if (barcodeCrop) {
@@ -25458,7 +25547,7 @@ function startUnifiedScanner(videoEl) {
                         const codes = await _detectorNative.detect(barcodeCrop);
                         if (codes && codes.length > 0) {
                             foundThisFrame = true;
-                            if (handleCodes(codes, 'Native×2')) return;
+                            if (handleCodes(codes, 'Native×2')) return false;
                         }
                     } catch (e) { /* the engine refuses a canvas sometimes: ZBar below */ }
                 }
@@ -25467,52 +25556,26 @@ function startUnifiedScanner(videoEl) {
                         const codes = await _detectorZbar.detect(barcodeCrop);
                         if (codes && codes.length > 0) {
                             foundThisFrame = true;
-                            if (handleCodes(codes, 'ZBar×2')) return;
+                            if (handleCodes(codes, 'ZBar×2')) return false;
                         }
                     } catch (e) { /* nothing to read in this crop */ }
                 }
             }
         }
 
-        // 1) Native BarcodeDetector — throttled, on a DOWNSCALED frame (see `_scanDetectFrame`)
-        if (decodeBarcodes && _detectorNative) {
-            const _nowDetect = Date.now();
-            if ((_nowDetect - _scanLastDetectAt) >= _scanDetectGapMs()) {
-                _scanLastDetectAt = _nowDetect;
-                const frame = _scanDetectFrame(videoEl);
-                if (frame) {
-                    try {
-                        const codes = _codesToVideoSpace(await _detectorNative.detect(frame.canvas), frame);
-                        if (codes && codes.length > 0) {
-                            foundThisFrame = true;
-                            // Soft seek: move the cloud even before confirm, so the user
-                            // sees the "AI" lock onto the bars — wherever they are in frame.
-                            if (codes[0].boundingBox) {
-                                const rect = _barcodeBoxToViewport(videoEl, codes[0].boundingBox);
-                                if (rect) {
-                                    _scanDetectorHitUntil = Date.now() + 900;
-                                    _setScanTrackTarget(rect, 'seek');
-                                }
-                            }
-                            if (handleCodes(codes, 'Native')) return;
-                        }
-                    } catch (e) {
-                        if (frameCount === 1) scanLog(`Native detect error: ${e.message}`);
-                    }
-                }
-            }
-        }
-
-        // 2) ZBar WASM — deferred when native engine is active (saves CPU)
-        const useZbar = decodeBarcodes && (!_detectorNative || elapsed >= _ZBAR_FALLBACK_DELAY_MS);
-        const zbarEvery = (_offlineMode || !navigator.onLine) ? 1 : 2;
-        if (useZbar && _detectorZbar && frameCount % zbarEvery === 0) {
-            const frameZ = _scanDetectFrame(videoEl);
-            if (frameZ) {
+        // 1) Native BarcodeDetector — time-throttled on a single downscaled frame
+        const runNative = decodeBarcodes && _detectorNative && (
+            _scanPowerScheduler ? _scanPowerScheduler.shouldRun('native', now) : ((now - _scanLastDetectAt) >= _scanDetectGapMs())
+        );
+        if (runNative) {
+            _scanLastDetectAt = now;
+            const frame = getSharedFrame();
+            if (frame) {
                 try {
-                    const codes = _codesToVideoSpace(await _detectorZbar.detect(frameZ.canvas), frameZ);
+                    const codes = _codesToVideoSpace(await _detectorNative.detect(frame.canvas), frame);
                     if (codes && codes.length > 0) {
                         foundThisFrame = true;
+                        if (_scanPowerScheduler) _scanPowerScheduler.markActivity();
                         if (codes[0].boundingBox) {
                             const rect = _barcodeBoxToViewport(videoEl, codes[0].boundingBox);
                             if (rect) {
@@ -25520,7 +25583,35 @@ function startUnifiedScanner(videoEl) {
                                 _setScanTrackTarget(rect, 'seek');
                             }
                         }
-                        if (handleCodes(codes, 'ZBar')) return;
+                        if (handleCodes(codes, 'Native')) return false;
+                    }
+                } catch (e) {
+                    if (frameCount === 1) scanLog(`Native detect error: ${e.message}`);
+                }
+            }
+        }
+
+        // 2) ZBar WASM — time-throttled (4.5 Hz active -> 2 Hz relaxed instead of 30 Hz rAF)
+        const useZbar = decodeBarcodes && (!_detectorNative || elapsed >= _ZBAR_FALLBACK_DELAY_MS);
+        const runZbar = useZbar && _detectorZbar && (
+            _scanPowerScheduler ? _scanPowerScheduler.shouldRun('zbar', now) : (frameCount % 2 === 0)
+        );
+        if (runZbar) {
+            const frameZ = getSharedFrame();
+            if (frameZ) {
+                try {
+                    const codes = _codesToVideoSpace(await _detectorZbar.detect(frameZ.canvas), frameZ);
+                    if (codes && codes.length > 0) {
+                        foundThisFrame = true;
+                        if (_scanPowerScheduler) _scanPowerScheduler.markActivity();
+                        if (codes[0].boundingBox) {
+                            const rect = _barcodeBoxToViewport(videoEl, codes[0].boundingBox);
+                            if (rect) {
+                                _scanDetectorHitUntil = Date.now() + 900;
+                                _setScanTrackTarget(rect, 'seek');
+                            }
+                        }
+                        if (handleCodes(codes, 'ZBar')) return false;
                     }
                 } catch (e) {
                     if (frameCount <= 2) scanLog(`ZBar video detect error: ${e.message}`);
@@ -25528,89 +25619,72 @@ function startUnifiedScanner(videoEl) {
             }
         }
 
-        // 3) ZBar on enhanced crop variants — every 3 frames when ZBar pass is active
-        if (useZbar && decodeBarcodes && _detectorZbar && frameCount % 3 === 0) {
+        // 3) ZBar on enhanced crop variants — time-throttled (~2 Hz active -> ~1 Hz relaxed)
+        const runZbarCrop = useZbar && decodeBarcodes && _detectorZbar && (
+            _scanPowerScheduler ? _scanPowerScheduler.shouldRun('zbarCrop', now) : (frameCount % 3 === 0)
+        );
+        if (runZbarCrop) {
             const crop = _buildScanCropFrame(videoEl, frameCount);
             if (crop) {
                 try {
                     const codes = await _detectorZbar.detect(crop);
                     if (codes && codes.length > 0) {
                         foundThisFrame = true;
-                        if (handleCodes(codes, 'ZBar+')) return;
+                        if (handleCodes(codes, 'ZBar+')) return false;
                     }
                 } catch (_) {}
             }
         }
 
-        // 4) Local digit OCR (numbers under an EAN) — FOOD panel only: in the medicine panel the
-        // printed AIC is read by step 5, and hunting digits under the bars there is what put a
-        // pack serial into the form. Every fruitless attempt slows the next one down (1.8 s → 3.6
-        // → 5.4 → 7.2, capped): a wall pointing at a shelf used to run Tesseract every 1.8 s for
-        // hours, for a code nobody was showing it.
-        //
-        // NOT ON A KIOSK. This is the pass that kills the wall: the log of one session is
-        // `[SCAN] Stream OK` → `[SCAN] Local OCR engine ready` → `[kiosk] renderer-killed-oom`
-        // fourteen seconds later, with 814 MB free (twice, on two different days). Loading the
-        // Tesseract worker and drawing 1080×1920 video frames into a canvas to hand them over is
-        // the heaviest thing this page can do — and a wall reads BARCODES, which the native
-        // `BarcodeDetector` does in step 3 without any wasm at all. The digits-under-a-damaged-
-        // barcode rescue stays on the phone and the desktop, where a renderer has room; the
-        // medicine panel keeps its own reader (step 5), which loads the engine when the household
-        // actually asks to read a label.
-        const ocrDelay = _detectorNative ? _LOCAL_OCR_DELAY_NATIVE_MS : _LOCAL_OCR_DELAY_MS;
-        const ocrBackoff = 1800 * (1 + Math.min(_digitOcrMisses, 3));
-        if (!_isKioskDevice() && !_scanModeIsMedical() && elapsed > ocrDelay && !digitOcrBusy && (Date.now() - lastDigitOcrAt) > ocrBackoff) {
-            lastDigitOcrAt = Date.now();
+        // 4) Local digit OCR (numbers under an EAN) — adaptive backoff + idle cap
+        const ocrCfg = powerProfile ? powerProfile.ocr : null;
+        const ocrDelay = _detectorNative
+            ? (ocrCfg ? ocrCfg.delayNativeMs : _LOCAL_OCR_DELAY_NATIVE_MS)
+            : (ocrCfg ? ocrCfg.delayNoNativeMs : _LOCAL_OCR_DELAY_MS);
+        const ocrBase = ocrCfg ? ocrCfg.baseBackoffMs : 1800;
+        const ocrMaxMisses = ocrCfg ? ocrCfg.maxMisses : 6;
+        const ocrBackoff = ocrBase * (1 + Math.min(_digitOcrMisses, 3));
+        if (!_isKioskDevice() && !_scanModeIsMedical() && _digitOcrMisses < ocrMaxMisses
+            && elapsed > ocrDelay && !digitOcrBusy && (now - lastDigitOcrAt) > ocrBackoff) {
+            lastDigitOcrAt = now;
             digitOcrBusy = true;
             _tryLocalEanDigitOcr(videoEl).finally(() => { digitOcrBusy = false; });
         }
 
-        // 5) MEDICINE PANEL: the label is what we read. This is the PRIMARY path there, not a
-        // fallback — an Italian box carries no drug barcode, the AIC is printed. It starts on
-        // the first usable frames and keeps trying every 2 s, slowing down to 4 s after the
-        // first `_MED_OCR_MAX_ATTEMPTS` rather than giving up: a hand that moves the box into
-        // the rectangle must be answered, and the read line under the camera says what it saw.
+        // 5) MEDICINE PANEL: printed AIC label OCR (primary path — unchanged cadence)
         const medOcrInterval = medOcrAttempts >= _MED_OCR_MAX_ATTEMPTS ? _MED_OCR_IDLE_MS : _MED_OCR_INTERVAL_MS;
         if (_scanModeIsMedical() && _medOcrPatterns().length
             && !_medFamilyOpen
             && elapsed > _MED_OCR_FIRST_MS
-            && !medOcrBusy && (Date.now() - lastMedOcrAt) > medOcrInterval) {
+            && !medOcrBusy && (now - lastMedOcrAt) > medOcrInterval) {
             medOcrAttempts++;
-            lastMedOcrAt = Date.now();
+            lastMedOcrAt = now;
             medOcrBusy = true;
-            // A rejected read (not in the catalogue) is worth reading for a moment.
             if (Date.now() - _medLastRejectedAt > 1500) {
                 _setScanStatus(t('medical.ocr_reading'), 'retry', t('scan.method_med_ocr'));
             }
             _medReadLabelOcr({ silent: true }).then(reading => {
                 if (gen !== _scannerGen || !scannerStream) return;
                 if (!reading || (!reading.aic && !(reading.candidates || []).length)) {
-                    // Never a silent stop: the line under the camera already shows what was read,
-                    // and the status says the reader is still trying (the button is the shortcut).
                     if (medOcrAttempts >= 8) _setScanStatus(t('medical.ocr_not_found'), 'partial', '');
                     return;
                 }
-                // The letter was lost, the digits were not: the catalogue decides which run is a
-                // medicine (the pack's progressive number is in none of its rows).
                 if (!reading.aic) {
                     _medTryLooseReads(reading.candidates || []);
                     return;
                 }
-                // Not accepted from a single read: the household confirms among the closest real
-                // codes (a wrong last digit is invisible to the reader, never to the box).
                 _medConfirmRead(reading.aic);
             }).catch((e) => {
-                // Never silent: a `ReferenceError` in here (a missing declaration) used to be
-                // swallowed and looked exactly like "the engine reads nothing".
                 scanLog(`Medicine OCR attempt failed: ${(e && e.message) || e}`);
             }).finally(() => { medOcrBusy = false; });
         }
 
         if (!foundThisFrame) {
             missFrames++;
-            // No decoder hit: hunt the most barcode-like patch in the frame so the
-            // cloud follows the pack even when it's off-center (barcode panels only).
-            if (decodeBarcodes && missFrames >= 2) {
+            const runScout = decodeBarcodes && missFrames >= 2 && (
+                _scanPowerScheduler ? _scanPowerScheduler.shouldRun('scout', now) : true
+            );
+            if (runScout) {
                 _updateScanCloudScout(videoEl);
                 const hud = document.getElementById('scanner-viewport')?.dataset?.hud;
                 if (hud === 'partial' && missFrames > 18) _setScanHudState('scanning');
@@ -25620,11 +25694,32 @@ function startUnifiedScanner(videoEl) {
         }
 
         feedback('scanning');
-        if (frameCount % 60 === 0) scanLog(`Scanning f${frameCount} (${Math.round(elapsed / 1000)}s)`);
-        requestAnimationFrame(loop);
+        if (frameCount % 30 === 0) scanLog(`Scanning t${frameCount} (${Math.round(elapsed / 1000)}s)`);
+        return true;
     }
 
-    requestAnimationFrame(loop);
+    if (powerProfile && typeof createScanScheduler === 'function') {
+        _scanPowerScheduler = createScanScheduler(powerProfile, {
+            onTick: runTick,
+            onIdleSleep: () => {
+                if (gen !== _scannerGen || !scannerStream) return;
+                scanLog('Scanner idle sleep — releasing camera to save battery');
+                stopScanner();
+                if (typeof showToast === 'function') {
+                    showToast('Camera paused to save battery — tap Scan to resume', 'info');
+                }
+            },
+        });
+        _scanPowerScheduler.setUiPaused(_scannerPaused);
+        _scanPowerScheduler.setTabHidden(typeof document !== 'undefined' && !!document.hidden);
+        _scanPowerScheduler.start();
+    } else {
+        const fallbackLoop = async () => {
+            const keep = await runTick(Date.now());
+            if (keep && gen === _scannerGen && scannerStream) setTimeout(fallbackLoop, 100);
+        };
+        setTimeout(fallbackLoop, 100);
+    }
 }
 
 // ===== QUAGGA LEGACY SCANNER (only when native + ZBar unavailable) =====
@@ -25842,6 +25937,17 @@ function stopScanner() {
     cancelScanLookup(false);
     ++_scannerGeneration;
     _scannerPaused = false;
+    if (_scanPowerScheduler) {
+        _scanPowerScheduler.stop();
+        _scanPowerScheduler = null;
+    }
+    // Release resident Tesseract WASM worker RAM when leaving the scanner
+    if (_tesseractWorker && !_scanModeIsMedical()) {
+        try { _tesseractWorker.terminate(); } catch (_) {}
+        _tesseractWorker = null;
+        _tesseractInitPromise = null;
+        _tesseractWorkerMode = '';
+    }
     // The watchdog belongs to a call that is still in flight: stopping the scanner answers it.
     clearTimeout(_camWatchdogTimer);
     quaggaRunning = false;
@@ -27717,7 +27823,10 @@ function startManualEntry(barcode = '') {
     document.getElementById('pf-name').value = '';
     document.getElementById('pf-brand').value = '';
     document.getElementById('pf-category').value = '';
-    document.getElementById('pf-unit').value = 'pz';
+    const pfUnitNew = document.getElementById('pf-unit');
+    pfUnitNew.value = 'pz';
+    pfUnitNew.dataset.prevUnit = 'pz';
+    pfUnitNew.dataset.manuallySet = 'false';
     document.getElementById('pf-defqty').value = '1';
     document.getElementById('pf-notes').value = '';
     document.getElementById('pf-barcode').value = barcode || '';
@@ -27733,7 +27842,12 @@ function startManualEntry(barcode = '') {
 
     // Show barcode hint when no barcode was passed
     _updateBarcodeHint();
-    document.getElementById('pf-barcode').addEventListener('input', _updateBarcodeHint);
+    const barcodeInput = document.getElementById('pf-barcode');
+    if (barcodeInput) {
+        barcodeInput.removeEventListener('input', _updateBarcodeHint);
+        barcodeInput.addEventListener('input', _updateBarcodeHint);
+    }
+    if (_pfAutoDetectClassifier) _pfAutoDetectClassifier.cancel();
     
     // Remove datalist/autocomplete suggestions for new products (they cause confusion)
     document.getElementById('pf-name').removeAttribute('list');
@@ -27766,34 +27880,48 @@ function markQtyManuallySet() {
     document.getElementById('pf-defqty').dataset.manuallySet = 'true';
 }
 
+let _pfAutoDetectClassifier = null;
+function _getPfAutoDetectClassifier() {
+    if (_pfAutoDetectClassifier) return _pfAutoDetectClassifier;
+    if (typeof createDebouncedClassifier !== 'function') return null;
+    _pfAutoDetectClassifier = createDebouncedClassifier({
+        delayMs: 500,
+        minLen: 3,
+        syncClassify: (name, brand) => {
+            const cat = guessCategoryFromName(name, brand);
+            return (cat && cat !== 'altro') ? cat : null;
+        },
+        asyncClassify: (name) => (typeof classifyCategoryByEmbedding === 'function' ? classifyCategoryByEmbedding(name) : null),
+        onResult: (cat) => {
+            const sel = document.getElementById('pf-category');
+            if (!sel || sel.dataset.manuallySet === 'true') return;
+            sel.value = cat;
+            onCategoryChange(true);
+        },
+    });
+    return _pfAutoDetectClassifier;
+}
+
 function autoDetectCategory() {
     const nameEl = document.getElementById('pf-name');
     const brandEl = document.getElementById('pf-brand');
-    const name = String(nameEl?.value || '').trim();
-    if (name.length < 3) return;
-
     const catSelect = document.getElementById('pf-category');
-    // Don't override if user already manually selected something
-    if (catSelect.dataset.manuallySet === 'true') return;
-
-    // One vocabulary for every language — never a hardcoded keyword table.
+    if (!catSelect || catSelect.dataset.manuallySet === 'true') {
+        if (_pfAutoDetectClassifier) _pfAutoDetectClassifier.cancel();
+        return;
+    }
+    const name = String(nameEl?.value || '').trim();
     const brand = String(brandEl?.value || '').trim();
+    const deb = _getPfAutoDetectClassifier();
+    if (deb) {
+        deb.schedule(name, brand);
+        return;
+    }
+    if (name.length < 3) return;
     const cat = guessCategoryFromName(name, brand);
     if (cat && cat !== 'altro') {
         catSelect.value = cat;
         onCategoryChange(true);
-        return;
-    }
-
-    // Embedding fallback: async, only when the vocabulary named no genre.
-    if (typeof classifyCategoryByEmbedding === 'function') {
-        classifyCategoryByEmbedding(name).then(embCat => {
-            if (!embCat) return;
-            const sel = document.getElementById('pf-category');
-            if (!sel || sel.dataset.manuallySet === 'true') return;
-            sel.value = embCat;
-            onCategoryChange(true);
-        });
     }
 }
 
@@ -27802,9 +27930,9 @@ function onCategoryChange(fromAutoDetect = false) {
     const unitSelect = document.getElementById('pf-unit');
     const qtyInput = document.getElementById('pf-defqty');
     
-    // If user manually changed category via dropdown, don't auto-fill qty/unit
+    // If user manually changed category via dropdown, cancel any pending auto-detect & don't overwrite qty/unit
     if (!fromAutoDetect) {
-        // Mark qty as "set" so future auto-detects won't overwrite either
+        if (_pfAutoDetectClassifier) _pfAutoDetectClassifier.cancel();
         qtyInput.dataset.manuallySet = 'true';
         return;
     }
@@ -27819,8 +27947,12 @@ function onCategoryChange(fromAutoDetect = false) {
         const unitManuallySet = unitSelect.dataset.manuallySet === 'true';
         if (qtyInput.dataset.manuallySet !== 'true' && !unitManuallySet) {
             unitSelect.value = suggested.unit;
+            unitSelect.dataset.prevUnit = suggested.unit;
             qtyInput.value = suggested.qty;
-        } else if (qtyInput.dataset.manuallySet !== 'true' && unitManuallySet) {
+            const confRow = document.getElementById('pf-conf-size-row');
+            if (confRow) confRow.style.display = suggested.unit === 'conf' ? 'block' : 'none';
+        } else if (qtyInput.dataset.manuallySet !== 'true' && unitManuallySet && suggested.unit === unitSelect.value) {
+            // Never overwrite a manually-selected conf/pz quantity with a bulk g/ml default
             qtyInput.value = suggested.qty;
         }
     }
@@ -27828,10 +27960,42 @@ function onCategoryChange(fromAutoDetect = false) {
 
 function onPfUnitChange() {
     const unitEl = document.getElementById('pf-unit');
-    if (unitEl) unitEl.dataset.manuallySet = 'true';
-    const unit = unitEl?.value;
+    if (!unitEl) return;
+    const prevUnit = unitEl.dataset.prevUnit || '';
+    const nextUnit = unitEl.value;
+    unitEl.dataset.manuallySet = 'true';
+    unitEl.dataset.prevUnit = nextUnit;
+
+    const qtyEl = document.getElementById('pf-defqty');
     const confRow = document.getElementById('pf-conf-size-row');
-    if (confRow) confRow.style.display = unit === 'conf' ? 'block' : 'none';
+    const confSizeEl = document.getElementById('pf-conf-size');
+    const confUnitEl = document.getElementById('pf-conf-unit');
+
+    let fallbackBulkQty = null;
+    if ((nextUnit === 'g' || nextUnit === 'ml') && typeof suggestCategoryUnitQty === 'function') {
+        const cat = document.getElementById('pf-category')?.value || '';
+        const name = document.getElementById('pf-name')?.value || '';
+        const suggested = suggestCategoryUnitQty(cat, name);
+        if (suggested && suggested.unit === nextUnit) {
+            fallbackBulkQty = suggested.qty;
+        }
+    }
+
+    const transition = typeof computeProductFormUnitTransition === 'function'
+        ? computeProductFormUnitTransition({
+            prevUnit,
+            nextUnit,
+            curQty: qtyEl?.value,
+            confSize: confSizeEl?.value,
+            confUnit: confUnitEl?.value,
+            fallbackBulkQty,
+        })
+        : { qty: null, confSize: null, confUnit: null, showConfRow: nextUnit === 'conf' };
+
+    if (confRow) confRow.style.display = transition.showConfRow ? 'block' : 'none';
+    if (confSizeEl && transition.confSize !== null) confSizeEl.value = transition.confSize;
+    if (confUnitEl && transition.confUnit !== null) confUnitEl.value = transition.confUnit;
+    if (qtyEl && transition.qty !== null) qtyEl.value = transition.qty;
 }
 
 function _updateBarcodeHint() {
@@ -28638,7 +28802,10 @@ function editProductFromAction() {
     if (pfTagsEdit) pfTagsEdit.value = Array.isArray(currentProduct.tags) ? currentProduct.tags.join(', ') : '';
     const pfParentEdit = document.getElementById('pf-parent');
     if (pfParentEdit) pfParentEdit.value = currentProduct.parent_name || '';
-    document.getElementById('pf-unit').value = currentProduct.unit || 'pz';
+    const pfUnitEdit = document.getElementById('pf-unit');
+    pfUnitEdit.value = currentProduct.unit || 'pz';
+    pfUnitEdit.dataset.prevUnit = pfUnitEdit.value;
+    pfUnitEdit.dataset.manuallySet = 'true';
     document.getElementById('pf-defqty').value = currentProduct.default_quantity || 1;
     document.getElementById('product-form-title').textContent = t('product.title_edit');
     _syncProductMedicalUi(currentProduct);
@@ -33032,8 +33199,18 @@ function _pfAiFillFields(name, brand, category, barcode, imageUrl, quantityInfo)
     if (quantityInfo) {
         const cat = document.getElementById('pf-category')?.value || mapToLocalCategory(category || '', name || '');
         const detected = detectProductUnitAndQuantity(name, cat, quantityInfo);
-        document.getElementById('pf-unit').value = detected.unit;
-        document.getElementById('pf-defqty').value = detected.quantity;
+        const pfUnitAi = document.getElementById('pf-unit');
+        pfUnitAi.value = detected.unit;
+        pfUnitAi.dataset.prevUnit = detected.unit;
+        if (detected.unit === 'conf') {
+            document.getElementById('pf-defqty').value = detected.confCount || 1;
+            const confSizeEl = document.getElementById('pf-conf-size');
+            const confUnitEl = document.getElementById('pf-conf-unit');
+            if (confSizeEl && detected.quantity) confSizeEl.value = detected.quantity;
+            if (confUnitEl && detected.packageUnit) confUnitEl.value = detected.packageUnit;
+        } else {
+            document.getElementById('pf-defqty').value = detected.quantity;
+        }
         document.getElementById('pf-defqty').dataset.manuallySet = 'true';
         onPfUnitChange();
     }
@@ -38588,6 +38765,372 @@ function _recipeArchiveCardHtml(entry, archive, archiveIdx) {
     return html;
 }
 
+// ===== WEEKLY MEAL PLANNER (#283) =====
+let _plannerStart = '';
+let _plannerData = null;
+let _plannerMoveSource = null;
+let _plannerPicker = { date: '', slot: '', source: 'local' };
+let _plannerPickerResults = [];
+let _plannerPickerSeq = 0;
+
+function _plannerIso(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
+function _plannerMonday(dateStr) {
+    const d = dateStr ? new Date(dateStr + 'T12:00:00') : new Date();
+    const offset = (d.getDay() + 6) % 7; // Mon=0
+    d.setDate(d.getDate() - offset);
+    return _plannerIso(d);
+}
+
+function _plannerSlotLabel(slot) {
+    return slot === 'lunch' ? t('planner.lunch') : t('planner.dinner');
+}
+
+function _plannerDateLabel(iso, opts) {
+    try {
+        const locale = typeof _collationLocale === 'function' ? _collationLocale() : undefined;
+        return new Intl.DateTimeFormat(locale, opts || { weekday: 'short', day: 'numeric', month: 'short' })
+            .format(new Date(iso + 'T12:00:00'));
+    } catch (_) {
+        return iso;
+    }
+}
+
+function plannerToday() {
+    _plannerStart = _plannerMonday('');
+    plannerLoad();
+}
+
+function plannerShiftWeek(delta) {
+    const base = _plannerStart || _plannerMonday('');
+    const d = new Date(base + 'T12:00:00');
+    d.setDate(d.getDate() + delta * 7);
+    _plannerStart = _plannerIso(d);
+    plannerLoad();
+}
+
+async function plannerLoad() {
+    if (!_plannerStart) _plannerStart = _plannerMonday('');
+    try {
+        const res = await api('planner_week', { start: _plannerStart });
+        if (!res || !res.success) {
+            showToast(t('planner.load_error'), 'error');
+            return;
+        }
+        _plannerData = res;
+        _plannerStart = res.start || _plannerStart;
+        _plannerRender();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+function _plannerVerdictHtml(verdict) {
+    if (!verdict || verdict.status === 'empty') return '';
+    const map = {
+        all: ['is-all', '✅', t('planner.verdict_all')],
+        partial: ['is-partial', '⚠️', t('planner.verdict_partial')],
+        none: ['is-none', '❌', t('planner.verdict_none')],
+    };
+    const cfg = map[verdict.status];
+    if (!cfg) return '';
+    const missingNames = (verdict.missing || []).map((m) => m.name).filter(Boolean);
+    const title = missingNames.length ? missingNames.join(', ') : '';
+    return `<span class="planner-verdict ${cfg[0]}"${title ? ` title="${escapeAttr(title)}"` : ''}>${cfg[1]} ${escapeHtml(cfg[2])}</span>`;
+}
+
+function _plannerCellHtml(date, slot) {
+    const entry = _plannerData?.entries?.[date]?.[slot] || null;
+    const verdict = _plannerData?.verdicts?.[date]?.[slot] || null;
+    if (!entry) {
+        return `<button type="button" class="planner-cell planner-cell-empty" data-planner-date="${date}" data-planner-slot="${slot}" onclick="plannerCellTap('${date}','${slot}')" ondragover="event.preventDefault()" ondrop="plannerDropEvent(event,'${date}','${slot}')">+ ${escapeHtml(t('planner.add_to_cell'))}</button>`;
+    }
+    const moveArmed = _plannerMoveSource && _plannerMoveSource.date === date && _plannerMoveSource.slot === slot;
+    const missing = (verdict?.missing || []).map((m) => m.name).join(', ');
+    return `<div class="planner-cell planner-entry${moveArmed ? ' is-drop' : ''}" draggable="true"
+        data-planner-date="${date}" data-planner-slot="${slot}"
+        ondragstart="plannerDragStart(event,'${date}','${slot}')"
+        ondragover="event.preventDefault();this.classList.add('is-drop')"
+        ondragleave="this.classList.remove('is-drop')"
+        ondrop="plannerDropEvent(event,'${date}','${slot}')">
+        <div class="planner-cell-label">${escapeHtml(_plannerSlotLabel(slot))}</div>
+        <div class="planner-entry-title" onclick="plannerPickerOpen('${date}','${slot}')">${escapeHtml(entry.title)}</div>
+        <div class="planner-entry-meta">👥 ${Number(entry.portions) || 1}${missing ? ` · ❌ ${escapeHtml(missing)}` : ''}</div>
+        ${_plannerVerdictHtml(verdict)}
+        <div class="planner-entry-actions">
+            <button type="button" class="planner-portion-btn" onclick="plannerEntryPortions('${date}','${slot}',-1)" aria-label="-">−</button>
+            <button type="button" class="planner-portion-btn" onclick="plannerEntryPortions('${date}','${slot}',1)" aria-label="+">+</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="plannerStartMove('${date}','${slot}')" title="${escapeAttr(t('planner.move'))}">↪</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="plannerCellClear('${date}','${slot}')" title="${escapeAttr(t('planner.remove'))}">✕</button>
+        </div>
+    </div>`;
+}
+
+function _plannerRender() {
+    const grid = document.getElementById('planner-grid');
+    if (!grid || !_plannerData) return;
+    const days = Array.isArray(_plannerData.days) ? _plannerData.days : [];
+    const label = document.getElementById('planner-week-label');
+    if (label && days.length) {
+        const a = _plannerDateLabel(days[0], { day: 'numeric', month: 'short' });
+        const b = _plannerDateLabel(days[days.length - 1], { day: 'numeric', month: 'short', year: 'numeric' });
+        label.textContent = `${a} – ${b}`;
+    }
+    grid.innerHTML = days.map((date) => `<div class="planner-day">
+        <div class="planner-day-head">${escapeHtml(_plannerDateLabel(date))}</div>
+        ${_plannerCellHtml(date, 'lunch')}
+        ${_plannerCellHtml(date, 'dinner')}
+    </div>`).join('');
+    _plannerRenderMissing();
+}
+
+function _plannerRenderMissing() {
+    const host = document.getElementById('planner-missing');
+    const addBtn = document.getElementById('planner-add-missing-btn');
+    if (!host || !_plannerData) return;
+    const missing = Array.isArray(_plannerData.missing) ? _plannerData.missing : [];
+    const pending = missing.filter((m) => !m.on_shopping_list);
+    if (addBtn) addBtn.disabled = pending.length === 0;
+    if (!missing.length) {
+        host.innerHTML = `<p class="settings-hint">${escapeHtml(t('planner.missing_none'))}</p>`;
+        return;
+    }
+    host.innerHTML = `<h4>${escapeHtml(t('planner.missing_title'))} (${missing.length})</h4>` + missing.map((m) => `
+        <div class="planner-missing-row">
+            <span>${escapeHtml(m.name)}${m.qty ? ` · ${escapeHtml(m.qty)}` : ''}</span>
+            <span class="settings-hint">${escapeHtml((m.recipes || []).join(', '))}${m.on_shopping_list ? ' · 🛒' : ''}</span>
+        </div>`).join('');
+}
+
+function plannerCellTap(date, slot) {
+    if (_plannerMoveSource) {
+        plannerMoveTo(date, slot);
+        return;
+    }
+    plannerPickerOpen(date, slot);
+}
+
+function plannerDragStart(event, date, slot) {
+    _plannerMoveSource = { date, slot };
+    try { event.dataTransfer.setData('text/plain', `${date}|${slot}`); } catch (_) {}
+}
+
+function plannerDropEvent(event, date, slot) {
+    event.preventDefault();
+    try { event.currentTarget.classList.remove('is-drop'); } catch (_) {}
+    if (!_plannerMoveSource) return;
+    plannerMoveTo(date, slot);
+}
+
+async function plannerStartMove(date, slot) {
+    _plannerMoveSource = { date, slot };
+    showToast(t('planner.move_hint'), 'info');
+    _plannerRender();
+}
+
+async function plannerMoveTo(date, slot) {
+    const src = _plannerMoveSource;
+    _plannerMoveSource = null;
+    if (!src) return;
+    if (src.date === date && src.slot === slot) {
+        _plannerRender();
+        return;
+    }
+    try {
+        const res = await api('planner_save', {}, 'POST', {
+            date, slot, move: true, from_date: src.date, from_slot: src.slot,
+        });
+        if (!res || !res.success) showToast(t('error.generic'), 'error');
+        await plannerLoad();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+function _plannerPickerSourceLabel(src) {
+    switch (src) {
+        case 'mealie': return t('planner.source_mealie');
+        case 'tandoor': return t('planner.source_tandoor');
+        default: return t('planner.source_local');
+    }
+}
+
+function plannerPickerOpen(date, slot) {
+    _plannerPicker = { date, slot, source: 'local' };
+    const box = document.getElementById('planner-picker');
+    if (!box) return;
+    box.hidden = false;
+    const title = document.getElementById('planner-picker-title');
+    if (title) title.textContent = `${_plannerDateLabel(date)} · ${_plannerSlotLabel(slot)} – ${t('planner.pick_recipe')}`;
+    const input = document.getElementById('planner-picker-q');
+    if (input) input.value = '';
+    _plannerPickerSourcesRender();
+    plannerPickerSearch();
+    try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+}
+
+function plannerPickerClose() {
+    const box = document.getElementById('planner-picker');
+    if (box) box.hidden = true;
+}
+
+function _plannerPickerSourcesRender() {
+    const host = document.getElementById('planner-picker-sources');
+    if (!host) return;
+    const sources = Array.isArray(_plannerData?.available_sources) ? _plannerData.available_sources : [{ id: 'local', available: true }];
+    host.innerHTML = sources.filter((s) => s && s.available).map((s) => {
+        const id = String(s.id || 'local');
+        const on = id === _plannerPicker.source;
+        return `<button type="button" class="recipe-option-chip${on ? ' active' : ''}" onclick="plannerPickerSetSource('${escapeAttr(id)}')">${escapeHtml(_plannerPickerSourceLabel(id))}</button>`;
+    }).join('');
+}
+
+function plannerPickerSetSource(source) {
+    _plannerPicker.source = source || 'local';
+    _plannerPickerSourcesRender();
+    plannerPickerSearch();
+}
+
+let _plannerPickerTimer = null;
+function plannerPickerSearch() {
+    if (_plannerPickerTimer) clearTimeout(_plannerPickerTimer);
+    _plannerPickerTimer = setTimeout(_plannerPickerSearchNow, 220);
+}
+
+async function _plannerPickerSearchNow() {
+    _plannerPickerTimer = null;
+    const results = document.getElementById('planner-picker-results');
+    const q = (document.getElementById('planner-picker-q')?.value || '').trim();
+    const mySeq = ++_plannerPickerSeq;
+    if (results) results.innerHTML = `<p class="settings-hint">${escapeHtml(t('recipes.loading_msg'))}</p>`;
+    try {
+        const res = await api('planner_search', { source: _plannerPicker.source, q });
+        if (mySeq !== _plannerPickerSeq) return;
+        _plannerPickerResults = Array.isArray(res?.recipes) ? res.recipes : [];
+        if (!results) return;
+        if (!_plannerPickerResults.length) {
+            results.innerHTML = `<p class="settings-hint">${escapeHtml(t('planner.no_results'))}</p>`;
+            return;
+        }
+        results.innerHTML = _plannerPickerResults.map((r, i) => {
+            const meta = [ _plannerPickerSourceLabel(r.source) ];
+            if (r.servings) meta.push(`👥 ${Number(r.servings) || 2}`);
+            if (r.total_minutes) meta.push(`⏱ ${Number(r.total_minutes)} min`);
+            return `<button type="button" class="planner-picker-row" onclick="plannerPickIndex(${i})">
+                <span>${escapeHtml(r.title || '')}</span>
+                <span class="settings-hint">${escapeHtml(meta.join(' · '))}</span>
+            </button>`;
+        }).join('');
+    } catch (e) {
+        if (mySeq !== _plannerPickerSeq) return;
+        if (results) results.innerHTML = `<p class="settings-hint">${escapeHtml(t('error.connection'))}</p>`;
+    }
+}
+
+async function plannerPickIndex(index) {
+    const pick = _plannerPickerResults[Number(index)];
+    if (!pick) return;
+    const date = _plannerPicker.date;
+    const slot = _plannerPicker.slot;
+    try {
+        const res = await api('planner_detail', { source: pick.source, ref: pick.ref });
+        if (!res || !res.success || !res.recipe) {
+            showToast(t('planner.load_error'), 'error');
+            return;
+        }
+        const recipe = res.recipe;
+        const save = await api('planner_save', {}, 'POST', {
+            date, slot,
+            recipe: {
+                source: recipe.source || pick.source,
+                ref: recipe.ref || pick.ref,
+                title: recipe.title || pick.title || '',
+                portions: recipe.portions || pick.servings || 2,
+                total_minutes: recipe.total_minutes ?? pick.total_minutes ?? null,
+                ingredients: recipe.ingredients || [],
+                steps: recipe.steps || [],
+            },
+        });
+        if (!save || !save.success) {
+            showToast(t('error.generic'), 'error');
+            return;
+        }
+        plannerPickerClose();
+        showToast(t('planner.saved'), 'success');
+        await plannerLoad();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+function _plannerEntry(date, slot) {
+    return _plannerData?.entries?.[date]?.[slot] || null;
+}
+
+async function plannerEntryPortions(date, slot, delta) {
+    const entry = _plannerEntry(date, slot);
+    if (!entry) return;
+    const portions = Math.max(1, Math.min(20, (Number(entry.portions) || 2) + Number(delta || 0)));
+    if (portions === Number(entry.portions)) return;
+    try {
+        const res = await api('planner_save', {}, 'POST', {
+            date, slot,
+            recipe: {
+                source: entry.source,
+                ref: entry.ref,
+                title: entry.title,
+                portions,
+                total_minutes: entry.total_minutes,
+                ingredients: entry.ingredients || [],
+                steps: entry.steps || [],
+            },
+        });
+        if (!res || !res.success) showToast(t('error.generic'), 'error');
+        await plannerLoad();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+async function plannerCellClear(date, slot) {
+    try {
+        const res = await api('planner_save', {}, 'POST', { date, slot, clear: true });
+        if (!res || !res.success) {
+            showToast(t('error.generic'), 'error');
+            return;
+        }
+        showToast(t('planner.cleared'), 'success');
+        await plannerLoad();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+async function plannerAddMissing() {
+    try {
+        const res = await api('planner_add_missing', {}, 'POST', { start: _plannerStart || _plannerMonday('') });
+        if (!res || !res.success) {
+            showToast(t('error.generic'), 'error');
+            return;
+        }
+        const added = Number(res.added) || 0;
+        if (added > 0) {
+            showToast(t('planner.added_toast', { n: added }), 'success');
+        } else {
+            showToast(t('planner.no_missing_toast'), 'info');
+        }
+        try { if (typeof _refreshShoppingBadgeLight === 'function') _refreshShoppingBadgeLight(); } catch (_) {}
+        await plannerLoad();
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
 async function loadRecipeArchive() {
     // Always refetch: another device does not see a recipe created elsewhere otherwise
     // finché non si ricarica tutta la pagina (cache in-memory).
@@ -39004,9 +39547,235 @@ async function onHealthEnabledChange() {
     }
 }
 
+// ===== HOUSEHOLD NUTRITION PROFILES (#287) =====
+// The profiles live on the server (`household_members`), so every device reads the same family.
+// The client only renders them and sends the diner ids with a recipe/chat request; the server
+// resolves the ids and hard-validates the answer (an allergen is never served silently).
+let _householdMembers = [];
+let _householdMembersLoaded = false;
+let _householdSelectedDinerIds = null; // null = everybody at the table
+let _householdEditingId = 0;
+const _HOUSEHOLD_ALLERGEN_KEYS = ['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soybeans', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs'];
+
+function _householdAllergenLabel(key) {
+    switch (key) {
+        case 'gluten': return t('household.allergen_gluten');
+        case 'crustaceans': return t('household.allergen_crustaceans');
+        case 'eggs': return t('household.allergen_eggs');
+        case 'fish': return t('household.allergen_fish');
+        case 'peanuts': return t('household.allergen_peanuts');
+        case 'soybeans': return t('household.allergen_soybeans');
+        case 'milk': return t('household.allergen_milk');
+        case 'nuts': return t('household.allergen_nuts');
+        case 'celery': return t('household.allergen_celery');
+        case 'mustard': return t('household.allergen_mustard');
+        case 'sesame': return t('household.allergen_sesame');
+        case 'sulphites': return t('household.allergen_sulphites');
+        case 'lupin': return t('household.allergen_lupin');
+        case 'molluscs': return t('household.allergen_molluscs');
+        default: return key;
+    }
+}
+
+function _householdDietLabel(key) {
+    switch (key) {
+        case 'omnivore': return t('household.diet_omnivore');
+        case 'vegetarian': return t('household.diet_vegetarian');
+        case 'vegan': return t('household.diet_vegan');
+        case 'pescatarian': return t('household.diet_pescatarian');
+        case 'keto': return t('household.diet_keto');
+        case 'gluten_free': return t('household.diet_gluten_free');
+        default: return key;
+    }
+}
+
+async function _householdMembersLoad(force = false) {
+    if (_householdMembersLoaded && !force) {
+        _householdRenderAll();
+        return _householdMembers;
+    }
+    try {
+        const res = await api('household_members_list');
+        if (res && res.success) {
+            _householdMembers = Array.isArray(res.members) ? res.members : [];
+            _householdMembersLoaded = true;
+            _householdRenderAll();
+        }
+    } catch (_) { /* offline: keep what we have */ }
+    return _householdMembers;
+}
+
+function _householdRenderAll() {
+    _householdRenderList();
+    _householdRenderDinerSelectors();
+}
+
+function _householdRenderList() {
+    const host = document.getElementById('household-members-list');
+    if (!host) return;
+    if (!_householdMembers.length) {
+        host.innerHTML = `<p class="settings-hint">${escapeHtml(t('household.empty'))}</p>`;
+        return;
+    }
+    host.innerHTML = _householdMembers.map((m) => {
+        const bits = [_householdDietLabel(m.diet)];
+        if (m.age_band) bits.push(m.age_band);
+        if (m.kcal_target) bits.push(m.kcal_target + ' kcal');
+        if (Array.isArray(m.allergies) && m.allergies.length) {
+            bits.push(m.allergies.map(_householdAllergenLabel).join(', '));
+        }
+        if (Array.isArray(m.avoid) && m.avoid.length) bits.push(m.avoid.join(', '));
+        return `<div class="household-member-row">
+            <div class="household-member-info">
+                <strong>${escapeHtml(m.name)}</strong>
+                <span class="settings-hint">${escapeHtml(bits.filter(Boolean).join(' · '))}</span>
+            </div>
+            <div class="household-member-actions">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="householdMemberFormOpen(${Number(m.id) || 0})">${escapeHtml(t('household.edit'))}</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="householdMemberDelete(${Number(m.id) || 0})">${escapeHtml(t('household.delete'))}</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function _householdRenderDinerSelectors() {
+    const selectors = [
+        ['recipe-diners', 'recipe-diners-chips'],
+        ['chat-diners', 'chat-diners-chips'],
+    ];
+    const selected = _householdSelectedDinerIds
+        ? new Set(_householdSelectedDinerIds)
+        : new Set(_householdMembers.map((m) => Number(m.id)));
+    const html = _householdMembers.map((m) => {
+        const id = Number(m.id);
+        const on = selected.has(id);
+        return `<label class="recipe-option-chip"><input type="checkbox" data-diner-id="${id}"${on ? ' checked' : ''} onchange="householdToggleDiner(this)"> <span>${escapeHtml(m.name)}</span></label>`;
+    }).join('');
+    selectors.forEach(([boxId, chipsId]) => {
+        const box = document.getElementById(boxId);
+        const chips = document.getElementById(chipsId);
+        if (!box || !chips) return;
+        box.hidden = _householdMembers.length === 0;
+        chips.innerHTML = html;
+    });
+}
+
+function householdToggleDiner(el) {
+    const id = parseInt(el?.dataset?.dinerId || '0', 10);
+    if (!id) return;
+    const sel = _householdSelectedDinerIds
+        ? new Set(_householdSelectedDinerIds)
+        : new Set(_householdMembers.map((m) => Number(m.id)));
+    if (el.checked) sel.add(id); else sel.delete(id);
+    if (sel.size === 0) {
+        // At least one diner: unchecking the last one restores everybody.
+        sel.clear();
+        _householdMembers.forEach((m) => sel.add(Number(m.id)));
+    }
+    _householdSelectedDinerIds = [...sel];
+    _householdRenderDinerSelectors();
+}
+
+/** The `diners` payload for the recipe/chat requests (undefined = no members). */
+function _householdDinersPayload() {
+    if (!_householdMembers.length) return undefined;
+    if (!_householdSelectedDinerIds) return null;
+    const valid = _householdSelectedDinerIds.filter((id) => _householdMembers.some((m) => Number(m.id) === Number(id)));
+    return valid.length ? valid : null;
+}
+
+function householdMemberFormOpen(memberId = 0) {
+    _householdEditingId = Number(memberId) || 0;
+    const m = _householdMembers.find((x) => Number(x.id) === _householdEditingId) || null;
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal('household-member-name', m ? m.name : '');
+    setVal('household-member-age', m ? (m.age_band || '') : '');
+    setVal('household-member-diet', m ? (m.diet || 'omnivore') : 'omnivore');
+    setVal('household-member-kcal', m && m.kcal_target ? m.kcal_target : '');
+    setVal('household-member-avoid', m && Array.isArray(m.avoid) ? m.avoid.join(', ') : '');
+    const host = document.getElementById('household-member-allergens');
+    if (host) {
+        const picked = new Set(m ? (m.allergies || []) : []);
+        host.innerHTML = _HOUSEHOLD_ALLERGEN_KEYS.map((key) => (
+            `<label class="recipe-option-chip"><input type="checkbox" class="household-allergen-cb" value="${key}"${picked.has(key) ? ' checked' : ''}> <span>${escapeHtml(_householdAllergenLabel(key))}</span></label>`
+        )).join('');
+    }
+    const form = document.getElementById('household-member-form');
+    const addBtn = document.getElementById('household-member-add-btn');
+    if (form) form.hidden = false;
+    if (addBtn) addBtn.hidden = true;
+    const nameEl = document.getElementById('household-member-name');
+    if (nameEl) setTimeout(() => { try { nameEl.focus(); } catch (_) {} }, 50);
+}
+
+function householdMemberFormClose() {
+    _householdEditingId = 0;
+    const form = document.getElementById('household-member-form');
+    const addBtn = document.getElementById('household-member-add-btn');
+    if (form) form.hidden = true;
+    if (addBtn) addBtn.hidden = false;
+}
+
+async function householdMemberSave() {
+    const name = (document.getElementById('household-member-name')?.value || '').trim();
+    const payload = {
+        name,
+        age_band: document.getElementById('household-member-age')?.value || '',
+        diet: document.getElementById('household-member-diet')?.value || 'omnivore',
+        kcal_target: document.getElementById('household-member-kcal')?.value || null,
+        avoid: document.getElementById('household-member-avoid')?.value || '',
+        allergies: [...document.querySelectorAll('#household-member-allergens .household-allergen-cb:checked')].map((el) => el.value),
+    };
+    if (_householdEditingId) payload.id = _householdEditingId;
+    try {
+        const res = await api('household_members_save', {}, 'POST', payload);
+        if (!res || !res.success) {
+            showToast((res && res.error) || t('error.generic'), 'error');
+            return;
+        }
+        _householdMembers = Array.isArray(res.members) ? res.members : _householdMembers;
+        _householdMembersLoaded = true;
+        householdMemberFormClose();
+        _householdRenderAll();
+        showToast(t('household.saved'), 'success');
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
+async function householdMemberDelete(memberId) {
+    const m = _householdMembers.find((x) => Number(x.id) === Number(memberId));
+    if (!m) return;
+    if (typeof _showDestructiveConfirm === 'function') {
+        _showDestructiveConfirm(t('household.delete'), t('household.delete_confirm', { name: m.name }), () => _householdMemberDeleteNow(memberId));
+        return;
+    }
+    if (!window.confirm(t('household.delete_confirm', { name: m.name }))) return;
+    await _householdMemberDeleteNow(memberId);
+}
+
+async function _householdMemberDeleteNow(memberId) {
+    try {
+        const res = await api('household_members_save', {}, 'POST', { id: Number(memberId), delete: true });
+        if (res && res.success) {
+            _householdMembers = Array.isArray(res.members) ? res.members : _householdMembers.filter((x) => Number(x.id) !== Number(memberId));
+            if (_householdSelectedDinerIds) {
+                _householdSelectedDinerIds = _householdSelectedDinerIds.filter((id) => Number(id) !== Number(memberId));
+            }
+            _householdRenderAll();
+            showToast(t('household.deleted'), 'success');
+        } else {
+            showToast((res && res.error) || t('error.generic'), 'error');
+        }
+    } catch (e) {
+        showToast(t('error.connection'), 'error');
+    }
+}
+
 async function loadHealthSettingsTab() {
     applyHealthUiState();
     await loadHealthProfileIntoSettings();
+    await _householdMembersLoad(true);
     const urlEl = document.getElementById('health-pairing-url');
     if (urlEl) {
         urlEl.textContent = (t('settings.health.server_url')) + ': ' + (window.location.origin + window.location.pathname.replace(/\/?$/, '/'));
@@ -41013,6 +41782,13 @@ async function renderRecipe(r) {
         html += `<span class="recipe-tag recipe-source-tag">${escapeHtml(t('recipes.source_mealie'))}</span>`;
     } else if (_recipeLastSource === 'gemini') {
         html += `<span class="recipe-tag recipe-source-tag">${escapeHtml(t('recipes.source_ai'))}</span>`;
+    }
+    // Provenance (#287): which household profile this dish was built for.
+    if (Array.isArray(r.household_profiles) && r.household_profiles.length) {
+        const names = r.household_profiles.map(p => p.name).filter(Boolean).join(', ');
+        if (names) {
+            html += `<span class="recipe-tag recipe-household-tag" title="${escapeAttr(t('household.recipe_badge_title', { names }))}">👪 ${escapeHtml(t('household.recipe_badge', { names }))}</span>`;
+        }
     }
     // Favorite star — archives on first tap when the recipe is still new
     if (_cachedRecipe) {
@@ -44810,6 +45586,7 @@ async function _startRecipeGeneration(source) {
     const meal = getSelectedMealType();
     const persons = parseInt(document.getElementById('recipe-persons').value) || 1;
     const settings = getSettings();
+    await _householdMembersLoad();
 
     // Reset rejected ingredients on first generation (not regeneration)
     if ((_recipeVariationCount[meal] || 0) === 0) {
@@ -44861,6 +45638,7 @@ async function _startRecipeGeneration(source) {
             options,
             appliances: settings.appliances || [],
             dietary_restrictions: settings.dietary_restrictions || '',
+            diners: _householdDinersPayload(),
             today_recipes: [...new Set([...await getTodayRecipeTitles(), ..._generatedTodayTitles])],
             meal_plan_type: mealPlanType,
             variation: _recipeVariationCount[meal] || 0,
@@ -45018,7 +45796,8 @@ async function chatTransferToRecipes(btn, replyText) {
         const settings = getSettings();
         const result = await api('chat_to_recipe', {}, 'POST', {
             text: replyText,
-            lang: settings.lang || 'it'
+            lang: settings.lang || 'it',
+            diners: _householdDinersPayload(),
         });
         if (!result || !result.success || !result.recipe) {
             resetBtn();
@@ -45144,6 +45923,7 @@ async function sendChatMessage(opts = {}) {
     const input = document.getElementById('chat-input');
     const text = input.value.trim();
     if (!text) return;
+    if (typeof _householdMembersLoad === 'function') await _householdMembersLoad();
     
     input.value = '';
     
@@ -45175,6 +45955,7 @@ async function sendChatMessage(opts = {}) {
             history: fresh ? [] : chatHistory.slice(0, -1).slice(-20),
             appliances: settings.appliances || [],
             dietary_restrictions: settings.dietary_restrictions || '',
+            diners: _householdDinersPayload(),
             lang: _currentLang,
             fresh: fresh,
             recipe_ask: recipeAsk,

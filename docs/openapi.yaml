@@ -1,0 +1,376 @@
+openapi: 3.0.3
+info:
+  title: EverShelf Public REST API
+  version: 1.0.0
+  description: |
+    Versioned public REST API for EverShelf external integrations (Home Assistant, n8n, IFTTT, Make, AI assistants, and custom dashboards).
+    Authenticate all requests with a dedicated `API_KEY` configured in `.env` using `Authorization: Bearer <API_KEY>`.
+    Error responses are localized using `?lang=`, the `Accept-Language` header, or `APP_LANG` across all 6 supported locales (`en`, `it`, `de`, `es`, `fr`, `zh`).
+servers:
+  - url: /api/v1
+    description: EverShelf instance REST API v1
+security:
+  - BearerAuth: []
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Dedicated `API_KEY` configured in EverShelf `.env` (separate from `SETTINGS_TOKEN` / `API_TOKEN`).
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          example: unauthorized
+        message:
+          type: string
+          example: Invalid or missing Bearer API key.
+    InventoryItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        product_id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: string
+        category:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+        location:
+          type: string
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        opened_at:
+          type: string
+          nullable: true
+        vacuum_sealed:
+          type: boolean
+        added_at:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          nullable: true
+    InventoryCreateRequest:
+      type: object
+      properties:
+        product_id:
+          type: integer
+          description: Existing product ID (provide either `product_id` or `name`).
+        name:
+          type: string
+          description: Product name (reuses existing product by name or creates one).
+        brand:
+          type: string
+        category:
+          type: string
+          default: altro
+        unit:
+          type: string
+          default: pz
+        quantity:
+          type: number
+          minimum: 0.0001
+          default: 1
+        location:
+          type: string
+          default: dispensa
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+    InventoryPatchRequest:
+      type: object
+      properties:
+        quantity:
+          type: number
+          minimum: 0
+        location:
+          type: string
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        vacuum_sealed:
+          type: boolean
+        opened_at:
+          type: string
+          nullable: true
+        notes:
+          type: string
+    ShoppingItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        raw_name:
+          type: string
+        specification:
+          type: string
+        added_at:
+          type: string
+          nullable: true
+    ShoppingCreateRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        raw_name:
+          type: string
+        specification:
+          type: string
+    StatsResponse:
+      type: object
+      properties:
+        as_of:
+          type: string
+          format: date
+        total_products:
+          type: integer
+        active_inventory:
+          type: integer
+        expired:
+          type: integer
+        expiring_within_7d:
+          type: integer
+        shopping_count:
+          type: integer
+        by_location:
+          type: object
+          additionalProperties:
+            type: integer
+        transactions_30d:
+          type: object
+          properties:
+            in:
+              type: integer
+            out:
+              type: integer
+            waste:
+              type: integer
+paths:
+  /:
+    get:
+      summary: API v1 discovery
+      responses:
+        '200':
+          description: Version info and available endpoints
+        '401':
+          description: Missing or invalid Bearer API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: API_KEY is not configured in .env
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /inventory:
+    get:
+      summary: List active inventory items
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Case-insensitive substring filter across name, brand, category, and location.
+        - name: location
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: expiring_within_days
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+        - name: fields
+          in: query
+          schema:
+            type: string
+            enum: [full, compact]
+        - name: lang
+          in: query
+          schema:
+            type: string
+            enum: [en, it, de, es, fr, zh]
+      responses:
+        '200':
+          description: Active inventory list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InventoryItem'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Add an inventory item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryCreateRequest'
+      responses:
+        '201':
+          description: Inventory item created or merged into existing slot
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  merged:
+                    type: boolean
+                  item:
+                    $ref: '#/components/schemas/InventoryItem'
+        '400':
+          description: Missing required fields or invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Referenced product_id not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /inventory/{id}:
+    get:
+      summary: Fetch a single inventory item by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Inventory item
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item:
+                    $ref: '#/components/schemas/InventoryItem'
+        '404':
+          description: Inventory item not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      summary: Update quantity or fields on an inventory item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryPatchRequest'
+      responses:
+        '200':
+          description: Updated inventory item
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item:
+                    $ref: '#/components/schemas/InventoryItem'
+        '400':
+          description: Invalid payload or no updatable fields provided
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Inventory item not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /shopping:
+    get:
+      summary: Get current shopping list
+      responses:
+        '200':
+          description: Current shopping list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ShoppingItem'
+    post:
+      summary: Add an item to the shopping list (deduplicated)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShoppingCreateRequest'
+      responses:
+        '201':
+          description: Shopping list item created
+        '200':
+          description: Item already exists on the shopping list
+        '400':
+          description: Missing required name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /stats:
+    get:
+      summary: Get dashboard statistics
+      responses:
+        '200':
+          description: Dashboard summary counts and 30-day transaction totals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsResponse'

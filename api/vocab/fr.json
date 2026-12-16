@@ -2228,5 +2228,228 @@
         }
       ]
     }
+  },
+
+  "household": {
+    "allergens": {
+      "gluten": [
+        "blé",
+        "farine",
+        "pain",
+        "pâtes",
+        "spaghetti",
+        "nouilles",
+        "couscous",
+        "orge",
+        "seigle",
+        "avoine",
+        "semoule",
+        "chapelure",
+        "seitan",
+        "pâtisserie",
+        "gâteau",
+        "biscuits",
+        "bière",
+        "boulgour",
+        "cracker",
+        "pizza",
+        "baguette"
+      ],
+      "crustaceans": [
+        "crevette",
+        "crevettes",
+        "crabe",
+        "homard",
+        "langoustine",
+        "écrevisse",
+        "scampi"
+      ],
+      "eggs": [
+        "œuf",
+        "oeuf",
+        "œufs",
+        "oeufs",
+        "mayonnaise",
+        "omelette",
+        "meringue"
+      ],
+      "fish": [
+        "poisson",
+        "thon",
+        "saumon",
+        "cabillaud",
+        "anchois",
+        "sardine",
+        "maquereau",
+        "truite",
+        "bar",
+        "espadon",
+        "colin",
+        "merlu"
+      ],
+      "peanuts": [
+        "arachide",
+        "arachides",
+        "cacahuète",
+        "cacahuètes",
+        "beurre de cacahuète"
+      ],
+      "soybeans": [
+        "soja",
+        "soya",
+        "tofu",
+        "tempeh",
+        "edamame",
+        "miso",
+        "pousses de soja"
+      ],
+      "milk": [
+        "lait",
+        "fromage",
+        "beurre",
+        "crème",
+        "yaourt",
+        "yogourt",
+        "ricotta",
+        "mozzarella",
+        "parmesan",
+        "cheddar",
+        "feta",
+        "mascarpone",
+        "brie",
+        "gouda",
+        "kéfir",
+        "babeurre",
+        "béchamel",
+        "glace"
+      ],
+      "nuts": [
+        "amande",
+        "amandes",
+        "noix",
+        "noisette",
+        "noisettes",
+        "cajou",
+        "noix de cajou",
+        "pistache",
+        "pistaches",
+        "pacane",
+        "macadamia",
+        "pignons"
+      ],
+      "celery": [
+        "céleri",
+        "celeri",
+        "céleri-rave"
+      ],
+      "mustard": [
+        "moutarde",
+        "graines de moutarde"
+      ],
+      "sesame": [
+        "sésame",
+        "tahini"
+      ],
+      "sulphites": [
+        "sulfite",
+        "sulfites",
+        "vin",
+        "bière",
+        "vinaigre",
+        "fruits secs",
+        "abricots secs"
+      ],
+      "lupin": [
+        "lupin",
+        "lupins",
+        "farine de lupin"
+      ],
+      "molluscs": [
+        "moule",
+        "moules",
+        "palourde",
+        "palourdes",
+        "huître",
+        "huîtres",
+        "calmar",
+        "calamars",
+        "poulpe",
+        "pétoncle",
+        "escargot",
+        "seiche"
+      ]
+    },
+    "diet_terms": {
+      "vegan": [
+        "viande",
+        "poulet",
+        "bœuf",
+        "boeuf",
+        "porc",
+        "jambon",
+        "salami",
+        "saucisse",
+        "lard",
+        "dinde",
+        "agneau",
+        "veau",
+        "steak",
+        "hamburger",
+        "miel",
+        "gélatine"
+      ],
+      "vegetarian": [
+        "viande",
+        "poulet",
+        "bœuf",
+        "boeuf",
+        "porc",
+        "jambon",
+        "salami",
+        "saucisse",
+        "lard",
+        "dinde",
+        "agneau",
+        "veau",
+        "steak",
+        "hamburger"
+      ],
+      "pescatarian": [
+        "viande",
+        "poulet",
+        "bœuf",
+        "boeuf",
+        "porc",
+        "jambon",
+        "salami",
+        "saucisse",
+        "lard",
+        "dinde",
+        "agneau",
+        "veau",
+        "steak",
+        "hamburger"
+      ],
+      "keto": [
+        "sucre",
+        "pain",
+        "pâtes",
+        "riz",
+        "pomme de terre",
+        "pommes de terre",
+        "farine",
+        "maïs",
+        "pizza",
+        "gâteau",
+        "biscuits",
+        "miel",
+        "confiture",
+        "banane",
+        "raisin",
+        "couscous",
+        "polenta"
+      ],
+      "gluten_free": []
+    }
   }
 }

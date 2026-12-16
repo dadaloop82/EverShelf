@@ -5,6 +5,52 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-16
+
+### Weekly meal planner, household nutrition profiles and safer AI recipes
+
+- **Chat recipes are validated against the live pantry again** — `gemini_chat` now reads the
+  reply's own ingredient section with `recipeParseChatIngredients()` and links every row with
+  `recipeScorePantryMatch()` against the in-stock shelves (`geminiChatRecipeMissingIngredients`).
+  A missing ingredient triggers ONE rewrite carrying the missing names; a second miss refuses the
+  recipe with the localized `recipes.error_not_cookable` instead of serving a dish the household
+  cannot cook. The strict pantry rules apply to every kitchen turn (an ingredient named in an
+  older message is not proof of stock). Guard test: `scripts/check-chat-pantry.php`.
+- **Household nutrition profiles for the AI chef (#287)** — a `household_members` table (local
+  SQLite, never `.env`), managed in Settings → Salute (name, age band, diet
+  omnivore/vegetarian/vegan/pescatarian/keto/gluten-free, allergies from a fixed 14-allergen
+  vocabulary, disliked ingredients, optional daily kcal target). A diner selector appears in the
+  recipe dialog and in the chat chef (default: everybody). The constraints are applied TWICE:
+  `householdPromptBlock()` writes them into the prompt and `householdRecipeViolations()` hard
+  checks the answer (title + ingredients + steps) for allergens, diets, disliked items and an
+  impossible kcal target — a violating dish is refused with a localized message, never served
+  silently. Recipes carry `household_profiles` provenance and the sheet prints who it was built
+  for. Vocabulary data lives in `api/vocab/<lang>.json` → `household` and `api/prompts/*.json`,
+  labels in all six locales. Guard test: `scripts/check-household-profiles.php` (376 checks).
+- **Weekly visual meal planner (#283)** — a 7-day grid (lunch / dinner) with `planner_week`,
+  `planner_save`, `planner_search`, `planner_detail`, `planner_missing` and `planner_add_missing`
+  over the server-side `meal_plan_entries` table. Each cell has a per-cell pantry verdict
+  (✅ all / ⚠️ partial / ❌ missing) using the same matcher the recipe «Usa» uses. Recipes can be
+  assigned by tap/search, portions edited, moved (button on touch + drag on desktop) and cleared.
+  One button aggregates the week's deduplicated missing ingredients and pushes the ones not yet
+  on the list through `shoppingAddItemsCore()` (generic names, Bring! sync, blocklist and HA
+  webhook intact). Recipe picker reads the local archive, the Mealie catalog and a read-only
+  Tandoor adapter (`TANDOOR_URL` / `TANDOOR_TOKEN`). Guard test:
+  `scripts/check-meal-planner.php` (planner → shopping aggregation).
+- **Merged contributor PRs:** #356 Mealie catalog barcode endpoint, #357 scanner power controller
+  + adaptive cadence + 720p@15fps camera, #358 cached/debounced category classifier, #359
+  product-form unit transitions, #360 native back for scanned-item sheets, #361 AI-friendly
+  catalog filters + `api_manifest` + compact inventory, #362 `pantry_check` /
+  `mealie_shopping_plan` / `meal_planner_context`, #363 batch writes / `events_since` /
+  `recipe_substitutions`, #364 Public REST API v1 + OpenAPI 3.0 spec.
+- **From community forks:** OpenAI-compatible provider fallbacks (max_tokens ↔
+  max_completion_tokens, default-temperature / unsupported-temperature handling,
+  `OPENAI_REASONING_EFFORT` mapping from `thinkingBudget: 0`, reasoning-only answers), and
+  pantry expiry-window filters (expired / within 7 days / within 30 days) in the existing view
+  chips.
+- **Settings allowlist** documents the new env-only keys (`TANDOOR_URL`, `TANDOOR_TOKEN`,
+  `OPENAI_REASONING_EFFORT`, `MEALIE_RECIPE_MAX_MISSING`); schema and indexes regenerated.
+
 ## [2.2.46] - 2026-12-14
 
 ### Stocktake card: the «Aperto» flag is visible and editable at the shelf
