@@ -2270,7 +2270,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261216b'; // bump when translations change
+const _I18N_VERSION = '20261216c'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -23140,7 +23140,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216b';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216c';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23150,7 +23150,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261216b';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261216c';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -39254,6 +39254,7 @@ function openRecipeDialog() {
     const settings = getSettings();
     document.getElementById('recipe-overlay').style.display = 'flex';
     _hideRecipeEngineChoice();
+    if (typeof _householdMembersLoad === 'function') _householdMembersLoad();
 
     // Build meal selector radios — meals only, a juice is a drink.
     const mealGrid = document.getElementById('recipe-meal-grid');
