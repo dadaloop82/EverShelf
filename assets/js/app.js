@@ -665,6 +665,7 @@ function _openChatSheet(opts = {}) {
     const ov = document.getElementById('chat-overlay');
     if (!ov) return;
     ov.style.display = 'flex';
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
     try { initChat(opts); } catch (e) { /* chat init best-effort */ }
     setTimeout(() => {
         const input = document.getElementById('chat-input');
@@ -682,6 +683,7 @@ function _closeChatSheet() {
     _chatPharmacyMode = false;
     _chatPharmacyMedicines = null;
     _blurActiveTextInput();
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 }
 
 function _chatSheetIsOpen() {
@@ -5141,6 +5143,7 @@ function openScanNameSearch() {
     if (!sheet) return;
     sheet.hidden = false;
     sheet.style.display = '';
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
     const el = document.getElementById('quick-product-name');
     if (el) setTimeout(() => el.focus(), 80);
 }
@@ -5153,6 +5156,7 @@ function closeScanNameSearch() {
     }
     clearQuickNameResults();
     _blurActiveTextInput();
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 }
 
 // ===== SCAN HISTORY (server-synced via app_settings key "scan_history") =====
@@ -9972,12 +9976,25 @@ let _currentPageId = 'dashboard';
 let _currentPageParam = null;
 let _pageHistory = [{ pageId: 'dashboard', param: null }];
 
-// One platform close request per scanner visit. Keep the existing page stack
-// authoritative, including _scanStepAside() when a product replaces the scan.
+// One platform close request whenever a sub-page or dismissible overlay/sheet is
+// active (not only while on the scanner). Keeps the existing page stack
+// authoritative — including _scanStepAside() when a scanned product opens
+// #modal-overlay over the root page or navigates to page-action / page-add —
+// and releases the watcher at the root page so Back exits the app normally.
 let _scanCloseWatcher = null;
 
 function _syncScanCloseWatcher() {
-    if (_currentPageId !== 'scan' || _pageHistory.length < 2 || _isKioskDevice()) {
+    const topOverlay = typeof _topOverlay === 'function' ? _topOverlay() : null;
+    const hasDismissibleSurface =
+        _pageHistory.length >= 2 ||
+        (typeof _screensaverActive !== 'undefined' && _screensaverActive) ||
+        (typeof _scanLookup !== 'undefined' && !!_scanLookup?.pending) ||
+        (typeof _medFamilyOpen !== 'undefined' && _medFamilyOpen) ||
+        (!!topOverlay && topOverlay.id !== 'setup-wizard') ||
+        (typeof _chatSheetIsOpen === 'function' && _chatSheetIsOpen()) ||
+        document.getElementById('scan-search-sheet')?.hidden === false;
+
+    if (!hasDismissibleSurface || _isKioskDevice()) {
         _scanCloseWatcher?.destroy();
         _scanCloseWatcher = null;
         return;
@@ -10002,12 +10019,16 @@ function _syncScanCloseWatcher() {
             else if (_topOverlay()) _closeTopOverlay();
             else if (_chatSheetIsOpen()) _closeChatSheet();
             else if (document.getElementById('scan-search-sheet')?.hidden === false) closeScanNameSearch();
-            else goBack();
+            else if (_pageHistory.length >= 2) goBack();
         } finally {
-            // Close watchers are single-use. A sheet may have left the scanner open.
+            // Close watchers are single-use. Re-arm if another surface or sub-page remains.
             _syncScanCloseWatcher();
         }
     });
+}
+
+function _syncCloseWatcher() {
+    _syncScanCloseWatcher();
 }
 
 function goBack(fallbackPage = 'dashboard') {
@@ -21419,6 +21440,7 @@ function _closeTopOverlay() {
     if (_lastFocusedOutside && document.contains(_lastFocusedOutside)) {
         try { _lastFocusedOutside.focus({ preventScroll: true }); } catch (e) { /* gone */ }
     }
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
     return true;
 }
 
@@ -21468,6 +21490,7 @@ function _showModalOverlay() {
     _modalOpenedAt = Date.now();
     const el = document.getElementById('modal-overlay');
     if (el) el.style.display = 'flex';
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 }
 
 /** Backdrop click only — ignores the ghost click from the opening tap. */
@@ -21492,6 +21515,7 @@ function closeModal() {
     _scaleUserDismissed = false;
     _scaleWeightCallback = null;
     _bannerEditPending = false;
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 
     if (startSpesaAfterSpend) _spesaBeginScanning();
 }
@@ -24304,6 +24328,7 @@ function _medShowFamilyPicker(rows) {
     host.hidden = false;
     const vp = document.getElementById('scanner-viewport');
     if (vp) vp.classList.add('is-family');
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 }
 
 function _medHideFamilyPicker() {
@@ -24312,6 +24337,7 @@ function _medHideFamilyPicker() {
     if (host) { host.hidden = true; const list = document.getElementById('scan-med-family-list'); if (list) list.innerHTML = ''; }
     const vp = document.getElementById('scanner-viewport');
     if (vp) vp.classList.remove('is-family');
+    if (typeof _syncCloseWatcher === 'function') _syncCloseWatcher();
 }
 
 /** Household picked one real pack: confirm that AIC (catalogue-backed) and open its form. */
