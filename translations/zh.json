@@ -3794,5 +3794,16 @@
     "土豆",
     "苹果",
     "香蕉"
-  ]
+  ],
+  "rest": {
+    "unauthorized": "Bearer API 密钥缺失或无效。",
+    "api_key_not_configured": "公共 REST API 已禁用：请在 .env 中设置 API_KEY 以启用。",
+    "not_found": "未找到接口端点。",
+    "method_not_allowed": "此端点不支持该 HTTP 方法。",
+    "invalid_payload": "请求数据或字段格式无效。",
+    "missing_fields": "缺少必填字段。",
+    "product_not_found": "未找到指定的产品。",
+    "item_not_found": "未找到库存项目。",
+    "no_changes": "未提供可更新的字段。"
+  }
 }

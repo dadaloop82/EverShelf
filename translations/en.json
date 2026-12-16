@@ -3794,5 +3794,16 @@
     "Potatoes",
     "Apples",
     "Bananas"
-  ]
+  ],
+  "rest": {
+    "unauthorized": "Invalid or missing Bearer API key.",
+    "api_key_not_configured": "Public REST API is disabled: set API_KEY in .env to enable it.",
+    "not_found": "Endpoint not found.",
+    "method_not_allowed": "HTTP method not allowed for this endpoint.",
+    "invalid_payload": "Invalid request payload or field format.",
+    "missing_fields": "Missing required fields.",
+    "product_not_found": "Referenced product was not found.",
+    "item_not_found": "Inventory item not found.",
+    "no_changes": "No updatable fields were provided."
+  }
 }

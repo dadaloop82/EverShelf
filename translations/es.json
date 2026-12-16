@@ -3794,5 +3794,16 @@
     "Patatas",
     "Manzanas",
     "Plátanos"
-  ]
+  ],
+  "rest": {
+    "unauthorized": "Clave API Bearer faltante o no válida.",
+    "api_key_not_configured": "API REST pública desactivada: configura API_KEY en .env para habilitarla.",
+    "not_found": "Endpoint no encontrado.",
+    "method_not_allowed": "Método HTTP no permitido para este endpoint.",
+    "invalid_payload": "Carga de solicitud o formato de campo no válido.",
+    "missing_fields": "Faltan campos obligatorios.",
+    "product_not_found": "No se encontró el producto indicado.",
+    "item_not_found": "Artículo de inventario no encontrado.",
+    "no_changes": "No se proporcionaron campos actualizables."
+  }
 }

@@ -3794,5 +3794,16 @@
     "Kartoffeln",
     "Äpfel",
     "Bananen"
-  ]
+  ],
+  "rest": {
+    "unauthorized": "Ungültiger oder fehlender Bearer-API-Schlüssel.",
+    "api_key_not_configured": "Öffentliche REST-API deaktiviert: API_KEY in .env setzen.",
+    "not_found": "Endpunkt nicht gefunden.",
+    "method_not_allowed": "HTTP-Methode für diesen Endpunkt nicht erlaubt.",
+    "invalid_payload": "Ungültige Anfrage-Nutzdaten oder ungültiges Feldformat.",
+    "missing_fields": "Erforderliche Felder fehlen.",
+    "product_not_found": "Angegebenes Produkt nicht gefunden.",
+    "item_not_found": "Bestandseintrag nicht gefunden.",
+    "no_changes": "Keine aktualisierbaren Felder angegeben."
+  }
 }

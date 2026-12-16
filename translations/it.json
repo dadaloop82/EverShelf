@@ -3794,5 +3794,16 @@
     "Patate",
     "Mele",
     "Banane"
-  ]
+  ],
+  "rest": {
+    "unauthorized": "Chiave API Bearer mancante o non valida.",
+    "api_key_not_configured": "API REST pubblica disabilitata: imposta API_KEY in .env per attivarla.",
+    "not_found": "Endpoint non trovato.",
+    "method_not_allowed": "Metodo HTTP non consentito per questo endpoint.",
+    "invalid_payload": "Payload della richiesta o formato dei campi non valido.",
+    "missing_fields": "Campi obbligatori mancanti.",
+    "product_not_found": "Prodotto indicato non trovato.",
+    "item_not_found": "Articolo di inventario non trovato.",
+    "no_changes": "Nessun campo aggiornabile fornito."
+  }
 }
