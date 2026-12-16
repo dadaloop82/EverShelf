@@ -1443,427 +1443,427 @@ Use with: `sed -n "<line>p" assets/js/app.js` to jump to a function.
 38817:async function plannerLoad
 38833:function _plannerVerdictHtml
 38847:function _plannerCellHtml
-38874:function _plannerRender
-38892:function _plannerRenderMissing
-38910:function plannerCellTap
-38918:function plannerDragStart
-38923:function plannerDropEvent
-38930:async function plannerStartMove
-38936:async function plannerMoveTo
-38955:function _plannerPickerSourceLabel
-38963:function plannerPickerOpen
-38977:function plannerPickerClose
-38982:function _plannerPickerSourcesRender
-38993:function plannerPickerSetSource
-39000:function plannerPickerSearch
-39005:async function _plannerPickerSearchNow
-39035:async function plannerPickIndex
-39071:function _plannerEntry
-39075:async function plannerEntryPortions
-39100:async function plannerCellClear
-39114:async function plannerAddMissing
-39134:async function loadRecipeArchive
-39214:function _recipeRepeatMeal
-39224:function viewArchivedRecipe
-39248:function openRecipeDialog
-39312:function toggleRecipeOption
-39316:async function onRecipeFuelToggle
-39328:function updateRecipeFuelGenerateBtn
-39342:async function maybeAutoLogRecipeMeal
-39370:function healthTodayKey
-39378:function applyHealthUiState
-39396:function _loadWeatherSettingsIntoForm
-39414:function applyWeatherUiState
-39423:async function onWeatherEnabledChange
-39439:function _updateWeatherLocationLabel
-39456:async function searchWeatherCity
-39483:async function pickWeatherCity
-39508:async function refreshWeatherPreview
-39536:async function onHealthEnabledChange
-39560:function _householdAllergenLabel
-39580:function _householdDietLabel
-39592:async function _householdMembersLoad
-39608:function _householdRenderAll
-39613:function _householdRenderList
-39641:function _householdRenderDinerSelectors
-39663:function householdToggleDiner
-39680:function _householdDinersPayload
-39687:function householdMemberFormOpen
-39711:function householdMemberFormClose
-39719:async function householdMemberSave
-39746:async function householdMemberDelete
-39757:async function _householdMemberDeleteNow
-39775:async function loadHealthSettingsTab
-39797:async function loadHealthProfileIntoSettings
-39815:async function saveHealthProfileFromSettings
-39836:async function createHealthBridgeToken
-39887:async function unlinkHealthBridge
-39905:function closeRecipeDialog
-39909:function adjustRecipePersons
-39920:function _parseRecipeQtyString
-39936:function _normalizeRecipeIngQtyNumber
-39971:function _recipeRoundPieceQty
-39975:function _recipeFormatPieceQtyLabel
-39985:function _recipeResolvePieceQty
-40002:function _recipeGetServingCapForIngredient
-40022:function _recipeClampQtyForServings
-40036:function _recipeGetClosedProductBaseQty
-40057:function _recipeShouldUseAllRemainder
-40073:function _computeRecipeIngStockHint
-40128:function _formatRecipeStockQty
-40136:function _recipeIngStockHintHtml
-40145:function _recipeQtyThresholdForCook
-40151:function _isDepletedForRecipe
-40164:function _recipeIsWeakToken
-40181:function _recipeTokensMatch
-40203:function _recipeIngredientMatchScore
-40249:async function enrichRecipeIngredientsStock
-40374:function _updateRecipeStockHintsAfterScale
-40412:async function useRecipeIngredient
-40624:function _recipeUseSelectedPack
-40645:function _recipeUseItemAtLoc
-40656:function _recipeUseHeadHtml
-40695:function _recipeUseSyncHead
-40702:function selectRecipeUsePack
-40741:function selectRecipeUseLoc
-40759:function _recipeUseStockAtLoc
-40765:function _recipeUseAllChipLabel
-40776:function _recipeUseFractionMaxEntry
-40798:function _recipeUseFractionOptions
-40840:function _recipeUseFractionsHtml
-40856:function _recipeUseSyncFractions
-40863:function _recipeUseSetFraction
-40875:function switchRecipeUseUnit
-40919:function adjustRecipeUseQty
-40944:function _recipeUseConfirmFinishPack
-40970:async function submitRecipeUse
-41096:function showRecipeMoveModal
-41118:function _recipeMoveCancelStay
-41124:async function confirmRecipeMove
-41178:function _extractToolsFromSteps
-41206:function _recipeRatingStarsHtml
-41221:function _repaintRecipeRating
-41235:async function rateRecipe
-41257:async function toggleRecipeFavorite
-41290:function scaleRecipePersons
-41326:function _scaledRecipeIngQty
-41338:function formatRecipeShareText
-41409:function _closeRecipeShareSheet
-41414:async function copyRecipeShareText
-41439:function shareRecipeViaWhatsApp
-41454:function _showRecipeShareSheet
-41475:async function shareRecipe
-41504:function _recipeShoppingRecipeScaled
-41534:async function loadRecipeShoppingPlan
-41570:function renderRecipeShoppingPlan
-41613:async function addRecipeShoppingPlan
-41652:function _recipeScalablePantryCount
-41659:function _recipeUsedPantryCount
-41673:function _recipeCookFooterMode
-41686:function _refreshRecipeCookFooter
-41717:async function _recipeRedoIngredients
-41736:async function renderRecipe
-42072:function _recipeIngUsePayload
-42100:async function cookRecipeDeductSelected
-42163:function _bindRecipeIngredientOpens
-42246:function _stepApplianceName
-42262:function _layoutCookingWheelCards
-42320:function _cookingModeOpen
-42325:async function _cookingWakeLockOn
-42338:function _cookingWakeLockOff
-42363:function _recipeSheetSource
-42375:function _syncCookingRecipeUsedFlags
-42386:function _cookingFinishPendingCount
-42392:function _cookingFinishPrompt
-42421:function _closeCookingFinishPrompt
-42427:function _cookingFinishSkip
-42442:function _cookingVoiceStopRec
-42468:function _cookingVoiceArm
-42478:function _cookingTtsBusy
-42483:function _cookingVoiceStart
-42549:function _cookingVoiceHintHide
-42557:function _cookingVoiceHintOutside
-42573:function _cookingVoiceHint
-42623:function _cookingVoiceCommand
-42645:function _cookingVoiceDispatch
-42662:function _cookingRedo
-42669:async function _cookingFinishConfirm
-42681:function startCookingMode
-42747:function closeCookingMode
-42772:function restartCookingMode
-42781:function _setCookingWheelTilt
-42798:function _resetCookingWheelTilt
-42806:function _pulseCookingWheel
-42815:function _cookingStepFeedback
-42822:function _bindCookingWheelControls
-42927:function _animateCookingWheelTransition
-42942:function _cookingScrapTip
-42968:function _cookingHighlightText
-43007:function _renderCookingStepText
-43044:function _renderCookingStepIngredients
-43080:function renderCookingStep
-43164:function _renderZeroWasteTip
-43184:function _dismissZeroWasteTip
-43190:function _buildTtsRequest
-43221:function _buildHaTtsRequest
-43232:async function _ttsViaProxy
-43252:function _hasKioskTts
-43257:function _applyKioskTtsOverrides
-43263:async function speakCookingStep
-43295:function replayCookingTTS
-43302:function onTtsAuthTypeChange
-43309:function onTtsEngineChange
-43318:function onHaEnabledChange
-43324:function _applyHaSettingsUI
-43350:function _loadHaTab
-43356:function _renderHaSensorYaml
-43415:function copyHaSensorYaml
-43425:async function testHaConnection
-43450:function applyHaTtsPreset
-43494:function showHaWebhookHelp
-43499:async function saveHaSettings
-43588:function _notifyErrorText
-43601:function onNotifyEnabledChange
-43608:function _renderNotifyLanguageOptions
-43618:function _applyNotifySettingsUI
-43662:function _applyTelegramSettingsUI
-43681:async function saveTelegramSettings
-43700:function onPriceEnabledChange
-43706:function _applyWebPushSettingsUI
-43718:async function saveWebPushSettings
-43737:function _urlBase64ToUint8Array
-43746:async function subscribeWebPush
-43796:function _handPushInboxToken
-43815:async function _ensurePushInboxToken
-43831:async function testWebPush
-43847:function _notifyStatus
-43860:async function _loadNotifyTab
-43879:function _randomNtfyTopic
-43890:function generateNtfyTopic
-43903:async function saveNotifySettings
-43962:async function testNotify
-44000:function _healthcheckJobLabel
-44010:function _healthcheckAgo
-44024:function _renderHealthcheckJobs
-44050:function _healthcheckErrorText
-44064:async function testHealthcheck
-44098:async function clearHealthcheckUrl
-44116:function _initBrowserTtsVoices
-44186:function _pickTtsVoice
-44220:function _cookingAutoScrollStop
-44225:function _cookingAutoScrollStart
-44261:function _cookingReading
-44267:function _speakBrowser
-44329:function testSound
-44340:async function testTTS
-44511:function _ensureAudioUnlocked
-44524:function _playCookingTimerSound
-44564:function _notifyCookingTimer
-44595:function _parseStepTimers
-44624:function _parseStepTimer
-44628:function _formatTimerDisplay
-44637:function _extractTimerLabel
-44737:function setupCookingTimerSuggestion
-44771:function _cookingPaintStepAction
-44788:function addSuggestedCookingTimer
-44797:function addCookingTimer
-44812:function _cookingVoiceStop
-44820:function removeCookingTimer
-44828:function toggleCookingTimerById
-44855:function resetCookingTimerById
-44865:function _cookingTimerDoneById
-44883:function _cookingTimerRingPct
-44888:function _updateTimerCard
-44915:function _updateScreenFlash
-44932:function renderTimersBar
-44959:function clearAllCookingTimers
-44971:function toggleCookingTTS
-44982:function navigateCookingStep
-45009:function cookingUseIngredient
-45016:function updateRecipeMealTitle
-45027:function _renderMealSubTypes
-45042:function getSelectedSubType
-45054:function _clearMealPlanChip
-45061:function onMealPlanChipChange
-45069:function _renderMealPlanHint
-45120:function showRegenChoice
-45125:function cancelRegenChoice
-45130:function doRegenerateReplace
-45135:async function doRegenerateSave
-45143:function _doRegenerate
-45159:function regenerateRecipe
-45163:async function syncMealieCache
-45190:function _updateMealieCacheStatus
-45204:function _setMealieInstallProgress
-45213:function _mealieInstallErrorMessage
-45233:function _updateRecipeEngineHelp
-45245:function _updateMealieSetupStatus
-45281:async function discoverMealie
-45349:async function installMealie
-45468:function _recipeLoadingStageText
-45474:function _recipeLoadingStagesStop
-45480:function _recipeLoadingStagesStart
-45502:async function generateRecipe
-45545:function _recipeEngineOptions
-45552:function _showRecipeEngineChoice
-45569:function _hideRecipeEngineChoice
-45579:async function _startRecipeGeneration
-45746:function initChat
-45774:function sendChatSuggestion
-45780:function _looksLikeRecipe
-45788:async function chatTransferToRecipes
-45831:async function openIngredientDetail
-45847:async function openIngredientUse
-45859:function _recipeApiErrorMessage
-45875:function _chatLooksLikeRecipeAsk
-45881:async function generateRecipeForIngredient
-45912:function startRecipeFromProduct
-45922:async function sendChatMessage
-46003:function appendChatBubble
-46019:function formatChatReply
-46038:function renderChatHistory
-46059:function scrollChatBottom
-46065:function _chatWelcomeHtml
-46085:async function _chatStartFresh
-46096:function clearChat
-46106:function saveChatHistory
-46150:function _offlineCacheGet
-46153:function _offlineCacheSet
-46156:function _offlineCacheGetSettings
-46159:function _offlineCacheSetSettings
-46162:function _offlineProductsGet
-46165:function _offlineProductsSet
-46168:function _offlineProductFromInventoryItem
-46183:function _offlineSearchBarcode
-46197:function _offlineQueueGet
-46200:function _offlineQueueSet
-46204:function _offlineShoppingCacheGet
-46207:function _offlineShoppingCacheSet
-46210:function _offlineSmartCacheGet
-46213:function _offlineSmartCacheSet
-46223:function _shoppingSectionsCollapsedGet
-46226:function _shoppingSectionsCollapsedSet
-46229:function toggleShoppingSection
-46261:function _newClientOpId
-46275:function _queueWriteAfterNetworkFail
-46286:function _offlineQueuePush
-46316:function _handleOfflineApi
-46436:function _applyOptimisticUpdate
-46503:function _applyShoppingOptimisticUpdate
-46531:function _enterOfflineMode
-46552:async function _exitOfflineMode
-46566:function _renderOfflineBanner
-46602:function _offlineQueueDrop
-46611:async function _syncOfflineQueue
-46650:function _showNetworkOverlay
-46664:function _hideNetworkOverlay
-46699:function _paintOfflineStrip
-46734:async function _networkPingOnce
-46775:function _flushOfflineQueueSoon
-46804:function _inventorySearchActive
-46811:function _autoHomeDelayMs
-46820:function _clearInventorySearchSilently
-46832:function _resetAutoHomeTimer
-46838:function _cancelAutoHomeTimer
-46843:function _triggerAutoHome
-46865:function _screensaverTimeoutMs
-46894:function _screensaverForceSeconds
-46919:function _startForcedScreensaver
-46934:function _syncScreensaverPinUi
-46962:function _cycleScreensaverView
-46969:function _exitForcedScreensaver
-46979:function _previewScreensaver
-46996:function _maybeForceScreensaver
-47013:function _screensaverBlockedPage
-47038:function _noteVoiceActivity
-47043:function resetInactivityTimer
-47055:function _screensaverStopCameras
-47068:function activateScreensaver
-47088:function updateScreensaverClock
-47095:function dismissScreensaver
-47146:function _spesaScanUiBlocked
-47153:function _clearSpesaAiFallbackTimers
-47165:function _maybeStartSpesaAiFallbackTimer
-47169:function _showSpesaAiFallbackModal
-47174:function _spesaAiFallbackCancel
-47183:function toggleSpesaMode
-47188:function toggleSpesaModeFromCamera
-47193:function _spesaModeHasShoppingItem
-47213:function _syncSpesaQuickBtn
-47223:function _spesaCurrencySymbol
-47238:function _spesaFinishPrompt
-47267:function _spesaKeypad
-47279:async function _spesaFinishSave
-47294:function _spesaFinishSkip
-47300:function _spesaBeginScanning
-47314:function initSpesaMode
-47345:async function startSpesaMode
-47381:function endSpesaMode
-47398:function updateSpesaBanner
-47410:function _applySpesaScanUI
-47432:function _renderSpesaSessionList
-47467:async function _spesaSessionFieldChange
-47504:function _applyShoppingListRemovals
-47523:async function shoppingBoughtAfterAdd
-47555:async function spesaModeAfterAdd
-47613:async function _spesaRemovePurchasedFromList
-47654:function _familySiblingConfirmKey
-47658:function _getFamilySiblingConfirmed
-47672:function _isFamilySiblingRecentlyConfirmed
-47679:function _recordFamilySiblingConfirmed
-47689:function _dismissFamilySiblingPrompt
-47696:function _formatFamilySiblingDate
-47705:function _inferPackageSizeFromName
-47716:function _formatFamilySiblingStockLine
-47737:function _showFamilySiblingSuggest
-47797:function _spesaBannerStat
-47818:function _initScreensaverShortcutBtn
-47852:function initScreensaverShortcuts
-47859:function initInactivityWatcher
-48030:function _setupSeen
-48041:function _markSetupSeen
-48054:function _checklistPendingBeforeSave
-48065:function _ackSavedChecklistItems
-48078:function _checklistItemForStep
-48082:function _checklistState
-48093:function _checklistTodoItems
-48109:function _checklistNewsItems
-48121:function _assistantPendingSteps
-48140:function _renderSettingsChecklist
-48191:function _syncChecklistToggle
-48196:function _toggleChecklistItems
-48206:function _checklistGoTo
-48215:function _flashSettingsCard
-48232:function startSetupAssistant
-48250:function _setupDoneStep
-48257:function _getMissingSetupSteps
-48300:function _gdriveWizardNeeded
-48306:function _setupSteps
-48520:function showSetupWizard
-48537:function _renderSetupStep
-48568:function _setupSelectLang
-48575:function _setupGenerateTopic
-48581:function _setupPaint
-48593:async function _setupTestNotify
-48628:async function _setupTestHealthcheck
-48652:function _setupSkipStep
-48661:function _setupCollectCurrent
-48720:function setupWizardNav
-48751:async function _finishSetup
-48837:async function _runHeartbeat
-48853:function _setServerOffline
-48878:async function _flushOfflineReports
-48904:async function _handleServerRestored
-48919:function _heartbeatRetry
-48973:function _preloaderStage
-48993:function _preloaderUpdateRailProgress
-49012:async function _preloaderAwaitDwell
-49039:async function _runStartupCheck
-49380:function _startupHintText
-49388:function _showStartupWarningPopup
-49433:function _showStartupErrorPopup
-49441:function _startupRetry
-49446:function startHeartbeat
-49450:async function _initApp
-49728:async function _backgroundBringSync
+38875:function _plannerRender
+38893:function _plannerRenderMissing
+38911:function plannerCellTap
+38919:function plannerDragStart
+38924:function plannerDropEvent
+38931:async function plannerStartMove
+38937:async function plannerMoveTo
+38956:function _plannerPickerSourceLabel
+38964:function plannerPickerOpen
+38978:function plannerPickerClose
+38983:function _plannerPickerSourcesRender
+38994:function plannerPickerSetSource
+39001:function plannerPickerSearch
+39006:async function _plannerPickerSearchNow
+39036:async function plannerPickIndex
+39072:function _plannerEntry
+39076:async function plannerEntryPortions
+39101:async function plannerCellClear
+39115:async function plannerAddMissing
+39135:async function loadRecipeArchive
+39215:function _recipeRepeatMeal
+39225:function viewArchivedRecipe
+39249:function openRecipeDialog
+39313:function toggleRecipeOption
+39317:async function onRecipeFuelToggle
+39329:function updateRecipeFuelGenerateBtn
+39343:async function maybeAutoLogRecipeMeal
+39371:function healthTodayKey
+39379:function applyHealthUiState
+39397:function _loadWeatherSettingsIntoForm
+39415:function applyWeatherUiState
+39424:async function onWeatherEnabledChange
+39440:function _updateWeatherLocationLabel
+39457:async function searchWeatherCity
+39484:async function pickWeatherCity
+39509:async function refreshWeatherPreview
+39537:async function onHealthEnabledChange
+39561:function _householdAllergenLabel
+39581:function _householdDietLabel
+39593:async function _householdMembersLoad
+39609:function _householdRenderAll
+39614:function _householdRenderList
+39642:function _householdRenderDinerSelectors
+39664:function householdToggleDiner
+39681:function _householdDinersPayload
+39688:function householdMemberFormOpen
+39712:function householdMemberFormClose
+39720:async function householdMemberSave
+39747:async function householdMemberDelete
+39758:async function _householdMemberDeleteNow
+39776:async function loadHealthSettingsTab
+39798:async function loadHealthProfileIntoSettings
+39816:async function saveHealthProfileFromSettings
+39837:async function createHealthBridgeToken
+39888:async function unlinkHealthBridge
+39906:function closeRecipeDialog
+39910:function adjustRecipePersons
+39921:function _parseRecipeQtyString
+39937:function _normalizeRecipeIngQtyNumber
+39972:function _recipeRoundPieceQty
+39976:function _recipeFormatPieceQtyLabel
+39986:function _recipeResolvePieceQty
+40003:function _recipeGetServingCapForIngredient
+40023:function _recipeClampQtyForServings
+40037:function _recipeGetClosedProductBaseQty
+40058:function _recipeShouldUseAllRemainder
+40074:function _computeRecipeIngStockHint
+40129:function _formatRecipeStockQty
+40137:function _recipeIngStockHintHtml
+40146:function _recipeQtyThresholdForCook
+40152:function _isDepletedForRecipe
+40165:function _recipeIsWeakToken
+40182:function _recipeTokensMatch
+40204:function _recipeIngredientMatchScore
+40250:async function enrichRecipeIngredientsStock
+40375:function _updateRecipeStockHintsAfterScale
+40413:async function useRecipeIngredient
+40625:function _recipeUseSelectedPack
+40646:function _recipeUseItemAtLoc
+40657:function _recipeUseHeadHtml
+40696:function _recipeUseSyncHead
+40703:function selectRecipeUsePack
+40742:function selectRecipeUseLoc
+40760:function _recipeUseStockAtLoc
+40766:function _recipeUseAllChipLabel
+40777:function _recipeUseFractionMaxEntry
+40799:function _recipeUseFractionOptions
+40841:function _recipeUseFractionsHtml
+40857:function _recipeUseSyncFractions
+40864:function _recipeUseSetFraction
+40876:function switchRecipeUseUnit
+40920:function adjustRecipeUseQty
+40945:function _recipeUseConfirmFinishPack
+40971:async function submitRecipeUse
+41097:function showRecipeMoveModal
+41119:function _recipeMoveCancelStay
+41125:async function confirmRecipeMove
+41179:function _extractToolsFromSteps
+41207:function _recipeRatingStarsHtml
+41222:function _repaintRecipeRating
+41236:async function rateRecipe
+41258:async function toggleRecipeFavorite
+41291:function scaleRecipePersons
+41327:function _scaledRecipeIngQty
+41339:function formatRecipeShareText
+41410:function _closeRecipeShareSheet
+41415:async function copyRecipeShareText
+41440:function shareRecipeViaWhatsApp
+41455:function _showRecipeShareSheet
+41476:async function shareRecipe
+41505:function _recipeShoppingRecipeScaled
+41535:async function loadRecipeShoppingPlan
+41571:function renderRecipeShoppingPlan
+41614:async function addRecipeShoppingPlan
+41653:function _recipeScalablePantryCount
+41660:function _recipeUsedPantryCount
+41674:function _recipeCookFooterMode
+41687:function _refreshRecipeCookFooter
+41718:async function _recipeRedoIngredients
+41737:async function renderRecipe
+42073:function _recipeIngUsePayload
+42101:async function cookRecipeDeductSelected
+42164:function _bindRecipeIngredientOpens
+42247:function _stepApplianceName
+42263:function _layoutCookingWheelCards
+42321:function _cookingModeOpen
+42326:async function _cookingWakeLockOn
+42339:function _cookingWakeLockOff
+42364:function _recipeSheetSource
+42376:function _syncCookingRecipeUsedFlags
+42387:function _cookingFinishPendingCount
+42393:function _cookingFinishPrompt
+42422:function _closeCookingFinishPrompt
+42428:function _cookingFinishSkip
+42443:function _cookingVoiceStopRec
+42469:function _cookingVoiceArm
+42479:function _cookingTtsBusy
+42484:function _cookingVoiceStart
+42550:function _cookingVoiceHintHide
+42558:function _cookingVoiceHintOutside
+42574:function _cookingVoiceHint
+42624:function _cookingVoiceCommand
+42646:function _cookingVoiceDispatch
+42663:function _cookingRedo
+42670:async function _cookingFinishConfirm
+42682:function startCookingMode
+42748:function closeCookingMode
+42773:function restartCookingMode
+42782:function _setCookingWheelTilt
+42799:function _resetCookingWheelTilt
+42807:function _pulseCookingWheel
+42816:function _cookingStepFeedback
+42823:function _bindCookingWheelControls
+42928:function _animateCookingWheelTransition
+42943:function _cookingScrapTip
+42969:function _cookingHighlightText
+43008:function _renderCookingStepText
+43045:function _renderCookingStepIngredients
+43081:function renderCookingStep
+43165:function _renderZeroWasteTip
+43185:function _dismissZeroWasteTip
+43191:function _buildTtsRequest
+43222:function _buildHaTtsRequest
+43233:async function _ttsViaProxy
+43253:function _hasKioskTts
+43258:function _applyKioskTtsOverrides
+43264:async function speakCookingStep
+43296:function replayCookingTTS
+43303:function onTtsAuthTypeChange
+43310:function onTtsEngineChange
+43319:function onHaEnabledChange
+43325:function _applyHaSettingsUI
+43351:function _loadHaTab
+43357:function _renderHaSensorYaml
+43416:function copyHaSensorYaml
+43426:async function testHaConnection
+43451:function applyHaTtsPreset
+43495:function showHaWebhookHelp
+43500:async function saveHaSettings
+43589:function _notifyErrorText
+43602:function onNotifyEnabledChange
+43609:function _renderNotifyLanguageOptions
+43619:function _applyNotifySettingsUI
+43663:function _applyTelegramSettingsUI
+43682:async function saveTelegramSettings
+43701:function onPriceEnabledChange
+43707:function _applyWebPushSettingsUI
+43719:async function saveWebPushSettings
+43738:function _urlBase64ToUint8Array
+43747:async function subscribeWebPush
+43797:function _handPushInboxToken
+43816:async function _ensurePushInboxToken
+43832:async function testWebPush
+43848:function _notifyStatus
+43861:async function _loadNotifyTab
+43880:function _randomNtfyTopic
+43891:function generateNtfyTopic
+43904:async function saveNotifySettings
+43963:async function testNotify
+44001:function _healthcheckJobLabel
+44011:function _healthcheckAgo
+44025:function _renderHealthcheckJobs
+44051:function _healthcheckErrorText
+44065:async function testHealthcheck
+44099:async function clearHealthcheckUrl
+44117:function _initBrowserTtsVoices
+44187:function _pickTtsVoice
+44221:function _cookingAutoScrollStop
+44226:function _cookingAutoScrollStart
+44262:function _cookingReading
+44268:function _speakBrowser
+44330:function testSound
+44341:async function testTTS
+44512:function _ensureAudioUnlocked
+44525:function _playCookingTimerSound
+44565:function _notifyCookingTimer
+44596:function _parseStepTimers
+44625:function _parseStepTimer
+44629:function _formatTimerDisplay
+44638:function _extractTimerLabel
+44738:function setupCookingTimerSuggestion
+44772:function _cookingPaintStepAction
+44789:function addSuggestedCookingTimer
+44798:function addCookingTimer
+44813:function _cookingVoiceStop
+44821:function removeCookingTimer
+44829:function toggleCookingTimerById
+44856:function resetCookingTimerById
+44866:function _cookingTimerDoneById
+44884:function _cookingTimerRingPct
+44889:function _updateTimerCard
+44916:function _updateScreenFlash
+44933:function renderTimersBar
+44960:function clearAllCookingTimers
+44972:function toggleCookingTTS
+44983:function navigateCookingStep
+45010:function cookingUseIngredient
+45017:function updateRecipeMealTitle
+45028:function _renderMealSubTypes
+45043:function getSelectedSubType
+45055:function _clearMealPlanChip
+45062:function onMealPlanChipChange
+45070:function _renderMealPlanHint
+45121:function showRegenChoice
+45126:function cancelRegenChoice
+45131:function doRegenerateReplace
+45136:async function doRegenerateSave
+45144:function _doRegenerate
+45160:function regenerateRecipe
+45164:async function syncMealieCache
+45191:function _updateMealieCacheStatus
+45205:function _setMealieInstallProgress
+45214:function _mealieInstallErrorMessage
+45234:function _updateRecipeEngineHelp
+45246:function _updateMealieSetupStatus
+45282:async function discoverMealie
+45350:async function installMealie
+45469:function _recipeLoadingStageText
+45475:function _recipeLoadingStagesStop
+45481:function _recipeLoadingStagesStart
+45503:async function generateRecipe
+45546:function _recipeEngineOptions
+45553:function _showRecipeEngineChoice
+45570:function _hideRecipeEngineChoice
+45580:async function _startRecipeGeneration
+45747:function initChat
+45775:function sendChatSuggestion
+45781:function _looksLikeRecipe
+45789:async function chatTransferToRecipes
+45832:async function openIngredientDetail
+45848:async function openIngredientUse
+45860:function _recipeApiErrorMessage
+45876:function _chatLooksLikeRecipeAsk
+45882:async function generateRecipeForIngredient
+45913:function startRecipeFromProduct
+45923:async function sendChatMessage
+46004:function appendChatBubble
+46020:function formatChatReply
+46039:function renderChatHistory
+46060:function scrollChatBottom
+46066:function _chatWelcomeHtml
+46086:async function _chatStartFresh
+46097:function clearChat
+46107:function saveChatHistory
+46151:function _offlineCacheGet
+46154:function _offlineCacheSet
+46157:function _offlineCacheGetSettings
+46160:function _offlineCacheSetSettings
+46163:function _offlineProductsGet
+46166:function _offlineProductsSet
+46169:function _offlineProductFromInventoryItem
+46184:function _offlineSearchBarcode
+46198:function _offlineQueueGet
+46201:function _offlineQueueSet
+46205:function _offlineShoppingCacheGet
+46208:function _offlineShoppingCacheSet
+46211:function _offlineSmartCacheGet
+46214:function _offlineSmartCacheSet
+46224:function _shoppingSectionsCollapsedGet
+46227:function _shoppingSectionsCollapsedSet
+46230:function toggleShoppingSection
+46262:function _newClientOpId
+46276:function _queueWriteAfterNetworkFail
+46287:function _offlineQueuePush
+46317:function _handleOfflineApi
+46437:function _applyOptimisticUpdate
+46504:function _applyShoppingOptimisticUpdate
+46532:function _enterOfflineMode
+46553:async function _exitOfflineMode
+46567:function _renderOfflineBanner
+46603:function _offlineQueueDrop
+46612:async function _syncOfflineQueue
+46651:function _showNetworkOverlay
+46665:function _hideNetworkOverlay
+46700:function _paintOfflineStrip
+46735:async function _networkPingOnce
+46776:function _flushOfflineQueueSoon
+46805:function _inventorySearchActive
+46812:function _autoHomeDelayMs
+46821:function _clearInventorySearchSilently
+46833:function _resetAutoHomeTimer
+46839:function _cancelAutoHomeTimer
+46844:function _triggerAutoHome
+46866:function _screensaverTimeoutMs
+46895:function _screensaverForceSeconds
+46920:function _startForcedScreensaver
+46935:function _syncScreensaverPinUi
+46963:function _cycleScreensaverView
+46970:function _exitForcedScreensaver
+46980:function _previewScreensaver
+46997:function _maybeForceScreensaver
+47014:function _screensaverBlockedPage
+47039:function _noteVoiceActivity
+47044:function resetInactivityTimer
+47056:function _screensaverStopCameras
+47069:function activateScreensaver
+47089:function updateScreensaverClock
+47096:function dismissScreensaver
+47147:function _spesaScanUiBlocked
+47154:function _clearSpesaAiFallbackTimers
+47166:function _maybeStartSpesaAiFallbackTimer
+47170:function _showSpesaAiFallbackModal
+47175:function _spesaAiFallbackCancel
+47184:function toggleSpesaMode
+47189:function toggleSpesaModeFromCamera
+47194:function _spesaModeHasShoppingItem
+47214:function _syncSpesaQuickBtn
+47224:function _spesaCurrencySymbol
+47239:function _spesaFinishPrompt
+47268:function _spesaKeypad
+47280:async function _spesaFinishSave
+47295:function _spesaFinishSkip
+47301:function _spesaBeginScanning
+47315:function initSpesaMode
+47346:async function startSpesaMode
+47382:function endSpesaMode
+47399:function updateSpesaBanner
+47411:function _applySpesaScanUI
+47433:function _renderSpesaSessionList
+47468:async function _spesaSessionFieldChange
+47505:function _applyShoppingListRemovals
+47524:async function shoppingBoughtAfterAdd
+47556:async function spesaModeAfterAdd
+47614:async function _spesaRemovePurchasedFromList
+47655:function _familySiblingConfirmKey
+47659:function _getFamilySiblingConfirmed
+47673:function _isFamilySiblingRecentlyConfirmed
+47680:function _recordFamilySiblingConfirmed
+47690:function _dismissFamilySiblingPrompt
+47697:function _formatFamilySiblingDate
+47706:function _inferPackageSizeFromName
+47717:function _formatFamilySiblingStockLine
+47738:function _showFamilySiblingSuggest
+47798:function _spesaBannerStat
+47819:function _initScreensaverShortcutBtn
+47853:function initScreensaverShortcuts
+47860:function initInactivityWatcher
+48031:function _setupSeen
+48042:function _markSetupSeen
+48055:function _checklistPendingBeforeSave
+48066:function _ackSavedChecklistItems
+48079:function _checklistItemForStep
+48083:function _checklistState
+48094:function _checklistTodoItems
+48110:function _checklistNewsItems
+48122:function _assistantPendingSteps
+48141:function _renderSettingsChecklist
+48192:function _syncChecklistToggle
+48197:function _toggleChecklistItems
+48207:function _checklistGoTo
+48216:function _flashSettingsCard
+48233:function startSetupAssistant
+48251:function _setupDoneStep
+48258:function _getMissingSetupSteps
+48301:function _gdriveWizardNeeded
+48307:function _setupSteps
+48521:function showSetupWizard
+48538:function _renderSetupStep
+48569:function _setupSelectLang
+48576:function _setupGenerateTopic
+48582:function _setupPaint
+48594:async function _setupTestNotify
+48629:async function _setupTestHealthcheck
+48653:function _setupSkipStep
+48662:function _setupCollectCurrent
+48721:function setupWizardNav
+48752:async function _finishSetup
+48838:async function _runHeartbeat
+48854:function _setServerOffline
+48879:async function _flushOfflineReports
+48905:async function _handleServerRestored
+48920:function _heartbeatRetry
+48974:function _preloaderStage
+48994:function _preloaderUpdateRailProgress
+49013:async function _preloaderAwaitDwell
+49040:async function _runStartupCheck
+49381:function _startupHintText
+49389:function _showStartupWarningPopup
+49434:function _showStartupErrorPopup
+49442:function _startupRetry
+49447:function startHeartbeat
+49451:async function _initApp
+49729:async function _backgroundBringSync
 ```

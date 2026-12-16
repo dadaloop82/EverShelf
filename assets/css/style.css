@@ -16538,6 +16538,7 @@ html.no-camera #scan-spesa-quick-btn { display: none !important; }
 .household-member-form { margin-top: 10px; }
 .recipe-diners { margin: 8px 0; }
 .chat-diners { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px; align-items: center; }
+.chat-diners[hidden] { display: none; }
 .chat-diners-label { font-size: 0.8rem; color: var(--text-muted); }
 
 /* ===== WEEKLY MEAL PLANNER (#283) ===== */

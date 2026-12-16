@@ -2270,7 +2270,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261216a'; // bump when translations change
+const _I18N_VERSION = '20261216b'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -23140,7 +23140,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216b';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23150,7 +23150,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261216a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261216b';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -38854,15 +38854,16 @@ function _plannerCellHtml(date, slot) {
     const missing = (verdict?.missing || []).map((m) => m.name).join(', ');
     return `<div class="planner-cell planner-entry${moveArmed ? ' is-drop' : ''}" draggable="true"
         data-planner-date="${date}" data-planner-slot="${slot}"
+        onclick="if(_plannerMoveSource)plannerCellTap('${date}','${slot}')"
         ondragstart="plannerDragStart(event,'${date}','${slot}')"
         ondragover="event.preventDefault();this.classList.add('is-drop')"
         ondragleave="this.classList.remove('is-drop')"
         ondrop="plannerDropEvent(event,'${date}','${slot}')">
         <div class="planner-cell-label">${escapeHtml(_plannerSlotLabel(slot))}</div>
-        <div class="planner-entry-title" onclick="plannerPickerOpen('${date}','${slot}')">${escapeHtml(entry.title)}</div>
+        <div class="planner-entry-title" onclick="event.stopPropagation();if(_plannerMoveSource){plannerMoveTo('${date}','${slot}');}else{plannerPickerOpen('${date}','${slot}');}">${escapeHtml(entry.title)}</div>
         <div class="planner-entry-meta">👥 ${Number(entry.portions) || 1}${missing ? ` · ❌ ${escapeHtml(missing)}` : ''}</div>
         ${_plannerVerdictHtml(verdict)}
-        <div class="planner-entry-actions">
+        <div class="planner-entry-actions" onclick="event.stopPropagation()">
             <button type="button" class="planner-portion-btn" onclick="plannerEntryPortions('${date}','${slot}',-1)" aria-label="-">−</button>
             <button type="button" class="planner-portion-btn" onclick="plannerEntryPortions('${date}','${slot}',1)" aria-label="+">+</button>
             <button type="button" class="btn btn-ghost btn-sm" onclick="plannerStartMove('${date}','${slot}')" title="${escapeAttr(t('planner.move'))}">↪</button>
