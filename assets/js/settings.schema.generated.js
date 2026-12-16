@@ -1681,6 +1681,10 @@ window.EVERSHELF_SETTINGS_SCHEMA = {
             "reason": "security"
         },
         {
+            "env": "API_KEY",
+            "reason": "security"
+        },
+        {
             "env": "ALLOW_OPEN_LAN",
             "reason": "security"
         },

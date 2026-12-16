@@ -1850,205 +1850,210 @@ function evershelfSettingsSchema(): array
     ),
     38 => 
     array (
-      'env' => 'ALLOW_OPEN_LAN',
+      'env' => 'API_KEY',
       'reason' => 'security',
     ),
     39 => 
     array (
-      'env' => 'ALLOWED_HOSTS',
+      'env' => 'ALLOW_OPEN_LAN',
       'reason' => 'security',
     ),
     40 => 
     array (
-      'env' => 'CORS_ORIGIN',
+      'env' => 'ALLOWED_HOSTS',
       'reason' => 'security',
     ),
     41 => 
     array (
-      'env' => 'TRUSTED_PROXIES',
+      'env' => 'CORS_ORIGIN',
       'reason' => 'security',
     ),
     42 => 
     array (
-      'env' => 'API_BOOTSTRAP_OPEN',
+      'env' => 'TRUSTED_PROXIES',
       'reason' => 'security',
     ),
     43 => 
     array (
-      'env' => 'GH_ISSUE_TOKEN',
+      'env' => 'API_BOOTSTRAP_OPEN',
       'reason' => 'security',
     ),
     44 => 
     array (
-      'env' => 'GH_ISSUE_TOKEN_ENC',
+      'env' => 'GH_ISSUE_TOKEN',
       'reason' => 'security',
     ),
     45 => 
     array (
-      'env' => 'GH_ISSUE_TOKEN_KEY',
+      'env' => 'GH_ISSUE_TOKEN_ENC',
       'reason' => 'security',
     ),
     46 => 
     array (
-      'env' => 'REPORT_ENABLED',
+      'env' => 'GH_ISSUE_TOKEN_KEY',
       'reason' => 'security',
     ),
     47 => 
     array (
-      'env' => 'INSTANCE_NAME',
-      'reason' => 'advanced',
+      'env' => 'REPORT_ENABLED',
+      'reason' => 'security',
     ),
     48 => 
     array (
-      'env' => 'HA_WEBHOOK_EVENTS',
+      'env' => 'INSTANCE_NAME',
       'reason' => 'advanced',
     ),
     49 => 
     array (
-      'env' => 'EXPIRY_ALERT_HOUR',
+      'env' => 'HA_WEBHOOK_EVENTS',
       'reason' => 'advanced',
     ),
     50 => 
     array (
-      'env' => 'NOTIFY_CHANNELS',
+      'env' => 'EXPIRY_ALERT_HOUR',
       'reason' => 'advanced',
     ),
     51 => 
     array (
-      'env' => 'NOTIFY_EVENTS',
+      'env' => 'NOTIFY_CHANNELS',
       'reason' => 'advanced',
     ),
     52 => 
     array (
-      'env' => 'TELEGRAM_WEBHOOK_SECRET',
-      'reason' => 'security',
+      'env' => 'NOTIFY_EVENTS',
+      'reason' => 'advanced',
     ),
     53 => 
     array (
-      'env' => 'ICS_TOKEN',
+      'env' => 'TELEGRAM_WEBHOOK_SECRET',
       'reason' => 'security',
     ),
     54 => 
     array (
-      'env' => 'BARCODE_AI_FALLBACK',
-      'reason' => 'advanced',
+      'env' => 'ICS_TOKEN',
+      'reason' => 'security',
     ),
     55 => 
     array (
-      'env' => 'BARCODE_OFFLINE_ENABLED',
+      'env' => 'BARCODE_AI_FALLBACK',
       'reason' => 'advanced',
     ),
     56 => 
     array (
-      'env' => 'BARCODE_OFFLINE_SYNC_DAYS',
+      'env' => 'BARCODE_OFFLINE_ENABLED',
       'reason' => 'advanced',
     ),
     57 => 
     array (
-      'env' => 'BARCODE_LOOKUP_TIMEOUT',
+      'env' => 'BARCODE_OFFLINE_SYNC_DAYS',
       'reason' => 'advanced',
     ),
     58 => 
     array (
-      'env' => 'DEMO_MODE',
-      'reason' => 'logging',
+      'env' => 'BARCODE_LOOKUP_TIMEOUT',
+      'reason' => 'advanced',
     ),
     59 => 
     array (
-      'env' => 'DEMO_BASE_PATH',
+      'env' => 'DEMO_MODE',
       'reason' => 'logging',
     ),
     60 => 
     array (
-      'env' => 'DEMO_FRAME_ANCESTORS',
+      'env' => 'DEMO_BASE_PATH',
       'reason' => 'logging',
     ),
     61 => 
     array (
-      'env' => 'DISPLAY_ERRORS',
+      'env' => 'DEMO_FRAME_ANCESTORS',
       'reason' => 'logging',
     ),
     62 => 
     array (
-      'env' => 'LOG_LEVEL',
+      'env' => 'DISPLAY_ERRORS',
       'reason' => 'logging',
     ),
     63 => 
     array (
-      'env' => 'EVERSHELF_LOG_KEEP_DAYS',
+      'env' => 'LOG_LEVEL',
       'reason' => 'logging',
     ),
     64 => 
     array (
-      'env' => 'LOG_ROTATE_HOURS',
+      'env' => 'EVERSHELF_LOG_KEEP_DAYS',
       'reason' => 'logging',
     ),
     65 => 
     array (
-      'env' => 'LOG_MAX_FILES',
+      'env' => 'LOG_ROTATE_HOURS',
       'reason' => 'logging',
     ),
     66 => 
     array (
-      'env' => 'GEMINI_COST_25F_IN',
-      'reason' => 'advanced',
+      'env' => 'LOG_MAX_FILES',
+      'reason' => 'logging',
     ),
     67 => 
     array (
-      'env' => 'GEMINI_COST_25F_OUT',
+      'env' => 'GEMINI_COST_25F_IN',
       'reason' => 'advanced',
     ),
     68 => 
     array (
-      'env' => 'GEMINI_COST_20F_IN',
+      'env' => 'GEMINI_COST_25F_OUT',
       'reason' => 'advanced',
     ),
     69 => 
     array (
-      'env' => 'GEMINI_COST_20F_OUT',
+      'env' => 'GEMINI_COST_20F_IN',
       'reason' => 'advanced',
     ),
     70 => 
     array (
-      'env' => 'GEMINI_COST_35F_IN',
+      'env' => 'GEMINI_COST_20F_OUT',
       'reason' => 'advanced',
     ),
     71 => 
     array (
-      'env' => 'GEMINI_COST_35F_OUT',
+      'env' => 'GEMINI_COST_35F_IN',
       'reason' => 'advanced',
     ),
     72 => 
     array (
-      'env' => 'GEMINI_CLASSIFY_DAILY_MAX',
+      'env' => 'GEMINI_COST_35F_OUT',
       'reason' => 'advanced',
     ),
     73 => 
     array (
-      'env' => 'RECEIPT_OCR_MAX_ITEMS',
+      'env' => 'GEMINI_CLASSIFY_DAILY_MAX',
       'reason' => 'advanced',
     ),
     74 => 
     array (
-      'env' => 'AUTO_FAVORITE_TOP_N',
+      'env' => 'RECEIPT_OCR_MAX_ITEMS',
       'reason' => 'advanced',
     ),
     75 => 
     array (
-      'env' => 'AUTO_FAVORITE_WINDOW_DAYS',
+      'env' => 'AUTO_FAVORITE_TOP_N',
       'reason' => 'advanced',
     ),
     76 => 
     array (
+      'env' => 'AUTO_FAVORITE_WINDOW_DAYS',
+      'reason' => 'advanced',
+    ),
+    77 => 
+    array (
       'env' => 'CRON_LOG_MAX_BYTES',
       'reason' => 'logging',
     ),
-    77 => 
+    78 => 
     array (
       'env' => 'MCP_HTTP_PORT',
       'reason' => 'security',
     ),
-    78 => 
+    79 => 
     array (
       'env' => 'MCP_HTTP_TOKEN',
       'reason' => 'security',
