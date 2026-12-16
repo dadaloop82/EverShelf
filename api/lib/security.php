@@ -459,6 +459,7 @@ function evershelfClientSettingsKeys(): array
         'bring_blocklist',
         'no_expiry_dismissed',
         'opened_check_snoozed',
+        'opened_extend_days_pref',
         'family_sibling_confirmed',
         'shopping_plan_days',
         // Guided setup ledger (issue #301): answered once per instance, not per browser

@@ -5,6 +5,20 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.4] - 2026-12-16
+
+### Opened-too-long banner: «Estendi scadenza» with remembered 15 / 30 / 50 / 90 days
+
+- The notice strip for packages open too long now carries an inline **📅 Estendi scadenza**
+  button beside **🗑️ Butta** (and the recipe action), food only — a medicine still has no
+  food/expiry extension surface.
+- The button asks **15, 30, 50 or 90 days** in a compact 2×2 chooser; the chosen duration is
+  saved on the server (`app_settings.opened_extend_days_pref`, client-settings allowlist), so
+  every device reopens the chooser on the last choice and prints «Ultima scelta: N giorni».
+- Choosing a duration updates the expiry date (`inventory_update`, `expiry_user_set=1`) and
+  keeps the opened warning quiet for the same window, instead of the fixed 3-day
+  «È ancora buono» snooze (`opened_check_snoozed` still reads the legacy numeric entries).
+
 ## [2.3.3] - 2026-12-16
 
 ### Version alignment
