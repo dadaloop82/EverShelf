@@ -58,6 +58,7 @@ const SHELL = [
     BASE + 'assets/js/core/auth.js',
     BASE + 'assets/js/core/dom.js',
     BASE + 'assets/js/core/quantity.js',
+    BASE + 'assets/js/core/scanner_power.js',
     BASE + 'assets/js/core/support.js',
     BASE + 'assets/css/recipes_catalog.css',
     BASE + 'assets/js/core/recipe_units.js',
