@@ -5,6 +5,19 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.2] - 2026-12-16
+
+### Docs: standalone Android app evaluation opened for discussion
+
+- Added `docs/ANDROID-STANDALONE-APP.md`: full evaluation and work plan for a fully standalone
+  Android app (no self-hosted server, local SQLite DB, full EverShelf parity, automatic builds
+  from EverShelf changes), including architecture options, feature-parity matrix, CI/update
+  pipeline, phased plan, risk register and open questions.
+- README and ROADMAP now state that the standalone Android app is **under evaluation**, with
+  links to the document and to the public **Discussion #365** (opened tagging the five most
+  active contributors).
+- No application code changed; the self-hosted server remains the supported product.
+
 ## [2.3.1] - 2026-12-16
 
 ### Per-article movements in the product sheet, with undo from a point onward

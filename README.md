@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.3.1-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.3.2-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -17,6 +17,14 @@ cp .env.example .env && docker compose up -d    # → http://localhost:8080
 
 No framework, no runtime build step: a PHP 8 router, one SQLite file and a vanilla-JS PWA.
 Everything runs on your own hardware, and nothing about your pantry leaves it.
+
+> 🧪 **Under evaluation — standalone Android app.** We are evaluating a fully autonomous Android
+> app (no self-hosted server, local SQLite database, full EverShelf parity, built and updated
+> automatically from this repository on every EverShelf change). It is **not shipped yet**:
+> read the detailed analysis and plan in
+> [docs/ANDROID-STANDALONE-APP.md](docs/ANDROID-STANDALONE-APP.md) and join the conversation in
+> [Discussion #365](https://github.com/dadaloop82/EverShelf/discussions/365) — feedback and
+> testers are welcome.
 
 ---
 
@@ -226,6 +234,12 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.3.2 — standalone Android app evaluation.** We opened the public evaluation for a fully
+autonomous Android app (local SQLite DB, no server, full parity, automatic builds from EverShelf
+changes): the detailed plan and risk analysis is in
+[docs/ANDROID-STANDALONE-APP.md](docs/ANDROID-STANDALONE-APP.md), feedback in
+[Discussion #365](https://github.com/dadaloop82/EverShelf/discussions/365).
 
 **v2.3.1 — product movements with targeted undo.** The product sheet now has a discreet
 «🕘 Movimenti recenti» toggle: it lists that article's ledger rows (all packs) and lets you undo
