@@ -1,0 +1,417 @@
+# EverShelf — Standalone Android App (evaluation & proposal)
+
+**Status:** 🧪 under evaluation — not committed, no code written yet  
+**Discussion:** https://github.com/dadaloop82/EverShelf/discussions/365  
+**Date:** 2026-12-16  
+**Author:** EverShelf maintainers (draft for community review)
+
+---
+
+## 1. What is being proposed
+
+A **fully standalone Android app** that runs EverShelf entirely on the phone/tablet:
+
+- **No self-hosted server**, no LAN server, no PHP container.
+- **Local database** inside the Android app sandbox (`filesDir`), 100 % private to the device.
+- **Feature parity** with today's EverShelf: pantry, stocktake, medicines, PAO, recipes,
+  SHELFY chat, shopping list, price/spend, monthly report, import/export, health/Fuel mode,
+  settings, six locales, demo mode, etc.
+- **Automatic updates whenever EverShelf changes**: a CI pipeline rebuilds the Android app from
+  the current EverShelf source, so a change merged into EverShelf does not need a second
+  implementation.
+- Still usable **offline** for everything that does not call the internet; AI/Mealie/Tandoor/
+  Bring!/Telegram/webhooks remain optional online features configured by the user.
+
+This document evaluates the possible architectures, recommends one, lists the work plan, the
+risks, the limits and the decisions the community should make before any code is written.
+
+---
+
+## 2. Executive summary (recommendation)
+
+**Recommended approach: bundle the existing PHP 8 API + SQLite + vanilla-JS PWA verbatim
+inside the APK, on a private loopback server, displayed in a hardened Android WebView.**
+
+1. Ship the existing web/PHP source as a versioned `payload.zip` in the APK assets.
+2. On first start (and after an app update) extract the code to `filesDir/runtime/<version>/`
+   and point `data/` to the persistent `filesDir/data/` folder (SQLite DB, backups, logs,
+   settings overrides). All existing relative paths (`api/`, `assets/`, `data/`) keep working,
+   which is what makes “full EverShelf parity” automatic.
+3. Run an **embedded PHP 8 CLI binary** (cross-compiled for Android, with `pdo_sqlite`, `curl`,
+   `mbstring`, `gd`, `zip`, `intl`, `openssl`) as a local HTTP server bound to `127.0.0.1` with a
+   random port and a per-install token. The WebView loads `http://127.0.0.1:<port>/`.
+4. A thin Kotlin shell owns the Android-specific parts: app lifecycle, permissions, local
+   notifications and WorkManager (replacing cron/Web Push), file picker/backup/share/print,
+   in-app APK updater, and optional native bridges for camera/voice/barcode/Health Connect.
+5. A GitHub Actions workflow triggered by EverShelf pushes/tags rebuilds the APK from the same
+   commit (source + assets + PHP runtime), signs it and publishes it to GitHub Releases with a
+   version manifest; the app checks the manifest and installs the new APK in place (signature
+   and `versionCode` checked, user data preserved).
+
+**Why not a native Kotlin rewrite?** It would be a second product with a second database schema
+and a second AI/shopping/medicine logic. Keeping parity with every EverShelf change — the hard
+requirement in this request — would be impossible without a huge team. The embedded-runtime
+approach reuses 100 % of the existing PHP/JS code and tests, and the CI build produces a new
+standalone app on every upstream change.
+
+**Main trade-offs to accept (details in §8):** an embedded PHP runtime (~15–30 MB per ABI)
+needs maintenance/security rebuilds; single-device DB (no multi-device sync unless added);
+inbound webhooks (Telegram/Home Assistant) cannot reach a phone without a relay; Web Push is
+replaced by local notifications; app distribution/update must respect Play/F-Droid rules;
+uninstalling the app deletes the DB unless the user exports a backup.
+
+**Rough effort:** 12–18 weeks for one experienced Android/PHP developer (≈ 6–9 weeks for two
+people), spread over 6 phases in §7. Effort size **L**.
+
+---
+
+## 3. Goals and non-goals
+
+### Goals
+- One installable Android app that works with **zero server setup** and **no network** for core
+  features.
+- **Same data model and features** as EverShelf, updated automatically from the EverShelf repo.
+- **Data stays on the device** (health/medicines/family profiles are sensitive).
+- **Upgrade-safe**: installing a newer app keeps the local DB; schema migrations run as in the
+  server app, with a backup before migration.
+- **Same six locales**, same UI/UX, same accessibility and kiosk/tablet ergonomics already built
+  into the web app.
+- Clear, honest limits documented in the app (single device, optional online integrations).
+
+### Non-goals (for the first version)
+- Multi-device synchronisation / household server between phones (could be a later optional
+  peer sync, but it is a separate product decision).
+- Replacing Mealie/Tandoor/Bring! — they remain optional external services.
+- A separate iOS app (out of scope for this evaluation).
+- Running a server reachable from other devices (the mobile app is not a LAN server; the
+  self-hosted server remains the multi-device option).
+- Rewriting the UI in Jetpack Compose (the existing PWA is the UI).
+
+---
+
+## 4. Current EverShelf anatomy (what must run on the phone)
+
+| Layer | Today | Standalone impact |
+|---|---|---|
+| API | `api/index.php` single router (~25k lines, ~520 handlers), `api/lib/*.php` | Bundled verbatim; only path/env handling and a few Android-only features need adapters |
+| Database | SQLite `data/evershelf.db` + migrations in `api/database.php` | Same file in the app sandbox; migrations unchanged; backup before version upgrades |
+| Frontend | `index.html`, `assets/js/app.js`, focused modules (`audit.js`, `screensaver.js`, recipes, med, kiosk shell), vanilla JS PWA | Same assets in the WebView; service worker is unnecessary inside WebView but harmless |
+| Data/vocab | `api/vocab/*.json`, `api/prompts/*.json`, `data/*.json`, `translations/*.json` | Same files in the payload; nothing to port |
+| Cron | `api/cron_smart_shopping.php` every 5 min in Docker (`docker/evershelf-cron`) | Replaced by WorkManager/periodic jobs calling the PHP CLI script; plus catch-up on app open |
+| External HTTP | Gemini/OpenAI/Llama, Mealie, Tandoor, Bring!, Home Assistant, ntfy/webhooks, Telegram, Open Food Facts, weather, Google Drive | Work over the internet with the existing curl extension; inbound webhooks need a relay/disable |
+| Native/browser APIs | Camera + barcode (ZBar/Tesseract WASM), microphone/Web Speech, TTS, notifications, sharing, printing | WebView permissions + native bridges (existing kiosk/Health Bridge patterns) |
+| Android already in repo | `evershelf-kiosk/` (WebView kiosk, OTA updater, signing, Kotlin 2.4/AGP 8.5, SDK 35, minSdk 24) and `evershelf-health-bridge/` (Health Connect, WorkManager, OTA, signing) | Reusable code, conventions, CI workflows and signing/OTA patterns |
+| Server extensions | PHP 8.6 image with `pdo_sqlite`, `curl`, `mbstring`, `gd`, `zip`, `intl`, `opcache`; Tesseract binary in Docker (not used by current PHP paths) | Cross-compile PHP CLI for Android with the needed extensions; bundle CA certs |
+| Runtime files | Logs, rate limits, caches, backups, uploaded/export files under `data/` and `logs/` | Must live under the writable app sandbox; paths must be redirected or the code run from an extracted writable copy |
+
+Key constraints to design around:
+- `api/` and `data/` in Android APK assets are **read-only** — the app must extract the payload
+  to a writable directory before running PHP.
+- The existing app assumes it is served by Apache/PHP with normal `$_GET`/`$_POST`/`php://input`;
+  the PHP built-in server (`php -S 127.0.0.1:<port>`) reproduces this well, including `.htaccess`-
+  free routing (the app calls `api/index.php?action=…` directly).
+- SQLite WAL mode and `PRAGMA busy_timeout` already exist in `api/database.php`, which helps
+  concurrent app/cron access on the device.
+- Android background execution is stricter than a Linux cron: WorkManager has a ~15 min minimum
+  for periodic jobs, Doze can delay work, exact alarms/notifications need permissions and special
+  cases.
+
+
+---
+
+## 5. Architecture options evaluated
+
+| Option | How it works | Parity with every EverShelf change | Effort | APK/UX | Main risks | Verdict |
+|---|---|---|---|---|---|---|
+| **A. Embedded PHP runtime + loopback + WebView (recommended)** | Bundle existing PHP/JS/data payload; cross-compiled PHP CLI local HTTP server on `127.0.0.1`; harden Android WebView; thin Kotlin shell for native features | **Automatic** — same files from repo, CI rebuilds APK | M–L (runtime port + shell + CI) | Same UI; APK ~40–80 MB; offline core | PHP cross-compile/build pipeline maintenance, WebView/native bridges, Play policy | ✅ **Recommended** |
+| B. Native Kotlin rewrite (Room + Compose) | Reimplement API logic, DB and UI natively | **None** — every change must be ported twice; drifts immediately | Very high (months, multiple devs) | Best native feel/performance | Duplicate domain logic (AI, shopping guards, medicine rules, 520 handlers), permanent divergence | ❌ Not realistic for parity |
+| C. JS/Node/SQLite backend rewrite inside app | Port PHP to Node/Deno or JS + SQLite WASM | None — full port of every PHP file | Very high | Medium | Same duplication as B; model/GPU stack; hard to keep tests meaningful | ❌ |
+| D. PHP compiled to WebAssembly in WebView | Run PHP-WASM with SQLite WASM, no native binary | High if PHP-WASM supports needed extensions, but likely not all (`curl`, `gd`, `zip`, `intl`, file paths) | High R&D | Uncertain | Immature runtime, performance/memory in WebView, extension gaps, debugging | ⚠️ Prototype only; not production |
+| E. Termux/companion server on the same phone | User installs Termux + PHP stack + EverShelf server | High (literally the server) | Low | Poor (extra app, manual setup, background left to Termux) | Not a standalone app, user-hostile, breakage on Android updates | ❌ Fails “standalone app” requirement |
+| F. PWA + local storage only | Current PWA without server, port API to client | None | High | Medium | Browser storage limits, no SQLite parity/migrations, fragile | ❌ |
+
+### Why Option A wins for this specific requirement
+- The repository has **one source of truth** for a very large amount of logic (routers, shopping
+  guards, PAO/medicine rules, prompts/vocab data, 520 handlers, migrations). Moving it to another
+  language is the only way to guarantee *not* matching every change; running the same code does the
+  opposite: **every EverShelf commit is a standalone-app candidate**.
+- The project already ships a WebView Android app (`evershelf-kiosk/`) and a Health Connect
+  companion (`evershelf-health-bridge/`), so the Android shell, signing and in-app OTA patterns
+  already exist.
+- The server-free requirement is satisfied by the loopback-only server: nothing listens on the LAN
+  interface, there is no LAN exposure and no external dependency.
+- We can prototype Option A in a focused PoC (see §7 phase 0) before committing to the whole
+  effort; if the PHP runtime port proves unworkable on the target devices, the fallback is to
+  narrow platform targets/ABIs or re-evaluate a partial native rewrite — but not to rewrite
+  everything upfront.
+
+---
+
+## 6. Recommended architecture in detail
+
+### 6.1 Components
+1. **Android shell app** (`evershelf-standalone/`, Kotlin, package `it.dadaloop.evershelf.standalone`,
+   AGP 8.5.x / Kotlin 2.4.x like kiosk, `compileSdk` 35, `minSdk` 26 or 28 as decided in §9,
+   target latest Play-required SDK).
+   - `MainActivity` with a hardened `WebView` (JS enabled, DOM storage enabled, file access
+     disabled, mixed content blocked, cleartext allowed only to `127.0.0.1` via
+     `networkSecurityConfig`, WebView debugging off in release, `WebViewClient` restricted to the
+     loopback origin + external links opened via Android intents, download/share handlers).
+   - `LocalServer` manager: extracts payload if needed, allocates free loopback port, generates a
+     per-install API token, starts PHP server, waits for health, stops/restarts with app lifecycle.
+   - `PayloadManager`: versioned extraction (`filesDir/runtime/<payloadVersion>/`), atomic swap,
+     persistent `filesDir/data/` (database, backups, logs, settings), rollback to a previous
+     payload if extraction/startup fails, `.env`/settings bridge using the existing
+     `EVERSHELF_ENV_FILE` and settings overrides.
+   - Native bridges (WebView JS interfaces or URL scheme actions): notifications/permission
+     requests, barcode scanner acceleration, speech recognition/TTS fallback, file picker for
+     backup/export/import (SAF), share/print, app update check/install, Health Connect read (for
+     health/Fuel mode, replacing the separate Health Bridge), vibration/feedback.
+   - `UpdateManager`: checks the release manifest, verifies version + SHA-256 + APK signature
+     matches the installed app, downloads via the app's trusted connection (same lesson learned
+     from kiosk `DownloadManager`/self-signed LAN), installs with `PackageInstaller` in place
+     (data preserved).
+2. **Payload** (`payload.zip`, built from the repo):
+   - `index.html`, `assets/`, `api/`, `manifest.json`, `sw.js`, `translations/`, `LICENSE`,
+     `README`/credits, required `data/` seed/vocab JSON files, optional offline model files
+     (transformers MiniLM weights are ~23 MB — consider bundling or downloading on first use,
+     user choice in settings; Tesseract WASM is loaded from web assets as today).
+   - The writable `data/` directory is NOT inside the extracted code: `data` is either a symlink
+     or a configurable path resolved by a small compatibility shim (`EVERSHELF_DATA_DIR`) so
+     existing code keeps writing `data/evershelf.db`, `data/logs/`, `data/backups/`, caches and
+     `data/*.json` into `filesDir/data/`.
+   - `api/lib/env.php` already supports `EVERSHELF_ENV_FILE`; the standalone app points it to
+     `filesDir/data/.env` (initialised from `.env.example`/onboarding answers) and keeps secrets
+     in app-private storage.
+
+3. **PHP runtime for Android**:
+   - Cross-compiled PHP CLI (same major/minor as Docker, currently PHP 8.2+ compatibility in code,
+     image uses 8.6; pin a supported stable PHP line for the standalone build) for
+     `arm64-v8a` (mandatory), optionally `armeabi-v7a` and `x86_64` (emulator).
+   - Extensions needed by current code: `pdo_sqlite`, `sqlite3`, `curl`, `openssl`, `mbstring`,
+     `gd`, `zip`, `intl`, `fileinfo`, `json/ctype/filter/session`, `opcache` (optional). `curl`
+     must use a bundled CA store (`cacert.pem`) or Android system trust; validate against Gemini,
+     OpenAI, OFF, Mealie, Tandoor, Drive endpoints.
+   - Launched as `php -S 127.0.0.1:<port> -t <webroot> <router>` or equivalent; enforce
+     `memory_limit`, `max_execution_time`, `upload_tmp_dir`/`sys_temp_dir` inside `filesDir`.
+     The app talks to `http://127.0.0.1:<port>/api/index.php?action=…`; the server refuses
+     requests without the per-install token (existing `API_TOKEN`/`X-API-Token` flow; token
+     minted locally and passed to the WebView bootstrap) and never binds `0.0.0.0`.
+   - Build pipeline for PHP: reproducible build script/Dockerfile producing runtime tarballs
+     per ABI, cached in CI artifacts and pinned by commit/hash; SBOM + license notices (PHP
+     license + extension libraries) shipped in the app.
+4. **Local runtime lifecycle**:
+   - App foreground: server runs; on background: stop after a short grace period (e.g. 30–60 s)
+     or keep only if an activity requires it; no long-running background server needed because
+     the PWA only talks to it while the UI is open.
+   - Scheduled tasks: WorkManager periodic work (15 min minimum) invokes PHP CLI directly
+     (`php api/cron_smart_shopping.php` with env/working dir/data path) inside a bounded worker;
+     each job records last-run state as today. Catch-up on app open: run pending cron passes
+     (expiry digest, smart shopping cache, barcode sync, retention, backup) opportunistically
+     when the app starts/resumes, because Android cannot guarantee 5-minute cron.
+   - Notifications: replace server Web Push delivery with **local Android notifications** built
+     from the same expiry/notification data/cron; atomic actions (✓ Usato / 🔥 Buttato) can be
+     native notification actions calling the same local API or writing through the same PHP
+     endpoint with a local token; deep links open the app on the product/list.
+   - Exact timing limits: Android 12+ exact alarms need permission; prefer WorkManager and
+     "next app open" catch-up, document that alerts may be delayed by Doze (same honesty as
+     self-hosted cron being delayed by a sleeping server).
+
+### 6.2 Feature-parity matrix
+
+| EverShelf area | Standalone implementation | Notes / gaps |
+|---|---|---|
+| Pantry, products, inventory, stocktake, PAO, opened/freezer/vacuum, tags/families, history, product sheet, movements | Unchanged PHP+JS+SQLite | Full parity |
+| Shopping list, smart shopping, price/spend, monthly report, import/export/CSV | Unchanged; export/share/print via Android file provider + print framework | Full parity; `export_monthly_report` can open print dialog/share PDF |
+| Recipes, AI generation (Gemini/OpenAI/Llama), SHELFY chat, meal planner, Mealie/Tandoor read | Unchanged; outbound HTTPS only; keys in local settings | Needs internet + user keys; no server-side scheduling required |
+| Medicines module / AIFA catalogue import / OCR label | Unchanged local catalogue + imports; scanning/OCR in WebView/native bridge | AIFA dataset import via file picker or bundled seed; country schema local |
+| Household profiles (#287), health/Fuel mode, health profile | Unchanged local SQLite; Health Connect optionally read by native bridge instead of Health Bridge companion | Health Bridge push-to-server flow does not apply; direct read replaces it (optional phase) |
+| Barcode scanner / expiry OCR / category classifier | Existing JS/WASM scanner works in WebView with camera permission; optional native ML Kit/ZBar replacement later for low-RAM devices | Validate WebView camera + WASM on real phones; native bridge fallback if needed |
+| Voice (SHELFY, cooking mode), TTS | Web Speech/Web Speech synthesis where WebView supports; otherwise native SpeechRecognizer/TextToSpeech bridge (same pattern as kiosk 1.7.39) | Test per device/WebView; expose reason diagnostics as today |
+| Demo mode | Local seeded demo DB payload | Works offline exactly as today |
+| Settings, tokens, pairing, multi-device state | Single-device local settings; no pairing/QR needed (or local token only) | Multi-device sharing removed; export/import instead |
+| Telegram bot / inbound Home Assistant webhook | Outbound notifications/webhooks still work; inbound hooks cannot reach a phone without public IP/relay | Document disabled/outbound-only; optional future relay not in scope |
+| Web Push / service worker notifications | Replace with local notifications; `sw.js` optional | Distinct implementation path, same user outcome for expiry alerts |
+| Google Drive backup / local backup | Google Drive OAuth still works via outbound HTTPS; local backup to `filesDir` + SAF export | OAuth redirect URI needs Android-compatible flow (custom scheme/loopback) — evaluate in phase 2 |
+| Kiosk mode/screensaver | PWA screensaver works in WebView; kiosk Android app remains separate | Standalone app is a normal phone/tablet app; not a kiosk launcher |
+
+### 6.3 Why not simply “ship the PWA as a TWA”
+A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run
+the PHP/SQLite logic, AI server routes, cron, imports and file APIs. The standalone app needs
+the PHP runtime locally; the WebView is just its display.
+
+
+### 6.4 Automatic build and update pipeline (the “updates whenever EverShelf changes” requirement)
+
+New GitHub Actions workflow `build-standalone-android.yml` in the EverShelf repo:
+
+- **Triggers:** `push` to `develop` and `main`, tags `v*`, plus `workflow_dispatch`. Stable
+  channel = tags/`main` (version from `index.html`, `versionName` = EverShelf version); beta
+  channel = `develop` snapshots (prerelease, e.g. `v2.4.0-beta.<run>`).
+- **Steps:**
+  1. Run existing gates (PHP lint, JS lint, i18n audit, guard tests, `check-upgrade-migration.php`
+     in a PHP container) — no Android payload is published from a red commit.
+  2. Build `payload.zip` from the exact commit: web assets, `api/`, translations, required data
+     seed/vocab files; exclude tests/screenshots/unused model weights (make model download an
+     explicit first-run choice).
+  3. Fetch/extract pinned PHP runtime artifacts per ABI (built by a separate reproducible
+     `build-php-android` workflow, cached by hash).
+  4. Gradle build signed APK (or AAB for Play) with monotonically increasing `versionCode`
+     (derived from semver/CI run) and the EverShelf version as `versionName`.
+  5. Emulator smoke test: install, launch, wait for loopback health, call `/api/index.php?action=health_check`
+     and a couple of read actions, verify SQLite file created, run the upgrade check script against
+     the generated DB.
+  6. Publish GitHub Release assets: `evershelf-standalone.apk`,
+     `evershelf-standalone-version.json` (version, versionCode, sha256, size, notes, channel),
+     `evershelf-standalone-<version>.apk`; release body from `CHANGELOG.md` like other releases.
+  7. Signing guard (same pattern as `build-health-bridge.yml`): a new APK must have a higher
+     `versionCode` and the **same signing certificate** as the published app, so it installs in
+     place and never asks for an uninstall. Keystore secrets (`STANDALONE_KEYSTORE_*`) live in
+     GitHub Secrets, never in the repository.
+- **App-side updater:** checks the version manifest from the release source (GitHub Releases by
+  default; user can disable), shows a quiet update banner/prompt, downloads via the app's own
+  trusted connection with progress (no `DownloadManager` for custom/self-signed sources), verifies
+  SHA-256 + signature + versionCode, installs with `PackageInstaller` (Android asks user
+  confirmation), then on next start the new payload is extracted, `data/` is preserved, and
+  `initializeDB`/`migrateDB` run as on the server (with a pre-migration DB backup).
+- **No dynamic code loading:** updates are full signed APK updates, not downloaded PHP/JS patches
+  executed at runtime. This keeps the security model auditable and compatible with Play Store
+  policies. The only executable code is the one inside the APK.
+- **Rollback/recovery:** keep the previous payload directory until the next successful start; if
+  the new payload fails its health check or migration, restore the pre-migration DB backup and
+  start the previous payload (or show a recovery screen with export/restore). Old app versions
+  can be reinstalled from GitHub Releases if needed.
+- **Build cost/time:** payload ~10–20 MB, PHP runtimes cached; Gradle build ~2–4 min on GitHub
+  runners (comparable to kiosk/health-bridge workflows). Publishing every `develop` push as a
+  beta prerelease can be throttled to version bumps or a nightly tag if release noise is a
+  concern — decide in §9.
+
+
+---
+
+## 7. Work plan (phased, with estimates)
+
+Estimates assume one experienced Android + PHP developer who already knows the codebase; split
+across two people where work is parallelisable. Weeks are calendar/part-time-aware estimates for
+a side project, not fixed promises.
+
+| Phase | Deliverable | Key tasks | Estimate | Exit criteria |
+|---|---|---|---|---|
+| **0. Feasibility PoC** | A debug APK proving the runtime | Cross-compile PHP CLI for arm64 (pdo_sqlite/curl/mbstring/gd/zip/intl/openssl); start `php -S 127.0.0.1` from a minimal Kotlin app; extract a minimal payload; WebView loads `index.html`; call `health_check` + `get_settings`; create DB in `filesDir`; measure APK size/RAM/cold start on 2 real phones | 1–2 weeks | App starts offline, shows UI, reads/writes SQLite via PHP loopback; decision gate on runtime viability/size |
+| **1. Runtime & storage** | Stable PHP+payload runtime | `PayloadManager` versioned extraction, writable `data` bridge (`EVERSHELF_DATA_DIR`/symlink), env/settings bootstrap, per-install token, loopback lifecycle, CA bundle, path audit (logs/cache/backups/rate limits/images), payload build script | 2–3 weeks | Existing `initializeDB`/`migrateDB` and core API actions work from extracted payload; data survives app restart |
+| **2. Android shell & bridges** | Installable alpha app | Kotlin shell (WebView hardening, permissions, network security config), foreground/server lifecycle, SAF file picker/export/import, share/print, local notifications skeleton, update checker/downloader/installer skeleton | 2–3 weeks | Core app usable on phone/tablet: pantry, shopping, recipes archive, settings, export/import |
+| **3. Full parity & background jobs** | Feature-complete beta | Map every action/screen in the parity matrix; WorkManager cron runner + catch-up on open; local notifications replacing Web Push; camera/mic/TTS bridges as needed; Health Connect optional; disable/hide impossible inbound integrations; six-locale QA; migrate checks on real data | 3–4 weeks | Manual parity checklist passes on a seeded pantry + real device; no dead screens; known limits documented in app |
+| **4. Build/update pipeline** | Automated releases | New `build-standalone-android.yml` on EverShelf pushes/tags; PHP runtime build job/cache; payload packaging; signed APK + version manifest + checksums; signature/versionCode guard; release notes from CHANGELOG; beta/stable channels; emulator smoke tests in CI | 2 weeks | Merging a change into EverShelf produces a new signed standalone APK automatically; in-app update installs in place preserving DB |
+| **5. Hardening, QA & security** | Release candidate | Device matrix (Android 8–16, low RAM, arm64; emulator x86_64), battery/Doze, offline/online, migration from old DB, backup/restore, security review (loopback only, token, WebView, logs/secrets), privacy/health data, license/SBOM notices, crash handling/log export | 2–3 weeks | Security checklist + upgrade test (`check-upgrade-migration.php` on device DB) + battery/crash acceptance pass |
+| **6. Beta & rollout** | Public beta APK | GitHub prerelease, README/wiki docs, feedback loop, bug triage, rollback drill, optional F-Droid/Play application if chosen | 1–2 weeks | Beta users install/update without data loss; documented support matrix and limitations |
+
+**Total:** ≈ 12–18 developer-weeks (Option A). A focused MVP (core pantry/shopping/recipes with
+online AI optional) could be beta-ready around the end of phase 4 (~9–12 weeks) with less
+native-bridge polish; full parity including health/medicines/OCR/voice reaches the upper bound.
+
+**Cross-cutting engineering standards**
+- Every Android change keeps the existing repo tests green; new guard tests for payload/migration/
+  update rules live in `scripts/` and CI.
+- Keep `evershelf-standalone/` alongside `evershelf-kiosk/` and `evershelf-health-bridge/` with the
+  same Gradle/AGP/Kotlin versions and signing conventions; add it to `android-deps-check.yml`.
+- Document every Android-specific deviation in `docs/wiki/Android-Standalone.md` and the app's
+  Settings → About (versions, limits, open-source notices).
+
+
+---
+
+## 8. Risks and mitigations
+
+| # | Risk | Impact | Likelihood | Mitigation |
+|---|---|---|---|---|
+| R1 | **PHP cross-compilation fragility** (NDK/OpenSSL/SQLite/ICU/gd builds, ABI quirks, runtime crashes on some devices) | High | Medium | Prove with phase-0 PoC on real devices; pin toolchain + hashes; prebuilt per-ABI artifacts cached in CI; keep a documented fallback (narrow ABIs / revisit options) before building the shell |
+| R2 | **PHP runtime security/EOL maintenance** — a bundled interpreter does not get distro patches | High | Medium | Rebuild PHP runtime on a schedule/security release via workflow; use supported PHP branch; dependency/SBOM scanning; keep runtime version visible in About; small attack surface (loopback only) |
+| R3 | **WebView vs browser differences** (camera, `SpeechRecognition`, TTS, WASM memory, `BarcodeDetector`, file APIs) | Medium–High | High | Test matrix early; native bridges using existing kiosk/Health Bridge patterns; degrade with the same technical-reason messages the app already shows; keep the JS scanner as fallback |
+| R4 | **Low-RAM/OOM on cheap devices** (Tesseract/ZBar WASM, 23 MB transformers model, large pantry lists) | High | Medium | Bundle models optionally/on-demand; reuse kiosk scanner guards (skip OCR on kiosk/low-memory, adaptive cadence); native ML Kit option; test on low-end device; memory limits in PHP |
+| R5 | **Android background limits** (Doze, WorkManager 15 min floor, exact alarms, FGS restrictions) break cron-derived features | Medium | High | WorkManager + catch-up on open; local notifications with clear expectations; avoid long-running background server; document delayed alerts; run every scheduled pass on app start |
+| R6 | **Data loss on uninstall/update/rollback** (Android wipes `filesDir` on uninstall; failed migration) | High | Medium | Pre-migration automatic backup; keep previous payload until success; export/backup reminder + SAF backup/restore; restore screen; document that uninstall deletes data unless exported |
+| R7 | **Security of local server** (other apps on device hitting `127.0.0.1`, WebView debugging, cleartext) | High | Medium | Bind loopback only; random port + per-install token required on all routes; network security config allowing cleartext only to loopback; WebView debugging off; no file access; CSP in new payload if feasible; security review in phase 5 |
+| R8 | **Secrets/health/medicine data privacy** (AI keys, family profiles, medicines, `data/` backups) | High | Medium | App-private storage; exclude secrets/health DB from Android cloud backup by default (or document/opt-in encrypted backup); never auto-sync to third parties; explicit permission prompts; privacy policy/data-safety form for store |
+| R9 | **App size/distribution limits** (PHP runtime ~15–30 MB/ABI + assets + optional models) | Medium | Medium | ABI splits (APK/AAB), don't bundle huge models by default, compress payload; GitHub Releases first; Play size check if store chosen |
+| R10 | **Store policy / F-Droid** (prebuilt binaries, Play policy on bundled interpreters/updates, data-safety, permissions) | Medium–High | Medium | Full-APK updates (no runtime code download); document licenses/SBOM; reproducible build effort for F-Droid may require building PHP in CI from source; Play submission is optional — GitHub Releases is the primary channel |
+
+| R11 | **Single-device limitation** vs current multi-device household (server state, pairing, kiosk, Health Bridge) | Medium | High (by design) | Explicitly document; standalone DB is local; optional export/import; future peer sync separate; health read via direct Health Connect instead of bridge; kiosk remains separate app |
+| R12 | **Inbound integrations impossible** (Telegram webhook, HA webhook to phone) | Medium | High | Outbound notifications/webhooks still work; hide/disable inbound setup in standalone; document relay as future optional |
+| R13 | **Update signing/key management & in-place install** (wrong signature forces uninstall, losing data) | High | Low–Medium | Dedicated keystore in GitHub Secrets; CI guard comparing certificate + versionCode; same pattern proven on Health Bridge/kiosk; never rotate key without migration plan; document backup of keystore |
+| R14 | **Migration/parity drift** (standalone payload vs server DB/API changes) | High | Medium | Same source + same tests; `check-upgrade-migration.php` runs against standalone DB in CI; parity smoke-test suite; release only from green commit; rollback previous payload |
+| R15 | **Google Drive/OAuth flows** (redirect URI assumptions, browser vs WebView) | Medium | Medium | Evaluate custom-scheme/loopback OAuth in phase 2; keep local/SAF backup independent; Drive remains optional |
+| R16 | **`shell_exec`/CLI differences** (cron uses `which avahi-daemon`, temp paths, `date_default_timezone`) | Low–Medium | Medium | Audit shell calls (only avahi detection + optional features); stub/disable on Android; set timezone/locale explicitly; test cron script via PHP CLI on device |
+| R17 | **Performance/battery** of PHP+SQLite loopback on long lists/scans | Medium | Medium | Measure phase 0; keep server stopped in background; existing incremental list rendering; avoid repeated model loads; adaptive scanner (already in PR #357) |
+| R18 | **Maintenance cost/scope creep** — community expects two products to stay aligned | Medium | Medium | Automate payload build/update; document single source of truth; keep Android code thin (no domain logic in Kotlin); regular CI matrix; roadmap entries for Android-specific work |
+| R19 | **Licensing/compliance** (PHP license, OpenSSL, SQLite, Tesseract/ZBar WASM, fonts/icons, Android libs) | Medium | Low–Medium | Include third-party notices/SBOM in app and repo; verify each bundled binary license; F-Droid/Play compliance review before publishing |
+| R20 | **User expectations** (“standalone” ≠ multi-device/always-on server features) | Medium | Medium | Clear README/wiki disclosure, in-app limits screen, honest release notes; collect feedback in discussion #365 |
+
+**Risk review cadence:** evaluate R1/R5/R10 at the phase-0 gate; re-check R2/R7/R13/R14 before
+each release; keep an incident/rollback runbook (how to restore DB backup, how to revert APK).
+
+
+---
+
+## 9. Open questions for the community (discussion #365)
+
+These decisions shape the plan; please comment in
+[Discussion #365](https://github.com/dadaloop82/EverShelf/discussions/365):
+
+1. **Distribution channel:** GitHub Releases + in-app update only (fastest, no store policy),
+   F-Droid (reproducible builds/licensing), Play Store (data-safety form, policy review), or
+   GitHub first and store later?
+2. **Android range:** `minSdk` 26 (Android 8) vs 28 (Android 9/Health Connect baseline)?
+   Which ABIs (`arm64-v8a` only or also older 32-bit)?
+3. **Single device vs sync:** accept a single-device DB first (explicit in app), or is
+   multi-device sync a hard requirement for v1? (A server-to-server sync or peer sync would be
+   a separate project.)
+4. **Update cadence/channels:** stable releases on tags only, or beta APK on every `develop`
+   push (prerelease)? Should the app check GitHub for updates by default or be user-triggered?
+5. **Native feature scope in v1:** keep the existing WebView camera/WASM scanner and Web Speech
+   bridges, or invest early in native ML Kit barcode/OCR and native speech/TTS for low-end
+   devices?
+6. **Health Bridge:** keep the separate Health Bridge companion optional, or replace it in
+   standalone with direct Health Connect access (native permission flow)?
+7. **Encryption/backup:** local DB unencrypted in app sandbox + manual export (like server) vs
+   optional SQLCipher/encrypted backup; default exclude health/medicines/secrets from Android
+   cloud auto-backup?
+8. **AI/provider keys:** confirm the standalone app uses the household's own Gemini/OpenAI/
+   Llama keys and stays fully offline without them (no EverShelf-hosted proxy).
+9. **Who can help:** Android/Kotlin testers with low-end devices, PHP cross-compile help, beta
+   testers with large pantries/medicines, translators for any new Android-only strings.
+
+### Acceptance criteria for the standalone app (v1)
+- Installs as a normal Android app (APK) with no server and no Termux/container.
+- On first launch creates local DB, seeds/imports data, and runs the full EverShelf UI offline
+  (core pantry/shopping/recipes archive/settings/history).
+- All data stays inside the app sandbox; no request binds to a LAN interface; no unauthenticated
+  localhost API.
+- Installing an updated APK (built automatically from a newer EverShelf commit) preserves the
+  DB, runs migrations with a backup, and shows the new version.
+- Existing guard tests + a new standalone parity/upgrade test pass in CI for every published
+  build; limitations (single device, outbound-only integrations, local notifications) are
+  documented in app and wiki.
+- Third-party licenses/SBOM and privacy/data-safety disclosures are included before any store
+  submission.
+
+---
+
+## 10. References in this repository
+
+- `evershelf-kiosk/` — existing Kotlin WebView shell, OTA updater, signing conventions, kiosk
+  constraints.
+- `evershelf-health-bridge/` — Health Connect API usage, WorkManager sync patterns, in-place
+  APK update guard (`build-health-bridge.yml`).
+- `Dockerfile`, `docker/evershelf-cron`, `api/cron_smart_shopping.php` — PHP extensions and
+  scheduled jobs that the standalone runtime must reproduce.
+- `api/lib/env.php` (`EVERSHELF_ENV_FILE`), `api/database.php` (`initializeDB`/`migrateDB`),
+  `scripts/check-upgrade-migration.php` — env/paths and upgrade-safety tools reused as-is.
+- `.github/workflows/ci.yml`, `build-kiosk.yml`, `build-health-bridge.yml` — CI patterns for
+  signed Android builds, release publishing and signature/versionCode guards.
+- `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `SECURITY.md`, `CONTRIBUTING.md` — product context
+  and contribution rules.
+
+> **Status reminder:** this is a proposal for discussion (#365). No Android standalone module,
+> workflow or code exists yet; the self-hosted server remains the supported product until a
+> decision is made.
+

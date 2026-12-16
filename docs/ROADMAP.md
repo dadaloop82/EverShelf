@@ -61,6 +61,11 @@ far), `feature` / `enhancement` / `bug` / `i18n` / `docs`.
 
 ## 🔜 Next (agreed, waiting for hands)
 
+> 🧪 **Under evaluation:** a standalone Android app (no self-hosted server, local SQLite DB,
+> full EverShelf parity, built and updated automatically from this repository). Analysis and
+> work plan: [ANDROID-STANDALONE-APP.md](ANDROID-STANDALONE-APP.md). Join the discussion in
+> [#365](https://github.com/dadaloop82/EverShelf/discussions/365).
+
 Ordered by value ÷ effort as we see it today; the effort tag is a rough guess for
 someone who already knows this codebase (S ≤ a weekend, M ≤ a few evenings, L = a
 small project).
