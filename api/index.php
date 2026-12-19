@@ -4841,7 +4841,7 @@ function _offLookupLangs(?string $lang = null): array {
     $lang = function_exists('evershelfEffectiveLang')
         ? evershelfEffectiveLang($lang)
         : productKindNormalizeLang($lang ?? env('APP_LANG', 'en'));
-    return array_values(array_unique([$lang, 'en', 'it']));
+    return array_values(array_unique([$lang, 'en', 'fr']));
 }
 
 /** First non-empty localized field (`base_<lang>`, then the base field) of an OFF product. */
