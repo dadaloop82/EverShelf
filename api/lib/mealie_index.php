@@ -262,14 +262,16 @@ function mealieIndexParseDurationMinutes(?string $raw): ?int {
  * Extract structured ingredient name (prefers Mealie's food.name when raw data is present).
  */
 function mealieIndexExtractFoodName(array $ing): string {
-    if (isset($ing['food']) && is_array($ing['food']) && trim((string)($ing['food']['name'] ?? '')) !== '') {
-        return trim((string)$ing['food']['name']);
-    }
+    $food = isset($ing['food']) && is_array($ing['food']) ? trim((string)($ing['food']['name'] ?? '')) : '';
     $name = trim((string)($ing['name'] ?? ''));
-    if ($name !== '') {
-        return $name;
+    $fallback = $food !== '' ? $food : ($name !== '' ? $name : trim((string)($ing['display'] ?? $ing['raw'] ?? $ing['note'] ?? '')));
+    if ($fallback === '') {
+        return '';
     }
-    return trim((string)($ing['display'] ?? $ing['raw'] ?? $ing['note'] ?? ''));
+    // Mealie left the line unparsed (no food): the line still carries the measure
+    // («400 g Gnocco», «200 ml Latte di Montagna (Mila)») — the food word is what the
+    // pantry matcher and the sheet need (`mealieIngredientLineName()`).
+    return function_exists('mealieIngredientLineName') ? mealieIngredientLineName($fallback) : $fallback;
 }
 
 /**

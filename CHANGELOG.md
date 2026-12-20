@@ -5,6 +5,40 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.11] - 2026-12-20
+
+### Mealie: the ingredients are there, and a recipe can take a photo
+
+Follow-up on the Mealie report: «dice che mancano degli ingredienti ma non è vero» and «non
+riesco a mettere una foto alla ricetta».
+
+- **A line Mealie never parsed is cleaned to its FOOD word.** Mealie fills `food` only when its
+  own parser recognises the line; the field library held **244** ingredients with `food: null`
+  («200 ml Latte di Montagna (Mila)», «1 cucchiaino Olio extra vergine di oliva dalla quercia»,
+  «70-80 g Riso Basmati (Vero Nobile)», «10 g Burro: (fuso) + q.b. …»), so the whole line became
+  the ingredient name and `recipeScorePantryMatch()` scored **0** against the shelf that HELD the
+  product — the recipe said «Manca» about food standing in the fridge, the pantry or the living
+  room. `mealieIngredientLineName()` (api/lib/mealie.php) now takes the measure out with the
+  shared line parser (`recipeChatParseIngredientLine()` — same rule as the chat recipes) and the
+  notes with `recipeIngredientCleanName()`, and `mealieNormalizeRecipe()` + the sidecar index
+  (`mealieIndexExtractFoodName()`) both use it: the names became what the household reads
+  («Latte di Montagna (Mila)», «Ceci (Primia)», «Riso Basmati (Vero Nobile)», «Burro»). Measured
+  on the field library: unparsed-with-measure names 244 → 10, cookable recipes 0 → 1, «one
+  away» 43 → 44, and every remaining «Manca» is a food the pantry really does not hold
+  (no match at all instead of a wrong one). The index re-synced (89 recipes) and
+  `scripts/check-mealie-catalog.php` locks the cleaning table.
+- **A recipe can take/upload a photo, saved to Mealie.** The Mealie recipe sheet carries
+  «📷 Scatta o carica una foto»: the OS chooser (camera or gallery — no `capture`, so both are
+  offered) hands the file to `POST mealie_recipe_image` (multipart, `slug` + `image`, max 12 MB),
+  which forwards it to Mealie's `PUT /api/recipes/{slug}/image` (`image` + `extension`,
+  `mealieUpdateRecipeImage()` in api/lib/mealie.php) and refreshes the indexed row with the new
+  image token, so the list thumbnail and the sheet repaint at once. The button shows
+  «Carico…» while the upload runs; a failure logs `mealie_recipe_image_failed` and says so in a
+  toast; the toast strings live in all six locales. Guard:
+  `scripts/check-mealie-recipe-photo.mjs` (action, multipart, token + CSRF header, five keys ×
+  six locales). Verified against Mealie v3.20.1 on the field library (upload → new image token,
+  then DELETE to restore the untouched recipe).
+
 ## [2.3.10] - 2026-12-20
 
 ### No double emoji, Mealie's empty stubs say so, and the catalogue index stays in sync

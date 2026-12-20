@@ -169,6 +169,70 @@ function mealieRequest(string $method, string $path, ?array $body = null): array
     return ['success' => true, 'data' => $data, 'http_code' => $code];
 }
 
+/**
+ * Upload a photo as the recipe's main image in Mealie.
+ *
+ * Mealie v3: `PUT /api/recipes/{slug}/image` with multipart/form-data `image` (the file) and
+ * `extension` (jpg|png|webp|gif) — it answers `{ "image": "<token>" }`, the token the
+ * catalogue index stores and the thumbnail proxy uses as its cache version. EverShelf never
+ * rewrites the photo: the household takes or picks it and Mealie owns the result.
+ *
+ * @return array{success:bool,image?:string,error?:string,http_code?:int,detail?:string}
+ */
+function mealieUpdateRecipeImage(string $slug, string $tmpPath, string $extension): array {
+    if (!mealieConfigured()) {
+        return ['success' => false, 'error' => 'mealie_not_configured'];
+    }
+    if (!mealieShouldTryOnline()) {
+        return ['success' => false, 'error' => 'mealie_offline_mode', 'offline' => true];
+    }
+    if (!function_exists('curl_init') || !is_file($tmpPath)) {
+        return ['success' => false, 'error' => 'mealie_image_upload_unavailable'];
+    }
+    $ext = strtolower((string)preg_replace('/[^a-z0-9]/', '', $extension));
+    if ($ext === 'jpeg') {
+        $ext = 'jpg';
+    }
+    if (!in_array($ext, ['jpg', 'png', 'webp', 'gif'], true)) {
+        return ['success' => false, 'error' => 'mealie_image_type'];
+    }
+    $mime = match ($ext) {
+        'png'  => 'image/png',
+        'webp' => 'image/webp',
+        'gif'  => 'image/gif',
+        default => 'image/jpeg',
+    };
+    $url = mealieBaseUrl() . '/api/recipes/' . rawurlencode($slug) . '/image';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 60,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_CUSTOMREQUEST  => 'PUT',
+        CURLOPT_HTTPHEADER     => [
+            'Authorization: Bearer ' . trim(env('MEALIE_API_TOKEN', '')),
+            'Accept: application/json',
+        ],
+        CURLOPT_POSTFIELDS     => [
+            'image'     => new CURLFile($tmpPath, $mime, 'photo.' . $ext),
+            'extension' => $ext,
+        ],
+    ]);
+    $raw = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    if ($raw === false) {
+        return ['success' => false, 'error' => 'mealie_request_failed: ' . $err, 'offline' => true];
+    }
+    $data = json_decode($raw, true);
+    if ($code >= 400) {
+        $msg = is_array($data) ? ($data['detail'] ?? json_encode($data)) : $raw;
+        return ['success' => false, 'error' => 'mealie_http_' . $code, 'detail' => $msg, 'http_code' => $code];
+    }
+    return ['success' => true, 'image' => trim((string)($data['image'] ?? ''))];
+}
+
 function mealieCacheKey(array $r): string {
     // Two shapes reach this function: a RAW Mealie payload (`slug` / `id`) and the
     // NORMALIZED recipe `mealieNormalizeRecipe()` builds (`mealie_slug` / `mealie_id`).
@@ -421,6 +485,46 @@ function mealieGetRecipe(string $slugOrId): array {
     return ['success' => false, 'error' => 'mealie_recipe_not_in_cache'];
 }
 
+/**
+ * The FOOD name inside a Mealie ingredient line Mealie never parsed.
+ *
+ * Mealie fills `food` only when its own parser recognises the line; a real library left 244
+ * ingredients with `food: null`, so the whole line became the ingredient name — «200 ml Latte
+ * di Montagna (Mila)», «1 cucchiaino Olio extra vergine di oliva dalla quercia», «400 g
+ * Gnocco». The pantry matcher then scored 0 against a shelf that HELD the product, and the
+ * recipe said «Manca» where it is not. When the shared line parser is loaded
+ * (`recipeChatParseIngredientLine()`, the chat→recipe rule) the measure is taken out with it;
+ * otherwise the leading measure is stripped here and the notes go with
+ * `recipeIngredientCleanName()`.
+ */
+function mealieIngredientLineName(string $line): string
+{
+    $line = trim(str_replace(['**', '__', '`'], '', $line));
+    if ($line === '') {
+        return '';
+    }
+    $name = '';
+    if (function_exists('recipeChatParseIngredientLine')) {
+        $parsed = recipeChatParseIngredientLine($line);
+        if (is_array($parsed)) {
+            $name = trim((string)($parsed['name'] ?? ''));
+        }
+    }
+    if ($name === '') {
+        $name = function_exists('recipeIngredientCleanName') ? recipeIngredientCleanName($line) : $line;
+    }
+    // A label can itself start with the measure («10 g Burro: (fuso) + q.b. …»): the line
+    // parser takes the label as the name, so the measure still leads it. Strip it once more.
+    $num = '(?:\d+(?:[.,]\d+)?(?:\s*(?:-|–|—|\/|a)\s*\d+(?:[.,]\d+)?)?|[½¼¾⅓⅔⅛])';
+    $units = 'kg|chilogrammi|grammi|grammo|gr|g|millilitri|millilitro|ml|cl|litri|litro|l'
+        . '|pezzi|pezzo|pz|pcs|pieces?|confezioni|confezione|conf|buste|busta|packs?'
+        . '|cucchiai[oi]?|cucchiain[oi]|tazz[ae]|cups?|bicchier[ei]|pizzic[ohi]+|pinch(?:es)?'
+        . '|fett[ae]|fettin[ae]|spicchi[oi]';
+    $name = preg_replace('/^(' . $num . ')\s*(' . $units . ')(?![\p{L}])\.?\s*/iu', '', $name) ?? $name;
+    $name = preg_replace('/^(' . $num . ')\s+/u', '', $name) ?? $name;
+    return function_exists('recipeIngredientCleanName') ? recipeIngredientCleanName($name) : trim($name);
+}
+
 function mealieNormalizeRecipe(array $r): array {
     $ingredients = [];
     foreach ($r['recipeIngredient'] ?? $r['ingredients'] ?? [] as $ing) {
@@ -438,7 +542,7 @@ function mealieNormalizeRecipe(array $r): array {
             }
             $name = $foodName !== ''
                 ? $foodName
-                : (trim((string)($ing['name'] ?? '')) ?: $rawLine);
+                : mealieIngredientLineName(trim((string)($ing['name'] ?? '')) ?: $rawLine);
             $ingredients[] = [
                 'raw'  => $rawLine !== '' ? $rawLine : json_encode($ing),
                 'name' => $name,

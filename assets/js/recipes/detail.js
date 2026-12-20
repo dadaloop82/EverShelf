@@ -36,6 +36,7 @@
         abort: null,
         heroBlobUrl: null,
         submitting: false,
+        imageUploading: false,
     };
 
     function esc(s) {
@@ -123,6 +124,7 @@
         state.pantryOptions = null; // never reuse stale stock across sessions
         state.pantryLoading = false;
         state.finishPanelOpen = false;
+        state.imageUploading = false;
         const el = document.getElementById('rc-detail-backdrop');
         if (el) el.remove();
     }
@@ -532,6 +534,51 @@
         }
     }
 
+    /**
+     * Take or pick a photo and make it the recipe's image IN MEALIE
+     * (`POST ?action=mealie_recipe_image`: multipart, the server forwards it to Mealie and
+     * refreshes the indexed token). The sheet repaints its hero with the new image at once.
+     */
+    async function uploadRecipeImage(file) {
+        if (!file || !state.recipe || state.submitting || state.imageUploading) return;
+        if (file.size > 12 * 1024 * 1024) {
+            if (typeof root.showToast === 'function') root.showToast(root.t('recipes.rc_photo_too_big'), 'error', 6000);
+            return;
+        }
+        state.imageUploading = true;
+        render();
+        try {
+            const form = new FormData();
+            form.append('image', file);
+            const auth = typeof root.apiAuthHeaders === 'function' ? root.apiAuthHeaders() : {};
+            const base = typeof root.API_BASE === 'string' ? root.API_BASE : 'api/index.php';
+            const res = await fetch(`${base}?action=mealie_recipe_image&slug=${encodeURIComponent(state.recipe.slug)}`, {
+                method: 'POST',
+                headers: { 'X-EverShelf-Request': '1', ...auth },
+                body: form,
+            });
+            const data = await res.json().catch(() => null);
+            if (!data || !data.success) {
+                const key = (data && data.error_key) ? String(data.error_key) : 'recipes.rc_photo_failed';
+                if (typeof root.showToast === 'function') root.showToast(root.t(key), 'error', 6000);
+                return;
+            }
+            if (state.recipe) {
+                state.recipe.image_token = String(data.image || state.recipe.image_token || '');
+                state.recipe.has_image = true;
+            }
+            revokeHeroBlob();
+            if (typeof root._rcCatalogInvalidate === 'function') root._rcCatalogInvalidate();
+            if (typeof root.showToast === 'function') root.showToast(root.t('recipes.rc_photo_saved'), 'success');
+        } catch (_) {
+            if (typeof root.showToast === 'function') root.showToast(root.t('recipes.rc_photo_failed'), 'error', 6000);
+        } finally {
+            state.imageUploading = false;
+            render();
+            if (state.open && state.recipe) hydrateHeroImage(state.recipe, state.seq);
+        }
+    }
+
     function renderFinishPanel() {
         if (!state.finishPanelOpen) return '';
         const items = state.deductRows;
@@ -658,6 +705,7 @@
             <div class="rc-topbar">
                 <button type="button" class="recipe-filter-chip" onclick="closeMealieRecipeDetail()">${esc(root.t('btn.back'))}</button>
                 <div style="display:flex;gap:6px;">
+                    <button type="button" class="recipe-filter-chip" onclick="window._rcDetailPickImage()" ${state.imageUploading ? 'disabled' : ''}>${esc(state.imageUploading ? root.t('recipes.rc_photo_uploading') : root.t('recipes.rc_photo_btn'))}</button>
                     <button type="button" class="recipe-filter-chip ${state.wakeLock ? 'is-active' : ''}" onclick="window._rcDetailWakeLock()">${esc(state.wakeLock ? root.t('recipes.rc_awake_on') : root.t('recipes.rc_awake_off'))}</button>
                     <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFullScreen()">${esc(state.fullScreen ? root.t('recipes.rc_collapse') : root.t('recipes.rc_fullscreen'))}</button>
                 </div>
@@ -833,6 +881,13 @@
                 }
             });
             backdrop.addEventListener('change', (e) => {
+                const photoInp = (e.target && e.target.id === 'rc-detail-photo-input') ? e.target : null;
+                if (photoInp) {
+                    const file = photoInp.files && photoInp.files[0];
+                    photoInp.value = '';
+                    if (file) uploadRecipeImage(file);
+                    return;
+                }
                 const sel = e.target && e.target.closest ? e.target.closest('select[data-rc-swap-uid]') : null;
                 if (sel && Array.isArray(state.pantryOptions)) {
                     const row = state.deductRows.find(r => r.uid === sel.dataset.rcSwapUid);
@@ -857,7 +912,9 @@
                     }
                 }
             });
-            backdrop.innerHTML = '<div id="rc-detail-card" class="rc-detail-card" role="dialog" aria-modal="true"></div>';
+            backdrop.innerHTML = '<div id="rc-detail-card" class="rc-detail-card" role="dialog" aria-modal="true"></div>'
+                // No `capture`: the OS chooser offers both the camera and the gallery/files.
+                + '<input type="file" id="rc-detail-photo-input" accept="image/*" style="display:none">';
             document.body.appendChild(backdrop);
         }
         render();
@@ -906,6 +963,12 @@
         state.addAmount = '1';
         if (typeof root.showToast === 'function') root.showToast(root.t('recipes.rc_reset_done'), 'info');
         render();
+    };
+    root._rcDetailPickImage = () => {
+        const inp = document.getElementById('rc-detail-photo-input');
+        if (!inp) return;
+        inp.value = '';
+        inp.click();
     };
     root._rcDetailToggleSaveOpt = (el) => { state.finishSaveToBook = !!(el && el.checked); };
     root._rcDetailAddRow = () => {
