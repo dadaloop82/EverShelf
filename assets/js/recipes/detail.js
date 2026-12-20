@@ -646,6 +646,14 @@
                 }).join('')}
             </ul>` : '';
 
+        // Mealie's default «new recipe» template is not a dish: one placeholder step and
+        // «1 Cup Flour». Say why the sheet is empty instead of pretending to cook it.
+        const placeholderHtml = r.placeholder ? `
+            <div class="rc-placeholder-note" style="margin:10px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);">
+                <strong style="display:block;font-size:0.9rem;margin-bottom:4px;">${esc(root.t('recipes.rc_placeholder_title'))}</strong>
+                <p class="settings-hint" style="margin:0;">${esc(root.t('recipes.rc_placeholder_note'))}</p>
+            </div>` : '';
+
         card.innerHTML = `
             <div class="rc-topbar">
                 <button type="button" class="recipe-filter-chip" onclick="closeMealieRecipeDetail()">${esc(root.t('btn.back'))}</button>
@@ -672,7 +680,8 @@
                         <button type="button" class="recipe-filter-chip" onclick="window._rcDetailScale(1)">+</button>
                     </div>
                 </div>
-                <div class="rc-detail-cols">
+                ${placeholderHtml}
+                <div class="rc-detail-cols"${r.placeholder ? ' hidden' : ''}>
                     <div class="rc-detail-ing-col">
                         ${missingHtml}
                         <strong style="font-size:0.82rem;color:#10b981;display:block;margin-bottom:6px;">${esc(root.t('recipes.rc_in_pantry', { n: inPantry.length }))}</strong>

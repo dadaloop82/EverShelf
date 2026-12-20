@@ -411,6 +411,28 @@ try {
     EverLog::warn('Mealie push skipped', ['event' => 'mealie_push_cron_failed', 'error' => $mealiePushE->getMessage()]);
 }
 
+// ── Mealie: keep the recipe catalogue index fresh ──────────────────────────────
+// The catalogue (browse / recipe sheet / weekly planner) reads `data/mealie_index.db`, and
+// only the «Sincronizza» button used to fill it: the index sat at 64 recipes while Mealie
+// held 89 («mancano le ricette»). The incremental sync costs ONE paginated list when nothing
+// changed and fetches details only for the new/changed slugs. At most once an hour, never
+// blocking a page load, silent without Mealie.
+try {
+    if (function_exists('mealieConfigured') && mealieConfigured() && function_exists('mealieIndexSyncIncremental')) {
+        $idx = mealieIndexDb();
+        $lastIndexSync = (int)mealieIndexMetaGet($idx, 'last_synced_at', '0');
+        if ($lastIndexSync === 0 || (time() - $lastIndexSync) >= 3600) {
+            $mealieIndexSync = mealieIndexSyncIncremental(false);
+            $changed = (int)($mealieIndexSync['added'] ?? 0) + (int)($mealieIndexSync['updated'] ?? 0) + (int)($mealieIndexSync['deleted'] ?? 0);
+            if (!empty($mealieIndexSync['success']) && $changed > 0) {
+                echo '[' . date('Y-m-d H:i:s') . '] Mealie: catalogue index synced (+' . (int)($mealieIndexSync['added'] ?? 0) . ' / ~' . (int)($mealieIndexSync['updated'] ?? 0) . ")\n";
+            }
+        }
+    }
+} catch (Throwable $mealieIdxE) {
+    EverLog::warn('Mealie index sync skipped', ['event' => 'mealie_index_cron_failed', 'error' => $mealieIdxE->getMessage()]);
+}
+
 // ── Cron watchdog: success ping ───────────────────────────────────────────────
 // The last line of the script, so it is reached only when the whole run survived.
 // If it stops arriving, Healthchecks.io / Uptime Kuma alerts after the grace

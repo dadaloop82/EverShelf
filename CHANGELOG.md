@@ -5,6 +5,37 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.10] - 2026-12-20
+
+### No double emoji, Mealie's empty stubs say so, and the catalogue index stays in sync
+
+Follow-up to the Mealie report: «tutte le emoji sono doppie … anche in giro per tutto il
+programma», «mancano gli ingredienti, mancano le ricette», «ci sono ancora molte parti in
+inglese» (issue #370).
+
+- **One emoji per label.** The Mealie filter chips printed two (`✅ ✅ Hai tutto`, `💡 💡 Con
+  alternative`…) because the translations carry the icon and the template prefixed it too; the
+  same doubled in the app on «Elimina» (🗑️), «Identifica con AI» (📷 + 🤖) and «Uso occasionale»
+  (☕ + 📉). Fixed at the source and locked by `scripts/check-double-emoji.mjs`, which fails on
+  any literal emoji right before a `t('key')` whose translation already starts with one.
+- **Mealie's default «new recipe» stub is named for what it is.** A library can hold dozens of
+  recipes that never got filled — only Mealie's placeholder step («Recipe steps as well as other
+  fields … [My Link](https://demo.mealie.io)») and «1 Cup Flour» (42 of 89 in the field
+  library). The list now badges them «⚠️ Senza contenuto» and sorts them last; the recipe sheet
+  prints a note saying to fill it in Mealie and press Sync instead of pretending to cook a dish;
+  `recipeCatalogStepsLookPlaceholder()` owns the detection.
+- **The catalogue index was stale: 64 recipes indexed while Mealie held 89.** The index is now
+  synced: the hourly pass in `cron_smart_shopping.php`, a silent client-side sync when the
+  catalogue reports a `synced_at` older than 6 h (it repaints when new recipes arrived), and the
+  «Sincronizza» button as before. The field install was re-synced (89 recipes).
+- **Two real bugs behind «In dispensa (0)»:** `recipeCatalogEnsureMatchesFresh()` crashed with
+  `UNIQUE constraint failed: pantry_food_matches.food_norm` when one normalized name had two
+  spellings («q.b. sale e pepe» / «q.b. Sale e pepe») — now one row per `food_norm`
+  (`GROUP BY` + `INSERT OR REPLACE`); and `recipeCatalogLoadStockedProducts()` read an EMPTY
+  pantry whenever `recipeFetchPantryItems()` was not loaded (a script without `api/index.php`),
+  stamping the fingerprint so every ingredient stopped matching — it now asks the same rows
+  directly.
+
 ## [2.3.9] - 2026-12-20
 
 ### The Mealie recipe book speaks the household's language, and opens on the whole library

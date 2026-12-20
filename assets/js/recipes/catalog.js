@@ -41,6 +41,8 @@
         abort: null,
         barcodeSeq: 0,
         barcodeAbort: null,
+        autoSyncTried: false,
+        syncedAt: 0,
         scanStream: null,
         scanRaf: 0,
         imgAbort: null,
@@ -378,6 +380,7 @@
                     state.facetsLoaded = true;
                 }
                 state.durationMs = Number(res.duration_ms || 0);
+                state.syncedAt = Number(res.synced_at || 0);
                 if (state.respCache.size >= CACHE_MAX) {
                     const firstKey = state.respCache.keys().next().value;
                     if (firstKey !== undefined) state.respCache.delete(firstKey);
@@ -393,6 +396,7 @@
                 state.total = 0;
             }
             renderShell();
+            autoSyncCatalogIfStale();
         } catch (err) {
             if (mySeq !== state.seq || !state.open) return;
             if (err && err.name === 'AbortError') return;
@@ -400,6 +404,26 @@
             state.recipes = [];
             renderBody();
         }
+    }
+
+    /**
+     * A catalog index older than 6 h asks Mealie once per session and repaints when new
+     * recipes arrived (the sync is incremental: one paginated list, details only for the
+     * changed slugs). Silent: the household did not press anything.
+     */
+    function autoSyncCatalogIfStale() {
+        if (state.autoSyncTried) return;
+        const age = (Date.now() / 1000) - (Number(state.syncedAt) || 0);
+        if (age < 6 * 3600) return;
+        state.autoSyncTried = true;
+        root.api('mealie_sync', {}, 'POST', {}, {}, 120000).then((res) => {
+            if (!res || !res.success) return;
+            if (res.added || res.updated || res.deleted) {
+                state.facetsLoaded = false;
+                clearRespCache();
+                if (state.open) fetchCatalog();
+            }
+        }).catch(() => {});
     }
 
     function scheduleSearch(val) {
@@ -454,6 +478,10 @@
     }
 
     function badgeHtml(r) {
+        // Mealie's default template (one placeholder step + «1 Cup Flour») is not a dish.
+        if (r.placeholder) {
+            return `<span class="rc-badge rc-badge-miss">${esc(root.t('recipes.rc_placeholder_badge'))}</span>`;
+        }
         if (r.missing_count === 0) {
             return `<span class="rc-badge rc-badge-ready">✓ ${r.matched}/${r.total}</span>`;
         }
@@ -493,13 +521,13 @@
             const actions = [];
             if (hasMoreInFilter) {
                 if ((c.with_alts || 0) > 0 && state.coverage !== 'with_alts') {
-                    actions.push(`<button type="button" class="recipe-filter-chip is-active" onclick="window._rcCatalogFilter({coverage:'with_alts'})">💡 ${esc(root.t('recipes.with_alts'))} (${c.with_alts})</button>`);
+                    actions.push(`<button type="button" class="recipe-filter-chip is-active" onclick="window._rcCatalogFilter({coverage:'with_alts'})">${esc(root.t('recipes.with_alts'))} (${c.with_alts})</button>`);
                 }
                 if ((c.one_away || 0) > 0 && state.coverage !== 'one_away') {
-                    actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogFilter({coverage:'one_away'})">🟡 ${esc(root.t('recipes.one_away'))} (${c.one_away})</button>`);
+                    actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogFilter({coverage:'one_away'})">${esc(root.t('recipes.one_away'))} (${c.one_away})</button>`);
                 }
                 if ((c.two_away || 0) > 0 && state.coverage !== 'two_away') {
-                    actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogFilter({coverage:'two_away'})">🟠 ${esc(root.t('recipes.two_away'))} (${c.two_away})</button>`);
+                    actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogFilter({coverage:'two_away'})">${esc(root.t('recipes.two_away'))} (${c.two_away})</button>`);
                 }
                 actions.push(`<button type="button" class="recipe-filter-chip" onclick="window._rcCatalogFilter({coverage:'all'})">📚 ${esc(root.t('recipes.show_all_matching'))} (${c.all})</button>`);
             }
@@ -653,13 +681,13 @@
         if (chipsEl) {
             const c = state.counts;
             chipsEl.innerHTML = `
-                <button type="button" class="recipe-filter-chip ${state.coverage === 'cookable' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'cookable'})">✅ ${esc(root.t('recipes.cookable'))} (${c.cookable || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.coverage === 'with_alts' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'with_alts'})">💡 ${esc(root.t('recipes.with_alts'))} (${c.with_alts || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.coverage === 'one_away' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'one_away'})">🟡 ${esc(root.t('recipes.one_away'))} (${c.one_away || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.coverage === 'two_away' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'two_away'})">🟠 ${esc(root.t('recipes.two_away'))} (${c.two_away || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.coverage === 'all' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'all'})">📚 ${esc(root.t('recipes.all'))} (${c.all || 0})</button>
-                <button type="button" class="recipe-filter-chip ${state.expiringFirst ? 'is-active' : ''}" onclick="window._rcCatalogFilter({expiringFirst:!window._rcState.expiringFirst})">⏰ ${esc(root.t('recipes.expiring'))}</button>
-                <button type="button" class="recipe-filter-chip ${state.maxTime === 30 ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxTime:window._rcState.maxTime===30?0:30})">⚡ ${esc(root.t('recipes.quick_30m'))}</button>
+                <button type="button" class="recipe-filter-chip ${state.coverage === 'cookable' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'cookable'})">${esc(root.t('recipes.cookable'))} (${c.cookable || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.coverage === 'with_alts' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'with_alts'})">${esc(root.t('recipes.with_alts'))} (${c.with_alts || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.coverage === 'one_away' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'one_away'})">${esc(root.t('recipes.one_away'))} (${c.one_away || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.coverage === 'two_away' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'two_away'})">${esc(root.t('recipes.two_away'))} (${c.two_away || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.coverage === 'all' ? 'is-active' : ''}" onclick="window._rcCatalogFilter({coverage:'all'})">${esc(root.t('recipes.all'))} (${c.all || 0})</button>
+                <button type="button" class="recipe-filter-chip ${state.expiringFirst ? 'is-active' : ''}" onclick="window._rcCatalogFilter({expiringFirst:!window._rcState.expiringFirst})">${esc(root.t('recipes.expiring'))}</button>
+                <button type="button" class="recipe-filter-chip ${state.maxTime === 30 ? 'is-active' : ''}" onclick="window._rcCatalogFilter({maxTime:window._rcState.maxTime===30?0:30})">${esc(root.t('recipes.quick_30m'))}</button>
             `;
         }
         renderFacetsBar();
@@ -689,7 +717,7 @@
         el.setAttribute('aria-modal', 'true');
         el.innerHTML = `
             <div class="rc-topbar">
-                <button type="button" class="recipe-filter-chip" onclick="closeMealieCatalog()">← ${esc(root.t('btn.back'))}</button>
+                <button type="button" class="recipe-filter-chip" onclick="closeMealieCatalog()">${esc(root.t('btn.back'))}</button>
                 <h3 class="rc-topbar-title">📚 ${esc(root.t('recipes.mealie_title'))}</h3>
                 <button type="button" class="recipe-filter-chip" onclick="window._rcCatalogSync(this)">↻ ${esc(root.t('recipes.sync'))}</button>
             </div>
