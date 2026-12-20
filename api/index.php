@@ -8800,16 +8800,25 @@ function mergeIncomingProductFields(?array $existing, array $input, ?string $bar
             $name = pickBetterName((string)($existing['name'] ?? ''), $incomingName);
             $nameUserSet = 0;
         }
-        if ($forceName) {
+        // The household's own edit beats the "richer value wins" merge: `pickBetterBrand` /
+        // `pickBetterCategory` / `pickBetterNotes` keep the longer text for a catalogue hit, so
+        // shortening a brand («Mulino Bianco» → «Barilla») or picking another category from the
+        // edit sheet was silently dropped (issue #366). A deliberate change arrives with its
+        // own flag; an untouched field still lets a scan or an import enrich it.
+        if ($forceName || !empty($input['brand_user_set'])) {
             $brand = $incomingBrand;
         } elseif ($existingLocked && trim((string)($existing['brand'] ?? '')) !== '') {
             $brand = (string)$existing['brand'];
         } else {
             $brand = pickBetterBrand((string)($existing['brand'] ?? ''), $incomingBrand);
         }
-        $category = pickBetterCategory((string)($existing['category'] ?? ''), $incomingCategory, $name, $brand);
+        $category = !empty($input['category_user_set'])
+            ? $incomingCategory
+            : pickBetterCategory((string)($existing['category'] ?? ''), $incomingCategory, $name, $brand);
         $imageUrl = pickBetterString((string)($existing['image_url'] ?? ''), (string)($input['image_url'] ?? ''));
-        $notes = pickBetterNotes((string)($existing['notes'] ?? ''), (string)($input['notes'] ?? ''));
+        $notes = !empty($input['notes_user_set'])
+            ? trim((string)($input['notes'] ?? ''))
+            : pickBetterNotes((string)($existing['notes'] ?? ''), (string)($input['notes'] ?? ''));
         $existingBarcode = normalizeProductBarcode($existing['barcode'] ?? null);
         if ($existingBarcode !== null && ($barcode === null || in_array($existingBarcode, productBarcodeForms($barcode), true))) {
             $barcode = $existingBarcode;
@@ -18670,6 +18679,52 @@ function computeShoppingNameBase(string $name, string $category = '', string $br
 }
 
 /**
+ * Does the vocabulary have a rule for this name (a curated phrase or a keyword)?
+ *
+ * The ONE gate that tells "the dictionary knows this article" from "nothing matched, so
+ * `computeShoppingName()` will keep the first token". The vocabulary is data per language
+ * (`api/vocab/<lang>.json` → `phrase_map` / `keyword_map`), so an English install answers
+ * `false` for a name only the Italian file lists — and that is the point: no rule, no cut.
+ */
+function shoppingNameHasCuratedRule(string $name): bool {
+    $curated = productKindFromDictionary($name);
+    return trim((string)($curated['kind'] ?? '')) !== '' || productKindShoppingPhrase($name) !== '';
+}
+
+/**
+ * The list title of a name the household TYPED — `shopping_add` from the app, the Home
+ * Assistant integration, a recipe's missing ingredient, SHELFY.
+ *
+ * `computeShoppingName()` is the family rule for a PRODUCT TITLE, where the genre leads the
+ * name ("Latte Intero Milbona" → "Latte") and the last resort is the first significant token.
+ * A typed name is not a title to shorten: with no rule in the vocabulary that fallback cut
+ * "hydrogen peroxide" down to "Hydrogen", "Toilet Paper" to "Toilet" and "Dish Soap" to
+ * "Dish" (issue #368), and in Italian "Carta igienica" became "Carta" and "Acqua ossigenata"
+ * "Acqua". Here the vocabulary still wins when it has an answer — and so does the family a
+ * product already in the pantry carries ("Nutella" → its `shopping_name`) — and otherwise the
+ * household's own words come back whole, first letter raised like every other title.
+ */
+function shoppingTypedListName(PDO $db, string $name, string $rawName = ''): string {
+    $name = trim($name);
+    if ($name === '') {
+        return '';
+    }
+    if (shoppingNameHasCuratedRule($name)) {
+        return shoppingResolveGenericName($db, $name, $rawName) ?: computeShoppingName($name);
+    }
+    // A product already in the pantry knows its own family: a household word that names it
+    // ("nutella") still joins the shelf the catalogue filed it under.
+    $stmt = $db->prepare("SELECT shopping_name FROM products WHERE lower(name) = lower(?) AND shopping_name IS NOT NULL AND shopping_name <> '' LIMIT 1");
+    $stmt->execute([$name]);
+    $stored = trim((string)($stmt->fetchColumn() ?: ''));
+    $stmt->closeCursor();
+    if ($stored !== '') {
+        return computeShoppingName($stored);
+    }
+    return productTitleCapitalize($name);
+}
+
+/**
  * Real-time shopping sync for a single product.
  * Called after inventory changes (use/update/add) to keep the shopping list in sync immediately.
  * Delegates to Bring! or internal DB depending on SHOPPING_MODE.
@@ -21059,7 +21114,11 @@ function bringResolveListTarget(PDO $db, string $name, array $purchase): array {
 
     $genericName = !empty($prod['shopping_name'])
         ? $prod['shopping_name']
-        : computeShoppingName($name, '', $prod['brand'] ?? '');
+        // Same rule as the internal list (issue #368): a name the vocabulary cannot place is
+        // the household's own words, never the first token of them.
+        : (shoppingNameHasCuratedRule($name)
+            ? computeShoppingName($name, '', $prod['brand'] ?? '')
+            : productTitleCapitalize($name));
 
     $existing = bringGenericAlreadyOnList($purchase, $genericName, $db);
     if ($existing !== null) {
@@ -24653,7 +24712,9 @@ function shoppingAddItemsCore(PDO $db, array $items): array {
                 $skipped++;
             }
         } else {
-            $generic = shoppingResolveGenericName($db, $name, $rawName) ?: computeShoppingName($name);
+            // A typed name the vocabulary does not know stays whole (issue #368): only a
+            // curated rule or a pantry product may shorten it.
+            $generic = shoppingTypedListName($db, $name, $rawName);
             if (bringIsPurchasedBlocked($db, $name, $generic)) {
                 bringClearPurchasedNames($db, [$name, $rawName, $generic]);
             }

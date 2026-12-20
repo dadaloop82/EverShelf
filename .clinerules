@@ -296,6 +296,23 @@ runtime/binary files — if a task truly needs one, ask first.
   rows already stored without one. And when the suggested quantity would outlive the food,
   `smartShopping()` attaches `waste` and the row prints the smaller amount beside it
   (`🍃 (2 pz)` + `shopping.waste_hint`), emerald and never red: nothing is lost yet.
+- **A TYPED shopping name is kept whole, and the household's edit beats a catalogue merge.**
+  `computeShoppingName()` is the family rule for a PRODUCT TITLE (the genre leads; last resort
+  = the first significant token); `shoppingAddItemsCore()` used it for names the household
+  TYPED, so «hydrogen peroxide» became «Hydrogen», «Toilet Paper» «Toilet», «Dish Soap»
+  «Dish» (issue #368; in Italian «Carta igienica» → «Carta»). `shoppingTypedListName()` uses
+  the vocabulary's curated phrase/keyword (or the pantry product's `shopping_name`) when there
+  is one and stores the typed name whole otherwise; product titles keep the family rule.
+  `mergeIncomingProductFields()` keeps the longer brand/category/notes (`pickBetterBrand`), so
+  a shorter edit («Mulino Bianco» → «Barilla») was silently dropped (issue #366): the edit
+  sheet and product form send `brand_user_set` / `category_user_set` / `notes_user_set` only
+  when the value changed and the merge honours them. Guards:
+  `scripts/check-shopping-typed-name.php`, `scripts/check-product-user-edit.php`.
+- **SHELFY's handover opens a NEW chat.** `_shelfyHandOverToChat()` defaults to fresh
+  (`opts.fresh !== false` → `_chatStartFresh()` + `chat_clear`): «Continua nella Chat» and the
+  cooking voice used to reopen yesterday's thread. `{ fresh: false }` is the only opt-out.
+  Guard: `scripts/check-shelfy-chat-fresh.mjs`.
+- **The shopping family comes from the genre that LEADS the title, and a row keeps it.** «Yougurth
 - **The shopping family comes from the genre that LEADS the title, and a row keeps it.** «Yougurth
   fior di latte» (a spelling the vocabulary had never been taught) was filed as «Latte», because a
   genre found in the MIDDLE of a title used to win over an unknown first word: the yogurt joined

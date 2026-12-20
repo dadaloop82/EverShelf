@@ -2270,7 +2270,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261216h'; // bump when translations change
+const _I18N_VERSION = '20261220a'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -12546,13 +12546,16 @@ function _captureShowFallback(kind, opts = {}) {
  * household to say it again (or to type it) after a failure is exactly the dead end this
  * fallback removes. One helper, used by the failure card and by the "recipe" intent.
  *
- * `opts.fresh` (recipe ask): wipe the old thread first — a new recipe must not inherit
- * yesterday's pizza talk, or the model keeps inventing from that context instead of the
- * live pantry.
+ * Every handover from SHELFY starts a NEW conversation: the sentence is a request of its
+ * own, and inheriting yesterday's thread made the model keep inventing from that context
+ * instead of the live pantry (a recipe ask answering about the pizza of two days ago).
+ * `opts.fresh = false` is the opt-out for a caller that really wants the open thread; the
+ * recipe intent already passed `fresh`, while «Continua nella Chat» and the cooking voice
+ * reopened the old one — a new request must begin from an empty chat.
  */
 async function _shelfyHandOverToChat(text, opts = {}) {
     const said = String(text || '').trim();
-    const fresh = !!opts.fresh;
+    const fresh = opts.fresh !== false;
     if (fresh) {
         await _chatStartFresh();
     }
@@ -23084,6 +23087,11 @@ async function submitEditInventory(e, id, productId) {
                 name,
                 brand,
                 name_user_set: nameChanged ? 1 : (prev.name_user_set ? 1 : 0),
+                // A deliberate change of brand/category is the household's word: without
+                // these flags `mergeIncomingProductFields()` keeps the longer existing value
+                // (`pickBetterBrand`), so «Mulino Bianco» → «Barilla» was silently dropped (#366).
+                brand_user_set: brandChanged ? 1 : 0,
+                category_user_set: catChanged ? 1 : 0,
                 category: isMedEdit ? (prev.category || 'altro') : category,
                 image_url: prev.image_url || '',
                 unit: unit || prev.unit || 'pz',
@@ -23527,7 +23535,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261216h';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261220a';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23537,7 +23545,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261216h';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261220a';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -28746,6 +28754,24 @@ async function submitProduct(e) {
         barcode: document.getElementById('pf-barcode').value || null,
         image_url: document.getElementById('pf-image').value || '',
     };
+
+    // Editing an existing article: the household's own answers win over a catalogue merge.
+    // `mergeIncomingProductFields()` keeps the longer brand/category/notes (`pickBetterBrand`)
+    // for a scan or an import, so a shortened value was silently dropped (issue #366). Only
+    // a DELIBERATE change travels as a flag; an untouched field still lets a catalogue enrich it.
+    const _pfPrevProduct = (pfId && currentProduct && String(currentProduct.id) === pfId) ? currentProduct : null;
+    if (_pfPrevProduct) {
+        if (String(productData.brand || '').trim() !== String(_pfPrevProduct.brand || '').trim()) {
+            productData.brand_user_set = 1;
+        }
+        const prevFormCat = mapToLocalCategory(_pfPrevProduct.category || '', _pfPrevProduct.name || '', _pfPrevProduct.brand || '');
+        if (!isMedicine && String(productData.category || '').trim() !== prevFormCat) {
+            productData.category_user_set = 1;
+        }
+        if (String(productData.notes || '').trim() !== String(_pfPrevProduct.notes || '').trim()) {
+            productData.notes_user_set = 1;
+        }
+    }
     
     try {
         let result = await _saveNewProductAwaitingChoice(productData);
