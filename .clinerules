@@ -316,7 +316,9 @@ runtime/binary files — if a task truly needs one, ask first.
   weighed toward its amount, `_updateRecipeUseScaleCompare()` maps the reading to `far`/`near`/`ok`/`over`
   and `_scaleCueUpdate()` plays a soft WebAudio note on far→near / →ok / →over only (taking food off is
   silent, a band that sounded does not repeat until the plate is cleared, 500 ms debounce, the first
-  reading is the baseline). On/off: Settings → Bilancia → `SCALE_CUES_ENABLED` (default ON, server
+  reading is the baseline). `_recipeScaleBands()` is the ONE rule for pill colour, cue and the stability
+  bar pace: `_scaleStabilityWaitMs()` → 5 s when `near`/`ok`, twice as long when `far`/`over`
+  (`_startScaleStabilityWait(onStable, durationMs)`; use/add pages stay at 5 s). On/off: Settings → Bilancia → `SCALE_CUES_ENABLED` (default ON, server
   setting, six locales) — off stays off after a reload. `loadSettingsUI()` must declare
   `scaleEnabledUiEl`/`scaleUrlUiEl` BEFORE its `try`: a `const` declared after it is in TDZ and the
   swallowed ReferenceError skipped the server-merge repopulation. Guard: `scripts/check-scale-cues.mjs`.

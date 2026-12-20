@@ -6,7 +6,9 @@
 // was switched off stays off after a reload. This locks:
 //   1. the zone ladder: only forward steps sound, a band plays once, the cleared plate resets
 //      it, taking food off is silent and a jittery reading is debounced then retried;
-//   2. the zones `_updateRecipeUseScaleCompare()` computes (far / near / ok / over);
+//   2. the zones `_updateRecipeUseScaleCompare()` computes (far / near / ok / over) and the
+//      stability bar pace: twice as slow when the reading is far below the target or over
+//      the tolerance;
 //   3. the wiring: control, env key, payload, six locales.
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -116,6 +118,7 @@ function makeCompareContext(target, unit) {
     runInNewContext(
         [
             extract(appSrc, '_fmtRecipeUseQty'),
+            extract(appSrc, '_recipeScaleBands'),
             extract(appSrc, '_updateRecipeUseScaleCompare'),
         ].join('\n'),
         ctx
@@ -143,6 +146,54 @@ function makeCompareContext(target, unit) {
     const { ctx, cues } = makeCompareContext(4, 'g');
     ctx._updateRecipeUseScaleCompare(0.1);
     assert.equal(cues[0][1], 'far', '4 g target at 0 g is far, not near');
+}
+
+// ── 2b. the stability bar pace: twice as slow far below / over the target ────────────────
+{
+    const ctx = {
+        _recipeUseContext: { targetQty: 200, targetUnit: 'g' },
+        SCALE_STABILITY_MS: 5000,
+        SCALE_STABILITY_FAR_MS: 10000,
+    };
+    runInNewContext(
+        [extract(appSrc, '_recipeScaleBands'), extract(appSrc, '_scaleStabilityWaitMs')].join('\n'),
+        ctx
+    );
+    assert.equal(ctx._scaleStabilityWaitMs(100), 10000, 'far below the dose → twice as slow');
+    assert.equal(ctx._scaleStabilityWaitMs(180), 5000, 'approaching the dose → base pace');
+    assert.equal(ctx._scaleStabilityWaitMs(200), 5000, 'on target → base pace');
+    assert.equal(ctx._scaleStabilityWaitMs(205), 5000, 'inside the tolerance → base pace');
+    assert.equal(ctx._scaleStabilityWaitMs(260), 10000, 'over the tolerance → twice as slow');
+    ctx._recipeUseContext = null;
+    assert.equal(ctx._scaleStabilityWaitMs(100), 5000, 'no recipe target → base pace');
+}
+{
+    // The wait itself honours the duration it receives, and defaults to the base 5 s.
+    let scheduled = null;
+    const ctx = {
+        SCALE_STABILITY_MS: 5000,
+        _scaleStabilityTimer: null,
+        _scaleStabilityRAF: null,
+        performance: { now: () => 0 },
+        requestAnimationFrame: () => 1,
+        cancelAnimationFrame: () => {},
+        setTimeout: (fn, ms) => { scheduled = ms; return 2; },
+        document: { getElementById: () => null },
+        _cancelScaleStabilityWait: () => {},
+    };
+    runInNewContext(extract(appSrc, '_startScaleStabilityWait'), ctx);
+    ctx._startScaleStabilityWait(() => {}, 10000);
+    assert.equal(scheduled, 10000, 'a custom duration reaches the timer');
+    scheduled = null;
+    ctx._startScaleStabilityWait(() => {});
+    assert.equal(scheduled, 5000, 'no duration → the base 5 s');
+}
+{
+    const recipeFill = extract(appSrc, '_scaleAutoFillRecipeUse');
+    assert.equal((recipeFill.match(/_scaleStabilityWaitMs\(val\)/g) || []).length, 2,
+        'both recipe stability waits ask the target pace');
+    assert.match(extract(appSrc, '_startScaleStabilityWait'),
+        /function _startScaleStabilityWait\(onStable, durationMs\)/, 'the wait takes a duration');
 }
 
 // ── 3. wiring ─────────────────────────────────────────────────────────────────────────────

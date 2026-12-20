@@ -1003,6 +1003,13 @@ let _scaleNavPeakG = null;         // peak while arming auto-navigate
 let _scaleNavArmed = false;        // countdown running toward Use/Add
 let _scalePreserveWeightOnNav = false; // keep latest weight across showUseForm/showAddForm
 
+// The stability wait before an auto-fill: the base 5 s when the reading is close to the
+// recipe target (the approach band or on target), TWICE as long when it is still far below
+// or already over the tolerance — the bar fills slower because the bowl is not being
+// confirmed while the household is still pouring (or has to take some back off).
+const SCALE_STABILITY_MS = 5000;
+const SCALE_STABILITY_FAR_MS = SCALE_STABILITY_MS * 2;
+
 function _scaleToGrams(value, unit) {
     if (!isFinite(value)) return null;
     const u = (unit || 'g').toLowerCase();
@@ -1621,6 +1628,41 @@ function _scaleCueUpdate(key, zone) {
 }
 
 /**
+ * Where a weighed amount stands against the recipe target.
+ *
+ * ONE rule for three readers: the colour of the compare pill, the sound cue, and the pace
+ * of the stability bar. `tol` is the "reached" band (± 3 % or 2 g, the tolerance the pill
+ * has always used) and `nearBand` the approach band — a fraction of the amount, capped at
+ * half of it so a small dose does not "approach" at the empty plate.
+ *
+ * @returns {{remain:number, tol:number, nearBand:number, zone:'far'|'near'|'ok'|'over'}}
+ */
+function _recipeScaleBands(target, currentVal) {
+    const tol = Math.max(2, target * 0.03);
+    const nearBand = Math.min(target * 0.5, Math.max(tol + 3, target * 0.15));
+    const remain = target - currentVal;
+    const zone = remain < -tol ? 'over'
+        : Math.abs(remain) <= tol ? 'ok'
+            : remain <= nearBand ? 'near' : 'far';
+    return { remain, tol, nearBand, zone };
+}
+
+/**
+ * How long a stable reading must hold before the recipe sheet auto-fills it.
+ *
+ * Close to the dose (approach band or on target) → the base 5 s. Still far below, or
+ * already over the tolerance → twice as long (10 s), so the bar itself says "keep going"
+ * instead of confirming a bowl that is not the amount the recipe asks for.
+ */
+function _scaleStabilityWaitMs(val) {
+    const target = Number(_recipeUseContext?.targetQty);
+    const current = Number(val);
+    if (!(target > 0) || !isFinite(current)) return SCALE_STABILITY_MS;
+    const zone = _recipeScaleBands(target, current).zone;
+    return (zone === 'near' || zone === 'ok') ? SCALE_STABILITY_MS : SCALE_STABILITY_FAR_MS;
+}
+
+/**
  * Update the big "X / Y unit" compare block in the recipe-use modal.
  * @param {number|null} currentVal  weighed amount in target unit, or null to reset
  */
@@ -1650,15 +1692,9 @@ function _updateRecipeUseScaleCompare(currentVal) {
     if (isFinite(target) && target > 0) {
         const pct = Math.min(100, (currentVal / target) * 100);
         if (bar) bar.style.width = pct + '%';
-        const remain = target - currentVal;
-        const tol = Math.max(2, target * 0.03); // ~3% or 2g/ml
-        // The sound cue hears three moments — approaching the dose, reached, exceeded. The
-        // approach band is a fraction of the amount, capped at half of it so a small dose
-        // does not "approach" at the empty plate.
-        const nearBand = Math.min(target * 0.5, Math.max(tol + 3, target * 0.15));
-        const cueZone = remain < -tol ? 'over'
-            : Math.abs(remain) <= tol ? 'ok'
-                : remain <= nearBand ? 'near' : 'far';
+        // The sound cue hears three moments — approaching the dose, reached, exceeded —
+        // and the stability bar is twice as slow far from the target (see _scaleStabilityWaitMs).
+        const { remain, tol, zone: cueZone } = _recipeScaleBands(target, currentVal);
         _scaleCueUpdate(`${target}|${unit}`, cueZone);
         box.classList.remove('is-near', 'is-over');
         if (remain < -tol) {
@@ -1783,7 +1819,7 @@ function _scaleAutoFillRecipeUse(msg) {
                 _scaleLastConfirmedGrams = grams;
                 submitRecipeUse(false);
             }, 'btn-ruse-submit');
-        });
+        }, _scaleStabilityWaitMs(val));
     } else if (!_scaleUserDismissed && !_scaleStabilityTimer && !_scaleAutoConfirmTimer) {
         _cancelScaleTimersOnly();
         if (livLabel) livLabel.textContent = t('scale.weight_detected');
@@ -1801,7 +1837,7 @@ function _scaleAutoFillRecipeUse(msg) {
                 _scaleLastConfirmedGrams = grams;
                 submitRecipeUse(false);
             }, 'btn-ruse-submit');
-        });
+        }, _scaleStabilityWaitMs(val));
     }
 }
 
@@ -1870,13 +1906,15 @@ function _cancelScaleStabilityWait() {
 }
 
 /**
- * Start a 10-second stability wait with an animated progress bar.
+ * Start a stability wait with an animated progress bar.
  * Updates both #scale-live-progress-bar (use page) and #ruse-scale-progress-bar (recipe modal).
- * Calls onStable() when weight unchanged for 5 s.
+ * Calls onStable() when the weight has not changed for `durationMs` — the base 5 s, or
+ * twice as long when the recipe sheet is far from the target (`_scaleStabilityWaitMs`), so
+ * the bar fills slower exactly when there is nothing to confirm yet.
  */
-function _startScaleStabilityWait(onStable) {
+function _startScaleStabilityWait(onStable, durationMs) {
     _cancelScaleStabilityWait();
-    const duration = 5000;
+    const duration = (Number(durationMs) > 0) ? Number(durationMs) : SCALE_STABILITY_MS;
     const start = performance.now();
     const bar  = document.getElementById('scale-live-progress-bar');
     const bar2 = document.getElementById('ruse-scale-progress-bar');
@@ -2388,7 +2426,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261220b'; // bump when translations change
+const _I18N_VERSION = '20261220c'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -23665,7 +23703,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261220b';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261220c';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23675,7 +23713,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261220b';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261220c';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
