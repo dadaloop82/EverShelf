@@ -35,6 +35,10 @@ SRC_JS = [
     ROOT / 'assets/js/receipt.js',
     ROOT / 'assets/js/settings_search.js',
     ROOT / 'assets/js/screensaver.js',
+    # The Mealie catalogue and recipe sheet (browse / finish & deduct) paint their own
+    # strings with root.t('key') — literal calls the audit reads; leaving them out meant
+    # 25 keys fell back to their hardcoded English (reported: «il ricettario è in inglese»).
+    *sorted((ROOT / 'assets/js/recipes').glob('*.js')),
     *sorted((ROOT / 'assets/js/core').glob('*.js')),
 ]
 SRC_HTML = [ROOT / 'index.html']

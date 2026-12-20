@@ -44,14 +44,6 @@
             : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    function tr(key, fallback) {
-        if (typeof root.t === 'function') {
-            const v = root.t(key);
-            if (v && v !== key) return v;
-        }
-        return fallback;
-    }
-
     function imageUrl(id, token) {
         const base = typeof root.API_BASE === 'string' ? root.API_BASE : 'api/index.php';
         const thumbBase = base.replace(/index\.php(\?.*)?$/i, 'mealie_thumb.php');
@@ -81,9 +73,9 @@
                 }
                 state.wakeLock = lock;
                 state.wakeLock.addEventListener('release', () => { state.wakeLock = null; render(); });
-                if (typeof root.showToast === 'function') root.showToast('🔒 Screen will stay awake', 'info');
+                if (typeof root.showToast === 'function') root.showToast(root.t('recipes.rc_wake_on'), 'info');
             } catch (_) {
-                if (typeof root.showToast === 'function') root.showToast('Wake Lock unavailable on this device', 'info');
+                if (typeof root.showToast === 'function') root.showToast(root.t('recipes.rc_wake_off'), 'info');
             }
         }
         render();
@@ -156,12 +148,14 @@
             const res = await root.api('recipe_shopping_add', {}, 'POST', { items }, {}, 20000);
             if (typeof root.showToast === 'function') {
                 root.showToast(
-                    res && res.success ? `Added ${items.length} item(s) to Shopping List` : 'Could not add items',
+                    res && res.success
+                        ? root.t('recipes.rc_added_shopping', { n: items.length })
+                        : root.t('recipes.rc_add_shopping_failed'),
                     res && res.success ? 'success' : 'error'
                 );
             }
         } catch (_) {
-            if (typeof root.showToast === 'function') root.showToast('Connection error', 'error');
+            if (typeof root.showToast === 'function') root.showToast(root.t('error.connection'), 'error');
         } finally {
             state.submitting = false;
             if (btn) btn.disabled = false;
@@ -360,7 +354,7 @@
         const raw = String(row.amount ?? '').trim();
         const qty = parseFloat(raw.replace(',', '.'));
         if (raw !== '' && (!Number.isFinite(qty) || qty <= 0)) {
-            return { text: 'Ignored (amount must be > 0)', warn: true };
+            return { text: root.t('recipes.rc_ignored_amount'), warn: true };
         }
         if (typeof row.stock_qty === 'number' && row.stock_qty > 0 && Number.isFinite(qty) && qty > 0) {
             const totalForPid = (allRows || []).reduce((sum, r) => {
@@ -370,10 +364,10 @@
             }, 0);
             const stockDisp = Math.round(row.stock_qty * 100) / 100;
             if (totalForPid > row.stock_qty + 1e-6) {
-                return { text: `Exceeds listed stock (${stockDisp} ${row.unit}) — will clear all remaining to 0`, warn: true };
+                return { text: root.t('recipes.rc_exceeds_stock', { qty: stockDisp, unit: row.unit }), warn: true };
             }
             if (row.clearAll || totalForPid >= row.stock_qty - 1e-6) {
-                return { text: `Will clear all remaining stock (${stockDisp} ${row.unit})`, warn: false };
+                return { text: root.t('recipes.rc_clear_all', { qty: stockDisp, unit: row.unit }), warn: false };
             }
         }
         if (row.translationHint) {
@@ -481,14 +475,16 @@
             if (typeof root.showToast === 'function') {
                 if (shouldDeduct) {
                     const parts = [];
-                    if (deducted > 0) parts.push(`Deducted ${deducted} item(s)`);
-                    if (alreadyEmpty > 0) parts.push(`${alreadyEmpty} already empty`);
-                    if (failed > 0) parts.push(`${failed} skipped`);
-                    const msg = parts.length ? `Finished! ${parts.join(' · ')}` : 'Finished (nothing deducted)';
+                    if (deducted > 0) parts.push(root.t('recipes.rc_deducted_n', { n: deducted }));
+                    if (alreadyEmpty > 0) parts.push(root.t('recipes.rc_already_empty', { n: alreadyEmpty }));
+                    if (failed > 0) parts.push(root.t('recipes.rc_skipped', { n: failed }));
+                    const msg = parts.length
+                        ? root.t('recipes.rc_finished_prefix', { detail: parts.join(' · ') })
+                        : root.t('recipes.rc_finished_nothing');
                     root.showToast(msg, deducted > 0 ? 'success' : 'info');
                 } else {
                     root.showToast(
-                        saveToBook ? 'Finished & saved to Recipe Book' : 'Cooking finished',
+                        saveToBook ? root.t('recipes.rc_finished_saved') : root.t('recipes.rc_cooking_done'),
                         'success'
                     );
                 }
@@ -522,14 +518,14 @@
         try {
             const res = await root.api('mealie_import', {}, 'POST', { slug: state.recipe.slug }, {}, 60000);
             if (res && res.success) {
-                if (typeof root.showToast === 'function') root.showToast('Saved to Recipe Book', 'success');
+                if (typeof root.showToast === 'function') root.showToast(root.t('recipes.rc_saved_book'), 'success');
                 if (typeof root.loadRecipeArchive === 'function') {
                     root._recipeArchiveCache = null;
                     root.loadRecipeArchive();
                 }
             }
         } catch (_) {
-            if (typeof root.showToast === 'function') root.showToast('Connection error', 'error');
+            if (typeof root.showToast === 'function') root.showToast(root.t('error.connection'), 'error');
         } finally {
             state.submitting = false;
             if (btn) btn.disabled = false;
@@ -547,13 +543,13 @@
         return `
             <div id="rc-finish-panel" style="margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--brand-primary,#10b981);background:var(--bg,#0f172a);display:flex;flex-direction:column;gap:8px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                    <strong style="font-size:0.84rem;">Finish &amp; Deduct — Adjust What You Used</strong>
+                    <strong style="font-size:0.84rem;">${esc(root.t('recipes.rc_finish_title'))}</strong>
                     <div style="display:flex;gap:6px;">
-                        <button type="button" class="recipe-filter-chip" onclick="window._rcDetailResetDeduct()" title="Reset to recipe defaults">↺ Reset</button>
+                        <button type="button" class="recipe-filter-chip" onclick="window._rcDetailResetDeduct()" title="${esc(root.t('recipes.rc_reset_title'))}">${esc(root.t('recipes.rc_reset'))}</button>
                         <button type="button" class="recipe-filter-chip" onclick="window._rcDetailToggleFinish()">✕</button>
                     </div>
                 </div>
-                <div style="font-size:0.75rem;color:var(--text-muted);">Swap products, edit amounts, tap <strong>All</strong> to clear a finished item, remove skipped items, or add extras:</div>
+                <div style="font-size:0.75rem;color:var(--text-muted);">${esc(root.t('recipes.rc_finish_hint'))}</div>
                 ${items.length ? `
                     <ul class="rc-ing-list">
                         ${items.map(it => {
@@ -569,31 +565,31 @@
                                         <input type="number" inputmode="decimal" step="any" min="0" data-rc-deduct-uid="${esc(it.uid)}" value="${esc(it.amount)}" style="width:76px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg,#0f172a);color:var(--text,inherit);font-size:16px;text-align:right;">
                                         <span style="font-size:0.78rem;color:var(--text-muted);min-width:24px;">${esc(it.unit)}</span>
                                         ${typeof it.stock_qty === 'number' && it.stock_qty > 0
-                                            ? `<button type="button" class="recipe-filter-chip ${it.clearAll ? 'is-active' : ''}" data-rc-all-uid="${esc(it.uid)}" title="Use all remaining (${esc(String(Math.round(it.stock_qty * 100) / 100))} ${esc(it.unit)})" style="padding:4px 8px;">All</button>`
+                                            ? `<button type="button" class="recipe-filter-chip ${it.clearAll ? 'is-active' : ''}" data-rc-all-uid="${esc(it.uid)}" title="${esc(root.t('recipes.rc_all_title', { qty: String(Math.round(it.stock_qty * 100) / 100), unit: it.unit }))}" style="padding:4px 8px;">${esc(root.t('recipes.rc_all_btn'))}</button>`
                                             : ''}
-                                        <button type="button" class="recipe-filter-chip" data-rc-remove-uid="${esc(it.uid)}" title="Remove" style="padding:4px 10px;">✕</button>
+                                        <button type="button" class="recipe-filter-chip" data-rc-remove-uid="${esc(it.uid)}" title="${esc(root.t('recipes.rc_remove'))}" style="padding:4px 10px;">✕</button>
                                     </div>
                                 </div>
                                 <div data-rc-hint-uid="${esc(it.uid)}" style="font-size:0.72rem;color:${hint.warn ? '#f59e0b' : 'var(--text-muted)'};${hint.text ? '' : 'display:none;'}">${hint.text ? `${hint.warn ? '⚠' : '⇄'} ${esc(hint.text)}` : ''}</div>
                             </li>`;
                         }).join('')}
-                    </ul>` : '<p class="settings-hint" style="margin:0;">No items in deduction list yet.</p>'}
+                    </ul>` : `<p class="settings-hint" style="margin:0;">${esc(root.t('recipes.rc_no_deduct_items'))}</p>`}
                 ${opts.length ? `
                     <datalist id="rc-pantry-datalist">
                         ${opts.map(o => `<option value="${esc(o.name)}"></option>`).join('')}
                     </datalist>
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--surface-border,rgba(148,163,184,0.18));">
-                        <input id="rc-add-pantry-input" list="rc-pantry-datalist" type="search" placeholder="${esc(tr('recipes.add_pantry_placeholder', '+ Type to add pantry item…'))}" style="flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,inherit);font-size:16px;">
+                        <input id="rc-add-pantry-input" list="rc-pantry-datalist" type="search" placeholder="${esc(root.t('recipes.add_pantry_placeholder'))}" style="flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,inherit);font-size:16px;">
                         <input id="rc-add-pantry-amt" type="number" inputmode="decimal" step="any" min="0" value="${esc(state.addAmount)}" style="width:74px;padding:6px 8px;border-radius:8px;border:1px solid var(--surface-border,rgba(148,163,184,0.3));background:var(--bg-card,#1e293b);color:var(--text,inherit);font-size:16px;text-align:right;">
-                        <button type="button" class="recipe-filter-chip" onclick="window._rcDetailAddRow()">+ ${esc(tr('btn.add', 'Add'))}</button>
-                    </div>` : (state.pantryLoading ? '<span style="font-size:0.74rem;color:var(--text-muted);">Loading pantry items…</span>' : '')}
+                        <button type="button" class="recipe-filter-chip" onclick="window._rcDetailAddRow()">${esc(root.t('recipes.rc_add_row'))}</button>
+                    </div>` : (state.pantryLoading ? `<span style="font-size:0.74rem;color:var(--text-muted);">${esc(root.t('recipes.rc_loading_pantry'))}</span>` : '')}
                 <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;">
                     <input type="checkbox" ${state.finishSaveToBook ? 'checked' : ''} onchange="window._rcDetailToggleSaveOpt(this)">
-                    <span>Also save cooked recipe to Recipe Book</span>
+                    <span>${esc(root.t('recipes.rc_save_to_book_opt'))}</span>
                 </label>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <button type="button" class="btn btn-primary" style="flex:1 1 auto;" ${!items.length ? 'disabled' : ''} onclick="window._rcDetailConfirmDeduct(this)">✓ Confirm &amp; Deduct (${items.length})</button>
-                    <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFinishNoDeduct(this)">Finish without deducting</button>
+                    <button type="button" class="btn btn-primary" style="flex:1 1 auto;" ${!items.length ? 'disabled' : ''} onclick="window._rcDetailConfirmDeduct(this)">${esc(root.t('recipes.rc_confirm_deduct'))} (${items.length})</button>
+                    <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFinishNoDeduct(this)">${esc(root.t('recipes.rc_finish_no_deduct'))}</button>
                 </div>
             </div>`;
     }
@@ -607,7 +603,7 @@
         if (!card) return;
         const prevScroll = card.scrollTop;
         if (!state.recipe) {
-            card.innerHTML = '<div class="rc-topbar"><button type="button" class="recipe-filter-chip" onclick="closeMealieRecipeDetail()">← Back</button></div><p class="settings-hint" style="padding:32px;text-align:center;">Loading recipe…</p>';
+            card.innerHTML = `<div class="rc-topbar"><button type="button" class="recipe-filter-chip" onclick="closeMealieRecipeDetail()">${esc(root.t('btn.back'))}</button></div><p class="settings-hint" style="padding:32px;text-align:center;">${esc(root.t('recipes.rc_loading_recipe'))}</p>`;
             return;
         }
 
@@ -620,10 +616,10 @@
 
         const missingHtml = missing.length ? `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-                <strong style="font-size:0.82rem;color:#f59e0b;">Missing (${missing.length})</strong>
+                <strong style="font-size:0.82rem;color:#f59e0b;">${esc(root.t('recipes.rc_missing_header', { n: missing.length }))}</strong>
                 ${shopCount > 0
-                    ? `<button type="button" class="recipe-filter-chip is-active" onclick="window._rcDetailAddShop(this)">🛒 Add ${shopCount} required</button>`
-                    : '<span class="rc-badge rc-badge-ready">✓ All covered</span>'}
+                    ? `<button type="button" class="recipe-filter-chip is-active" onclick="window._rcDetailAddShop(this)">${esc(root.t('recipes.rc_add_required', { n: shopCount }))}</button>`
+                    : `<span class="rc-badge rc-badge-ready">${esc(root.t('recipes.rc_all_covered'))}</span>`}
             </div>
             <ul class="rc-ing-list" style="margin-bottom:12px;">
                 ${missing.map(i => {
@@ -634,14 +630,14 @@
                         return `<li class="rc-ing-item">
                             <div class="rc-ing-main"><strong>${esc(i.food_name)}</strong><span style="color:var(--text-muted)">${esc(qtyTxt)}</span></div>
                             <div class="rc-alt-row">
-                                <span>💡 Possible alt: <strong>${esc(alt.product_name)}</strong> (${esc(alt.ratio)}${alt.note ? ' · ' + esc(alt.note) : ''})</span>
-                                <button type="button" class="recipe-filter-chip ${ok ? 'is-active' : ''}" data-rc-alt-food="${esc(i.food_name)}">${ok ? '✓ Using alt' : 'Verify & use'}</button>
+                                <span>${esc(root.t('recipes.rc_possible_alt'))} <strong>${esc(alt.product_name)}</strong> (${esc(alt.ratio)}${alt.note ? ' · ' + esc(alt.note) : ''})</span>
+                                <button type="button" class="recipe-filter-chip ${ok ? 'is-active' : ''}" data-rc-alt-food="${esc(i.food_name)}">${ok ? esc(root.t('recipes.rc_use_alt')) : esc(root.t('recipes.rc_verify_use'))}</button>
                             </div>
                         </li>`;
                     }
                     if (i.tier === 'optional') {
                         return `<li class="rc-ing-item" style="opacity:0.75;">
-                            <div class="rc-ing-main"><span>${esc(i.food_name)} <em style="font-size:0.74rem;color:var(--text-muted);">(optional)</em></span><span style="color:var(--text-muted)">${esc(qtyTxt)}</span></div>
+                            <div class="rc-ing-main"><span>${esc(i.food_name)} <em style="font-size:0.74rem;color:var(--text-muted);">(${esc(root.t('recipes.rc_optional'))})</em></span><span style="color:var(--text-muted)">${esc(qtyTxt)}</span></div>
                         </li>`;
                     }
                     return `<li class="rc-ing-item">
@@ -652,10 +648,10 @@
 
         card.innerHTML = `
             <div class="rc-topbar">
-                <button type="button" class="recipe-filter-chip" onclick="closeMealieRecipeDetail()">← Back</button>
+                <button type="button" class="recipe-filter-chip" onclick="closeMealieRecipeDetail()">${esc(root.t('btn.back'))}</button>
                 <div style="display:flex;gap:6px;">
-                    <button type="button" class="recipe-filter-chip ${state.wakeLock ? 'is-active' : ''}" onclick="window._rcDetailWakeLock()">${state.wakeLock ? '🔒 Awake' : '🔓 Awake'}</button>
-                    <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFullScreen()">${state.fullScreen ? '↙ Collapse' : '⛶ Full screen'}</button>
+                    <button type="button" class="recipe-filter-chip ${state.wakeLock ? 'is-active' : ''}" onclick="window._rcDetailWakeLock()">${esc(state.wakeLock ? root.t('recipes.rc_awake_on') : root.t('recipes.rc_awake_off'))}</button>
+                    <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFullScreen()">${esc(state.fullScreen ? root.t('recipes.rc_collapse') : root.t('recipes.rc_fullscreen'))}</button>
                 </div>
             </div>
             ${r.has_image ? `<img id="rc-detail-hero-img" class="rc-detail-hero" ${state.heroBlobUrl ? `src="${state.heroBlobUrl}"` : 'style="display:none;"'} alt="" decoding="async">` : ''}
@@ -663,7 +659,7 @@
                 <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px;">
                     <div>
                         <h2 style="margin:0;font-size:1.15rem;line-height:1.25;">${esc(r.title)}</h2>
-                        <div class="rc-card-meta" style="margin-top:4px;">${r.total_minutes ? `⏱️ ${r.total_minutes} min · ` : ''}🍽️ ${state.servings} serv</div>
+                        <div class="rc-card-meta" style="margin-top:4px;">${r.total_minutes ? `⏱️ ${r.total_minutes} min · ` : ''}🍽️ ${esc(root.t('recipes.rc_serv', { n: state.servings }))}</div>
                         ${((r.categories && r.categories.length) || (r.tags && r.tags.length)) ? `
                             <div class="rc-detail-tags">
                                 ${(r.categories || []).map(c => `<button type="button" class="rc-tag-pill" data-rc-jump-kind="category" data-rc-jump-val="${esc(c)}">📂 ${esc(c)}</button>`).join('')}
@@ -679,7 +675,7 @@
                 <div class="rc-detail-cols">
                     <div class="rc-detail-ing-col">
                         ${missingHtml}
-                        <strong style="font-size:0.82rem;color:#10b981;display:block;margin-bottom:6px;">In Your Pantry (${inPantry.length})</strong>
+                        <strong style="font-size:0.82rem;color:#10b981;display:block;margin-bottom:6px;">${esc(root.t('recipes.rc_in_pantry', { n: inPantry.length }))}</strong>
                         <ul class="rc-ing-list">
                             ${inPantry.map(i => {
                                 const pKey = `pantry:${i.product_id}:${i.food_name}`;
@@ -697,7 +693,7 @@
                         </ul>
                     </div>
                     <div>
-                        <strong style="font-size:0.82rem;color:var(--text-muted);display:block;margin-bottom:6px;">Steps (tap to check off)</strong>
+                        <strong style="font-size:0.82rem;color:var(--text-muted);display:block;margin-bottom:6px;">${esc(root.t('recipes.rc_steps'))}</strong>
                         <ol class="rc-step-list">
                             ${(r.steps || []).map((st, idx) => {
                                 const done = state.checkedSteps.has(idx);
@@ -706,9 +702,9 @@
                         </ol>
                         ${renderFinishPanel()}
                         <div class="rc-actions">
-                            <button type="button" class="btn btn-primary" style="flex:1 1 auto;" onclick="window._rcDetailToggleFinish()">🍳 Finish &amp; Deduct (${state.finishPanelOpen ? state.deductRows.length : buildInitialDeductRows().length})</button>
-                            <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFinishNoDeduct(this)">✓ Finish (no deduct)</button>
-                            <button type="button" class="recipe-filter-chip" onclick="window._rcDetailSave(this)">📖 Save to Book</button>
+                            <button type="button" class="btn btn-primary" style="flex:1 1 auto;" onclick="window._rcDetailToggleFinish()">🍳 ${esc(root.t('recipes.rc_finish_deduct_btn'))} (${state.finishPanelOpen ? state.deductRows.length : buildInitialDeductRows().length})</button>
+                            <button type="button" class="recipe-filter-chip" onclick="window._rcDetailFinishNoDeduct(this)">${esc(root.t('recipes.rc_finish_btn'))}</button>
+                            <button type="button" class="recipe-filter-chip" onclick="window._rcDetailSave(this)">${esc(root.t('recipes.rc_save_book_btn'))}</button>
                         </div>
                     </div>
                 </div>
@@ -899,7 +895,7 @@
         syncDeductRowsWithPantryOptions();
         state.addProductId = '';
         state.addAmount = '1';
-        if (typeof root.showToast === 'function') root.showToast('Deduction list reset to recipe defaults', 'info');
+        if (typeof root.showToast === 'function') root.showToast(root.t('recipes.rc_reset_done'), 'info');
         render();
     };
     root._rcDetailToggleSaveOpt = (el) => { state.finishSaveToBook = !!(el && el.checked); };
@@ -911,7 +907,7 @@
         const picked = state.pantryOptions.find(o => o.name.toLowerCase() === typed)
             || state.pantryOptions.find(o => o.name.toLowerCase().includes(typed));
         if (!picked) {
-            if (typeof root.showToast === 'function') root.showToast('Pick a stocked pantry item from the suggestions', 'info');
+            if (typeof root.showToast === 'function') root.showToast(root.t('recipes.rc_pick_stocked'), 'info');
             return;
         }
         const amt = parseFloat(String(amtEl && amtEl.value || '1').replace(',', '.')) || 1;

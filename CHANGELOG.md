@@ -5,6 +5,31 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.9] - 2026-12-20
+
+### The Mealie recipe book speaks the household's language, and opens on the whole library
+
+Reported: «il ricettario Mealie è inutilizzabile, tutto in inglese, non si capisce cosa bisogna
+fare… è scritto "1 away" ma non si capisce a cosa serve» (issue #370).
+
+- **Every string of the Mealie catalogue and recipe sheet is translated** (six locales): the
+  browse screen, the filter chips, the sort/view controls, the pager, the barcode scan overlay,
+  the recipe sheet with its ingredient tiers («Mancano (n)», «Alternativa possibile»,
+  «facoltativo») and the «Finisci e scala» panel. Before, 25 of the 30 `recipes.*` keys they
+  asked for did not exist and the rest was hardcoded English; `scripts/i18n-audit.py` now reads
+  `assets/js/recipes/*.js` too, and every key is a literal `root.t('key')` call.
+- **The catalogue opens on ALL your recipes** (`coverage: 'all'`, still sorted by best match)
+  instead of the «cookable» filter — which showed an empty list whenever the pantry could not
+  cover a whole dish: that is the «mancano le ricette». The chips above the list count the
+  states, with plain words: «✅ Hai tutto», «💡 Con alternative», «🟡 Manca 1 ingrediente»,
+  «🟠 Mancano 2 ingredienti», «📚 Tutte» (the old «1 Away» / «2 Away» / «With Alts»).
+- **An empty library says so** («Nessuna ricetta in Mealie.») instead of blaming the filters,
+  and a one-line intro above the search says what the screen is for («Scegli una ricetta: vedi
+  gli ingredienti in dispensa e quelli che mancano, poi cucinala e scala la dispensa»).
+- The «Ricettario Mealie» entry card on the Recipes page had a hardcoded English subtitle
+  («Browse your library by pantry & tags»): now `recipes.mealie_entry_sub`.
+- Guard: `scripts/check-mealie-catalog-i18n.mjs`.
+
 ## [2.3.8] - 2026-12-20
 
 ### The stability bar runs twice as slow when you are far from the dose
