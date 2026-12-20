@@ -312,7 +312,14 @@ runtime/binary files — if a task truly needs one, ask first.
   (`opts.fresh !== false` → `_chatStartFresh()` + `chat_clear`): «Continua nella Chat» and the
   cooking voice used to reopen yesterday's thread. `{ fresh: false }` is the only opt-out.
   Guard: `scripts/check-shelfy-chat-fresh.mjs`.
-- **The shopping family comes from the genre that LEADS the title, and a row keeps it.** «Yougurth
+- **The scale cues sound only forward, and the switch is a server answer.** When a recipe ingredient is
+  weighed toward its amount, `_updateRecipeUseScaleCompare()` maps the reading to `far`/`near`/`ok`/`over`
+  and `_scaleCueUpdate()` plays a soft WebAudio note on far→near / →ok / →over only (taking food off is
+  silent, a band that sounded does not repeat until the plate is cleared, 500 ms debounce, the first
+  reading is the baseline). On/off: Settings → Bilancia → `SCALE_CUES_ENABLED` (default ON, server
+  setting, six locales) — off stays off after a reload. `loadSettingsUI()` must declare
+  `scaleEnabledUiEl`/`scaleUrlUiEl` BEFORE its `try`: a `const` declared after it is in TDZ and the
+  swallowed ReferenceError skipped the server-merge repopulation. Guard: `scripts/check-scale-cues.mjs`.
 - **The shopping family comes from the genre that LEADS the title, and a row keeps it.** «Yougurth
   fior di latte» (a spelling the vocabulary had never been taught) was filed as «Latte», because a
   genre found in the MIDDLE of a title used to win over an unknown first word: the yogurt joined

@@ -11547,6 +11547,10 @@ function getServerSettings(?PDO $db = null): void {
         'camera_facing' => env('CAMERA_FACING', 'environment'),
         'scale_enabled' => env('SCALE_ENABLED', 'false') === 'true',
         'scale_gateway_url' => env('SCALE_GATEWAY_URL', ''),
+        // Quantity cue sounds while weighing an ingredient toward a recipe amount
+        // (approaching / reached / exceeded). ON by default; switching it off is an answer
+        // that must survive a reload and reach every device of the household.
+        'scale_cues_enabled' => env('SCALE_CUES_ENABLED', 'true') === 'true',
         'meal_plan_enabled' => env('MEAL_PLAN_ENABLED', 'false') === 'true',
         'screensaver_enabled' => env('SCREENSAVER_ENABLED', 'false') === 'true',
         'screensaver_timeout' => screensaverTimeoutMinutes(),
@@ -12994,6 +12998,7 @@ function saveSettings(): void {
         'health_enabled'  => 'HEALTH_ENABLED',
         'weather_enabled' => 'WEATHER_ENABLED',
         'scale_enabled'   => 'SCALE_ENABLED',
+        'scale_cues_enabled' => 'SCALE_CUES_ENABLED',
         'meal_plan_enabled' => 'MEAL_PLAN_ENABLED',
         'screensaver_enabled' => 'SCREENSAVER_ENABLED',
         'price_enabled' => 'PRICE_ENABLED',
