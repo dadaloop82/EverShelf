@@ -1616,6 +1616,65 @@ try {
             echo json_encode(recipeCatalogGetDetail($db, trim((string)($_GET['slug'] ?? '')), $_GET), JSON_UNESCAPED_UNICODE);
             break;
 
+        // A photo the household took (or picked) becomes the recipe's image IN MEALIE:
+        // multipart POST with `slug` in the query string and the file in `image`. Mealie owns
+        // the picture (the catalogue index stores its new token), and the sheet repaints.
+        case 'mealie_recipe_image': {
+            require_once __DIR__ . '/lib/mealie_index.php';
+            $slug = trim((string)($_GET['slug'] ?? $_POST['slug'] ?? ''));
+            if ($slug === '' || !preg_match('/^[a-z0-9][a-z0-9-]{0,140}$/i', $slug)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error_key' => 'recipes.rc_photo_failed'], JSON_UNESCAPED_UNICODE);
+                break;
+            }
+            $file = $_FILES['image'] ?? null;
+            if (!is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
+                || !is_uploaded_file((string)($file['tmp_name'] ?? ''))) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error_key' => 'recipes.rc_photo_failed'], JSON_UNESCAPED_UNICODE);
+                break;
+            }
+            if ((int)($file['size'] ?? 0) > 12 * 1024 * 1024) {
+                http_response_code(413);
+                echo json_encode(['success' => false, 'error_key' => 'recipes.rc_photo_too_big'], JSON_UNESCAPED_UNICODE);
+                break;
+            }
+            $ext = strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
+            $res = mealieUpdateRecipeImage($slug, (string)$file['tmp_name'], $ext);
+            if (empty($res['success'])) {
+                EverLog::warn('Mealie recipe image upload failed', [
+                    'event'     => 'mealie_recipe_image_failed',
+                    'slug'      => $slug,
+                    'error'     => (string)($res['error'] ?? ''),
+                    'http_code' => (int)($res['http_code'] ?? 0),
+                ]);
+                echo json_encode([
+                    'success'   => false,
+                    'error_key' => 'recipes.rc_photo_failed',
+                    'error'     => (string)($res['error'] ?? 'mealie_image_failed'),
+                ], JSON_UNESCAPED_UNICODE);
+                break;
+            }
+            // Refresh the indexed row at once (new image token + updatedAt): the list thumbnail
+            // and the sheet must show the photo without waiting for the next sync pass.
+            try {
+                $fresh = mealieRequest('GET', '/recipes/' . rawurlencode($slug));
+                if (!empty($fresh['success']) && is_array($fresh['data'] ?? null)) {
+                    $idx  = mealieIndexDb();
+                    $norm = function_exists('mealieNormalizeRecipe') ? mealieNormalizeRecipe($fresh['data']) : $fresh['data'];
+                    mealieIndexUpsertRecipe($idx, $norm, $fresh['data']);
+                }
+            } catch (Throwable $e) {
+                EverLog::warn('Mealie recipe image: index refresh skipped', [
+                    'event' => 'mealie_recipe_image_index_skipped',
+                    'slug'  => $slug,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+            echo json_encode(['success' => true, 'image' => (string)($res['image'] ?? '')], JSON_UNESCAPED_UNICODE);
+            break;
+        }
+
         case 'pantry_check': {
             require_once __DIR__ . '/lib/meal_planner_api.php';
             $body = $_SERVER['REQUEST_METHOD'] === 'POST'

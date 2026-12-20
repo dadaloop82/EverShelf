@@ -629,6 +629,21 @@ runtime/binary files — if a task truly needs one, ask first.
   English while the UI is Italian. It is anchored to the first token and allows up to two trailing
   qualifiers («sale grosso», «olive oil»), so «salt» is skipped while «Salt free seafood seasoning»
   is not; `recipeIsWeakFoodToken()` reads the same all-language list.
+- **A line Mealie never parsed is cleaned to its FOOD word, or the pantry says «Manca» about food it has.**
+  `food` is null whenever Mealie's own parser could not read the line (244 in the field library:
+  «200 ml Latte di Montagna (Mila)», «1 cucchiaino Olio extra vergine di oliva dalla quercia»,
+  «10 g Burro: (fuso) + q.b. …»), and the whole line became the ingredient name, so
+  `recipeScorePantryMatch()` scored 0 against the shelf that HELD the product.
+  `mealieIngredientLineName()` (api/lib/mealie.php) takes the measure out with
+  `recipeChatParseIngredientLine()` and the notes with `recipeIngredientCleanName()`; the
+  normalizer AND `mealieIndexExtractFoodName()` use it (names 244 → 10, cookable 0 → 1,
+  one-away 43 → 44, every remaining miss real). Lock: `scripts/check-mealie-catalog.php`.
+  And the recipe sheet takes/picks a photo: «📷 Scatta o carica una foto» → hidden
+  `<input type="file" accept="image/*">` (NO `capture`: camera or gallery) →
+  `uploadRecipeImage()` POSTs multipart to `mealie_recipe_image` (slug + image, CSRF +
+  `apiAuthHeaders()`) → `mealieUpdateRecipeImage()` PUTs Mealie `/api/recipes/{slug}/image`
+  (`image` + `extension`) and the router re-upserts the indexed row with the new token.
+  Lock: `scripts/check-mealie-recipe-photo.mjs`.
 - **An ingredient's NAME never carries the reply's commentary.** A recipe transferred from the
   chat stores the reply's OWN list (`chat_to_recipe`, `verbatim: true`), and the parser used to
   keep its remarks inside the name — `"Riso Ribes (o Basmati"`, `"Spinaci surgelati: (circa 3-4

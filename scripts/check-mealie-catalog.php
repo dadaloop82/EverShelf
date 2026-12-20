@@ -39,6 +39,32 @@ $check(mealieIndexParseDurationMinutes('45 minutes') === 45, 'parse "45 minutes"
 $check(mealieIndexParseDurationMinutes('1 hr 20 min') === 80, 'parse "1 hr 20 min" === 80');
 $check(mealieIndexParseDurationMinutes('') === null, 'parse empty === null');
 
+// ── 1b. Unparsed Mealie ingredient lines: the FOOD name, not the measure ────
+// Mealie fills `food` only when its own parser recognises the line; a real library left
+// 244 ingredients with `food: null`, so «200 ml Latte di Montagna (Mila)» became the name and
+// the pantry matcher scored 0 against a shelf that held the product («Manca» where it is not).
+$lineCases = [
+    '400 g Gnocco' => 'Gnocco',
+    '200 ml Latte di Montagna (Mila)' => 'Latte di Montagna (Mila)',
+    '1 cucchiaino Olio extra vergine di oliva dalla quercia' => 'Olio extra vergine di oliva dalla quercia',
+    '1/4 Aglio rosso (Duoccio)' => 'Aglio rosso (Duoccio)',
+    '70-80 g Riso Basmati (Vero Nobile)' => 'Riso Basmati (Vero Nobile)',
+    '0.37 conf Ceci (Primia)' => 'Ceci (Primia)',
+    '10 g Burro: (fuso) + q.b. per ungere la padella' => 'Burro',
+    'Sale marino iodato' => 'Sale marino iodato',
+    'Farina 00' => 'Farina 00',
+];
+foreach ($lineCases as $raw => $want) {
+    $got = mealieIngredientLineName($raw);
+    $check($got === $want, "ingredient line name: {$raw} → {$got}");
+}
+$unparsedIng = ['quantity' => null, 'unit' => null, 'food' => null, 'note' => '400 g Gnocco', 'display' => '400 g Gnocco'];
+$check(mealieIndexExtractFoodName($unparsedIng) === 'Gnocco', 'index food name cleans an unparsed line');
+$normClean = mealieNormalizeRecipe(['name' => 'Test', 'recipeIngredient' => [$unparsedIng]]);
+$check(($normClean['ingredients'][0]['name'] ?? '') === 'Gnocco', 'normalizer cleans an unparsed line');
+$rawFood = ['food' => ['name' => 'cornstarch'], 'display' => '2 ½ tablespoons cornstarch'];
+$check(mealieIndexExtractFoodName($rawFood) === 'cornstarch', 'parsed food name wins over the display line');
+
 // ── 2. Per-request match memoization ─────────────────────────────────────────
 $pantry = [
     ['name' => 'Milk', 'quantity' => 1000, 'unit' => 'ml'],

@@ -35,6 +35,11 @@ data/logs/
 data/rate_limits/
 data/mealie/
 data/mealie_cache.json
+# The Mealie sidecar index (a per-install cache rebuilt by the sync pass) and its locks.
+data/mealie_index.db
+data/mealie_index.db-*
+data/mealie_index.lock
+data/mealie_sync.lock
 data/cron_health.json
 data/*.db.bak*
 

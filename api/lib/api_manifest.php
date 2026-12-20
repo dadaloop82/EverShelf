@@ -154,6 +154,14 @@ function evershelfBuildApiManifest(): array {
                     'extra_ingredients' => 'Optional comma-separated hypothetical ingredients treated as available.',
                 ],
             ],
+            'mealie_recipe_image' => [
+                'method' => 'POST',
+                'description' => 'Upload (multipart) a photo for a Mealie recipe and make it the recipe image in Mealie.',
+                'params' => [
+                    'slug'  => 'Required recipe slug (query string or form field).',
+                    'image' => 'Multipart file field: the photo (jpg, png, webp or gif, max 12 MB).',
+                ],
+            ],
             'mealie_status' => [
                 'method' => 'GET',
                 'description' => 'Mealie connection and sidecar index status.',
