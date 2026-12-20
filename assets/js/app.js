@@ -2426,7 +2426,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261220c'; // bump when translations change
+const _I18N_VERSION = '20261220e'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -21938,7 +21938,7 @@ function _renderMedicalBlock(rows) {
             <div class="alert-item-badges">
                 <button type="button" class="btn-banner btn-banner-throw"
                         onclick="event.stopPropagation();_medDiscard(${Number(item.id) || 0})">
-                    🗑️ ${escapeHtml(t('medical.discard'))}
+                    ${escapeHtml(t('medical.discard'))}
                 </button>
             </div>
         </div>`).join('');
@@ -23703,7 +23703,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261220c';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261220e';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23713,7 +23713,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261220c';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261220e';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -33757,7 +33757,7 @@ async function captureForAIFormFill() {
     if (!_requireGemini()) return;
     document.getElementById('modal-content').innerHTML = `
         <div class="modal-header">
-            <h3>📷 ${t('scan.ai_identify')}</h3>
+            <h3>${t('scan.ai_identify')}</h3>
             <button class="modal-close" onclick="closePfAiScanner()">✕</button>
         </div>
         <div class="expiry-scanner">
@@ -36089,7 +36089,7 @@ function renderSmartItem(item) {
         const usesMonth = Math.round(parseFloat(item.uses_per_month) || 0);
         if (usesMonth >= 4) freqBadge = `<span class="smart-freq-badge freq-high" title="${escapeAttr(t('shopping.freq_daily'))}">🔥 ${escapeHtml(t('shopping.freq_daily'))}</span>`;
         else if (usesMonth >= 2) freqBadge = `<span class="smart-freq-badge freq-med" title="${escapeAttr(t('shopping.freq_habit'))}">⚡ ${escapeHtml(t('shopping.freq_habit'))}</span>`;
-        else if (usesMonth >= 1) freqBadge = `<span class="smart-freq-badge freq-low" title="${escapeAttr(t('shopping.freq_occasional'))}">☕ ${escapeHtml(t('shopping.freq_occasional'))}</span>`;
+        else if (usesMonth >= 1) freqBadge = `<span class="smart-freq-badge freq-low" title="${escapeAttr(t('shopping.freq_occasional'))}">${escapeHtml(t('shopping.freq_occasional'))}</span>`;
         // Battery: the stock level as a picture (🪫 empty, 🟨 half, 🟩 full).
         let batteryBadge = '';
         if (item.current_qty > 0 || item.family_qty > 0) {
@@ -37055,7 +37055,7 @@ function _shopRowFrequencyLabel(smartData) {
     const uses = Number(smartData?.uses_per_month) || 0;
     if (uses >= 4) return `🔥 ${t('shopping.freq_daily')}`;
     if (uses >= 2) return `⚡ ${t('shopping.freq_habit')}`;
-    if (uses >= 1) return `☕ ${t('shopping.freq_occasional')}`;
+    if (uses >= 1) return `${t('shopping.freq_occasional')}`;
     return '';
 }
 

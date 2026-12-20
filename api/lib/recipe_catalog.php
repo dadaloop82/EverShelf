@@ -60,7 +60,24 @@ function recipeCatalogPantryFingerprint(PDO $db, ?PDO $idx = null): string {
  * @return array<int,array{product_id:int,name:string,location:string,quantity:float,unit:string,expiring_soon:int}>
  */
 function recipeCatalogLoadStockedProducts(PDO $db): array {
-    $items = function_exists('recipeFetchPantryItems') ? recipeFetchPantryItems($db) : [];
+    $hasHelper = function_exists('recipeFetchPantryItems');
+    $items = $hasHelper ? recipeFetchPantryItems($db) : [];
+    if (!$hasHelper) {
+        // A caller that loaded this lib without api/index.php (a CLI script, a cron) has no
+        // recipeFetchPantryItems(): reading an empty pantry there wrote an EMPTY
+        // pantry_food_matches and stamped the fingerprint, so every ingredient stopped
+        // matching («In dispensa (0)»). Ask the same rows directly instead.
+        try {
+            $items = $db->query(
+                'SELECT p.id AS product_id, p.name, p.brand, p.category, i.quantity, p.unit,
+                        p.default_quantity, p.package_unit, i.location, i.expiry_date, i.opened_at
+                 FROM inventory i JOIN products p ON p.id = i.product_id
+                 WHERE i.quantity > 0'
+            )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
     $soonCutoff = date('Y-m-d', strtotime('+5 days'));
     $byPid = [];
     foreach ($items as $it) {
@@ -155,8 +172,13 @@ function recipeCatalogEnsureMatchesFresh(PDO $db, PDO $idx): void {
             }
         }
 
+        // ONE row per food_norm: the same normalized name can be spelled two ways in the
+        // library («q.b. sale e pepe» / «q.b. Sale e pepe»), and `pantry_food_matches.food_norm`
+        // is UNIQUE — the DISTINCT pair inserted the same norm twice and the whole catalogue
+        // answered 500 on its next refresh after a sync.
         $foods = $idx->query(
-            'SELECT DISTINCT food_norm, food_name FROM mealie_recipe_ingredients WHERE is_free_staple = 0'
+            'SELECT food_norm, MIN(food_name) AS food_name FROM mealie_recipe_ingredients
+             WHERE is_free_staple = 0 GROUP BY food_norm'
         )->fetchAll(PDO::FETCH_ASSOC);
 
         $rows = [];
@@ -221,7 +243,7 @@ function recipeCatalogEnsureMatchesFresh(PDO $db, PDO $idx): void {
         $idx->exec('DELETE FROM pantry_food_matches');
         if ($rows) {
             $ins = $idx->prepare(
-                'INSERT INTO pantry_food_matches
+                'INSERT OR REPLACE INTO pantry_food_matches
                     (food_norm, product_id, product_name, score, expiring_soon,
                      alt_product_id, alt_product, alt_ratio, alt_note)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
@@ -510,6 +532,8 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
                 r.image_token,
                 r.categories_json,
                 r.tags_json,
+                r.steps_json,
+                CASE WHEN r.steps_json LIKE '%support markdown syntax%' OR r.steps_json LIKE '%demo.mealie.io%' THEN 1 ELSE 0 END AS is_placeholder,
                 r.non_staple_count AS total_ing,
                 COALESCE(s.matched_ing, 0) AS matched_ing,
                 COALESCE(s.missing_ing, r.non_staple_count) AS missing_ing,
@@ -657,7 +681,9 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
         $filteredTotal = (int)$filteredTotalStmt->fetchColumn();
 
         $effectiveMiss = $includeAlts ? '(missing_ing - alt_ing)' : 'missing_ing';
-        $orderParts = [];
+        // Mealie's empty template stubs go last in every order: a placeholder with «1 Cup Flour»
+        // is not a dish to cook, and it crowded the top of «Tutte» (missing = 1 of 1).
+        $orderParts = ['is_placeholder ASC'];
         if ($expiringFirst) {
             $orderParts[] = '(expiring_hits > 0) DESC';
             $orderParts[] = 'expiring_hits DESC';
@@ -743,6 +769,7 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
             'coverage_pct'    => $totalIng > 0 ? (int)round(100 * $matchedIng / $totalIng) : 0,
             'expiring_hits'   => (int)$r['expiring_hits'],
             'missing_preview' => $missingBySlug[(string)$r['slug']] ?? [],
+            'placeholder'     => ((int)($r['is_placeholder'] ?? 0)) === 1,
         ];
     }
 
@@ -762,11 +789,35 @@ function recipeCatalogQuery(PDO $db, array $params = []): array {
         ],
         'recipes'     => $recipes,
         'duration_ms' => (int)round((microtime(true) - $t0) * 1000),
+        // When the index last talked to Mealie: the client asks a background sync if it is old.
+        'synced_at'   => (int)mealieIndexMetaGet($idx, 'last_synced_at', '0'),
     ];
     if ($includeFacets) {
         $out['facets'] = recipeCatalogBuildFacets($idx);
     }
     return $out;
+}
+
+/**
+ * Is this still Mealie's default «new recipe» template?
+ *
+ * Mealie seeds a fresh recipe with one placeholder step («Recipe steps as well as other fields
+ * in the recipe page support markdown syntax… [My Link](https://demo.mealie.io)») and one
+ * ingredient «1 Cup Flour». A library can hold dozens of those stubs (42 of 89 in a real one):
+ * the catalogue showed them as dishes with «Manca: 1 Cup Flour» and the sheet pretended to cook
+ * them. Detected from the steps, so the sheet can say what it is and the list can badge it.
+ */
+function recipeCatalogStepsLookPlaceholder(string $stepsJson): bool {
+    $steps = json_decode($stepsJson, true);
+    if (!is_array($steps) || !$steps) {
+        return false;
+    }
+    $text = '';
+    foreach ($steps as $step) {
+        $text .= (is_array($step) ? (string)($step['text'] ?? '') : (string)$step) . "
+";
+    }
+    return $text !== '' && (bool)preg_match('/support\s+markdown\s+syntax|demo\.mealie\.io/i', $text);
 }
 
 /**
@@ -926,6 +977,7 @@ function recipeCatalogGetDetail(PDO $db, string $slug, array $params = []): arra
             'categories'    => json_decode((string)$rec['categories_json'], true) ?: [],
             'tags'          => json_decode((string)$rec['tags_json'], true) ?: [],
             'steps'         => json_decode((string)$rec['steps_json'], true) ?: [],
+            'placeholder'   => recipeCatalogStepsLookPlaceholder((string)$rec['steps_json']),
             'ingredients'   => $ingredients,
             'summary'       => $summary,
         ],

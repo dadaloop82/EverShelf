@@ -615,7 +615,7 @@ runtime/binary files — if a task truly needs one, ask first.
   i18n audit could not see those keys, 25 of 30 were missing and the screen spoke English). The
   catalogue opens on `coverage: 'all'` sorted by best match, not on `cookable` (an empty list
   whenever the pantry could not cover a dish); the chips read «Hai tutto / Con alternative / Manca
-  1 ingrediente / Mancano 2 ingredienti / Tutte». Guard: `scripts/check-mealie-catalog-i18n.mjs`.
+  1 ingrediente / Mancano 2 ingredienti / Tutte». Mealie's default «new recipe» stub (placeholder step + «1 Cup Flour») is flagged (`recipeCatalogStepsLookPlaceholder`), badged «⚠️ Senza contenuto» and sorted last; the index syncs hourly (cron) and on stale `synced_at`; `pantry_food_matches` needs ONE row per `food_norm` (two spellings of a name crashed the refresh with UNIQUE). One emoji per label: never an emoji literal before a `t('key')` whose translation starts with one. Guards: `scripts/check-mealie-catalog-i18n.mjs`, `scripts/check-double-emoji.mjs`.
 - **A Mealie ingredient is its parsed FOOD, and free staples are multilingual data.**
   `mealieNormalizeRecipe()` read `title` (a section heading) / `display` (the whole line, «2
   tablespoons curry powder») because Mealie has no `name` key on an ingredient, so the pantry
