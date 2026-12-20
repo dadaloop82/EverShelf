@@ -5,6 +5,31 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.6] - 2026-12-20
+
+### A typed shopping item keeps its own words, and the household's edit wins
+
+- **Typed shopping names are never cut to the first token.** `shoppingAddItemsCore()` asked
+  `computeShoppingName()` — a product-title rule whose last resort is the first significant
+  token — so adding «hydrogen peroxide» put «Hydrogen» on the list, «Toilet Paper» «Toilet» and
+  «Dish Soap» «Dish» (issue #368); in Italian «Carta igienica» became «Carta» and «Acqua
+  ossigenata» «Acqua». `shoppingTypedListName()` keeps the vocabulary's answer when there is one
+  (a curated phrase/keyword, or the family of a product already in the pantry) and stores the
+  typed name whole otherwise — first letter raised, like every other title. Product titles keep
+  the family rule unchanged, and the Bring! path follows the same rule.
+- **A changed brand, category or note is saved.** `mergeIncomingProductFields()` keeps the
+  longer value for a catalogue merge (`pickBetterBrand`), so shortening «Mulino Bianco» to
+  «Barilla» from the edit sheet was silently dropped (issue #366). The edit sheet and the
+  product form now mark the household's own changes (`brand_user_set`, `category_user_set`,
+  `notes_user_set`) and the merge honours them; an untouched field still lets a scan or an
+  import enrich it.
+- **SHELFY's handover starts a new chat.** «Continua nella Chat» (and the cooking voice)
+  reopened the previous thread, so a recipe ask inherited yesterday's conversation: every
+  handover now wipes the thread first (`_shelfyHandOverToChat()` defaults to fresh; `{ fresh:
+  false }` is the opt-out).
+- Guards: `scripts/check-shopping-typed-name.php` (en + it, 23 checks),
+  `scripts/check-product-user-edit.php` (15 checks), `scripts/check-shelfy-chat-fresh.mjs`.
+
 ## [2.3.5] - 2026-12-16
 
 ### «Pomodori» is not the jar named like them, and one lot is one lot
