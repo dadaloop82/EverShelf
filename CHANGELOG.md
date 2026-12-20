@@ -5,6 +5,21 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.8] - 2026-12-20
+
+### The stability bar runs twice as slow when you are far from the dose
+
+- **5 s near the target, 10 s away from it.** In the «Usa ingrediente» sheet the stability bar
+  that precedes the auto-fill always ran at the same pace. `_scaleStabilityWaitMs()` now asks
+  the zone to the same rule the compare pill and the sound cues use (`_recipeScaleBands()`):
+  approaching or on target → 5 s, **still below or already over the tolerance → twice as long
+  (10 s)**. The bar fills slower exactly when there is nothing to confirm, and the reading is
+  not auto-filled while you are still pouring (or have to take something back off).
+  `_startScaleStabilityWait(onStable, durationMs)` takes the duration; the legacy Usa and
+  Aggiungi pages (no target) stay at 5 s.
+- Guard: `scripts/check-scale-cues.mjs` (section 2b: zone → duration, the timer honours the
+  duration, both waits of the recipe sheet ask the target pace).
+
 ## [2.3.7] - 2026-12-20
 
 ### Scale quantity cues: three soft notes while weighing a recipe ingredient
