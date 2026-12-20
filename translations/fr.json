@@ -1826,6 +1826,8 @@
       "hint": "Connectez une balance Bluetooth via la passerelle Android pour lire automatiquement le poids.",
       "tab": "Balance connectée",
       "enabled": "✅ Activer la balance connectée",
+      "cues_enabled": "🔔 Sons de quantité (approche, atteinte, dépassée)",
+      "cues_hint": "Pendant la pesée d’un ingrédient d’une recette : un son léger quand vous approchez de la dose, un quand vous l’atteignez, un plus grave si vous la dépassez. Désactivable et réactivable à tout moment : le choix est conservé.",
       "url_label": "🌐 URL de la passerelle WebSocket",
       "url_placeholder": "ws://192.168.1.x:8765",
       "url_hint": "URL affichée par l'application Android (même réseau Wi-Fi). Ex. :",

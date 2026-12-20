@@ -5,6 +5,28 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.7] - 2026-12-20
+
+### Scale quantity cues: three soft notes while weighing a recipe ingredient
+
+- **Approaching, reached, exceeded.** While weighing an ingredient toward the recipe amount the
+  scale compare now sounds three cues (issue #369): one soft note when the reading enters the
+  last ~15 % of the target, two rising notes when it is on target (± 3 % / 2 g — the tolerance
+  the visual pill already uses), two lower falling notes when it goes over. Sine waves on the
+  shared AudioContext at a low level: no asset, no request, never an alarm.
+- **Non fastidioso by construction.** Only forward steps sound (taking food back off is silent),
+  a band that already sounded does not repeat until the plate is cleared, a reading bouncing on
+  a threshold is debounced (500 ms) and retried on the next one, and the first reading of a
+  weighing is the baseline (opening the sheet with food already on the plate stays quiet).
+- **Switch that stays switched off.** Settings → Bilancia carries **🔔 Suoni di quantità**
+  (`SCALE_CUES_ENABLED`, default ON, six locales): the answer lives in the server settings, so a
+  cue switched off stays off after a reload and on every device until somebody turns it back on.
+- **While here:** `loadSettingsUI()` declared two scale elements after the `try` that repopulates
+  the page from the server answer — a `const` in its temporal dead zone threw inside the `try`,
+  the `catch` swallowed it and that re-population block never ran. Both declarations now sit
+  above it.
+- Guard: `scripts/check-scale-cues.mjs` (zone ladder, debounce, computed zones, wiring, six locales).
+
 ## [2.3.6] - 2026-12-20
 
 ### A typed shopping item keeps its own words, and the household's edit wins

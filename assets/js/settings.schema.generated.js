@@ -1287,6 +1287,18 @@ window.EVERSHELF_SETTINGS_SCHEMA = {
             "type": "bool"
         },
         {
+            "id": "setting-scale-cues-enabled",
+            "env": "SCALE_CUES_ENABLED",
+            "tab": "tab-scale",
+            "group": "alerts",
+            "label": "settings.scale.cues_enabled",
+            "hint": "settings.scale.cues_hint",
+            "card": "settings.scale.title",
+            "card_hint": "settings.scale.hint",
+            "keywords": "",
+            "type": "bool"
+        },
+        {
             "id": "setting-scale-url",
             "env": "SCALE_GATEWAY_URL",
             "tab": "tab-scale",

@@ -1931,6 +1931,8 @@
       "hint": "通过 Android 网关连接蓝牙秤，自动读取重量。",
       "tab": "智能秤",
       "enabled": "✅ 启用智能秤",
+      "cues_enabled": "🔔 分量提示音（接近、达到、超出）",
+      "cues_hint": "称量食谱食材时：接近所需分量时发出一声轻响，达到时再响一声，超出时发出较低的一声。可随时关闭和重新开启，选择会被记住。",
       "url_label": "🌐 WebSocket 网关 URL",
       "url_placeholder": "ws://192.168.1.x:8765",
       "url_hint": "Android 应用显示的 URL（需连接同一 Wi-Fi），例如：",

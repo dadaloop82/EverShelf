@@ -1826,6 +1826,8 @@
       "hint": "Conecta una báscula Bluetooth mediante la pasarela Android para leer el peso automáticamente.",
       "tab": "Báscula inteligente",
       "enabled": "✅ Activar báscula inteligente",
+      "cues_enabled": "🔔 Sonidos de cantidad (cercanía, alcanzada, superada)",
+      "cues_hint": "Al pesar un ingrediente de una receta: un tono suave cuando te acercas a la cantidad, uno cuando la alcanzas y uno más grave si la superas. Se puede desactivar y volver a activar cuando quieras: la elección se guarda.",
       "url_label": "🌐 URL de la pasarela WebSocket",
       "url_placeholder": "ws://192.168.1.x:8765",
       "url_hint": "URL mostrada por la app Android (misma red Wi-Fi). Ej.:",

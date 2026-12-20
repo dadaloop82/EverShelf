@@ -1397,6 +1397,19 @@ function evershelfSettingsSchema(): array
     ),
     105 => 
     array (
+      'id' => 'setting-scale-cues-enabled',
+      'env' => 'SCALE_CUES_ENABLED',
+      'tab' => 'tab-scale',
+      'group' => 'alerts',
+      'label' => 'settings.scale.cues_enabled',
+      'hint' => 'settings.scale.cues_hint',
+      'card' => 'settings.scale.title',
+      'card_hint' => 'settings.scale.hint',
+      'keywords' => '',
+      'type' => 'bool',
+    ),
+    106 => 
+    array (
       'id' => 'setting-scale-url',
       'env' => 'SCALE_GATEWAY_URL',
       'tab' => 'tab-scale',
@@ -1408,7 +1421,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    106 => 
+    107 => 
     array (
       'id' => 'setting-backup-enabled',
       'env' => 'BACKUP_ENABLED',
@@ -1421,7 +1434,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    107 => 
+    108 => 
     array (
       'id' => 'setting-backup-retention-days',
       'env' => 'BACKUP_RETENTION_DAYS',
@@ -1434,7 +1447,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'int',
     ),
-    108 => 
+    109 => 
     array (
       'id' => 'setting-gdrive-enabled',
       'env' => 'GDRIVE_ENABLED',
@@ -1447,7 +1460,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'bool',
     ),
-    109 => 
+    110 => 
     array (
       'id' => 'setting-gdrive-folder-id',
       'env' => 'GDRIVE_FOLDER_ID',
@@ -1460,7 +1473,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    110 => 
+    111 => 
     array (
       'id' => 'setting-gdrive-client-id',
       'env' => 'GDRIVE_CLIENT_ID',
@@ -1473,7 +1486,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    111 => 
+    112 => 
     array (
       'id' => 'setting-gdrive-client-secret',
       'env' => 'GDRIVE_CLIENT_SECRET',
@@ -1486,7 +1499,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'secret',
     ),
-    112 => 
+    113 => 
     array (
       'id' => 'gdrive-code-input',
       'env' => '',
@@ -1499,7 +1512,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'text',
     ),
-    113 => 
+    114 => 
     array (
       'id' => 'setting-gdrive-retention-days',
       'env' => 'GDRIVE_RETENTION_DAYS',
@@ -1512,7 +1525,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'int',
     ),
-    114 => 
+    115 => 
     array (
       'id' => 'setting-screensaver-view-alerts',
       'env' => 'SCREENSAVER_VIEWS',
@@ -1525,7 +1538,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    115 => 
+    116 => 
     array (
       'id' => 'setting-screensaver-view-nutrition',
       'env' => 'SCREENSAVER_VIEWS',
@@ -1538,7 +1551,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    116 => 
+    117 => 
     array (
       'id' => 'setting-screensaver-view-fact',
       'env' => 'SCREENSAVER_VIEWS',
@@ -1551,7 +1564,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    117 => 
+    118 => 
     array (
       'id' => 'setting-shopping-remove-trip',
       'env' => 'SHOPPING_REMOVE_ON_BUY',
@@ -1564,7 +1577,7 @@ function evershelfSettingsSchema(): array
       'keywords' => 'settings.search_kw.shopping',
       'type' => 'action',
     ),
-    118 => 
+    119 => 
     array (
       'id' => 'setting-pref-pocafame',
       'env' => 'PREF_POCAFAME',
@@ -1577,7 +1590,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    119 => 
+    120 => 
     array (
       'id' => 'setting-pref-scadenze',
       'env' => 'PREF_SCADENZE',
@@ -1590,7 +1603,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    120 => 
+    121 => 
     array (
       'id' => 'setting-pref-healthy',
       'env' => 'PREF_HEALTHY',
@@ -1603,7 +1616,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    121 => 
+    122 => 
     array (
       'id' => 'setting-pref-opened',
       'env' => 'PREF_OPENED',
@@ -1616,7 +1629,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    122 => 
+    123 => 
     array (
       'id' => 'setting-pref-zerowaste',
       'env' => 'PREF_ZEROWASTE',
@@ -1629,7 +1642,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    123 => 
+    124 => 
     array (
       'id' => 'setting-weather-lat',
       'env' => 'WEATHER_LAT',
@@ -1642,7 +1655,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    124 => 
+    125 => 
     array (
       'id' => 'setting-weather-lon',
       'env' => 'WEATHER_LON',
@@ -1655,7 +1668,7 @@ function evershelfSettingsSchema(): array
       'keywords' => '',
       'type' => 'action',
     ),
-    125 => 
+    126 => 
     array (
       'id' => 'setting-weather-city',
       'env' => 'WEATHER_CITY',

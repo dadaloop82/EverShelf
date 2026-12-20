@@ -1526,6 +1526,100 @@ function _fmtRecipeUseQty(n) {
     return String(Math.round(n * 10) / 10);
 }
 
+// ===== SCALE QUANTITY CUES (approaching / reached / exceeded) =====
+// Three soft WebAudio notes while weighing an ingredient toward the recipe amount. They
+// reuse the one shared AudioContext (no asset, no request): sine waves at a low level and
+// a short envelope, so a kitchen tablet sounds like a small scale and never like an alarm.
+// Only FORWARD steps sound (far → near → reached → over): taking food back off is silent, a
+// band that already sounded does not repeat until the plate is cleared, and a reading that
+// bounces on a threshold is debounced — «non fastidioso» is the whole point. The on/off
+// switch is the server setting `SCALE_CUES_ENABLED` (Settings → Bilancia): an answer stays
+// an answer across reloads and devices until somebody turns it back on.
+let _scaleCueState = { key: '', zone: 'far', played: {}, lastAt: 0 };
+
+function _scaleCuesEnabled() {
+    try { return getSettings().scale_cues_enabled !== false; } catch (_) { return true; }
+}
+
+/** Forget the ladder: new target, modal closed, or the cues switched off. */
+function _scaleCueReset() {
+    _scaleCueState = { key: '', zone: 'far', played: {}, lastAt: 0 };
+}
+
+/**
+ * Play one cue: 'near' (one soft note), 'reached' (two rising notes), 'over' (two falling,
+ * lower). Optional by design — a device without WebAudio simply stays silent.
+ */
+function _scaleCuePlay(kind) {
+    try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (typeof _ensureAudioUnlocked === 'function') _ensureAudioUnlocked();
+        const ctx = (_sharedAudioCtx && _sharedAudioCtx.state !== 'closed') ? _sharedAudioCtx : null;
+        if (!ctx) return;
+        // [frequency Hz, duration s, offset s, peak gain]
+        const pattern = kind === 'near'
+            ? [[659.3, 0.08, 0.00, 0.05]]
+            : kind === 'reached'
+                ? [[880.0, 0.09, 0.00, 0.07], [1174.7, 0.14, 0.11, 0.07]]
+                : [[392.0, 0.11, 0.00, 0.06], [329.6, 0.16, 0.13, 0.06]];
+        const play = () => {
+            const t0 = ctx.currentTime;
+            for (const [f, d, o, g] of pattern) {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = f;
+                gain.gain.setValueAtTime(0.0001, t0 + o);
+                gain.gain.exponentialRampToValueAtTime(g, t0 + o + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + o + d);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t0 + o);
+                osc.stop(t0 + o + d + 0.02);
+            }
+        };
+        if (ctx.state === 'suspended') ctx.resume().then(play).catch(() => {});
+        else play();
+    } catch (_) { /* the sound is optional: never break a weighing for it */ }
+}
+
+/**
+ * Follow the zone of a reading and sound the cue of a new, further step.
+ *
+ * @param {string} key   the weighing the reading belongs to (target + unit)
+ * @param {'far'|'near'|'ok'|'over'} zone
+ */
+function _scaleCueUpdate(key, zone) {
+    const st = _scaleCueState;
+    if (st.key !== key) {
+        // First reading of a weighing (or a new target): take it as the starting point and
+        // stay silent, so opening the sheet with food already on the plate does not chime.
+        st.key = key;
+        st.zone = zone;
+        st.played = {};
+        st.lastAt = 0;
+        return;
+    }
+    const prev = st.zone || 'far';
+    if (zone === 'far') {
+        // The plate went back to (almost) empty: the ladder may start again.
+        st.zone = 'far';
+        st.played = {};
+        return;
+    }
+    if (!_scaleCuesEnabled()) { st.zone = zone; return; }
+    const order = { far: 0, near: 1, ok: 2, over: 3 };
+    if (order[zone] <= order[prev]) return;   // taking food off is silent; the zone stays put
+    if (st.played[zone]) return;              // this band already sounded
+    const now = Date.now();
+    if (now - st.lastAt < 500) return;        // a jittery reading does not chatter (retried next reading)
+    st.zone = zone;
+    st.played[zone] = true;
+    st.lastAt = now;
+    _scaleCuePlay(zone === 'near' ? 'near' : zone === 'ok' ? 'reached' : 'over');
+}
+
 /**
  * Update the big "X / Y unit" compare block in the recipe-use modal.
  * @param {number|null} currentVal  weighed amount in target unit, or null to reset
@@ -1548,6 +1642,7 @@ function _updateRecipeUseScaleCompare(currentVal) {
         nowEl.textContent = '—';
         box.classList.remove('is-near', 'is-over');
         if (bar) bar.style.width = '0%';
+        _scaleCueReset();
         return;
     }
 
@@ -1557,6 +1652,14 @@ function _updateRecipeUseScaleCompare(currentVal) {
         if (bar) bar.style.width = pct + '%';
         const remain = target - currentVal;
         const tol = Math.max(2, target * 0.03); // ~3% or 2g/ml
+        // The sound cue hears three moments — approaching the dose, reached, exceeded. The
+        // approach band is a fraction of the amount, capped at half of it so a small dose
+        // does not "approach" at the empty plate.
+        const nearBand = Math.min(target * 0.5, Math.max(tol + 3, target * 0.15));
+        const cueZone = remain < -tol ? 'over'
+            : Math.abs(remain) <= tol ? 'ok'
+                : remain <= nearBand ? 'near' : 'far';
+        _scaleCueUpdate(`${target}|${unit}`, cueZone);
         box.classList.remove('is-near', 'is-over');
         if (remain < -tol) {
             box.classList.add('is-over');
@@ -1567,8 +1670,9 @@ function _updateRecipeUseScaleCompare(currentVal) {
         } else {
             if (label) label.textContent = t('recipes.scale_add_more', { remain: _fmtRecipeUseQty(remain), unit });
         }
-    } else if (bar) {
-        bar.style.width = '0%';
+    } else {
+        if (bar) bar.style.width = '0%';
+        _scaleCueReset();
     }
 }
 
@@ -2190,6 +2294,20 @@ function onScaleEnabledChange() {
     updateScaleReadButtons();
 }
 
+/**
+ * Quantity cue sounds (approaching / reached / exceeded while weighing toward a recipe
+ * amount). The switch is the SERVER setting `SCALE_CUES_ENABLED`: the settings autosave
+ * writes it through `saveSettings()`, so a cue switched off stays off after a reload and
+ * on every device — and the same control turns it back on.
+ */
+function onScaleCuesChange() {
+    const s = getSettings();
+    const el = document.getElementById('setting-scale-cues-enabled');
+    s.scale_cues_enabled = el ? el.checked : false;
+    saveSettingsToStorage(s);
+    if (!s.scale_cues_enabled) _scaleCueReset();
+}
+
 function testScaleConnection() {
     const urlEl = document.getElementById('setting-scale-url');
     const statusEl = document.getElementById('scale-test-status');
@@ -2270,7 +2388,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261220a'; // bump when translations change
+const _I18N_VERSION = '20261220b'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -6489,7 +6607,7 @@ function _applySyncedSettings(serverSettings) {
         'pref_healthy','pref_opened','pref_zerowaste','pref_fuel','health_enabled','dietary','appliances',
         'custom_locations',
         'ai_provider','ai_enabled','openai_base_url','openai_model','llama_base_url','llama_model',
-        'camera_facing','scale_enabled','scale_gateway_url',
+        'camera_facing','scale_enabled','scale_gateway_url','scale_cues_enabled',
         'meal_plan_enabled','tts_enabled','tts_url','tts_token',
         'tts_method','tts_auth_type','tts_content_type','tts_payload_key',
         'tts_engine','tts_rate','tts_pitch','tts_auth_header_name','tts_auth_header_value','tts_extra_fields',
@@ -7582,6 +7700,13 @@ async function loadSettingsUI() {
     const ttsExtraEl = document.getElementById('setting-tts-extra-fields');
     if (ttsExtraEl) ttsExtraEl.value = s.tts_extra_fields || '';
     
+    // Declared BEFORE the `try`: the server-merge block below reads them, and a `const`
+    // declared later in this same function sits in its temporal dead zone — the
+    // ReferenceError was swallowed by the `catch`, so the re-population never ran.
+    const scaleEnabledUiEl = document.getElementById('setting-scale-enabled');
+    const scaleUrlUiEl = document.getElementById('setting-scale-url');
+
+    // Load server-side settings as primary source
     // Load server-side settings as primary source
     try {
         const serverSettings = await api('get_settings');
@@ -7591,7 +7716,7 @@ async function loadSettingsUI() {
             'pref_healthy','pref_opened','pref_zerowaste','pref_fuel','health_enabled','dietary','appliances',
             'custom_locations',
             'ai_provider','ai_enabled','openai_base_url','openai_model','llama_base_url','llama_model',
-            'camera_facing','scale_enabled','scale_gateway_url',
+            'camera_facing','scale_enabled','scale_gateway_url','scale_cues_enabled',
             'meal_plan_enabled',
             'tts_enabled','tts_url','tts_token','tts_method','tts_auth_type',
             'tts_content_type','tts_payload_key',
@@ -7710,9 +7835,9 @@ async function loadSettingsUI() {
     _applyWebPushSettingsUI(s);
     if (priceMonthsEl) priceMonthsEl.value = s.price_update_months || 3;
     // Scale settings
-    const scaleEnabledUiEl = document.getElementById('setting-scale-enabled');
     if (scaleEnabledUiEl) scaleEnabledUiEl.checked = !!s.scale_enabled;
-    const scaleUrlUiEl = document.getElementById('setting-scale-url');
+    const scaleCuesUiEl = document.getElementById('setting-scale-cues-enabled');
+    if (scaleCuesUiEl) scaleCuesUiEl.checked = s.scale_cues_enabled !== false;
     if (scaleUrlUiEl) scaleUrlUiEl.value = s.scale_gateway_url || '';
     // Backup settings pre-fill (populated fully when _loadBackupTab() is called)
     const bkEnUiEl = document.getElementById('setting-backup-enabled');
@@ -8657,6 +8782,8 @@ async function _saveSettingsInner(opts = {}) {
     // Scale settings
     const scaleEnabledEl = document.getElementById('setting-scale-enabled');
     if (scaleEnabledEl) s.scale_enabled = scaleEnabledEl.checked;
+    const scaleCuesEl = document.getElementById('setting-scale-cues-enabled');
+    if (scaleCuesEl) s.scale_cues_enabled = scaleCuesEl.checked;
     const scaleUrlEl = document.getElementById('setting-scale-url');
     if (scaleUrlEl) s.scale_gateway_url = scaleUrlEl.value.trim();
     // Price settings
@@ -8769,6 +8896,9 @@ async function _saveSettingsInner(opts = {}) {
             camera_facing: s.camera_facing,
             scale_enabled: s.scale_enabled,
             scale_gateway_url: s.scale_gateway_url,
+            // Quantity cue sounds (approaching / reached / exceeded). Default ON, so the
+            // value always travels: a switched-off cue must stay off after the reload.
+            scale_cues_enabled: s.scale_cues_enabled !== false,
             meal_plan_enabled: s.meal_plan_enabled,
             screensaver_enabled: s.screensaver_enabled,
             screensaver_timeout: s.screensaver_timeout || 5,
@@ -23535,7 +23665,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261220a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261220b';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23545,7 +23675,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261220a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261220b';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -40964,6 +41094,10 @@ function _updateRecipeStockHintsAfterScale(ratio) {
 async function useRecipeIngredient(idx, productId, location, qtyNumber, btn, recipeQty) {
     if (btn.disabled) return;
     if (!qtyNumber || qtyNumber <= 0) qtyNumber = 1;
+
+    // The weighing cues are WebAudio: unlock the shared context on THIS tap (a user gesture),
+    // or the first chime would be refused for lack of one.
+    try { if (typeof _ensureAudioUnlocked === 'function') _ensureAudioUnlocked(); } catch (_) { /* optional */ }
     
     _recipeUseContext = { idx, productId, btn, qtyNumber, recipeQty };
     _recipeUseConfMode = null;

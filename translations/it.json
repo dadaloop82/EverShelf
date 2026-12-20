@@ -1931,6 +1931,8 @@
       "hint": "Collega una bilancia Bluetooth tramite il gateway Android per leggere il peso automaticamente.",
       "tab": "Bilancia Smart",
       "enabled": "✅ Abilita bilancia smart",
+      "cues_enabled": "🔔 Suoni di quantità (avvicinamento, raggiunta, superata)",
+      "cues_hint": "Mentre pesi un ingrediente di una ricetta: un tono leggero quando ti avvicini alla dose, uno quando la raggiungi, uno più basso se la superi. Si può spegnere e riaccendere quando vuoi: la scelta resta salvata.",
       "url_label": "🌐 URL Gateway WebSocket",
       "url_placeholder": "ws://192.168.1.x:8765",
       "url_hint": "URL mostrato dall'app Android (stessa rete Wi-Fi). Es:",

@@ -1887,6 +1887,8 @@
       "hint": "Verbinde eine Bluetooth-Waage über das Android-Gateway, um das Gewicht automatisch auszulesen.",
       "tab": "Smart-Waage",
       "enabled": "✅ Smart-Waage aktivieren",
+      "cues_enabled": "🔔 Mengen-Töne (Annäherung, erreicht, überschritten)",
+      "cues_hint": "Beim Wiegen einer Rezeptzutat: ein leiser Ton, wenn du dich der Menge näherst, einer beim Erreichen, ein tieferer, wenn du sie überschreitest. Jederzeit aus- und wieder einschaltbar: die Wahl bleibt gespeichert.",
       "url_label": "🌐 WebSocket-Gateway-URL",
       "url_placeholder": "ws://192.168.1.x:8765",
       "url_hint": "URL der Android-App (gleiches WLAN). z.B.:",
