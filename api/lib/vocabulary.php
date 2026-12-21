@@ -386,7 +386,16 @@ function vocabLooksProcessed(string $name): bool {
     return vocabNameHasAnyTerm($name, (array)(evershelfVocab()['processed'] ?? []));
 }
 
-/** "Insalata di riso" is a prepared dish, not leafy produce. */
+/**
+ * "Insalata di riso" is a prepared dish, not leafy produce.
+ *
+ * The NAME must say it: a brand alone is not a dish. The brand list once promoted every
+ * product of Ponti/Rio Mare/Star/Findus/Orogel to «Insalate di riso» — sughi, aceto,
+ * camomilla, tonno — so `computeShoppingName()` filed them under a family no shelf could
+ * ever compare them with (and saving one of those articles rewrote its generic to the
+ * salad). Brand is no longer consulted here; the phrases/requires in the language data
+ * already describe the dish.
+ */
 function vocabIsPreparedSalad(string $name, string $brand = ''): bool {
     $rules  = (array)(evershelfVocab()['prepared_salad'] ?? []);
     $tokens = vocabTokens($name);
@@ -405,14 +414,6 @@ function vocabIsPreparedSalad(string $name, string $brand = ''): bool {
         }
         if ($all) {
             return true;
-        }
-    }
-    if ($brand !== '') {
-        $brandTokens = vocabTokens($brand);
-        foreach ((array)($rules['brands'] ?? []) as $word) {
-            if (vocabMatchesTerm($brandTokens, (string)$word)) {
-                return true;
-            }
         }
     }
     return false;

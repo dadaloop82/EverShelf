@@ -997,6 +997,13 @@ EverLog::request($action, $method);
 // API token auth (when API_TOKEN or SETTINGS_TOKEN is configured)
 evershelfRequireApiAuth($action, $method);
 
+// Remember the language the household uses, so the cron and the migrations compute product
+// families with the same dictionary as the UI (APP_LANG empty → the cron used English, whose
+// vocabulary has no dictionary, and the list churned between two families of the same article).
+if (!evershelfApiTokenRequired() || evershelfApiTokenValid()) {
+    evershelfRememberRequestLang($db);
+}
+
 } // end !CRON_MODE block for router bootstrap
 
 if (!defined('CRON_MODE')):
@@ -6708,8 +6715,9 @@ function addToInventoryFromInput(PDO $db, array $input): void {
     // 500 made the household press "Aggiungi" again on a purchase that HAD been recorded —
     // a doubled quantity and a phantom "hai più scorte del previsto" banner. The purchase is
     // what matters; the list is synced on the next read.
+    $stockUnitForSync = ($unit && $unitFollowsAdd) ? (string)$unit : $productUnit;
     try {
-        $restock = shoppingHandleRestockAfterAdd($db, $productId);
+        $restock = shoppingHandleRestockAfterAdd($db, $productId, (float)$quantity, $stockUnitForSync);
     } catch (\Throwable $e) {
         EverLog::warn('inventory_add: the shopping list sync failed after the stock was written', [
             'event'      => 'api_inventory_add_restock_failed',
@@ -18691,6 +18699,16 @@ function computeShoppingNameBase(string $name, string $category = '', string $br
         $specific = productKindShoppingGeneric($name, $brand);
         return $specific !== '' ? $specific : $curated['kind'];
     }
+    // A container word the dictionary cannot place as a genre still hides the article:
+    // «Frutta fresca Nettarine polpa bianca» has no curated kind, and the old fallback
+    // titled it «Frutta» (one row for every fruit) while the product's stored
+    // `shopping_name` said «Nettarine» — the two names then fought on every read
+    // (`internalShoppingRetitleFamilies` renamed the row away from its own family, the
+    // prune could no longer find its smart item, the cron put it back).
+    $containerSpecific = productKindShoppingGeneric($name, $brand);
+    if ($containerSpecific !== '') {
+        return $containerSpecific;
+    }
 
     // 2. Bring! catalog back-translation — only when Bring mode is on.
     //    With SHOPPING_MODE=internal the local dictionaries above are the only source;
@@ -18913,7 +18931,8 @@ function bringQuickSyncProduct(PDO $db, int $productId): void {
                 ]);
                 return;
             }
-            // Only remove when remaining family need is covered (partial restock keeps the row)
+            // Remove when the family need is covered (a stock change without a purchase
+            // quantity — inventory_update, a recipe deduction — cannot judge the row's ask).
             $eval = shoppingEvaluateFamilyRestock($db, $productId);
             if (!empty($eval['covered'])) {
                 $db->prepare("DELETE FROM shopping_list WHERE lower(name) = lower(?)")->execute([$genericName]);
@@ -20406,8 +20425,147 @@ function shoppingRemoveOnBuyDecided(): bool {
     return trim((string)env('SHOPPING_REMOVE_ON_BUY', '')) !== '';
 }
 
-function shoppingHandleRestockAfterAdd(PDO $db, int $productId): array {
+/**
+ * Parse the amount a shopping row ASKS for out of its line: «🛒 Almeno: 1 conf»,
+ * «🛒 Compra: 4 pz», «🛒 Almeno: 1 kg». That number is what the household reads on the
+ * card, so it is the promise a purchase has to satisfy.
+ *
+ * @return array{qty:float,unit:string}|null
+ */
+function shoppingParseListNeed(string $spec): ?array {
+    if ($spec === '' || mb_strpos($spec, '🛒') === false) {
+        return null;
+    }
+    if (!preg_match('/🛒[^\d]*(\d+(?:[.,]\d+)?)\s*([\p{L}]+)/u', $spec, $m)) {
+        return null;
+    }
+    $qty  = (float)str_replace(',', '.', $m[1]);
+    $unit = mb_strtolower($m[2]);
+    if (in_array($unit, ['kg', 'chilo', 'chili', 'chilogrammi', 'chilogrammo'], true)) {
+        return ['qty' => $qty * 1000, 'unit' => 'g'];
+    }
+    if (in_array($unit, ['l', 'lt', 'litro', 'litri'], true)) {
+        return ['qty' => $qty * 1000, 'unit' => 'ml'];
+    }
+    if (in_array($unit, ['gr', 'grammi', 'grammo'], true)) {
+        $unit = 'g';
+    } elseif (in_array($unit, ['pezzi', 'pezzo'], true)) {
+        $unit = 'pz';
+    } elseif (in_array($unit, ['confezioni', 'confezione'], true)) {
+        $unit = 'conf';
+    }
+    return $qty > 0 ? ['qty' => $qty, 'unit' => $unit] : null;
+}
+
+/**
+ * The list row of a family and the amount it asks for: `need_qty`/`need_unit` when the
+ * auto-add wrote them, otherwise the «🛒 …» amount printed in its specification.
+ *
+ * @return array{row_id:int,name:string,qty:float,unit:string}|null
+ */
+function shoppingListAskForGeneric(PDO $db, string $generic): ?array {
+    $generic = trim($generic);
+    if ($generic === '') {
+        return null;
+    }
+    $rows = $db->query(
+        'SELECT id, name, raw_name, need_qty, need_unit, specification FROM shopping_list ORDER BY sort_order ASC, added_at ASC'
+    )->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $row) {
+        $listName = trim((string)($row['name'] ?? ''));
+        if ($listName === '') {
+            continue;
+        }
+        if (!shoppingListRowMatchesProduct($db, $listName, (string)($row['raw_name'] ?? ''), $generic, $generic)) {
+            continue;
+        }
+        $qty  = (float)($row['need_qty'] ?? 0);
+        $unit = trim((string)($row['need_unit'] ?? ''));
+        if ($qty <= 0 || $unit === '') {
+            $parsed = shoppingParseListNeed((string)($row['specification'] ?? ''));
+            if ($parsed !== null) {
+                $qty  = $parsed['qty'];
+                $unit = $parsed['unit'];
+            }
+        }
+        return [
+            'row_id' => (int)$row['id'],
+            'name'   => $listName,
+            'qty'    => $qty,
+            'unit'   => $unit,
+        ];
+    }
+    return null;
+}
+
+/**
+ * Did THIS purchase cover what the list row asked for?
+ *
+ * The row's ask (`need_qty`/`need_unit`, «🛒 Compra: 2 conf») is the amount still TO BUY, not
+ * the stock to have: comparing it with the shelf would take a «Compra: 2 conf» row off the
+ * list while 2 conf are on the shelf and the plan still needs the 2 more. So the comparison is
+ * between the quantity added now and the ask, in the same scale.
+ *
+ * The list is a checklist, not a 30-day forecast: a row that reads «Almeno: 1 conf» is done
+ * when the household buys that confezione, even if the planning horizon would buy a second
+ * one. Without this rule a jar bought to the letter of the card stayed on the list asking for
+ * the same jar again (the old removal only looked at `eval['covered']`, i.e. the whole plan),
+ * which is the report «ho appena fatto la spesa ma la lista contiene ancora le cose comprate».
+ */
+function shoppingEvalCoversListAsk(array $eval, array $ask, float $addedQty = 0.0, string $addedUnit = ''): bool {
+    $qty  = (float)($ask['qty'] ?? 0);
+    $unit = trim((string)($ask['unit'] ?? ''));
+    if ($qty <= 0 || $unit === '' || $addedQty <= 0 || $addedUnit === '') {
+        return false;
+    }
+    $addedFamily = evershelfUnitFamily($addedUnit);
+    $askFamily   = evershelfUnitFamily($unit);
+    if ($addedFamily !== '' && $addedFamily === $askFamily) {
+        return $addedQty * evershelfUnitFactor($addedUnit) >= $qty * evershelfUnitFactor($unit) - 0.001;
+    }
+    // Packs/pieces are counts: one confezione answers «1 conf», two answer «2 conf».
+    if (shoppingUnitIsPack($addedUnit) && shoppingUnitIsPack($unit)) {
+        return $addedQty >= $qty - 0.001;
+    }
+    // A pack bought against a measured ask (or vice versa): use the family's own package.
+    $def = (float)($eval['def_qty'] ?? 0);
+    $pkg = (string)($eval['package_unit'] ?? '');
+    $added   = evershelfBaseQty($addedQty, $addedUnit, $def, $pkg);
+    $request = evershelfBaseQty($qty, $unit, $def, $pkg);
+    if ($added['qty'] > 0 && $request['qty'] > 0 && $added['family'] !== '' && $added['family'] === $request['family']) {
+        return $added['qty'] >= $request['qty'] - 0.001;
+    }
+    return false;
+}
+
+function shoppingHandleRestockAfterAdd(PDO $db, int $productId, float $addedQty = 0.0, string $addedUnit = ''): array {
     $eval = shoppingEvaluateFamilyRestock($db, $productId);
+    // The list row's own ask is a promise: bought what the card says → the row is done,
+    // whatever the 30-day plan would still want. Checked before `covered` (the plan rule)
+    // so the row leaves as soon as the purchase satisfies it. The comparison uses the
+    // quantity ADDED now (the ask is how much to buy), never the shelf.
+    $listAsk = shoppingListAskForGeneric($db, (string)($eval['generic'] ?? ''));
+    if ($listAsk !== null && shoppingEvalCoversListAsk($eval, $listAsk, $addedQty, $addedUnit)) {
+        $removal = shoppingRemoveProductFromList($db, $productId);
+        if (!empty($removal['removed'])) {
+            EverLog::info('shoppingHandleRestockAfterAdd: list ask covered', [
+                'event'      => 'shopping_list_ask_fulfilled',
+                'product_id' => $productId,
+                'generic'    => (string)($eval['generic'] ?? ''),
+                'ask_qty'    => $listAsk['qty'],
+                'ask_unit'   => $listAsk['unit'],
+                'added_qty'  => $addedQty,
+                'added_unit' => $addedUnit,
+            ]);
+            return [
+                'removed' => true,
+                'removed_names' => $removal['removed_names'] ?? [],
+                'shopping_kept' => false,
+                'remaining' => $eval,
+                'fulfilled' => 'list_ask',
+            ];
+        }
+    }
     if (shoppingRemoveOnBuyMode() === 'trip') {
         $removal = shoppingRemoveProductFromList($db, $productId);
         if (!empty($removal['removed'])) {
@@ -21123,17 +21281,43 @@ function shoppingSyncProductFromCache(PDO $db, int $productId): void {
     if (shoppingIsDismissed($db, (string)$genericName, (string)($si['name'] ?? ''))) {
         return;
     }
-    $spec = evershelfBuildShoppingSpec($si);
+
+    // A stock change can already cover the family while the cached representative still
+    // reads empty. Ask the same predicate the prune asks: do not re-add what a read would
+    // delete at once, and take off the row that is still there. `$smartItems` is the RAW
+    // cache (so this is skipped only when there is no cache at all — no cache = no knowledge).
+    $syncItems = evershelfLoadSmartItemsForSync($db);
+    if ($smartItems !== []) {
+        $index = evershelfSmartItemsIndex($syncItems);
+        $familyUsableQty = static fn(string $generic, string $unit, float $pkgSize, string $pkgUnit): float
+            => evershelfFamilyUsableStockQtyMemo($db, $generic, $unit, $pkgSize, $pkgUnit);
+        if (!evershelfShoppingRowStillNeeded($db, $index, (string)$genericName, (string)($si['name'] ?? ''), $familyUsableQty)) {
+            $existing = internalFindShoppingListRowByGeneric($db, (string)$genericName, (string)($si['name'] ?? $genericName));
+            if ($existing) {
+                $db->prepare('DELETE FROM shopping_list WHERE id = ?')->execute([(int)$existing['id']]);
+                EverLog::info('shopping_sync_row_dropped_covered', [
+                    'event'      => 'shopping_sync_row_dropped_covered',
+                    'product_id' => $productId,
+                    'name'       => $genericName,
+                ]);
+            }
+            return;
+        }
+    }
+
+    $spec    = evershelfBuildShoppingSpec($si);
+    $needQty  = (float)($si['suggested_qty'] ?? 0);
+    $needUnit = (string)($si['suggested_unit'] ?? '');
 
     $existing = internalFindShoppingListRowByGeneric($db, $genericName, $si['name'] ?? $genericName);
     if ($existing) {
-        if ($spec !== '' && $existing['specification'] !== $spec) {
-            $db->prepare("UPDATE shopping_list SET specification = ?, raw_name = ? WHERE id = ?")
-               ->execute([$spec, $si['name'] ?? $genericName, (int)$existing['id']]);
+        if ($spec !== '' || $needQty > 0) {
+            $db->prepare("UPDATE shopping_list SET specification = ?, raw_name = ?, need_qty = ?, need_unit = ? WHERE id = ?")
+               ->execute([$spec, $si['name'] ?? $genericName, $needQty > 0 ? $needQty : null, $needUnit, (int)$existing['id']]);
         }
     } else {
-        $db->prepare("INSERT OR IGNORE INTO shopping_list (name, raw_name, specification) VALUES (?, ?, ?)")
-           ->execute([$genericName, $si['name'] ?? $genericName, $spec]);
+        $db->prepare("INSERT OR IGNORE INTO shopping_list (name, raw_name, specification, need_qty, need_unit) VALUES (?, ?, ?, ?, ?)")
+           ->execute([$genericName, $si['name'] ?? $genericName, $spec, $needQty > 0 ? $needQty : null, $needUnit]);
         bringClearPurchasedNames($db, [$genericName, (string)($si['name'] ?? '')]);
     }
     internalShoppingDedupeGenerics($db);
@@ -21568,14 +21752,17 @@ function bringAutoAddCritical(PDO $db): array {
  * Server-side internal-list auto-add: sync smart_shopping restock rows to shopping_list.
  * Used when SHOPPING_MODE=internal (Bring! integration stays in codebase but inactive).
  */
-function internalShoppingAutoAddCritical(PDO $db): array {
+function internalShoppingAutoAddCritical(PDO $db, ?array $smartItems = null): array {
     if (isShoppingBringMode()) {
         return ['skipped' => 'bring_mode'];
     }
-    $smartItems = evershelfLoadSmartItemsForSync($db);
+    $smartItems = $smartItems ?? evershelfLoadSmartItemsForSync($db);
     if ($smartItems === []) {
         return ['skipped' => 'no_cache'];
     }
+    $index = evershelfSmartItemsIndex($smartItems);
+    $familyUsableQty = static fn(string $generic, string $unit, float $pkgSize, string $pkgUnit): float
+        => evershelfFamilyUsableStockQtyMemo($db, $generic, $unit, $pkgSize, $pkgUnit);
 
     $onListKeys = [];
     foreach ($db->query("SELECT name, raw_name FROM shopping_list") as $row) {
@@ -21609,19 +21796,32 @@ function internalShoppingAutoAddCritical(PDO $db): array {
         // Partial leftovers (3 eggs, half a litre of milk) must still auto-add when
         // the planning window is not covered — do not skip on family_qty > 0.
         $rawName = trim((string)($si['name'] ?? '')) ?: $name;
+        // The SAME question the read-path prune and the cron cleanup ask
+        // (`evershelfShoppingRowStillNeeded`): the cache can still point at an empty
+        // representative while another pack of the family sits on the shelf (Caffè 400 g
+        // under a 1000 g row). Adding that row five minutes after the prune removed it is
+        // the «mette e toglie» loop — the list never calmed down and kept what was bought.
+        if (!evershelfShoppingRowStillNeeded($db, $index, $name, $rawName, $familyUsableQty)) {
+            continue;
+        }
         $genKey = internalShoppingListGenericKey($db, $name, $rawName);
         $spec = evershelfBuildShoppingSpec($si);
+        // The row's own ask travels with it: it is the amount the household reads on the
+        // card and the one a purchase has to satisfy to take the row off
+        // (`shoppingListAskForGeneric()` / `shoppingHandleRestockAfterAdd()`).
+        $needQty  = (float)($si['suggested_qty'] ?? 0);
+        $needUnit = (string)($si['suggested_unit'] ?? '');
         if (isset($onListKeys[$genKey])) {
             // Refresh qty/urgency on existing rows so anti-waste caps stay accurate
-            $upd = $db->prepare("UPDATE shopping_list SET specification = ? WHERE lower(name) = lower(?)");
-            $upd->execute([$spec, $name]);
+            $upd = $db->prepare("UPDATE shopping_list SET specification = ?, need_qty = ?, need_unit = ? WHERE lower(name) = lower(?)");
+            $upd->execute([$spec, $needQty > 0 ? $needQty : null, $needUnit, $name]);
             if ($upd->rowCount() > 0) {
                 $updated++;
             }
             continue;
         }
-        $stmt = $db->prepare("INSERT OR IGNORE INTO shopping_list (name, raw_name, specification) VALUES (?, ?, ?)");
-        $stmt->execute([$name, $rawName, $spec]);
+        $stmt = $db->prepare("INSERT OR IGNORE INTO shopping_list (name, raw_name, specification, need_qty, need_unit) VALUES (?, ?, ?, ?, ?)");
+        $stmt->execute([$name, $rawName, $spec, $needQty > 0 ? $needQty : null, $needUnit]);
         if ($stmt->rowCount() > 0) {
             $added++;
             $onListKeys[$genKey] = true;
@@ -24385,10 +24585,15 @@ function internalFindShoppingListRowByGeneric(PDO $db, string $name, string $raw
  * e.g. "Latte" + "Bianco fior di latte", "Asparagi" + "Asparagi freschi".
  */
 /** Rewrite list titles to canonical generic labels; keep brand/specific in raw_name. */
-function internalShoppingNormalizeNames(PDO $db): array {
+function internalShoppingNormalizeNames(PDO $db, ?array $smartItems = null): array {
     if (isShoppingBringMode()) {
         return ['skipped' => 'bring_mode'];
     }
+    // The smart cache is the family the comparisons actually use: when it knows this row,
+    // its `shopping_name` wins over a re-derivation from the free text — the two names must
+    // not keep renaming the same row back and forth (`internalShoppingRetitleFamilies`).
+    $smartItems = $smartItems ?? evershelfLoadSmartItemsForSync($db);
+    $index = $smartItems !== [] ? evershelfSmartItemsIndex($smartItems) : [];
     $rows = $db->query('SELECT id, name, raw_name, specification FROM shopping_list ORDER BY id ASC')->fetchAll(PDO::FETCH_ASSOC);
     $updated = 0;
     $merged = 0;
@@ -24405,7 +24610,17 @@ function internalShoppingNormalizeNames(PDO $db): array {
         $genKey = internalShoppingListGenericKey($db, $name, $raw);
         // No AI, no brand: computeShoppingNameCanonical() only answers when the vocabulary
         // really knows the product, so a load can never rename a row to a brand again.
-        $canonical = computeShoppingNameCanonical($genKey);
+        $canonical = '';
+        if ($smartItems !== []) {
+            $lookup = $raw !== '' ? $raw : $name;
+            $si = evershelfSmartItemFor($index, $lookup, $raw);
+            if ($si !== null) {
+                $canonical = trim((string)($si['shopping_name'] ?? ''));
+            }
+        }
+        if ($canonical === '') {
+            $canonical = computeShoppingNameCanonical($genKey);
+        }
         if ($canonical === '' || mb_strtolower($canonical) === mb_strtolower($name)) {
             continue;
         }
@@ -24464,11 +24679,11 @@ function internalShoppingNormalizeNames(PDO $db): array {
  * otherwise (`evershelfFamilyBackInStock()`): a decision is not a prediction, but a
  * fridge full of bananas makes «Banane · 🛒 Esaurito» a lie.
  */
-function internalShoppingPruneCovered(PDO $db): array {
+function internalShoppingPruneCovered(PDO $db, ?array $smartItems = null): array {
     if (isShoppingBringMode()) {
         return ['skipped' => 'bring_mode'];
     }
-    $smartItems = evershelfLoadSmartItemsForSync($db);
+    $smartItems = $smartItems ?? evershelfLoadSmartItemsForSync($db);
     $index = evershelfSmartItemsIndex($smartItems);
     if ($smartItems === []) {
         // Nothing to compare against: a read must not delete on "no knowledge".
@@ -24625,16 +24840,28 @@ function internalShoppingDedupeGenerics(PDO $db): array {
  * a genre (a misspelt «Yougurth fior di latte» filed under «Latte»), the row still says «Latte»
  * while its smart item says «Yogurt» — and because the prune finds the smart item through the
  * RAW name, the stale row lives forever: the household reads «Latte · Esaurito» next to a fridge
- * full of milk. This pass re-asks the article's family and renames the app-owned row to it (or
+ * full of milk. This pass renames the app-owned row to the family its smart item carries (or
  * drops it when that family already has a row). Only app-managed rows are touched: a row the
  * household wrote itself has no spec and keeps its name.
  *
+ * The family comes from the SMART CACHE, never from a fresh `computeShoppingName($raw)`:
+ * that derivation is a second opinion (the stored `shopping_name` of the product IS the one
+ * every comparison reads), and it renamed rows to names the index could not find —
+ * «Nettarine» → «Frutta», «Bevande» → «Preparato», «Dolci mix» → «Snack» — which the prune
+ * deleted right after while the cron put them back every five minutes («la lista mette e
+ * toglie»). With no cache there is nothing to compare against, so the pass does nothing.
+ *
  * @return array{retitled:int,merged:int}
  */
-function internalShoppingRetitleFamilies(PDO $db): array {
+function internalShoppingRetitleFamilies(PDO $db, ?array $smartItems = null): array {
     if (isShoppingBringMode()) {
         return ['retitled' => 0, 'merged' => 0];
     }
+    $smartItems = $smartItems ?? evershelfLoadSmartItemsForSync($db);
+    if ($smartItems === []) {
+        return ['retitled' => 0, 'merged' => 0];   // no cache = no knowledge: never rename blind
+    }
+    $index = evershelfSmartItemsIndex($smartItems);
     $rows = $db->query("SELECT id, name, raw_name, specification FROM shopping_list WHERE raw_name <> '' ORDER BY id ASC")
                ->fetchAll(PDO::FETCH_ASSOC);
     if (!$rows) {
@@ -24654,7 +24881,11 @@ function internalShoppingRetitleFamilies(PDO $db): array {
         if (!evershelfSpecIsAppManaged((string)($row['specification'] ?? ''))) {
             continue;   // typed by the household: its words are the household's
         }
-        $fresh = computeShoppingName($raw);
+        $si = evershelfSmartItemFor($index, $raw, $raw);
+        if ($si === null) {
+            continue;   // the cache does not compare this row: leave its name alone
+        }
+        $fresh = trim((string)($si['shopping_name'] ?? ''));
         if ($fresh === '' || mb_strtolower($fresh) === mb_strtolower($name)) {
             continue;
         }
@@ -24693,9 +24924,12 @@ function shoppingGetList(PDO $db): void {
     // and a showcase whose rows disappear because a prediction covered them is a broken
     // demo. (The demo database is re-seeded every day anyway.)
     if (!evershelfDemoRequested()) {
-        internalShoppingNormalizeNames($db);
-        internalShoppingRetitleFamilies($db);
-        internalShoppingPruneCovered($db);
+        // One cache read for the whole read path: each pass used to re-parse the smart cache
+        // and re-run the purchased filter for every row (three times per GET).
+        $smartForList = evershelfLoadSmartItemsForSync($db);
+        internalShoppingNormalizeNames($db, $smartForList);
+        internalShoppingRetitleFamilies($db, $smartForList);
+        internalShoppingPruneCovered($db, $smartForList);
         internalShoppingDedupeGenerics($db);
     }
     $items   = $db->query(
