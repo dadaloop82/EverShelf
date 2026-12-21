@@ -5036,7 +5036,8 @@ function _parseAltFactsProductJson(?string $json, ?string $lang = null): ?array 
     if ($altName === '') {
         return null;
     }
-    $altCat = $p['categories_tags'][0] ?? end($p['categories_hierarchy'] ?? []) ?? '';
+    $altHierarchy = $p['categories_hierarchy'] ?? [];
+    $altCat = $p['categories_tags'][0] ?? (empty($altHierarchy) ? '' : end($altHierarchy));
     return [
         'name'          => $altName,
         'brand'         => $p['brands'] ?? '',
