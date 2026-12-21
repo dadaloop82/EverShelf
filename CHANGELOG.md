@@ -5,6 +5,53 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.12] - 2026-12-21
+
+### The shopping list follows the purchases, and every article has one family
+
+Report: «ho appena fatto la spesa ma la lista della spesa contiene ancora molti articoli che ho
+già comprato in abbondanza … la lista si deve aggiornare man mano che inserisco le cose
+comprate e ogni cosa deve avere la sua associazione "generica" per poter essere comparata con
+la lista della spesa».
+
+- **One generic association, in every code path.** With an empty `APP_LANG` the cron and the
+  migrations spoke English (whose vocabulary pack has no dictionary) and derived the family
+  from the first word (`Fette`, `Sugo`, `Limone di siracusa`…) while the Italian PWA used the
+  dictionary (`Fette biscottate`, `Sughi`, `Limoni`). The language the PWA declares is now
+  remembered server-side (`app_settings.household_lang`, `evershelfRememberRequestLang()` /
+  `evershelfStoredHouseholdLang()`) and `evershelfEffectiveLang()` uses it for cron and
+  migrations — the same article no longer switches between two families.
+- **A brand is not a dish.** `vocabIsPreparedSalad()` promoted every Star/Ponti/Rio Mare/Findus/
+  Orogel product to «Insalate di riso» (sugo, vinegar, chamomile, tuna), so saving one of them
+  rewrote its generic to the salad. Only the NAME decides now (phrases/requires), in PHP and in
+  the browser engine; the `brands` list is gone from the six vocabularies.
+- **The right generic when the title leads with a container.** `computeShoppingName()` now
+  consults `productKindShoppingGeneric()` even when the dictionary has no genre
+  («Frutta fresca Nettarine…» → `Nettarine`, not `Frutta`), a container answer never becomes the
+  specific (`Pesce surgelato merluzzo…` stays `Pesce`, not `Surgelati`), and two spellings of one
+  shelf merge (`Cereali muesli…` → `Cereali`). Added to `it.json`: `limoni`/`limones`→Limone,
+  `liquore`/`liquori`→Liquore, `cioccolato`/`cioccolata`→Cioccolato, `cioccolata calda`,
+  `packaging_heads` (tavoletta, scatola, busta, vasetto…) in `shopping_container_heads`.
+- **The migration repairs what the lead word proves.** `migration_shopping_family_generic_v1`:
+  8 rows on the field install (`Alcolici`→`Liquori`, `Limones`→`Limoni`, `Pan Bauletto … Cereali`
+  →`Pane`, `Sugo alle verdure` `Verdure`→`Sughi`, `Muesli alla`/`Muesli croccante`→`Cereali`,
+  `Scatole di sardine`→`Sardine`, `Tavolette di cioccolato`→`Cioccolato`). A keyword only
+  mentioned mid-title leaves the family alone (`Salsa … gran ragù` stays `Salsa`; `Frutta secca
+  Mandorle` stays `Mandorle`).
+- **The list updates as the purchases are entered.** `internalShoppingAutoAddCritical()` asks
+  the same predicate as the prune (`evershelfShoppingRowStillNeeded()`), so it no longer re-adds
+  a row five minutes after the prune removed it (7–9 adds per cycle → 1). Rows keep their own ask
+  (`need_qty`/`need_unit`, spec `🛒 Almeno/Compra: …`) and `shoppingHandleRestockAfterAdd()`
+  removes a row when the purchase covers THAT ask (`shoppingListAskForGeneric()` /
+  `shoppingEvalCoversListAsk()`, log `shopping_list_ask_fulfilled`), even if the 30-day plan
+  would still buy more.
+- **Retitling follows the smart cache.** `internalShoppingRetitleFamilies()` and
+  `internalShoppingNormalizeNames()` align the row to the smart item's family (with no cache
+  they rename nothing): `Nettarine`→`Frutta`, `Bevande`→`Preparato`, `Dolci mix`→`Snack` are gone
+  (rows renamed and deleted by the very next prune, 3–4 on every read).
+- Guard: `scripts/check-shopping-family-sync.php` (39 checks: generics, retitle, auto-add, the
+  purchase that satisfies the row, the migration).
+
 ## [2.3.11] - 2026-12-20
 
 ### Mealie: the ingredients are there, and a recipe can take a photo

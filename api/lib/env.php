@@ -340,12 +340,77 @@ function evershelfRequestLang(): string {
 }
 
 /**
- * The effective server-side language: explicit argument → APP_LANG → client request → fallback.
+ * The language the household last used, remembered SERVER-SIDE for the jobs no request
+ * ever reaches (cron, migrations, imports).
+ *
+ * `evershelfEffectiveLang()` answers from APP_LANG and the request header, but the cron has
+ * neither: with an empty APP_LANG it settled on English — whose vocabulary pack holds no
+ * keyword/phrase dictionary (only Italian ships one) — so every background pass computed
+ * ``computeShoppingName()`` from the first word (`Fette`, `Sugo`, `Limone di siracusa`…)
+ * while the PWA, sending `X-EverShelf-Lang: it`, got the real family (`Fette biscottate`,
+ * `Sughi`, `Limoni`). The same product had two "generic" associations depending on who
+ * asked, and the shopping list churned between them.
+ *
+ * Reads `app_settings.household_lang` through a short-lived read-only connection on DB_PATH:
+ * it must never call getDB() (this runs while getDB() itself is migrating).
+ */
+function evershelfStoredHouseholdLang(bool $reload = false): string {
+    if (!$reload && isset($GLOBALS['_evershelfHouseholdLang'])) {
+        return (string)$GLOBALS['_evershelfHouseholdLang'];
+    }
+    $lang = '';
+    try {
+        if (defined('DB_PATH') && is_file(DB_PATH)) {
+            $pdo = new PDO('sqlite:' . DB_PATH);
+            $pdo->setAttribute(PDO::ATTR_TIMEOUT, 1);
+            $row = $pdo->query("SELECT value FROM app_settings WHERE key = 'household_lang'")->fetchColumn();
+            $code = evershelfLangCode($row);
+            $lang = $code ?? '';
+            $pdo = null;
+        }
+    } catch (Throwable $e) {
+        $lang = '';
+    }
+    $GLOBALS['_evershelfHouseholdLang'] = $lang;
+    return $lang;
+}
+
+/** Remember the language the PWA declares, so cron/migrations read the same dictionary. */
+function evershelfRememberRequestLang(PDO $db): void {
+    if (trim((string)env('APP_LANG', '')) !== '') {
+        return;   // an explicit APP_LANG already answers every caller
+    }
+    if (function_exists('evershelfDemoRequested') && evershelfDemoRequested()) {
+        return;   // a demo never writes the household's database
+    }
+    $lang = evershelfRequestLang();
+    if ($lang === '') {
+        return;
+    }
+    try {
+        $current = (string)($db->query("SELECT value FROM app_settings WHERE key = 'household_lang'")->fetchColumn() ?: '');
+        if (evershelfLangCode($current) === $lang) {
+            $GLOBALS['_evershelfHouseholdLang'] = $lang;
+            return;
+        }
+        $db->prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('household_lang', ?, datetime('now'))
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+           ->execute([$lang]);
+        $GLOBALS['_evershelfHouseholdLang'] = $lang;
+    } catch (Throwable $e) {
+        // Not fatal: the request still answers in its declared language.
+    }
+}
+
+/**
+ * The effective server-side language: explicit argument → APP_LANG → client request →
+ * household's remembered language → fallback.
  *
  * `.env.example` has always said an empty APP_LANG means "the browser's language", but the
  * server used to fall back to Italian (issue #346). An Italian household keeps `it` through
  * APP_LANG or its own browser, while an English one gets English without having to configure
- * anything; cron and CLI have no request and settle on English unless APP_LANG says otherwise.
+ * anything; cron and CLI have no request and use what the household last used (or English
+ * on a fresh install).
  */
 function evershelfEffectiveLang(?string $explicit = null, string $fallback = 'en'): string {
     foreach ([$explicit, env('APP_LANG', ''), evershelfRequestLang()] as $candidate) {
@@ -353,6 +418,14 @@ function evershelfEffectiveLang(?string $explicit = null, string $fallback = 'en
         if ($code !== null) {
             return $code;
         }
+    }
+    // Only here, when neither APP_LANG nor the request answers (cron, CLI, migrations), ask
+    // the database: the read opens its own short-lived connection and must not run on every
+    // HTTP request that already carries X-EverShelf-Lang.
+    $stored = evershelfStoredHouseholdLang();
+    $code = evershelfLangCode($stored);
+    if ($code !== null) {
+        return $code;
     }
     return evershelfLangCode($fallback) ?? 'en';
 }

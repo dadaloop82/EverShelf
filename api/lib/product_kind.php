@@ -651,6 +651,22 @@ function productKindIsContainerHead(string $word): bool
     return in_array($w, productKindContainerHeads(), true);
 }
 
+/** Packaging/format words whose rest of the title is the actual article (data in the vocab). */
+function productKindPackagingHeads(): array
+{
+    return array_map(
+        static fn($w) => mb_strtolower(trim((string)$w)),
+        (array)(evershelfVocab()['packaging_heads'] ?? [])
+    );
+}
+
+/** True when the word is a packaging/format head ("Tavoletta", "Scatola", "Busta"…). */
+function productKindIsPackagingHead(string $word): bool
+{
+    $w = mb_strtolower(trim($word));
+    return $w !== '' && in_array($w, productKindPackagingHeads(), true);
+}
+
 /**
  * The buyable generic for a title whose genre is only a container.
  *
@@ -676,8 +692,21 @@ function productKindShoppingGeneric(string $name, string $brand = ''): string
     }
     $alt = productKindFromDictionary(implode(' ', $rest));
     $kind = trim((string)($alt['kind'] ?? ''));
-    if ($kind !== '' && mb_strtolower($kind) !== $lead && productKindIsPlausibleGenre($kind)) {
-        return productTitleCapitalize($kind);
+    // The rest of the title may lead back to the SAME genre the container word only
+    // approximated: «Cereali muesli alla frutta e miele» → the dictionary says «Cereali»,
+    // which is the family the other cereals already have. Inventing «Muesli alla» out of
+    // the last-resort rule below split one shelf into two families the list could not
+    // compare («Muesli alla · Urgente» next to 467 g of cereals).
+    //
+    // A container answer is not a specific either: «Pesce surgelato merluzzo…» asks the
+    // rest of the title and gets «Surgelati» — as broad as «Pesce» and a different shelf
+    // (frozen vegetables live there). Both cases answer '' so the caller keeps the lead's
+    // own kind and the last-resort rule below cannot invent «Surgelato merluzzo».
+    if ($kind !== '') {
+        if (productKindIsPlausibleGenre($kind) && !productKindIsContainerHead($kind)) {
+            return productTitleCapitalize($kind);
+        }
+        return '';
     }
     // No dictionary answer: only a word the pantry already knows as piece produce
     // ("limoni", "peperone", "patata") may title the row. A brand ("Milbona") or a

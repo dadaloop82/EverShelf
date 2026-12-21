@@ -296,6 +296,25 @@ runtime/binary files — if a task truly needs one, ask first.
   rows already stored without one. And when the suggested quantity would outlive the food,
   `smartShopping()` attaches `waste` and the row prints the smaller amount beside it
   (`🍃 (2 pz)` + `shopping.waste_hint`), emerald and never red: nothing is lost yet.
+- **The generic association is ONE family, and a purchase satisfies the row.** `products.shopping_name`
+  is the family every comparison reads, and it must come from the SAME dictionary in every process:
+  `evershelfEffectiveLang()` falls back to `app_settings.household_lang` (written by
+  `evershelfRememberRequestLang()` from the PWA's `X-EverShelf-Lang`), because an empty `APP_LANG`
+  left the cron on the English pack (no dictionary) and it derived families from the first word
+  (`Fette`, `Sugo`, `Limone di siracusa`). `vocabIsPreparedSalad()` no longer reads brands (a Star
+  sugo, Ponti vinegar, Rio Mare tuna were all «Insalate di riso»); `computeShoppingName()` uses
+  `productKindShoppingGeneric()` also when the dictionary has no genre (`Frutta fresca Nettarine…`
+  → `Nettarine`), a container answer never becomes the specific (`Pesce surgelato merluzzo…` stays
+  `Pesce`), and `packaging_heads` (data) keeps the packaging word out of the family (`Tavoletta di
+  cioccolato` → `Cioccolato`). `migration_shopping_family_generic_v1` repairs what the LEAD word
+  proves (8 rows on the field install) and leaves a mid-title keyword alone. The list moves with
+  the purchases: `internalShoppingAutoAddCritical()` asks `evershelfShoppingRowStillNeeded()` (the
+  prune's predicate, so it cannot re-add what was just removed), rows carry their ask
+  (`need_qty`/`need_unit`), and `shoppingHandleRestockAfterAdd()` removes a row when the purchase
+  covers that ask (`shopping_list_ask_fulfilled`) even if the 30-day plan wants more.
+  `internalShoppingRetitleFamilies()`/`internalShoppingNormalizeNames()` align a row to the SMART
+  CACHE's family (no cache → no rename), never to a fresh `computeShoppingName($raw)` the index
+  cannot find. Guard: `scripts/check-shopping-family-sync.php`.
 - **A TYPED shopping name is kept whole, and the household's edit beats a catalogue merge.**
   `computeShoppingName()` is the family rule for a PRODUCT TITLE (the genre leads; last resort
   = the first significant token); `shoppingAddItemsCore()` used it for names the household
@@ -1058,6 +1077,10 @@ for f in mcp-server/src/*.js; do node --check "$f"; done
 
 # upgrade safety (before merging into main): old DB → new code, row by row
 php scripts/check-upgrade-migration.php
+
+# shopping family / purchase sync: one generic per article, retitle from the smart cache,
+# auto-add + prune agree, a purchase satisfying the row's ask removes it, the migration
+php scripts/check-shopping-family-sync.php
 
 # i18n
 python3 -c "import json,glob; [json.load(open(f)) for f in glob.glob('translations/*.json')]"

@@ -197,7 +197,12 @@ function vocabLooksProcessed(name) {
     return vocabNameHasAnyTerm(name, _vocabData().processed || []);
 }
 
-/** "Insalata di riso" is a prepared dish, not leafy produce. */
+/**
+ * "Insalata di riso" is a prepared dish, not leafy produce — the NAME must say it.
+ * A brand alone is not a dish: the list of brands once promoted every Star/Ponti/Rio Mare
+ * product to a rice salad, so the server now reads only the name too (keep the two ports
+ * aligned: api/lib/vocabulary.php → vocabIsPreparedSalad).
+ */
 function vocabIsPreparedSalad(name, brand = '') {
     const rules = _vocabData().prepared_salad || {};
     const tokens = vocabTokens(name);
@@ -206,12 +211,6 @@ function vocabIsPreparedSalad(name, brand = '') {
     }
     for (const pair of (rules.requires || [])) {
         if ((pair || []).every(word => vocabMatchesTerm(tokens, String(word)))) return true;
-    }
-    if (brand) {
-        const brandTokens = vocabTokens(brand);
-        for (const word of (rules.brands || [])) {
-            if (vocabMatchesTerm(brandTokens, String(word))) return true;
-        }
     }
     return false;
 }

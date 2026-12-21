@@ -409,6 +409,68 @@ function migrateDB(PDO $db): void {
         }
     }
 
+    // The generic association (`products.shopping_name`) is the family the shopping list
+    // compares every row with: a wrong one is invisible (the list asks for «Limoni» while 7 kg
+    // of «Limones» sit in the fridge) and survives every scan/edit that reuses the row.
+    // The field install carried eight stale families from older rules: Alcolici → Liquori,
+    // Limones → Limoni, «Pan Bauletto … Cereali e Soia» Cereali → Pane, «Sugo alle verdure»
+    // Verdure → Sughi, «Muesli alla»/«Muesli croccante» → Cereali, «Scatole di sardine» →
+    // Sardine, «Tavolette di cioccolato» → Cioccolato.
+    // Only rows the LEAD word proves are rewritten: a keyword the dictionary knows at the
+    // start of the title, or a packaging word (Tavoletta/Scatola/Busta…) whose rest the
+    // dictionary knows. A title that merely MENTIONS a keyword keeps its family — the phrase
+    // «gran ragù» used to relabel a jar of «Salsa» as «Sughi».
+    $genericHealed = $db->query("SELECT value FROM app_settings WHERE key = 'migration_shopping_family_generic_v1'")->fetchColumn();
+    if (!$genericHealed) {
+        require_once __DIR__ . '/lib/product_kind.php';
+        $genericFixed = 0;
+        $genericSamples = [];
+        if (function_exists('computeShoppingName') && function_exists('evershelfSignificantTokens')) {
+            $keywordMap = function_exists('evershelfShoppingKeywordMap') ? evershelfShoppingKeywordMap() : [];
+            $rows = $db->query("SELECT id, name, brand, category, shopping_name FROM products WHERE shopping_name <> ''")
+                       ->fetchAll(PDO::FETCH_ASSOC);
+            $updGeneric = $db->prepare('UPDATE products SET shopping_name = ? WHERE id = ?');
+            foreach ($rows as $row) {
+                $name    = (string)$row['name'];
+                $stored  = trim((string)$row['shopping_name']);
+                $leadTok = mb_strtolower((string)(evershelfSignificantTokens($name)[0] ?? ''));
+                if ($leadTok === '') {
+                    continue;
+                }
+                $leadKeyword = isset($keywordMap[$leadTok]);
+                $leadPackaging = function_exists('productKindIsPackagingHead')
+                    ? productKindIsPackagingHead($leadTok)
+                    : false;
+                if (!$leadKeyword && !$leadPackaging) {
+                    continue;
+                }
+                $fresh = computeShoppingName($name, (string)($row['category'] ?? ''), (string)($row['brand'] ?? ''), false);
+                if ($fresh === '' || mb_strtolower($fresh) === mb_strtolower($stored)) {
+                    continue;
+                }
+                $updGeneric->execute([$fresh, (int)$row['id']]);
+                $genericFixed++;
+                if (count($genericSamples) < 12) {
+                    $genericSamples[] = ['id' => (int)$row['id'], 'from' => $stored, 'to' => $fresh];
+                }
+            }
+        }
+        $db->exec("INSERT OR REPLACE INTO app_settings (key, value)
+                   VALUES ('migration_shopping_family_generic_v1', '1')");
+        if ($genericFixed > 0) {
+            if (function_exists('invalidateSmartShoppingCache')) {
+                invalidateSmartShoppingCache();
+            }
+            if (class_exists('EverLog')) {
+                EverLog::info('Shopping generic associations rebuilt from the word that leads the title', [
+                    'event'   => 'shopping_generic_recomputed',
+                    'changed' => $genericFixed,
+                    'samples' => $genericSamples,
+                ]);
+            }
+        }
+    }
+
     // The medical columns must exist BEFORE the migrations below read them.
     // The expiry pass (a few lines down) filters on `COALESCE(p.is_medical, 0) = 0`, and its
     // ALTER used to live further down in this same function: an installation arriving from a
