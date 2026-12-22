@@ -1,11 +1,17 @@
 <?php
 /**
  * AI provider abstraction — exclusive providers:
- *   gemini | openai (cloud) | llama (local/remote OpenAI-compatible)
+ *   gemini | openai (cloud) | llama (local/remote) | opencode (Go subscription / Console)
  * Master switch: AI_ENABLED (false → all AI features off).
  *
  * Callers keep building Gemini-shaped payloads; callGeminiWithFallback() routes
- * openai/llama through /v1/chat/completions and normalizes to Gemini shape.
+ * openai/llama/opencode through /v1/chat/completions and normalizes to Gemini shape.
+ *
+ * OpenCode (https://opencode.ai) speaks the OpenAI protocol on its inference gateway:
+ * the default base URL is the Go subscription pool (`/inference/go/openai/v1`), and
+ * `OPENCODE_BASE_URL` can point at the pay-as-you-go Console (`/inference/openai/v1`).
+ * Go requires a client User-Agent and a stable `x-opencode-session` per conversation;
+ * both are sent on every OpenCode request (issue #373).
  */
 
 function aiIsEnabled(): bool {
@@ -13,17 +19,20 @@ function aiIsEnabled(): bool {
     return !in_array($v, ['0', 'false', 'off', 'no'], true);
 }
 
-/** @return 'gemini'|'openai'|'llama' */
+/** @return 'gemini'|'openai'|'llama'|'opencode' */
 function aiProvider(): string {
     $p = strtolower(trim((string)env('AI_PROVIDER', 'gemini')));
-    // Legacy aliases → openai / llama
+    // Legacy aliases → openai / llama / opencode
     if (in_array($p, ['openai_compatible'], true)) {
         return 'openai';
     }
     if (in_array($p, ['ollama', 'vllm', 'local', 'llama.cpp', 'llamacpp'], true)) {
         return 'llama';
     }
-    if (in_array($p, ['openai', 'llama', 'gemini'], true)) {
+    if (in_array($p, ['opencode-go', 'opencode_go', 'opencode_console', 'opencode-zen', 'opencode_zen'], true)) {
+        return 'opencode';
+    }
+    if (in_array($p, ['openai', 'llama', 'gemini', 'opencode'], true)) {
         return $p;
     }
     return 'gemini';
@@ -31,7 +40,7 @@ function aiProvider(): string {
 
 /** True when the active provider speaks OpenAI chat-completions protocol. */
 function aiUsesOpenAiProtocol(): bool {
-    return in_array(aiProvider(), ['openai', 'llama'], true);
+    return in_array(aiProvider(), ['openai', 'llama', 'opencode'], true);
 }
 
 function aiNormalizeBaseUrl(string $base): string {
@@ -56,6 +65,14 @@ function aiOpenAiBaseUrl(): string {
         }
         return aiNormalizeBaseUrl($base);
     }
+    if (aiProvider() === 'opencode') {
+        $base = trim((string)env('OPENCODE_BASE_URL', ''));
+        if ($base === '') {
+            // OpenCode Go subscription (the pool shared with the OpenCode client).
+            $base = 'https://opencode.ai/inference/go/openai/v1';
+        }
+        return aiNormalizeBaseUrl($base);
+    }
     return '';
 }
 
@@ -68,14 +85,40 @@ function aiOpenAiModel(): string {
         $m = trim((string)env('OPENAI_MODEL', ''));
         return $m !== '' ? $m : 'gpt-4o-mini';
     }
+    if (aiProvider() === 'opencode') {
+        $m = trim((string)env('OPENCODE_MODEL', ''));
+        return $m !== '' ? $m : 'kimi-k3';
+    }
     return '';
 }
 
 function aiOpenAiApiKey(): string {
-    if (aiProvider() === 'llama') {
+    $p = aiProvider();
+    if ($p === 'llama') {
         return trim((string)env('LLAMA_API_KEY', env('OPENAI_API_KEY', '')));
     }
+    if ($p === 'opencode') {
+        return trim((string)env('OPENCODE_API_KEY', ''));
+    }
     return trim((string)env('OPENAI_API_KEY', ''));
+}
+
+/**
+ * Stable session id for OpenCode Go routing and prompt caching.
+ * The gateway wants one id per conversation; every EverShelf install is its own
+ * household, so a hash of the install identity is stable across requests/devices.
+ */
+function aiOpenCodeSessionId(): string {
+    static $sid = null;
+    if ($sid !== null) {
+        return $sid;
+    }
+    $seed = trim((string)env('API_TOKEN', '')) . '|' . trim((string)env('INSTANCE_NAME', ''));
+    if (trim($seed, '|') === '') {
+        $seed = (string)gethostname() . '|evershelf';
+    }
+    $sid = substr(hash('sha256', 'evershelf-opencode|' . $seed), 0, 32);
+    return $sid;
 }
 
 /**
@@ -89,6 +132,10 @@ function aiProviderConfigured(): bool {
     }
     if ($p === 'llama') {
         return aiOpenAiBaseUrl() !== '';
+    }
+    if ($p === 'opencode') {
+        // The Go/Console base URL has a default; the personal API key is the credential.
+        return aiOpenAiApiKey() !== '';
     }
     return trim((string)env('GEMINI_API_KEY', '')) !== '';
 }
@@ -227,10 +274,17 @@ function aiOpenAiChatCompletions(array $geminiPayload, int $timeout = 60): array
     if ($key !== '') {
         $headers[] = 'Authorization: Bearer ' . $key;
     }
+    if (aiProvider() === 'opencode') {
+        // OpenCode Go asks clients to identify themselves and to send a stable
+        // session id per conversation (routing + prompt cache); Console ignores both.
+        $headers[] = 'User-Agent: EverShelf/1.0';
+        $headers[] = 'x-opencode-session: ' . aiOpenCodeSessionId();
+    }
 
     $t0 = microtime(true);
     $tokenFallbackUsed = false;
     $temperatureFallbackUsed = false;
+    $reasoningFallbackUsed = false;
     do {
         $ch = curl_init($url);
         curl_setopt_array($ch, [
@@ -271,6 +325,13 @@ function aiOpenAiChatCompletions(array $geminiPayload, int $timeout = 60): array
             && stripos($errorMessage, 'temperature') !== false) {
             unset($body['temperature']);
             $temperatureFallbackUsed = true;
+            $retry = true;
+        } elseif (!$reasoningFallbackUsed && $code !== 200 && isset($body['reasoning_effort'])
+            && stripos($errorMessage, 'reasoning_effort') !== false) {
+            // A gateway/model that does not know the parameter must still answer:
+            // the default effort is a hint, not a requirement.
+            unset($body['reasoning_effort']);
+            $reasoningFallbackUsed = true;
             $retry = true;
         }
     } while ($retry);

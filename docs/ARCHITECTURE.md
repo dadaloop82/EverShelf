@@ -17,7 +17,7 @@ dispensa/
 │   │   ├── constants.php       # Paths & pricing constants
 │   │   ├── security.php        # API auth, CORS, CSRF, demo mode, redaction
 │   │   ├── pairing.php         # One-time pairing code → API token
-│   │   ├── ai_provider.php     # Gemini / OpenAI / Llama fan-out
+│   │   ├── ai_provider.php     # Gemini / OpenAI / Llama / OpenCode fan-out
 │   │   ├── health.php          # Health & Fuel mode
 │   │   ├── weather.php         # Optional weather enrichment
 │   │   ├── seasonal.php        # Seasonal produce (+ data/seasonal_produce_it.json)

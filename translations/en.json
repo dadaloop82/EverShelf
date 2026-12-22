@@ -2435,7 +2435,8 @@
       "test_disabled": "Enable AI first, then run the test.",
       "test_ok": "OK — {ms} ms ({provider}): {reply}",
       "test_fail": "Failed — {ms} ms: {error}",
-      "test_model": "Model: {model}"
+      "test_model": "Model: {model}",
+      "provider_opencode": "OpenCode (Go / Console)"
     },
     "openai": {
       "title": "☁️ OpenAI",
@@ -2452,6 +2453,16 @@
       "base_url_placeholder": "http://127.0.0.1:11434/v1",
       "model_label": "Model",
       "key_label": "API key (optional)"
+    },
+    "opencode": {
+      "title": "🧩 OpenCode",
+      "hint": "OpenCode Go subscription (the same pool as the OpenCode client) or Console pay-as-you-go. OpenAI-compatible endpoint. Default URL: https://opencode.ai/inference/go/openai/v1",
+      "base_url_label": "Base URL",
+      "base_url_placeholder": "https://opencode.ai/inference/go/openai/v1",
+      "model_label": "Model",
+      "model_placeholder": "kimi-k3",
+      "key_label": "API key",
+      "key_placeholder": "OpenCode API key"
     },
     "currency": {
       "eur": "€ Euro (EUR)",
@@ -3336,9 +3347,10 @@
     "hint_env_missing": ".env file missing — copy .env.example to .env and set the values",
     "hint_ai_disabled": "AI is turned off in Settings (AI_ENABLED=false)",
     "hint_openai_key": "Set OPENAI_API_KEY in .env",
+    "hint_opencode_key": "Set OPENCODE_API_KEY in .env",
     "hint_llama_url": "Set LLAMA_BASE_URL (e.g. http://127.0.0.1:11434/v1)",
     "hint_gemini_key_short": "Gemini AI key looks too short — check the value in .env",
-    "hint_gemini_key_missing": "Set GEMINI_API_KEY, or switch AI provider to OpenAI / Llama",
+    "hint_gemini_key_missing": "Set GEMINI_API_KEY, or switch AI provider to OpenAI / Llama / OpenCode",
     "hint_bring_token": "Bring! token file present but invalid — delete data/bring_token.json to regenerate",
     "hint_tts_url": "TTS_ENABLED=true but TTS_URL is not configured",
     "hint_scale_url": "SCALE_ENABLED=true but SCALE_GATEWAY_URL is not configured",

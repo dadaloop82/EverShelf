@@ -852,7 +852,7 @@ if (($_GET['action'] ?? '') === 'health_check') {
         'hint_key' => !$envExists ? 'startup.hint_env_missing' : null,
     ];
 
-    // ── 10. AI provider (Gemini / OpenAI / Llama) ───────────────────────────
+    // ── 10. AI provider (Gemini / OpenAI / Llama / OpenCode) ────────────────
     if (!aiIsEnabled()) {
         $checks['ai'] = [
             'ok' => true,
@@ -874,6 +874,13 @@ if (($_GET['action'] ?? '') === 'health_check') {
             'optional' => true,
             'value' => $base !== '' ? ('llama @ ' . $base) : 'llama (not configured)',
             'hint_key' => $base === '' ? 'startup.hint_llama_url' : null,
+        ];
+    } elseif (aiProvider() === 'opencode') {
+        $checks['ai_provider'] = [
+            'ok' => aiProviderConfigured(),
+            'optional' => true,
+            'value' => 'opencode @ ' . (aiOpenAiBaseUrl() ?: 'opencode.ai'),
+            'hint_key' => aiProviderConfigured() ? null : 'startup.hint_opencode_key',
         ];
     } else {
         $geminiKey = $envGet('GEMINI_API_KEY');
@@ -11573,6 +11580,9 @@ function getServerSettings(?PDO $db = null): void {
         'llama_base_url' => env('LLAMA_BASE_URL', ''),
         'llama_model' => env('LLAMA_MODEL', ''),
         'llama_key_set' => trim((string)env('LLAMA_API_KEY', '')) !== '',
+        'opencode_base_url' => env('OPENCODE_BASE_URL', ''),
+        'opencode_model' => env('OPENCODE_MODEL', ''),
+        'opencode_key_set' => trim((string)env('OPENCODE_API_KEY', '')) !== '',
         // A demo needs no token: say so, or the Settings card would show a "missing token"
         // state over a showcase that has nothing to protect.
         'api_token_required' => !evershelfDemoRequested() && evershelfApiTokenRequired(),
@@ -12978,6 +12988,9 @@ function saveSettings(): void {
         'llama_base_url'  => 'LLAMA_BASE_URL',
         'llama_api_key'   => 'LLAMA_API_KEY',
         'llama_model'     => 'LLAMA_MODEL',
+        'opencode_base_url' => 'OPENCODE_BASE_URL',
+        'opencode_api_key'  => 'OPENCODE_API_KEY',
+        'opencode_model'    => 'OPENCODE_MODEL',
         'bring_email'     => 'BRING_EMAIL',
         'bring_password'  => 'BRING_PASSWORD',
         'tts_url'         => 'TTS_URL',
@@ -13128,13 +13141,16 @@ function saveSettings(): void {
             $envVars[$envKey] = (string)$input[$inKey];
         }
     }
-    // Exclusive AI provider: only gemini | openai | llama
+    // Exclusive AI provider: only gemini | openai | llama | opencode
     if (array_key_exists('AI_PROVIDER', $envVars)) {
         $p = strtolower(trim((string)$envVars['AI_PROVIDER']));
         if (in_array($p, ['ollama', 'vllm', 'local', 'llama.cpp', 'llamacpp'], true)) {
             $p = 'llama';
         }
-        if (!in_array($p, ['gemini', 'openai', 'llama'], true)) {
+        if (in_array($p, ['opencode-go', 'opencode_go', 'opencode_console', 'opencode-zen', 'opencode_zen'], true)) {
+            $p = 'opencode';
+        }
+        if (!in_array($p, ['gemini', 'openai', 'llama', 'opencode'], true)) {
             $p = 'gemini';
         }
         $envVars['AI_PROVIDER'] = $p;
@@ -13884,7 +13900,7 @@ function geminiModelUnavailable(int $httpCode, ?array $data): bool {
 
 /**
  * Like callGemini() but walks geminiModelChain() on quota or unavailable-model errors.
- * When AI_PROVIDER is openai or llama, routes to an OpenAI-compatible
+ * When AI_PROVIDER is openai, llama or opencode, routes to an OpenAI-compatible
  * /v1/chat/completions endpoint and normalizes the response to Gemini shape.
  * @param string $tier 'default' | 'lite'
  */
@@ -17821,7 +17837,7 @@ function generateRecipeStream(PDO $db): void {
     $genConfig = recipeGeminiGenerationConfig(min(1.4, 0.7 + $variation * 0.25), 4096);
     $payload   = ['contents' => [['parts' => [['text' => $prompt]]]], 'generationConfig' => $genConfig];
 
-    // OpenAI-compatible (openai / llama): reuse shared client (no Gemini-specific SSE loop)
+    // OpenAI-compatible (openai / llama / opencode): reuse shared client (no Gemini-specific SSE loop)
     if (aiUsesOpenAiProtocol()) {
         $send('status', ['step' => 3, 'message' => recipeText($lang, 'status_creating_full_recipe')]);
         $result = callGeminiWithFallback($apiKey, $payload, 90, 'recipe');

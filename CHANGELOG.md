@@ -5,16 +5,29 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.3.13] - 2026-12-22
 
-### Fixed
+### OpenCode joins the AI providers, and non-food barcodes survive PHP 8.6
 
+- **OpenCode provider (`AI_PROVIDER=opencode`).** Gemini and OpenAI do not put API usage inside
+  a subscription; an OpenCode **Go** subscription lets any client draw from the same model pool
+  as the OpenCode app (#373). The OpenCode inference gateway speaks the OpenAI chat-completions
+  protocol, so `api/lib/ai_provider.php` routes it through the existing OpenAI path: default base
+  `https://opencode.ai/inference/go/openai/v1` (`OPENCODE_BASE_URL` switches to the Console
+  pay-as-you-go `https://opencode.ai/inference/openai/v1`), personal key `OPENCODE_API_KEY`,
+  model `OPENCODE_MODEL` (default `kimi-k3`). Every request identifies the client with a
+  `User-Agent` and carries a stable `x-opencode-session` per install (Go uses it for routing and
+  prompt caching); a gateway that rejects `reasoning_effort` now drops it and retries instead of
+  failing the call. Settings → API Keys → OpenCode carries base URL, model and key (six locales),
+  the startup check and the connection test (`ai_test`) understand the provider, and the setup
+  checklist recognises it.
 - **PHP 8.6: `resolve_barcode` returns 500 for non-food barcodes.** `_parseAltFactsProductJson()`
   passed `$p['categories_hierarchy'] ?? []` straight to `end()`, which takes its argument by
   reference; on PHP 8.6 that is a fatal `Error` (`end(): Argument #1 ($array) could not be passed
   by reference`), so Open Beauty/Pet/Products Facts responses without `categories_tags` crashed
   the lookup. The hierarchy now comes from a local variable (same pattern as
-  `_parseOffV0ProductJson()`); when both are missing the category is `''` (#371).
+  `_parseOffV0ProductJson()`); when both are missing the category is `''` (#371, PR #372 by
+  @fira42073).
 
 ## [2.3.12] - 2026-12-21
 

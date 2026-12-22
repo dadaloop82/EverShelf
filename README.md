@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.3.12-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.3.13-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -57,7 +57,7 @@ the wall, three different list layouts, and a demo that answered with an empty p
 | **Lists** | three different row designs | **one** 132 px row: photo strip, name + brand, stock, date, one pill, two actions |
 | **Medicines** | — | opt-in cabinet, national catalogues imported locally, PAO on the pack, **no model in the loop** |
 | **Stocktake** | one row at a time, one device | three ways, **one ledger**, resumable from any device |
-| **AI** | Gemini only | Gemini · OpenAI · Llama, one provider switch |
+| **AI** | Gemini only | Gemini · OpenAI · Llama · OpenCode, one provider switch |
 | **Demo** | a “mock pantry” that did not exist | its own seeded database, English first, six languages, embeddable in a page |
 | **Security** | token optional | token **minted on first boot**, pairing code, single-use OAuth state, webhook secret |
 
@@ -234,6 +234,11 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.3.13 — OpenCode as an AI provider (and PHP 8.6 barcode fix).** You can now run EverShelf's
+AI on an **OpenCode Go** subscription — the same model pool as the OpenCode client — or on the
+OpenCode Console, with its own Base URL / model / API key under Settings → API Keys; and a
+non-food barcode no longer returns HTTP 500 on PHP 8.6.
 
 **v2.3.12 — the shopping list follows the purchases.** One generic family per article
 (`Limones` → `Limoni`, `Alcolici` → `Liquori`, `Tavolette di cioccolato` → `Cioccolato`), cron
@@ -638,7 +643,7 @@ Older releases live in [CHANGELOG.md](CHANGELOG.md).
 | | |
 |---|---|
 | **Inventory** | Scan 1D product barcodes (EAN-13/8, UPC-A/E, Code 39, Code 128), places, expiry estimates, opened packs, favourites, CSV import/export |
-| **AI** | Gemini · OpenAI · Llama — identify a product, read an expiry, propose recipes, chat with SHELFY (voice or text) |
+| **AI** | Gemini · OpenAI · Llama · OpenCode — identify a product, read an expiry, propose recipes, chat with SHELFY (voice or text) |
 | **Shopping** | Smart list with anti-waste quantities, recipe → list with pantry deduction, optional [Bring!](https://www.getbring.com/) |
 | **Cooking** | Step-by-step mode, TTS, timers, zero-waste tips, hands-free commands |
 | **Calendar** | Subscribe to your expiries — an ICS/WebCal feed for Google/Apple Calendar |

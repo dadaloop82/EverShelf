@@ -119,7 +119,7 @@ reports). The web side paints `html` with `var(--bg)` so no frame is ever white.
 | `security.php` | Auth, CORS, security headers, demo mode, SSRF allowlists, client IP, **outbound report redaction** | `evershelfRequireApiAuth()`, `evershelfSendSecurityHeaders()`, `evershelfClientIp()`, `evershelfScaleHostAllowed()`, `evershelfRedactSecrets()`, `evershelfReportContextJson()` |
 | `pairing.php` | One-time pairing code for `app_bootstrap` token disclosure; live code also via authenticated `pairing_code` (Settings → Security) | `evershelfPairingEnsure()`, `evershelfPairingConsume()`, `pairingCodeStatus()` |
 | `github.php` | Encrypted GH Issues token helpers + `REPORT_ENABLED` opt-in | `_ghToken()`, `_ghReportsEnabled()`, used by `report_error`/`report_bug` |
-| `ai_provider.php` | Provider abstraction (gemini/openai/llama) | `aiProviderConfigured()`, chat/vision calls |
+| `ai_provider.php` | Provider abstraction (gemini/openai/llama/opencode) | `aiProviderConfigured()`, chat/vision calls |
 | `mealie.php`, `mealie_setup.php` | Mealie recipe-manager integration | discover/install/configure/sync |
 | `health.php` | Health/Fuel mode + Health Bridge | ingest, profile, daily rollups |
 | `weather.php` | Weather fetch + geocode | `weather_get`, `weather_geocode` |

@@ -320,10 +320,46 @@ window.EVERSHELF_SETTINGS_SCHEMA = {
             "tab": "tab-api",
             "group": "ai",
             "label": "settings.llama.key_label",
-            "hint": "settings.ai.test_hint",
+            "hint": "settings.opencode.hint",
             "card": "settings.llama.title",
             "card_hint": "settings.llama.hint",
             "keywords": "",
+            "type": "secret"
+        },
+        {
+            "id": "setting-opencode-base-url",
+            "env": "OPENCODE_BASE_URL",
+            "tab": "tab-api",
+            "group": "ai",
+            "label": "settings.opencode.base_url_label",
+            "hint": "",
+            "card": "settings.opencode.title",
+            "card_hint": "settings.opencode.hint",
+            "keywords": "",
+            "type": "text"
+        },
+        {
+            "id": "setting-opencode-model",
+            "env": "OPENCODE_MODEL",
+            "tab": "tab-api",
+            "group": "ai",
+            "label": "settings.opencode.model_label",
+            "hint": "",
+            "card": "settings.opencode.title",
+            "card_hint": "settings.opencode.hint",
+            "keywords": "",
+            "type": "text"
+        },
+        {
+            "id": "setting-opencode-api-key",
+            "env": "OPENCODE_API_KEY",
+            "tab": "tab-api",
+            "group": "ai",
+            "label": "settings.opencode.key_label",
+            "hint": "settings.ai.test_hint",
+            "card": "settings.opencode.title",
+            "card_hint": "settings.opencode.hint",
+            "keywords": "settings.search_kw.ai",
             "type": "secret"
         },
         {
