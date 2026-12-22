@@ -203,9 +203,9 @@ Auto-generated action → handler mapping. Regenerate: `bash scripts/gen-code-in
 | 2024 | calendar_ics | calendarIcsFeed |
 | 2028 | get_ics_settings | getIcsSettings |
 | 2032 | rotate_ics_token | rotateIcsToken |
-| 6970 | spoiled | — |
-| 6977 | expired | — |
-| 6979 | kept_too_long | — |
-| 6983 | wrong_location | _guessPreferredStorageLocation |
-| 6989 | bought_too_much | — |
-| 6995 | bad_quality | — |
+| 6971 | spoiled | — |
+| 6978 | expired | — |
+| 6980 | kept_too_long | — |
+| 6984 | wrong_location | _guessPreferredStorageLocation |
+| 6990 | bought_too_much | — |
+| 6996 | bad_quality | — |
