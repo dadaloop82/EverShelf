@@ -5,6 +5,17 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **PHP 8.6: `resolve_barcode` returns 500 for non-food barcodes.** `_parseAltFactsProductJson()`
+  passed `$p['categories_hierarchy'] ?? []` straight to `end()`, which takes its argument by
+  reference; on PHP 8.6 that is a fatal `Error` (`end(): Argument #1 ($array) could not be passed
+  by reference`), so Open Beauty/Pet/Products Facts responses without `categories_tags` crashed
+  the lookup. The hierarchy now comes from a local variable (same pattern as
+  `_parseOffV0ProductJson()`); when both are missing the category is `''` (#371).
+
 ## [2.3.12] - 2026-12-21
 
 ### The shopping list follows the purchases, and every article has one family
