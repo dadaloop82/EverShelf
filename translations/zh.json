@@ -2435,7 +2435,8 @@
       "test_disabled": "请先启用 AI，再运行测试。",
       "test_ok": "正常 — {ms} ms（{provider}）：{reply}",
       "test_fail": "失败 — {ms} ms：{error}",
-      "test_model": "模型：{model}"
+      "test_model": "模型：{model}",
+      "provider_opencode": "OpenCode（Go / Console）"
     },
     "openai": {
       "title": "☁️ OpenAI",
@@ -2452,6 +2453,16 @@
       "base_url_placeholder": "http://127.0.0.1:11434/v1",
       "model_label": "模型",
       "key_label": "API 密钥（可选）"
+    },
+    "opencode": {
+      "title": "🧩 OpenCode",
+      "hint": "OpenCode Go 订阅（与 OpenCode 客户端共享同一模型池）或 Console 按量付费。兼容 OpenAI 的接口。默认 URL：https://opencode.ai/inference/go/openai/v1",
+      "base_url_label": "基础 URL",
+      "base_url_placeholder": "https://opencode.ai/inference/go/openai/v1",
+      "model_label": "模型",
+      "model_placeholder": "kimi-k3",
+      "key_label": "API 密钥",
+      "key_placeholder": "OpenCode API 密钥"
     },
     "currency": {
       "eur": "€ 欧元 (EUR)",
@@ -3336,9 +3347,10 @@
     "hint_env_missing": "缺少 .env 文件 — 将 .env.example 复制为 .env 并设置值",
     "hint_ai_disabled": "AI 已在设置中关闭（AI_ENABLED=false）",
     "hint_openai_key": "在 .env 中设置 OPENAI_API_KEY",
+    "hint_opencode_key": "在 .env 中设置 OPENCODE_API_KEY",
     "hint_llama_url": "设置 LLAMA_BASE_URL（例如 http://127.0.0.1:11434/v1）",
     "hint_gemini_key_short": "Gemini AI 密钥似乎过短 — 请检查 .env 中的值",
-    "hint_gemini_key_missing": "设置 GEMINI_API_KEY，或切换到 OpenAI / Llama",
+    "hint_gemini_key_missing": "设置 GEMINI_API_KEY，或切换到 OpenAI / Llama / OpenCode 提供商",
     "hint_bring_token": "Bring! 令牌文件存在但无效 — 删除 data/bring_token.json 以重新生成",
     "hint_tts_url": "TTS_ENABLED=true 但未配置 TTS_URL",
     "hint_scale_url": "SCALE_ENABLED=true 但未配置 SCALE_GATEWAY_URL",

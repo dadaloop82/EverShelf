@@ -2435,7 +2435,8 @@
       "test_disabled": "Activez d’abord l’IA, puis lancez le test.",
       "test_ok": "OK — {ms} ms ({provider}): {reply}",
       "test_fail": "Échec — {ms} ms : {error}",
-      "test_model": "Modèle : {model}"
+      "test_model": "Modèle : {model}",
+      "provider_opencode": "OpenCode (Go / Console)"
     },
     "openai": {
       "title": "☁️ OpenAI",
@@ -2452,6 +2453,16 @@
       "base_url_placeholder": "http://127.0.0.1:11434/v1",
       "model_label": "Modèle",
       "key_label": "Clé API (optionnelle)"
+    },
+    "opencode": {
+      "title": "🧩 OpenCode",
+      "hint": "Abonnement OpenCode Go (le même pool que le client OpenCode) ou Console à la consommation. Point de terminaison compatible OpenAI. URL par défaut : https://opencode.ai/inference/go/openai/v1",
+      "base_url_label": "URL de base",
+      "base_url_placeholder": "https://opencode.ai/inference/go/openai/v1",
+      "model_label": "Modèle",
+      "model_placeholder": "kimi-k3",
+      "key_label": "Clé API",
+      "key_placeholder": "Clé API OpenCode"
     },
     "currency": {
       "eur": "€ Euro (EUR)",
@@ -3336,9 +3347,10 @@
     "hint_env_missing": "Fichier .env manquant — copiez .env.example vers .env et définissez les valeurs",
     "hint_ai_disabled": "L'IA est désactivée dans les réglages (AI_ENABLED=false)",
     "hint_openai_key": "Définissez OPENAI_API_KEY dans .env",
+    "hint_opencode_key": "Définissez OPENCODE_API_KEY dans .env",
     "hint_llama_url": "Définissez LLAMA_BASE_URL (ex. http://127.0.0.1:11434/v1)",
     "hint_gemini_key_short": "La clé Gemini AI semble trop courte — vérifiez la valeur dans .env",
-    "hint_gemini_key_missing": "Définissez GEMINI_API_KEY, ou passez à OpenAI / Llama",
+    "hint_gemini_key_missing": "Définissez GEMINI_API_KEY, ou passez à un fournisseur OpenAI / Llama / OpenCode",
     "hint_bring_token": "Fichier de jeton Bring! présent mais invalide — supprimez data/bring_token.json pour le régénérer",
     "hint_tts_url": "TTS_ENABLED=true mais TTS_URL non configuré",
     "hint_scale_url": "SCALE_ENABLED=true mais SCALE_GATEWAY_URL non configuré",

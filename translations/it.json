@@ -2435,7 +2435,8 @@
       "test_disabled": "Abilita prima l’AI, poi esegui il test.",
       "test_ok": "OK — {ms} ms ({provider}): {reply}",
       "test_fail": "Fallito — {ms} ms: {error}",
-      "test_model": "Modello: {model}"
+      "test_model": "Modello: {model}",
+      "provider_opencode": "OpenCode (Go / Console)"
     },
     "openai": {
       "title": "☁️ OpenAI",
@@ -2452,6 +2453,16 @@
       "base_url_placeholder": "http://127.0.0.1:11434/v1",
       "model_label": "Modello",
       "key_label": "API key (opzionale)"
+    },
+    "opencode": {
+      "title": "🧩 OpenCode",
+      "hint": "Abbonamento OpenCode Go (stessa quota del client OpenCode) o Console a consumo. Endpoint compatibile OpenAI. URL predefinito: https://opencode.ai/inference/go/openai/v1",
+      "base_url_label": "URL base",
+      "base_url_placeholder": "https://opencode.ai/inference/go/openai/v1",
+      "model_label": "Modello",
+      "model_placeholder": "kimi-k3",
+      "key_label": "API key",
+      "key_placeholder": "Chiave API OpenCode"
     },
     "currency": {
       "eur": "€ Euro (EUR)",
@@ -3336,9 +3347,10 @@
     "hint_env_missing": "File .env mancante — copia .env.example in .env e configura i valori",
     "hint_ai_disabled": "L'AI è disattivata nelle Impostazioni (AI_ENABLED=false)",
     "hint_openai_key": "Imposta OPENAI_API_KEY nel .env",
+    "hint_opencode_key": "Imposta OPENCODE_API_KEY nel .env",
     "hint_llama_url": "Imposta LLAMA_BASE_URL (es. http://127.0.0.1:11434/v1)",
     "hint_gemini_key_short": "La chiave Gemini AI sembra troppo corta — controlla il valore nel .env",
-    "hint_gemini_key_missing": "Imposta GEMINI_API_KEY, oppure passa a un provider OpenAI / Llama",
+    "hint_gemini_key_missing": "Imposta GEMINI_API_KEY, oppure passa a un provider OpenAI / Llama / OpenCode",
     "hint_bring_token": "File token Bring! presente ma non valido — elimina data/bring_token.json per rigenerarlo",
     "hint_tts_url": "TTS_ENABLED=true ma TTS_URL non configurato",
     "hint_scale_url": "SCALE_ENABLED=true ma SCALE_GATEWAY_URL non configurato",

@@ -59,6 +59,7 @@ far), `feature` / `enhancement` / `bug` / `i18n` / `docs`.
 | Weekly visual meal planner — 7-day lunch/dinner grid, per-cell pantry verdict, one-tap missing → shopping, Mealie + Tandoor read-only import | [#283](https://github.com/dadaloop82/EverShelf/issues/283) | 2.3.0 (`planner_week`, `planner_save`, `planner_add_missing`, `api/lib/meal_planner.php`) |
 | Household nutrition profiles for the AI chef — members, allergies/diets/kcal targets, tonight's diners, prompt + hard validator, recipe provenance | [#287](https://github.com/dadaloop82/EverShelf/issues/287) | 2.3.0 (`household_members_save`, `api/lib/household.php`) |
 | Scale quantity cues — soft approaching / reached / exceeded notes while weighing a recipe ingredient, with a persistent on/off switch | [#369](https://github.com/dadaloop82/EverShelf/issues/369) | 2.3.7 (`SCALE_CUES_ENABLED`, `_scaleCueUpdate`, `scripts/check-scale-cues.mjs`) |
+| OpenCode AI provider — OpenCode Go subscription pool or Console, OpenAI-compatible gateway with client session header | [#373](https://github.com/dadaloop82/EverShelf/issues/373) | 2.3.13 (`AI_PROVIDER=opencode`, `OPENCODE_API_KEY`) |
 
 ## 🔜 Next (agreed, waiting for hands)
 

@@ -82,6 +82,7 @@ $keywordKeys = [
     'GEMINI_API_KEY'           => 'settings.search_kw.ai',
     'AI_PROVIDER'              => 'settings.search_kw.ai',
     'OPENAI_API_KEY'           => 'settings.search_kw.ai',
+    'OPENCODE_API_KEY'         => 'settings.search_kw.ai',
     'SHOPPING_MODE'            => 'settings.search_kw.shopping',
     'BRING_EMAIL'              => 'settings.search_kw.shopping',
     'SHOPPING_REMOVE_ON_BUY'   => 'settings.search_kw.shopping',

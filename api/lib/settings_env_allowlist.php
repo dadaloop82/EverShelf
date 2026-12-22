@@ -117,6 +117,9 @@ function evershelfSettingsEnvAllowlist(): array
         // OpenAI-compatible reasoning effort override (none/low/medium/high): a provider
         // tuning knob, decided per call when empty.
         'OPENAI_REASONING_EFFORT'   => 'advanced',
+        // OpenCode session/User-Agent are derived by the provider; no control.
+        // OPENCODE_BASE_URL, OPENCODE_MODEL and OPENCODE_API_KEY have controls on
+        // the API Keys panel.
         // Optional read-only Tandoor Recipes import for the weekly meal planner (#283).
         'TANDOOR_URL'               => 'advanced',
         'TANDOOR_TOKEN'             => 'advanced',

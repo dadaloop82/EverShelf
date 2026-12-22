@@ -2426,7 +2426,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261221a'; // bump when translations change
+const _I18N_VERSION = '20261222a'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -6624,6 +6624,7 @@ async function syncSettingsFromDB(serverSettings) {
  */
 const _SETTINGS_EMPTY_IS_AUTHORITATIVE = new Set([
     'ai_provider', 'openai_base_url', 'openai_model', 'llama_base_url', 'llama_model',
+    'opencode_base_url', 'opencode_model',
 ]);
 
 /**
@@ -6645,6 +6646,7 @@ function _applySyncedSettings(serverSettings) {
         'pref_healthy','pref_opened','pref_zerowaste','pref_fuel','health_enabled','dietary','appliances',
         'custom_locations',
         'ai_provider','ai_enabled','openai_base_url','openai_model','llama_base_url','llama_model',
+        'opencode_base_url','opencode_model',
         'camera_facing','scale_enabled','scale_gateway_url','scale_cues_enabled',
         'meal_plan_enabled','tts_enabled','tts_url','tts_token',
         'tts_method','tts_auth_type','tts_content_type','tts_payload_key',
@@ -7620,6 +7622,12 @@ async function loadSettingsUI() {
     if (llamaModel) llamaModel.value = s.llama_model || '';
     const llamaKey = document.getElementById('setting-llama-api-key');
     if (llamaKey) llamaKey.value = s.llama_api_key || '';
+    const opencodeUrl = document.getElementById('setting-opencode-base-url');
+    if (opencodeUrl) opencodeUrl.value = s.opencode_base_url || '';
+    const opencodeModel = document.getElementById('setting-opencode-model');
+    if (opencodeModel) opencodeModel.value = s.opencode_model || '';
+    const opencodeKey = document.getElementById('setting-opencode-api-key');
+    if (opencodeKey) opencodeKey.value = s.opencode_api_key || '';
     _syncAiProviderUi();
     document.getElementById('setting-bring-email').value = s.bring_email || '';
     document.getElementById('setting-bring-password').value = s.bring_password || '';
@@ -7754,6 +7762,7 @@ async function loadSettingsUI() {
             'pref_healthy','pref_opened','pref_zerowaste','pref_fuel','health_enabled','dietary','appliances',
             'custom_locations',
             'ai_provider','ai_enabled','openai_base_url','openai_model','llama_base_url','llama_model',
+            'opencode_base_url','opencode_model',
             'camera_facing','scale_enabled','scale_gateway_url','scale_cues_enabled',
             'meal_plan_enabled',
             'tts_enabled','tts_url','tts_token','tts_method','tts_auth_type',
@@ -7797,6 +7806,10 @@ async function loadSettingsUI() {
             if (llamaUrl2) llamaUrl2.value = s.llama_base_url || '';
             const llamaModel2 = document.getElementById('setting-llama-model');
             if (llamaModel2) llamaModel2.value = s.llama_model || '';
+            const opencodeUrl2 = document.getElementById('setting-opencode-base-url');
+            if (opencodeUrl2) opencodeUrl2.value = s.opencode_base_url || '';
+            const opencodeModel2 = document.getElementById('setting-opencode-model');
+            if (opencodeModel2) opencodeModel2.value = s.opencode_model || '';
             _syncAiProviderUi();
             document.getElementById('setting-bring-email').value = s.bring_email || '';
             document.getElementById('setting-bring-password').value = s.bring_password || '';
@@ -8735,6 +8748,12 @@ async function _saveSettingsInner(opts = {}) {
     if (llamaModelSave) s.llama_model = llamaModelSave.value.trim();
     const llamaKeySave = document.getElementById('setting-llama-api-key');
     if (llamaKeySave && llamaKeySave.value.trim()) s.llama_api_key = llamaKeySave.value.trim();
+    const opencodeUrlSave = document.getElementById('setting-opencode-base-url');
+    if (opencodeUrlSave) s.opencode_base_url = opencodeUrlSave.value.trim();
+    const opencodeModelSave = document.getElementById('setting-opencode-model');
+    if (opencodeModelSave) s.opencode_model = opencodeModelSave.value.trim();
+    const opencodeKeySave = document.getElementById('setting-opencode-api-key');
+    if (opencodeKeySave && opencodeKeySave.value.trim()) s.opencode_api_key = opencodeKeySave.value.trim();
     s.bring_email = document.getElementById('setting-bring-email').value.trim();
     s.bring_password = document.getElementById('setting-bring-password').value.trim();
     s.default_persons = parseInt(document.getElementById('setting-default-persons').value) || 1;
@@ -8913,6 +8932,9 @@ async function _saveSettingsInner(opts = {}) {
             llama_base_url: s.llama_base_url || '',
             llama_model: s.llama_model || '',
             ...(s.llama_api_key ? { llama_api_key: s.llama_api_key } : {}),
+            opencode_base_url: s.opencode_base_url || '',
+            opencode_model: s.opencode_model || '',
+            ...(s.opencode_api_key ? { opencode_api_key: s.opencode_api_key } : {}),
             bring_email: s.bring_email,
             ...(s.bring_password ? { bring_password: s.bring_password } : {}),
             default_persons: s.default_persons,
@@ -9726,7 +9748,7 @@ function _getSelectedAiProvider() {
 }
 
 function _setSelectedAiProvider(prov) {
-    const p = ['gemini', 'openai', 'llama'].includes(prov) ? prov : 'gemini';
+    const p = ['gemini', 'openai', 'llama', 'opencode'].includes(prov) ? prov : 'gemini';
     document.querySelectorAll('input[name="ai-provider"]').forEach(r => {
         r.checked = r.value === p;
     });
@@ -9740,7 +9762,8 @@ function _onAiProviderChange(prov) {
     // Only one credential card is shown per provider: open it, otherwise the
     // panel would look like the provider has nothing to configure.
     _openSettingsCardFor(document.getElementById(prov === 'openai' ? 'settings-ai-openai-card'
-        : prov === 'llama' ? 'settings-ai-llama-card' : 'settings-ai-gemini-card'));
+        : prov === 'llama' ? 'settings-ai-llama-card'
+        : prov === 'opencode' ? 'settings-ai-opencode-card' : 'settings-ai-gemini-card'));
 }
 
 function _syncAiProviderUi() {
@@ -9753,10 +9776,12 @@ function _syncAiProviderUi() {
     const gemCard = document.getElementById('settings-ai-gemini-card');
     const oaiCard = document.getElementById('settings-ai-openai-card');
     const llamaCard = document.getElementById('settings-ai-llama-card');
+    const opencodeCard = document.getElementById('settings-ai-opencode-card');
     const testCard = document.getElementById('settings-ai-test-card');
     if (gemCard) gemCard.style.display = (enabled && prov === 'gemini') ? '' : 'none';
     if (oaiCard) oaiCard.style.display = (enabled && prov === 'openai') ? '' : 'none';
     if (llamaCard) llamaCard.style.display = (enabled && prov === 'llama') ? '' : 'none';
+    if (opencodeCard) opencodeCard.style.display = (enabled && prov === 'opencode') ? '' : 'none';
     if (testCard) testCard.style.display = enabled ? '' : 'none';
 }
 
@@ -10016,7 +10041,7 @@ async function _apiFetchJson(action, params = {}, method = 'GET', body = null, e
             if (localized !== data.error_key && !/\{\w+\}/.test(localized)) data.error = localized;
         }
     }
-    // Any billed AI call → refresh the month-cost pill (Gemini / OpenAI / Llama share ai_usage.json).
+    // Any billed AI call → refresh the month-cost pill (Gemini / OpenAI / Llama / OpenCode share ai_usage.json).
     if (data && data.success !== false && !_aiCostIsMeterAction(action) && _aiCostIsBillableAction(action)) {
         _aiCostNoteUsage();
     }
@@ -23703,7 +23728,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261221a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261222a';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23713,7 +23738,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261221a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261222a';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -48653,7 +48678,7 @@ const SETTINGS_CHECKLIST = [
     {
         id: 'ai', tab: 'tab-api', level: 'recommended',
         titleKey: 'settings.ai.title', hintKey: 'settings.ai.hint',
-        state: (srv, s) => (srv.ai_configured || s.gemini_key || s.openai_api_key || s.llama_base_url) ? 'ok' : 'todo',
+        state: (srv, s) => (srv.ai_configured || s.gemini_key || s.openai_api_key || s.llama_base_url || s.opencode_api_key || srv.opencode_key_set) ? 'ok' : 'todo',
     },
     {
         id: 'shopping', tab: 'tab-bring', level: 'recommended',

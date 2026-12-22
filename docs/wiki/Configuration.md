@@ -17,6 +17,14 @@ EverShelf is configured via a `.env` file in the project root. Copy `.env.exampl
 # Get one free at: https://aistudio.google.com/app/apikey
 GEMINI_API_KEY=
 
+# OpenCode Go subscription or Console pay-as-you-go (AI_PROVIDER=opencode)
+# The gateway is OpenAI-compatible; default base URL is the Go pool:
+#   https://opencode.ai/inference/go/openai/v1
+# For Console, set OPENCODE_BASE_URL=https://opencode.ai/inference/openai/v1
+OPENCODE_BASE_URL=
+OPENCODE_API_KEY=
+OPENCODE_MODEL=kimi-k3
+
 # ─────────────────────────────────────────────
 # Shopping List — Bring! Integration
 # ─────────────────────────────────────────────
@@ -185,6 +193,7 @@ Most settings can also be configured from the browser via **Settings → ⚙️*
 | Setting | `.env` key | Notes |
 |---------|-----------|-------|
 | Gemini API key | `GEMINI_API_KEY` | Stored server-side, never exposed to browser |
+| OpenCode base URL / model / key | `OPENCODE_BASE_URL`, `OPENCODE_MODEL`, `OPENCODE_API_KEY` | Settings → API Keys → OpenCode (Go subscription or Console) |
 | Bring! email | `BRING_EMAIL` | — |
 | Bring! password | `BRING_PASSWORD` | — |
 | TTS URL | `TTS_URL` | — |
