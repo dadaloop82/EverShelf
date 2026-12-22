@@ -6984,7 +6984,7 @@ async function _renderInfoTab() {
         const s = getSettings();
 
         // ── Locale & helpers ─────────────────────────────────────────────────
-        const langMap = {it:'it-IT', en:'en-US', de:'de-DE', fr:'fr-FR', es:'es-ES', zh:'zh-CN'};
+        const langMap = {it:'it-IT', en:'en-US', de:'de-DE', fr:'fr-FR', es:'es-ES', zh:'zh-CN', pt:'pt-BR'};
         const locale  = langMap[s.language] || langMap[navigator.language?.slice(0,2)] || 'it-IT';
         const [yr, mo] = (d.month || '').split('-');
         const monthLabel = new Intl.DateTimeFormat(locale, {month:'long', year:'numeric'})
@@ -11113,7 +11113,7 @@ function _renderMonthlyStatsSection(data) {
 
     // Month label from 'YYYY-MM' → formatted locale string
     const [yr, mo] = data.month.split('-').map(Number);
-    const localeMap = { de: 'de-DE', fr: 'fr-FR', es: 'es-ES', en: 'en-GB', it: 'it-IT', zh: 'zh-CN' };
+    const localeMap = { de: 'de-DE', fr: 'fr-FR', es: 'es-ES', en: 'en-GB', it: 'it-IT', zh: 'zh-CN', pt: 'pt-BR' };
     const locale = localeMap[_currentLang] || 'it-IT';
     const monthLabel = new Date(yr, mo - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
     const prevLabel  = new Date(yr, mo - 2, 1).toLocaleDateString(locale, { month: 'long' });
@@ -11238,7 +11238,7 @@ function _renderSpendSection(data) {
     }
 
     const sym = data.currency_symbol || '€';
-    const localeMap = { de: 'de-DE', fr: 'fr-FR', es: 'es-ES', en: 'en-GB', it: 'it-IT', zh: 'zh-CN' };
+    const localeMap = { de: 'de-DE', fr: 'fr-FR', es: 'es-ES', en: 'en-GB', it: 'it-IT', zh: 'zh-CN', pt: 'pt-BR' };
     const locale = localeMap[_currentLang] || 'it-IT';
 
     const amounts = data.totals.map(t => Number(t.amount || 0));

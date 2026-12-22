@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const files = ['assets/js/recipes/catalog.js', 'assets/js/recipes/detail.js'];
-const locales = ['it', 'en', 'de', 'fr', 'es', 'zh'];
+const locales = ['it', 'en', 'de', 'fr', 'es', 'zh', 'pt'];
 const translations = {};
 for (const lang of locales) {
     translations[lang] = JSON.parse(readFileSync(new URL(`../translations/${lang}.json`, import.meta.url), 'utf8'));

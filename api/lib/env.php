@@ -306,7 +306,7 @@ function evershelfLangCode($lang): ?string {
         return 'zh';
     }
     $lang = substr($lang, 0, 2);
-    return in_array($lang, ['it', 'en', 'de', 'fr', 'es', 'zh'], true) ? $lang : null;
+    return in_array($lang, ['it', 'en', 'de', 'fr', 'es', 'zh', 'pt'], true) ? $lang : null;
 }
 
 /**

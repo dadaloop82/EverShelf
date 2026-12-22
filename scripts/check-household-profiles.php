@@ -28,7 +28,7 @@ $check = static function (bool $cond, string $label) use (&$pass, &$fail): void 
 };
 
 // 1. Vocabulary + labels exist in all six locales.
-$langs = ['it', 'en', 'de', 'fr', 'es', 'zh'];
+$langs = ['it', 'en', 'de', 'fr', 'es', 'zh', 'pt'];
 $allergenKeys = householdAllergenKeys();
 $dietKeys = householdDietKeys();
 $check(count($allergenKeys) === 14, '14 EU allergen keys are declared');

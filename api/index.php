@@ -4458,7 +4458,7 @@ function getFoodFacts(): void {
 
     // Return a fresh cache only when it carries every shipped language; an older cache built
     // before the six-locale data file would otherwise keep hiding fr/es/zh (i18n audit).
-    $requiredLangs = ['it', 'en', 'de', 'fr', 'es', 'zh'];
+    $requiredLangs = ['it', 'en', 'de', 'fr', 'es', 'zh', 'pt'];
     if (file_exists($cacheFile)) {
         $cached = @json_decode((string)file_get_contents($cacheFile), true);
         $complete = is_array($cached);
@@ -5417,6 +5417,7 @@ function _barcodeLookupGemini(string $barcode, string $apiKey, string $lang = 'e
         'fr' => 'French',
         'es' => 'Spanish',
         'zh' => 'Simplified Chinese',
+        'pt' => 'Brazilian Portuguese',
         default => 'English',
     };
     $payload = [
@@ -14726,7 +14727,7 @@ PROMPT;
         } else {
             $lang = substr($lang, 0, 2);
         }
-        return in_array($lang, ['it', 'en', 'de', 'fr', 'es', 'zh'], true) ? $lang : 'en';
+        return in_array($lang, ['it', 'en', 'de', 'fr', 'es', 'zh', 'pt'], true) ? $lang : 'en';
     }
 
     function recipeLangName(string $lang): string {
@@ -14737,6 +14738,7 @@ PROMPT;
             'fr' => 'French',
             'es' => 'Spanish',
             'zh' => 'Simplified Chinese',
+            'pt' => 'Brazilian Portuguese',
         ][$lang] ?? 'English';
     }
 
