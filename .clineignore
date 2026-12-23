@@ -11,6 +11,12 @@
 #   NOTE: a file cannot be re-included if its *parent directory* is excluded,
 #         that is why runtime folders are written as `data/**` and not `data/`.
 #
+#
+# ⚠️  NOT ENFORCED by Cline 4.1.30: read_files and search_codebase ignore this file
+# (search_codebase = ripgrep with .gitignore only, and it skips .github/).
+# The effective guard is .gitignore; this file documents what NOT to read and is the
+# checklist for shell commands (use `rg -n ... | head` instead of `cat`).
+# Discipline and workflow live in .clinerules.
 # If a task genuinely needs a file listed here, ask the user before changing
 # this file — do not silently edit it.
 # ═════════════════════════════════════════════════════════════════════════════
@@ -116,3 +122,11 @@ todo/screenshots/
 **/pnpm-lock.yaml
 
 # TEMPORARY medicine-read diagnostic (frames + events of the OCR reader)
+
+# ── Big documents that are searched, never read in full ──────────────────────
+# CHANGELOG.md is ~750 KB: `head -20` or grep one entry, never the whole file.
+CHANGELOG.md
+# The historical rule books (100 KB + 190 KB): search with `rg -n`, never load them.
+docs/archivio/
+# Internal working notes (git-ignored): read only when the user asks for them.
+todo/
