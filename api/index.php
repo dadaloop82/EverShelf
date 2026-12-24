@@ -1601,7 +1601,7 @@ try {
             $input = ($_SERVER['REQUEST_METHOD'] === 'POST')
                 ? (json_decode(file_get_contents('php://input'), true) ?? [])
                 : $_GET;
-            $persons = max(1, (int)($input['persons'] ?? 2));
+            $persons = max(1, (int)($input['persons'] ?? recipeDefaultPersons()));
             $exclude = $input['exclude_titles'] ?? [];
             if (!is_array($exclude)) $exclude = [];
             $probe = mealieProbeCompatible($db, $persons, array_map('strval', $exclude));
@@ -14485,6 +14485,9 @@ function geminiChat(PDO $db): void {
     $langName = recipeLangName($lang);
     $extra = recipePromptExtra($lang);
     $mode = strtolower(trim((string)($input['mode'] ?? 'kitchen')));
+    // Servings the household cooks for by default (Settings → 👥 Persone predefinite): the chat is
+    // where recipes are asked in words, so the prompt has to carry the number explicitly.
+    $persons = max(1, min(20, (int)($input['persons'] ?? recipeDefaultPersons())));
     // A fresh recipe ask from SHELFY must not inherit yesterday's thread: empty history wins
     // even if the client still sent a stale array.
     $fresh = !empty($input['fresh']);
@@ -14568,6 +14571,12 @@ PROMPT;
         if ($householdText !== '') {
             $dietaryText .= $householdText;
         }
+        // How many people the household cooks for (Settings → 👥 Persone predefinite). Without this
+        // line the model assumed two diners and every recipe written in the chat came out for two.
+        $servingsText = "\nHOUSEHOLD SERVINGS: this household cooks for {$persons} person(s) by default."
+            . " Every recipe you write must have quantities and portions for {$persons} person(s)"
+            . ' and must state it (e.g. "For ' . $persons . ' person(s)"),'
+            . ' unless the user explicitly asks for a different number of people in this conversation.';
 
         $historyRule = $fresh
             ? '9. This is a NEW conversation: ignore any prior recipes or preferences you might assume — answer only from the pantry list above and this message.'
@@ -14587,7 +14596,7 @@ IMPORTANT: Always respond in {$langName}, using a colloquial and friendly tone.
 
 CONTEXT - AVAILABLE PANTRY INGREDIENTS:
 {$ingredientsText}
-{$appliancesText}{$dietaryText}
+{$appliancesText}{$dietaryText}{$servingsText}
 
 RULES:
 1. Always respond in {$langName}
@@ -14709,6 +14718,35 @@ PROMPT;
     }
 
     echo json_encode(['success' => true, 'reply' => $reply]);
+}
+
+/**
+ * The household's default number of diners (Settings → «👥 Persone predefinite» → .env DEFAULT_PERSONS).
+ *
+ * Every AI entry point that builds a recipe without an explicit `persons` in the request starts
+ * from this number. The chat and `chat_to_recipe` used to fall back to 2, so a household that
+ * cooks for one got every SHELFY recipe for two.
+ */
+function recipeDefaultPersons(): int
+{
+    return max(1, min(20, (int)env('DEFAULT_PERSONS', '1')));
+}
+
+/**
+ * The servings a recipe text states («per 2 persone», «for 4 people»); null when it states none.
+ *
+ * `chat_to_recipe` asks the model for `persons`, and a reply that never mentions the servings let
+ * the model answer its own habit (2). When the text says nothing, the household default wins.
+ */
+function recipeServingsStatedInText(string $text): ?int
+{
+    if (preg_match('/(\d{1,2})\s*(?:person(?:a|e|s|as|en|nes?)|people|pessoas?|人)/iu', $text, $m)) {
+        $n = (int)$m[1];
+        if ($n >= 1 && $n <= 20) {
+            return $n;
+        }
+    }
+    return null;
 }
 
     function recipeNormalizeLang($lang): string {
@@ -16374,7 +16412,7 @@ function generateRecipe(PDO $db): void {
     $lang = recipeNormalizeLang($input['lang'] ?? 'en');
     $recipeLangName = recipeLangName($lang);
     $mealType = $input['meal'] ?? 'pranzo';
-    $persons = max(1, intval($input['persons'] ?? 1));
+    $persons = max(1, min(20, intval($input['persons'] ?? recipeDefaultPersons())));
     $subType = $input['sub_type'] ?? '';
     $options = $input['options'] ?? [];
     $appliances = $input['appliances'] ?? [];
@@ -16697,6 +16735,9 @@ function generateRecipe(PDO $db): void {
     $recipe = recipeParseGeminiJson($text);
 
     if ($recipe && !empty($recipe['title'])) {
+        // The request's persons is the truth: the sheet counter and the per-serving caps read this
+        // field, so a model that answers its own number of diners is corrected here.
+        $recipe['persons'] = $persons;
         $removed = recipePostProcessGenerated($db, $recipe, $items);
         $violations = householdRecipeViolations($recipe, $diners);
         if (!empty($violations)) {
@@ -17130,6 +17171,9 @@ function chatToRecipe(PDO $db): void {
     $input = json_decode(file_get_contents('php://input'), true);
     $replyText = trim($input['text'] ?? '');
     $lang = recipeNormalizeLang($input['lang'] ?? 'en');
+    // Servings the household cooks for by default (Settings → 👥 Persone predefinite). A chat reply
+    // usually states no number: this answers instead of the model's own habit of two.
+    $persons = max(1, min(20, (int)($input['persons'] ?? recipeDefaultPersons())));
     $diners = householdResolveDiners($db, $input['diners'] ?? null);
 
     if (empty($replyText)) {
@@ -17177,7 +17221,7 @@ function chatToRecipe(PDO $db): void {
 Convert the recipe text below to a JSON object. Return ONLY the JSON, no markdown.
 
 CRITICAL RULES:
-{$ingredientRules}3. persons = the servings stated in the text (e.g. "for 1 person" → 1; "for 2 people" → 2). Default 2 only if unspecified.
+{$ingredientRules}3. persons = the servings stated in the text (e.g. "for 1 person" → 1; "for 2 people" → 2). If the text states no servings, use {$persons} (the household's default).
 4. Only water / salt / pepper / oil may appear in the steps without being in the ingredient list.
 5. Keep quantities from the text in "qty"; set qty_number to the numeric amount when possible.
 6. steps: plain strings without leading numbers, in the same language as the recipe text.
@@ -17223,6 +17267,10 @@ PROMPT;
         echo json_encode(['success' => false, 'error' => 'parse_error', 'raw' => mb_substr($text, 0, 500)]);
         return;
     }
+
+    // The household's default wins over the model's habit: only a number the recipe text really
+    // states replaces it (a "for one person" ask used to come back as 2).
+    $recipe['persons'] = recipeServingsStatedInText($replyText) ?? $persons;
 
     // The reply's own list wins for NAMES/QTY wording; the pantry pass LINKS them and then
     // SCRUBS anything the shelves cannot cook. Keeping unlinked rows used to transfer a dish
@@ -17325,7 +17373,7 @@ function recipeFromIngredient(PDO $db): void {
         return;
     }
     $lang = recipeNormalizeLang($input['lang'] ?? 'en');
-    $persons = max(1, intval($input['persons'] ?? 1));
+    $persons = max(1, min(20, intval($input['persons'] ?? recipeDefaultPersons())));
     $diners = householdResolveDiners($db, $input['diners'] ?? null);
 
     $items = recipeFetchPantryItems($db);
@@ -17432,6 +17480,7 @@ function recipeFromIngredient(PDO $db): void {
         return;
     }
 
+    $recipe['persons'] = $persons;
     recipePostProcessGenerated($db, $recipe, $items);
     $violations = householdRecipeViolations($recipe, $diners);
     if (!empty($violations)) {
@@ -17481,7 +17530,7 @@ function generateRecipeStream(PDO $db): void {
     $lang                = recipeNormalizeLang($input['lang'] ?? 'en');
     $recipeLangName      = recipeLangName($lang);
     $mealType            = $input['meal'] ?? 'pranzo';
-    $persons             = max(1, intval($input['persons'] ?? 1));
+    $persons             = max(1, min(20, intval($input['persons'] ?? recipeDefaultPersons())));
     $subType             = $input['sub_type'] ?? '';
     $options             = $input['options'] ?? [];
     $appliances          = $input['appliances'] ?? [];
@@ -17842,6 +17891,9 @@ function generateRecipeStream(PDO $db): void {
             $send('error', ['error' => recipeText($lang, 'error_cannot_generate'), 'raw' => mb_substr($text, 0, 500)]);
             return;
         }
+        // The request's persons is the truth: the sheet counter and the per-serving caps read this
+        // field, so a model that answers its own number of diners is corrected here.
+        $recipe['persons'] = $persons;
         recipePostProcessGenerated($db, $recipe, $items);
         $violations = householdRecipeViolations($recipe, $diners);
         if (!empty($violations)) {
@@ -17994,6 +18046,9 @@ function generateRecipeStream(PDO $db): void {
         return;
     }
 
+    // The request's persons is the truth: the sheet counter and the per-serving caps read this
+    // field, so a model that answers its own number of diners is corrected here.
+    $recipe['persons'] = $persons;
     recipePostProcessGenerated($db, $recipe, $items);
     $violations = householdRecipeViolations($recipe, $diners);
     if (!empty($violations)) {

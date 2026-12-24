@@ -1570,7 +1570,8 @@
     "transferring": "Transfert en cours...",
     "transferred": "Ajouté aux recettes !",
     "open_recipe": "Ouvrir la recette",
-    "quick_recipe_prompt": "Suggérez une recette rapide POUR UNE PERSONNE en utilisant les produits qui expirent en premier ! Ignorez les congélateurs, concentrez-vous sur le réfrigérateur et le garde-manger.",
+    "quick_recipe_prompt": "Suggérez une recette rapide pour {n} personnes en utilisant les produits qui expirent en premier ! Ignorez les congélateurs, concentrez-vous sur le réfrigérateur et le garde-manger.",
+    "quick_recipe_prompt_one": "Suggérez une recette rapide POUR UNE PERSONNE en utilisant les produits qui expirent en premier ! Ignorez les congélateurs, concentrez-vous sur le réfrigérateur et le garde-manger.",
     "send": "Envoyer"
   },
   "cooking": {

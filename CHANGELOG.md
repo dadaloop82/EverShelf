@@ -5,6 +5,35 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.15] - 2026-12-24
+
+### Recipes for one, when the house cooks for one
+
+Report: «persone predefinite = 1, ma ogni ricetta esce per 2». The setting (Settings →
+👥 Persone predefinite → `.env DEFAULT_PERSONS`) reached only the main recipe generator: every
+other AI entry point still assumed two diners.
+
+- **One helper for the household default** (`recipeDefaultPersons()`, `api/index.php`): the
+  SHELFY chat, `chat_to_recipe`, `recipe_from_ingredient`, the streaming generator and the
+  Mealie compatibility probe now start from `DEFAULT_PERSONS` instead of a hardcoded 2.
+- **The number asked for is the number stored**: after the model answers, `persons` is taken
+  from the request, so a model that replies its own habit of two is corrected. `chat_to_recipe`
+  only accepts a servings number the reply really states (`recipeServingsStatedInText()`:
+  «per 2 persone», «for 4 people», «3 personas») — when the text says none, the household
+  default wins.
+- **The chat says how many people it writes for**: the SHELFY prompt carries a
+  `HOUSEHOLD SERVINGS: … N person(s)` block, and the `chat_to_recipe` conversion prompt uses the
+  number instead of «Default 2 if unspecified».
+- **Meal planner**: `mealPlannerDefaultPersons()` (`api/lib/meal_planner.php`) replaces the last
+  seven `?? 2` fallbacks (local recipes, Mealie, saving an entry, normalising a row), so a
+  planned dinner for one is no longer «for 2» with doubled missing ingredients.
+- **Frontend**: the chat, «salva ricetta» and «ricetta da un ingrediente» send
+  `settings.default_persons` and no longer default `recipe.persons = 2`; the quick-recipe prompt
+  in the chat has a dedicated singular string (`chat.quick_recipe_prompt_one`, seven locales)
+  beside the `{n}`-aware plural one.
+- **Test**: `scripts/check-recipe-persons.php`, 18 checks over the chat prompt, the parsing
+  helper, `chat_to_recipe`, the meal planner and the `.env` default.
+
 ## [2.3.14] - 2026-12-24
 
 ### EverShelf speaks Brazilian Portuguese

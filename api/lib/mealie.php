@@ -873,9 +873,15 @@ function mealieTryRecipeGeneration(PDO $db, array $pantryItems, int $persons, ar
  * Probe only: is there at least one Mealie recipe cookable from this pantry?
  * Used by the Genera flow so the AI/Mealie chooser appears only when a match exists.
  */
-function mealieProbeCompatible(PDO $db, int $persons = 2, array $excludeTitles = []): array {
+function mealieProbeCompatible(PDO $db, int $persons = 0, array $excludeTitles = []): array {
     if (!mealieUsable()) {
         return ['has_match' => false, 'count' => 0, 'sample_title' => ''];
+    }
+    // 0 means «not stated»: scale on the household default (Settings → 👥 Persone predefinite).
+    if ($persons < 1) {
+        $persons = function_exists('recipeDefaultPersons')
+            ? recipeDefaultPersons()
+            : max(1, min(20, (int)(function_exists('env') ? env('DEFAULT_PERSONS', '1') : 1)));
     }
     $items = function_exists('recipeFetchPantryItems')
         ? recipeFetchPantryItems($db)

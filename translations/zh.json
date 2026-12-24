@@ -1570,7 +1570,8 @@
     "transferring": "正在转移…",
     "transferred": "已添加到食谱！",
     "open_recipe": "打开食谱",
-    "quick_recipe_prompt": "请用最先到期的食材推荐一道单人份快手食谱。忽略冷冻食材，优先使用冰箱和食品柜中的食材。",
+    "quick_recipe_prompt": "请用最先到期的食材推荐一道{n}人份快手食谱。忽略冷冻食材，优先使用冰箱和食品柜中的食材。",
+    "quick_recipe_prompt_one": "请用最先到期的食材推荐一道单人份快手食谱。忽略冷冻食材，优先使用冰箱和食品柜中的食材。",
     "send": "发送"
   },
   "cooking": {

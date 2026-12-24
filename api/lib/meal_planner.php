@@ -16,6 +16,19 @@ function mealPlannerSlots(): array {
     return ['lunch', 'dinner'];
 }
 
+/**
+ * Servings used when a recipe brings no number of its own: the household default
+ * (.env DEFAULT_PERSONS, Settings → 👥 Persone predefinite). The planner used to assume 2, so a
+ * household that cooks for one scheduled every recipe «for 2» with doubled missing ingredients.
+ */
+function mealPlannerDefaultPersons(): int
+{
+    if (function_exists('recipeDefaultPersons')) {
+        return recipeDefaultPersons();
+    }
+    return max(1, min(20, (int)(function_exists('env') ? env('DEFAULT_PERSONS', '1') : 1)));
+}
+
 function mealPlannerEnsureTables(PDO $db): void {
     $db->exec("CREATE TABLE IF NOT EXISTS meal_plan_entries (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,7 +115,7 @@ function mealPlannerEntryNormalize(array $row): array {
         'source'        => (string)($row['recipe_source'] ?? 'local'),
         'ref'           => (string)($row['recipe_ref'] ?? ''),
         'title'         => (string)($row['title'] ?? ''),
-        'portions'      => max(1, (int)($row['portions'] ?? 2)),
+        'portions'      => max(1, (int)($row['portions'] ?? mealPlannerDefaultPersons())),
         'total_minutes' => $row['total_minutes'] !== null ? (int)$row['total_minutes'] : null,
         'ingredients'   => $ing,
         'steps'         => is_array($steps) ? array_values(array_filter($steps, 'is_string')) : [],
@@ -183,7 +196,7 @@ function mealPlannerEntrySave(PDO $db, array $input): array {
     }
     $title = mb_substr($title, 0, 200);
     $ref = mb_substr(trim((string)($recipe['ref'] ?? '')), 0, 200);
-    $portions = max(1, min(20, (int)($recipe['portions'] ?? 2)));
+    $portions = max(1, min(20, (int)($recipe['portions'] ?? mealPlannerDefaultPersons())));
     $totalMinutes = isset($recipe['total_minutes']) && is_numeric($recipe['total_minutes'])
         ? max(0, (int)$recipe['total_minutes']) : null;
     $ingredients = mealPlannerIngredientsNormalize($recipe['ingredients'] ?? []);
@@ -459,7 +472,7 @@ function mealPlannerRecipeSearch(PDO $db, string $source, string $q): array {
                     'source'         => 'mealie',
                     'ref'            => (string)($r['slug'] ?? ''),
                     'title'          => (string)($r['title'] ?? ''),
-                    'servings'       => max(1, (int)($r['servings'] ?? 2)),
+                    'servings'       => max(1, (int)($r['servings'] ?? mealPlannerDefaultPersons())),
                     'total_minutes'  => $r['total_minutes'] ?? null,
                     'coverage_pct'   => (int)($r['coverage_pct'] ?? 0),
                 ];
@@ -491,7 +504,7 @@ function mealPlannerRecipeSearch(PDO $db, string $source, string $q): array {
                 'source'        => 'local',
                 'ref'           => (string)$row['id'],
                 'title'         => $title,
-                'servings'      => max(1, (int)($recipe['persons'] ?? $recipe['servings'] ?? 2)),
+                'servings'      => max(1, (int)($recipe['persons'] ?? $recipe['servings'] ?? mealPlannerDefaultPersons())),
                 'total_minutes' => null,
                 'meal'          => (string)($row['meal'] ?? ''),
             ];
@@ -533,7 +546,7 @@ function mealPlannerRecipeDetail(PDO $db, string $source, string $ref): array {
             'source'        => 'mealie',
             'ref'           => (string)($r['slug'] ?? $ref),
             'title'         => (string)($r['title'] ?? ''),
-            'portions'      => max(1, (int)($r['servings'] ?? 2)),
+            'portions'      => max(1, (int)($r['servings'] ?? mealPlannerDefaultPersons())),
             'total_minutes' => $r['total_minutes'] ?? null,
             'ingredients'   => mealPlannerIngredientsNormalize($ing),
             'steps'         => array_values(array_filter((array)($r['steps'] ?? []), 'is_string')),
@@ -577,7 +590,7 @@ function mealPlannerRecipeDetail(PDO $db, string $source, string $ref): array {
         'source'        => 'local',
         'ref'           => (string)$row['id'],
         'title'         => (string)($recipe['title'] ?? ''),
-        'portions'      => max(1, (int)($recipe['persons'] ?? $recipe['servings'] ?? 2)),
+        'portions'      => max(1, (int)($recipe['persons'] ?? $recipe['servings'] ?? mealPlannerDefaultPersons())),
         'total_minutes' => null,
         'ingredients'   => mealPlannerIngredientsNormalize($ing),
         'steps'         => $steps,
@@ -624,7 +637,7 @@ function tandoorRecipeNormalize(array $raw, string $ref = ''): array {
         'source'        => 'tandoor',
         'ref'           => (string)($raw['id'] ?? $ref),
         'title'         => (string)($raw['name'] ?? $raw['title'] ?? ''),
-        'portions'      => max(1, (int)($raw['servings'] ?? 2)),
+        'portions'      => max(1, (int)($raw['servings'] ?? mealPlannerDefaultPersons())),
         'total_minutes' => isset($raw['working_time']) || isset($raw['waiting_time'])
             ? ((int)($raw['working_time'] ?? 0) + (int)($raw['waiting_time'] ?? 0)) : null,
         'ingredients'   => mealPlannerIngredientsNormalize($ing),
@@ -677,7 +690,7 @@ function mealPlannerTandoorSearch(string $q): array {
             'source'        => 'tandoor',
             'ref'           => (string)($row['id'] ?? ''),
             'title'         => $title,
-            'servings'      => max(1, (int)($row['servings'] ?? 2)),
+            'servings'      => max(1, (int)($row['servings'] ?? mealPlannerDefaultPersons())),
             'total_minutes' => isset($row['working_time']) || isset($row['waiting_time'])
                 ? ((int)($row['working_time'] ?? 0) + (int)($row['waiting_time'] ?? 0)) : null,
         ];
