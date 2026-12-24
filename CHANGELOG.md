@@ -13,8 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`translations/pt.json`, 3738/3738 keys), recipe and pantry vocabulary
   (`api/vocab/pt.json` + regenerated `vocab.generated.js`), server prompts and labels
   (`api/prompts/pt.json`, 294/294 keys), the Brazilian seasonal produce catalogue, demo
-  data and food facts (#93). The language picker, the recogniser tag and the collation
-  come from the vocabulary file, so nothing in `app.js` lists the languages by hand.
+  data and food facts (#93). The supported-language list, the picker and the recogniser
+  tag are read from the vocabulary file (`vocab.generated.js`): adding a locale is data,
+  not a new branch.
 - **One table of language names** (`evershelfLangName()`, `api/lib/env.php`): every server
   prompt or label that embeds a language name ("answer in …") used its own hand-written
   `match ($lang)` and silently answered «Italian» for any locale it did not know. There is
