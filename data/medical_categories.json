@@ -1,6 +1,6 @@
 {
     "version": 1,
-    "note": "EverShelf Med Phase 1 — the CLOSED taxonomy of 8 household categories. Never user-typed tags: the offline search must stay predictable. Each category carries the words a household actually says (six shipped locales) and the ATC prefixes it resolves to when the AIFA import lands (Phase 2). DATA ONLY: no logic, no product name, no dosage, no advice.",
+    "note": "EverShelf Med Phase 1 — the CLOSED taxonomy of 8 household categories. Never user-typed tags: the offline search must stay predictable. Each category carries the words a household actually says (every shipped locale) and the ATC prefixes it resolves to when the AIFA import lands (Phase 2). DATA ONLY: no logic, no product name, no dosage, no advice.",
     "categories": [
         {
             "slug": "pain",
@@ -72,6 +72,17 @@
                     "肌肉痛",
                     "炎症",
                     "牙痛"
+                ],
+                "pt": [
+                    "dor de cabeça",
+                    "enxaqueca",
+                    "febre",
+                    "dor",
+                    "dores",
+                    "dor nas costas",
+                    "dor muscular",
+                    "inflamação",
+                    "dor de dente"
                 ]
             }
         },
@@ -147,6 +158,18 @@
                     "腹泻",
                     "腹胀",
                     "恶心"
+                ],
+                "pt": [
+                    "estômago",
+                    "refluxo",
+                    "azia",
+                    "acidez",
+                    "digestão",
+                    "diarreia",
+                    "probióticos",
+                    "gases",
+                    "inchaço",
+                    "náusea"
                 ]
             }
         },
@@ -212,6 +235,17 @@
                     "喉咙痛",
                     "鼻塞",
                     "流感"
+                ],
+                "pt": [
+                    "resfriado",
+                    "tosse",
+                    "catarro",
+                    "muco",
+                    "dor de garganta",
+                    "garganta",
+                    "nariz entupido",
+                    "congestão",
+                    "gripe"
                 ]
             }
         },
@@ -272,6 +306,15 @@
                     "荨麻疹",
                     "花粉症",
                     "蚊虫叮咬"
+                ],
+                "pt": [
+                    "alergia",
+                    "coceira",
+                    "espirros",
+                    "urticária",
+                    "rinite",
+                    "picada",
+                    "mosquito"
                 ]
             }
         },
@@ -389,6 +432,25 @@
                     "皮疹",
                     "真菌",
                     "皮肤霜"
+                ],
+                "pt": [
+                    "ferida",
+                    "feridas",
+                    "corte",
+                    "desinfetante",
+                    "curativo",
+                    "curativos",
+                    "gaze",
+                    "queimadura",
+                    "contusão",
+                    "hematoma",
+                    "sangue",
+                    "dermatite",
+                    "eritema",
+                    "eczema",
+                    "vermelhidão",
+                    "micose",
+                    "creme para pele"
                 ]
             }
         },
@@ -442,6 +504,14 @@
                     "结膜炎",
                     "眼痒",
                     "流泪"
+                ],
+                "pt": [
+                    "olho",
+                    "olhos",
+                    "olho seco",
+                    "conjuntivite",
+                    "irritação nos olhos",
+                    "lágrimas"
                 ]
             }
         },
@@ -506,6 +576,16 @@
                     "镁",
                     "钾",
                     "腿"
+                ],
+                "pt": [
+                    "cãibra",
+                    "cãibras",
+                    "músculos",
+                    "contratura",
+                    "distensão",
+                    "magnésio",
+                    "potássio",
+                    "pernas"
                 ]
             }
         },
@@ -577,6 +657,17 @@
                     "铁",
                     "欧米伽3",
                     "疲劳"
+                ],
+                "pt": [
+                    "suplemento",
+                    "suplementos",
+                    "vitaminas",
+                    "vitamina",
+                    "vitamina c",
+                    "vitamina d",
+                    "ferro",
+                    "ômega 3",
+                    "cansaço"
                 ]
             }
         }

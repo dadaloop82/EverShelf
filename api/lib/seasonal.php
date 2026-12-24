@@ -84,6 +84,10 @@ function seasonalHeadToken(string $normalized): string {
         'agli', 'alle', 'su', 'se', 'che', 'non', 'ma', 'o', 'nel', 'nei', 'tra', 'fra',
         'bio', 'gusto', 'tipo', 'extra', 'senza', 'fresco', 'fresca', 'freschi', 'fresche',
         'biologico', 'biologica', 'biologiche', 'biologici',
+        // Portuguese: «Polpa de tomate» has its head noun FIRST, but a name like
+        // «De ...» / «Em ...» must not spend the head slot on a preposition either.
+        'de', 'do', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas', 'com', 'sem', 'ao', 'aos', 'ou',
+        'organico', 'orgânico', 'organica', 'orgânica',
     ];
     foreach (preg_split('/\s+/', $normalized, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
         if (!preg_match('/\p{L}/u', $token)) {
@@ -137,7 +141,13 @@ function seasonalScoreCandidate(string $q, string $head, string $c): int {
  * keep their shelf life all year, so they must never be flagged (nor removed)
  * for being "out of season".
  */
-const SEASONAL_PRESERVED_PATTERN = '/surgelat|congelat|abbattut|scatola|barattol|in vetro|vasett|conserve|conservat|sottolio|sottaceto|salamoia|marinat|pelat|passata|sugo|concentrat|essiccat|disidratat|liofilizzat|secc[oh]|marmellat|confettur|sciroppat|al naturale/u';
+const SEASONAL_PRESERVED_PATTERN = '/surgelat|congelat|abbattut|scatola|barattol|in vetro|vasett|conserve|conservat|sottolio|sottaceto|salamoia|marinat|pelat|passata|sugo|concentrat|essiccat|disidratat|liofilizzat|secc[oh]|marmellat|confettur|sciroppat|al naturale'
+    // Portuguese: the pt catalogue (data/seasonal_produce_pt.json) compares Brazilian names,
+    // so a Brazilian preserve must be recognised too — «milho em conserva» is on the shelf all
+    // year, exactly like «mais in scatola». Deliberately NOT «seca» / «passa»: the pt catalogue
+    // lists «ameixa seca» and «uva passa» as items with their own peak months.
+    . '|congelad|enlatad|em conserva|em calda|desidratad|liofilizad|compota|geleia|marmelad|pasteurizad|em salmoura|marinad|em azeite|em oleo|em óleo|ao natural|extrato|molho|purê|purea|defumad|em pó|em po(?!rt)'
+    . '/u';
 
 /**
  * Head nouns that make a product a preserve on their own.
@@ -448,7 +458,7 @@ function seasonalMarkDismissed(PDO $db, string $name): void {
  *
  * The tip is a stable i18n key ('shopping.seasonal_tip_<month>') that the client
  * resolves through t(), so nothing user-visible is translated server-side and all
- * six locales get their own wording.
+ * every shipped locale gets its own wording.
  *
  * @param list<array{name?:string,raw_name?:string}> $shoppingItems
  * @return array{month:int,tip_key:string,out_of_season:list,suggest_add:list,source:string}

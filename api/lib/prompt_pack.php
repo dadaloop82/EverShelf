@@ -9,7 +9,7 @@
  *
  * The code itself stays language-neutral: no Italian sentence, no single-language fallback and
  * no product word belongs in PHP/JS. Adding a language = adding a JSON file; changing a
- * sentence = editing the six JSON files and regenerating nothing.
+ * sentence = editing the per-locale JSON files and regenerating nothing.
  */
 
 /** The whole prompt pack for one language (cached per request). */

@@ -5411,15 +5411,7 @@ function lookupBarcode(): void {
  * Returns null if Gemini doesn't know the product.
  */
 function _barcodeLookupGemini(string $barcode, string $apiKey, string $lang = 'en'): ?array {
-    $langName = match ($lang) {
-        'it' => 'Italian',
-        'de' => 'German',
-        'fr' => 'French',
-        'es' => 'Spanish',
-        'zh' => 'Simplified Chinese',
-        'pt' => 'Brazilian Portuguese',
-        default => 'English',
-    };
+    $langName = evershelfLangName($lang);
     $payload = [
         'contents' => [[
             'role'  => 'user',
@@ -14731,15 +14723,9 @@ PROMPT;
     }
 
     function recipeLangName(string $lang): string {
-        return [
-            'it' => 'Italian',
-            'en' => 'English',
-            'de' => 'German',
-            'fr' => 'French',
-            'es' => 'Spanish',
-            'zh' => 'Simplified Chinese',
-            'pt' => 'Brazilian Portuguese',
-        ][$lang] ?? 'English';
+        // One table for the whole server (api/lib/env.php), so a new locale never
+        // disappears from one prompt only.
+        return evershelfLangName($lang);
     }
 
     /**
@@ -26533,7 +26519,7 @@ function geminiProductHint(): void {
         return;
     }
 
-    $langLabel = match($lang) { 'en' => 'English', 'de' => 'German', default => 'Italian' };
+    $langLabel = evershelfLangName($lang);
     $prompt = "You are a food safety expert. For the food product named \"{$name}\" (category: {$category}), "
         . "answer in {$langLabel} with a strict JSON object and NOTHING else:\n"
         . "{\n"
@@ -26626,7 +26612,7 @@ function geminiShoppingEnrich(PDO $db): void {
         return;
     }
 
-    $langLabel  = match($lang) { 'en' => 'English', 'de' => 'German', default => 'Italian' };
+    $langLabel  = evershelfLangName($lang);
     $itemsJson  = json_encode(array_map(fn($i) => [
         'name'     => $i['name'],
         'reason'   => $i['reason'] ?? '',
@@ -26745,13 +26731,7 @@ function geminiBarcodeVisual(): void {
     }
 
     $lang = productKindNormalizeLang($lang);
-    $langNote = match($lang) {
-        'de'    => 'Write the product name in German.',
-        'fr'    => 'Write the product name in French.',
-        'es'    => 'Write the product name in Spanish.',
-        'en'    => 'Write the product name in English.',
-        default => 'Write the product name in Italian.',
-    };
+    $langNote = 'Write the product name in ' . evershelfLangName($lang) . '.';
 
     $payload = [
         'contents' => [[
@@ -26860,7 +26840,7 @@ function geminiAnomalyExplain(): void {
         return;
     }
 
-    $langLabel = match($lang) { 'en' => 'English', 'de' => 'German', default => 'Italian' };
+    $langLabel = evershelfLangName($lang);
 
     $directionDesc = match($direction) {
         'phantom'   => "The inventory shows {$invQty} {$unit} but transaction history predicts only {$expQty} {$unit} (excess of " . abs($diff) . " {$unit}).",
@@ -27954,13 +27934,7 @@ function parseReceipt(): void
         return;
     }
     $lang = productKindNormalizeLang((string)($input['lang'] ?? env('APP_LANG', 'en')));
-    $langName = match ($lang) {
-        'de'    => 'German',
-        'fr'    => 'French',
-        'es'    => 'Spanish',
-        'en'    => 'English',
-        default => 'Italian',
-    };
+    $langName = evershelfLangName($lang);
     $prompt = "Read this supermarket receipt and list every purchased line.\n"
         . "Write the product names in {$langName}, in the singular, without the price, the SKU or the quantity.\n"
         . "Respond with ONLY a valid JSON array (no markdown, no backticks):\n"
