@@ -54,8 +54,8 @@ Open `pt.json` in your editor and translate every **value** (leave the **keys** 
 - Keep HTML tags if present (rare): `<strong>`, `<br>`
 - Keep emojis (they are part of the UX design) — and **never** print an extra icon next
   to a translated label in code: the value already carries it. Use `iconLabel(icon, key)`
- in JS / `data-i18n` in HTML; `php fails on a doubled icon
-  in any of the shipped locales.
+  in JS / `data-i18n` in HTML; `node scripts/check-double-emoji.mjs` fails on a doubled
+  icon in any of the shipped locales.
 - Plurals: some keys have `_one` / `_many` variants — translate both
 
 ### 3. Register the language in the app
