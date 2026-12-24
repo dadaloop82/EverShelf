@@ -213,7 +213,7 @@ assert.match(php, /'scale_cues_enabled' => env\('SCALE_CUES_ENABLED', 'true'\) =
 assert.match(php, /'scale_cues_enabled' => 'SCALE_CUES_ENABLED'/, 'save_settings writes it to .env');
 assert.match(envExample, /^SCALE_CUES_ENABLED=true$/m);
 
-for (const lang of ['it', 'en', 'de', 'fr', 'es', 'zh']) {
+for (const lang of ['it', 'en', 'de', 'fr', 'es', 'zh', 'pt']) {
     const tr = JSON.parse(readFileSync(new URL(`../translations/${lang}.json`, import.meta.url), 'utf8'));
     const sc = tr?.settings?.scale || {};
     assert.ok(typeof sc.cues_enabled === 'string' && sc.cues_enabled.length > 3, `${lang}: settings.scale.cues_enabled`);

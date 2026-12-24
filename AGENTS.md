@@ -43,7 +43,7 @@ api/index.php   → switch($action) → handler fn → SQLite (data/evershelf.db
 - **Language**: code, comments and docs are **English**. UI strings live in
   `translations/*.json` (IT/EN/DE/FR/ES/ZH) and are used via `t('key')` in JS /
   `data-i18n="key"` in HTML. Never hardcode a user-facing string.
-- **Server prompts and labels are data**: `api/prompts/<lang>.json` (six locales) read
+- **Server prompts and labels are data**: `api/prompts/<lang>.json` (one per locale: it, en, de, fr, es, zh, pt) read
   through `api/lib/prompt_pack.php`; vocabulary in `api/vocab/<lang>.json` +
   `assets/js/core/vocab.js`. PHP answers with keys (`hint_key`, `tip_key`, `reasons[]`).
 - **The server speaks the household's language**: `evershelfEffectiveLang()`

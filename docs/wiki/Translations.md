@@ -14,6 +14,7 @@ EverShelf uses JSON translation files in the `translations/` folder. The app aut
 | 🇫🇷 French | `translations/fr.json` | ✅ Complete |
 | 🇪🇸 Spanish | `translations/es.json` | ✅ Complete |
 | 🇨🇳 Chinese (simplified) | `translations/zh.json` | ✅ Complete |
+| 🇧🇷 Portuguese (Brazil) | `translations/pt.json` | ✅ Complete |
 
 `python3 scripts/i18n-audit.py` reports the current count and exits `1` the moment a
 locale falls behind; `python3 scripts/i18n-value-audit.py` lists the keys whose value is
@@ -54,19 +55,33 @@ Open `pt.json` in your editor and translate every **value** (leave the **keys** 
 - Keep emojis (they are part of the UX design) — and **never** print an extra icon next
   to a translated label in code: the value already carries it. Use `iconLabel(icon, key)`
  in JS / `data-i18n` in HTML; `php fails on a doubled icon
-  in any of the six locales.
+  in any of the shipped locales.
 - Plurals: some keys have `_one` / `_many` variants — translate both
 
 ### 3. Register the language in the app
 
-Open `assets/js/app.js` and add the code + native name to `_SUPPORTED_LANGS` (~line 1165):
+The language list is **data**: `assets/js/app.js` reads it from
+`_SUPPORTED_LANGS = vocabLanguages()`, which is generated from `api/vocab/<lang>.json`.
+So a new locale needs its vocabulary file (`api/vocab/<lang>.json`, with its own `locale`
+block: code, name, speech tag, collation) and the regenerated browser copy:
 
-```js
-const _SUPPORTED_LANGS = { it: 'Italiano', en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español', zh: '简体中文' };
+```bash
+cp api/vocab/en.json api/vocab/pt.json    # then translate it
+php scripts/gen-vocab-js.php              # rewrites assets/js/vocab.generated.js
 ```
 
-That object drives both the detection allow-list and the language `<select>` in
-*Settings → 🌐 Language* (`_populateLanguageSelector()`), so no other file needs editing.
+That one file drives the detection allow-list, the language `<select>` in
+*Settings → 🌐 Language* (`_populateLanguageSelector()`) and the speech recogniser tag.
+The server keeps its own allow-lists, one line per locale, in `api/lib/env.php`
+(`evershelfLangCode()`) and `productKindNormalizeLang()` (`api/lib/product_kind.php`) —
+`evershelfLangName()` in the same file is the single table of language names the AI
+prompts ask for.
+
+A locale is complete when it also ships `api/prompts/<lang>.json` (server prompts and
+labels), `api/vocab/<lang>.json` (product words), `data/seasonal_produce_<lang>.json`
+(seasonal produce) and the `api/lib/demo_seed.json` / `data/food_facts_fallback.json`
+entries — `python3 scripts/i18n-audit.py` and `php scripts/gen-settings-schema.php --check`
+tell you what is still missing.
 
 ### 4. Check the coverage
 
@@ -89,8 +104,9 @@ English rather than to Italian for any non-Italian locale.
 
 ### 6. Submit a PR
 
-Open a pull request with your new `translations/pt.json` and the updated `app.js` line.
-See [Contributing](Contributing).
+Open a pull request with your new locale files (see step 3 for the list) and the
+regenerated `assets/js/*.generated.js`. [PR #374](https://github.com/dadaloop82/EverShelf/pull/374)
+(Brazilian Portuguese) is the worked example. See [Contributing](Contributing).
 
 ---
 
@@ -125,7 +141,7 @@ The file is a nested JSON object. Here are the main sections:
 ## Updating Existing Translations
 
 If a new feature adds keys to `it.json` (the base), the same keys must be added to the
-other five files (`en`, `de`, `fr`, `es`, `zh`).
+other six files (`en`, `de`, `fr`, `es`, `zh`, `pt`).
 
 Locally:
 

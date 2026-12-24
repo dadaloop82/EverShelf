@@ -49,6 +49,14 @@
                     "发烧",
                     "疼痛",
                     "感冒"
+                ],
+                "pt": [
+                    "dor de cabeça",
+                    "enxaqueca",
+                    "febre",
+                    "dor",
+                    "dores",
+                    "resfriado"
                 ]
             }
         },
@@ -97,6 +105,13 @@
                     "肌肉痛",
                     "瘀伤",
                     "膝盖"
+                ],
+                "pt": [
+                    "inflamação",
+                    "dor nas costas",
+                    "dor muscular",
+                    "contusão",
+                    "joelho"
                 ]
             }
         },
@@ -145,6 +160,13 @@
                     "打喷嚏",
                     "荨麻疹",
                     "花粉症"
+                ],
+                "pt": [
+                    "alergia",
+                    "coceira",
+                    "espirros",
+                    "urticária",
+                    "rinite"
                 ]
             }
         },
@@ -193,6 +215,13 @@
                     "烧心",
                     "胃酸",
                     "消化不良"
+                ],
+                "pt": [
+                    "estômago",
+                    "refluxo",
+                    "azia",
+                    "acidez",
+                    "digestão"
                 ]
             }
         },
@@ -233,6 +262,12 @@
                     "咳嗽",
                     "痰",
                     "支气管"
+                ],
+                "pt": [
+                    "tosse",
+                    "catarro",
+                    "muco",
+                    "brônquios"
                 ]
             }
         },
@@ -274,6 +309,12 @@
                     "鼻塞",
                     "鼻窦炎",
                     "感冒鼻塞"
+                ],
+                "pt": [
+                    "nariz entupido",
+                    "resfriado",
+                    "congestão",
+                    "sinusite"
                 ]
             }
         },
@@ -310,6 +351,11 @@
                     "真菌感染",
                     "脚气",
                     "霉菌"
+                ],
+                "pt": [
+                    "micose",
+                    "fungo",
+                    "pé de atleta"
                 ]
             }
         },
@@ -353,6 +399,13 @@
                     "眼睛",
                     "干眼",
                     "结膜炎"
+                ],
+                "pt": [
+                    "olho",
+                    "olhos",
+                    "olho seco",
+                    "conjuntivite",
+                    "irritação nos olhos"
                 ]
             }
         },
@@ -389,6 +442,11 @@
                     "焦虑",
                     "失眠",
                     "烦躁"
+                ],
+                "pt": [
+                    "ansiedade",
+                    "agitação",
+                    "insônia"
                 ]
             }
         },
@@ -449,6 +507,15 @@
                     "背部",
                     "挫伤",
                     "凝胶"
+                ],
+                "pt": [
+                    "inflamação",
+                    "dor muscular",
+                    "músculos",
+                    "joelho",
+                    "costas",
+                    "contusão",
+                    "gel"
                 ]
             }
         },
@@ -485,6 +552,11 @@
                     "抗酸",
                     "胃酸",
                     "烧心"
+                ],
+                "pt": [
+                    "antiácido",
+                    "acidez",
+                    "azia"
                 ]
             }
         },
@@ -538,6 +610,14 @@
                     "皮疹",
                     "皮肤刺激",
                     "皮质激素"
+                ],
+                "pt": [
+                    "dermatite",
+                    "eritema",
+                    "eczema",
+                    "vermelhidão",
+                    "pele irritada",
+                    "cortisona"
                 ]
             }
         }

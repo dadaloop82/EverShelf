@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
-const locales = ['it', 'en', 'de', 'fr', 'es', 'zh'];
+const locales = ['it', 'en', 'de', 'fr', 'es', 'zh', 'pt'];
 const detail = readFileSync(new URL('../assets/js/recipes/detail.js', import.meta.url), 'utf8');
 const mealie = readFileSync(new URL('../api/lib/mealie.php', import.meta.url), 'utf8');
 const api = readFileSync(new URL('../api/index.php', import.meta.url), 'utf8');

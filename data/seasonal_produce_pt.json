@@ -1,0 +1,3419 @@
+{
+    "source": "CEAGESP (entreposto de São Paulo), tabela 'Sazonalidade de quantidade 2023-2025' https://ceagesp.gov.br/wp-content/uploads/2026/02/sazonalidade_quantidade-2023-2025.pdf — adaptada para o EverShelf, com aproximações: as cores da tabela (volume relativo de cada variedade) viraram peak (nota >= 0,65) e shoulder (>= 0,30), com média entre variedades nos nomes genéricos; hortaliças e frutas de oferta o ano todo foram marcadas, por decisão editorial, como nunca fora de época; importados têm imported=true. Pequi vem da Ceasa-GO (https://agencia.go.gov.br, meses aproximados). Castanha-de-caju e castanha-do-pará não constam na tabela (sempre disponíveis). Reflete o abastecimento de São Paulo; a safra em outras regiões pode diferir.",
+    "region": "brazil",
+    "items": [
+        {
+            "name": "abacaxi",
+            "kind": "frutta",
+            "peak": [
+                1,
+                3,
+                12
+            ],
+            "shoulder": [
+                2,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "abacaxis",
+                "ananás",
+                "ananas"
+            ]
+        },
+        {
+            "name": "avocado",
+            "kind": "frutta",
+            "peak": [
+                5,
+                6,
+                7,
+                8
+            ],
+            "shoulder": [
+                4,
+                9,
+                10,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "avocados",
+                "abacate avocado",
+                "abacate hass"
+            ]
+        },
+        {
+            "name": "abacate",
+            "kind": "frutta",
+            "peak": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9
+            ],
+            "shoulder": [
+                1,
+                2,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "abacates"
+            ]
+        },
+        {
+            "name": "acerola",
+            "kind": "frutta",
+            "peak": [
+                2,
+                3,
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                4,
+                5
+            ],
+            "imported": false,
+            "aliases": [
+                "acerolas"
+            ]
+        },
+        {
+            "name": "ameixa seca",
+            "kind": "frutta",
+            "peak": [
+                5,
+                7,
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                6,
+                8,
+                9
+            ],
+            "imported": true,
+            "aliases": [
+                "ameixas secas",
+                "ameixa preta"
+            ]
+        },
+        {
+            "name": "ameixa",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                11,
+                12
+            ],
+            "shoulder": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+            ],
+            "imported": false,
+            "aliases": [
+                "ameixas"
+            ]
+        },
+        {
+            "name": "amora",
+            "kind": "frutta",
+            "peak": [
+                9,
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                5,
+                8
+            ],
+            "imported": false,
+            "aliases": [
+                "amoras"
+            ]
+        },
+        {
+            "name": "atemoia",
+            "kind": "frutta",
+            "peak": [
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "shoulder": [
+                3,
+                9
+            ],
+            "imported": false,
+            "aliases": [
+                "atemoias",
+                "atemóia"
+            ]
+        },
+        {
+            "name": "banana-prata",
+            "kind": "frutta",
+            "peak": [
+                3,
+                10,
+                11
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "banana prata",
+                "bananas prata"
+            ]
+        },
+        {
+            "name": "banana-nanica",
+            "kind": "frutta",
+            "peak": [
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                1,
+                2,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "banana nanica",
+                "bananas nanicas",
+                "banana caturra"
+            ]
+        },
+        {
+            "name": "banana-maçã",
+            "kind": "frutta",
+            "peak": [
+                9,
+                10
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "banana-maca",
+                "banana maçã",
+                "banana maca",
+                "bananas maçã",
+                "bananas maca"
+            ]
+        },
+        {
+            "name": "banana-da-terra",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "banana da terra",
+                "bananas da terra"
+            ]
+        },
+        {
+            "name": "banana",
+            "kind": "frutta",
+            "peak": [
+                3,
+                5
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "bananas"
+            ]
+        },
+        {
+            "name": "caju",
+            "kind": "frutta",
+            "peak": [
+                1,
+                8,
+                9,
+                10
+            ],
+            "shoulder": [
+                2,
+                3,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "cajus"
+            ]
+        },
+        {
+            "name": "caqui",
+            "kind": "frutta",
+            "peak": [
+                3,
+                4,
+                5,
+                6
+            ],
+            "shoulder": [
+                2,
+                7
+            ],
+            "imported": false,
+            "aliases": [
+                "caquis"
+            ]
+        },
+        {
+            "name": "carambola",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3,
+                5,
+                6,
+                7
+            ],
+            "shoulder": [
+                4,
+                8,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "carambolas"
+            ]
+        },
+        {
+            "name": "castanha-de-caju",
+            "kind": "frutta",
+            "peak": [],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "castanha de caju",
+                "castanhas de caju"
+            ]
+        },
+        {
+            "name": "castanha-do-pará",
+            "kind": "frutta",
+            "peak": [],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "castanha-do-para",
+                "castanha do pará",
+                "castanha do para",
+                "castanhas do pará",
+                "castanhas do para",
+                "castanha-do-brasil",
+                "castanha do brasil"
+            ]
+        },
+        {
+            "name": "castanha portuguesa",
+            "kind": "frutta",
+            "peak": [
+                12
+            ],
+            "shoulder": [
+                11
+            ],
+            "imported": true,
+            "aliases": [
+                "castanha-portuguesa",
+                "castanhas portuguesas",
+                "castanha",
+                "castanhas"
+            ]
+        },
+        {
+            "name": "coco verde",
+            "kind": "frutta",
+            "peak": [
+                1,
+                3,
+                11,
+                12
+            ],
+            "shoulder": [
+                2,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+            ],
+            "imported": false,
+            "aliases": [
+                "cocos verdes",
+                "coco-verde"
+            ]
+        },
+        {
+            "name": "coco",
+            "kind": "frutta",
+            "peak": [
+                1,
+                3,
+                10,
+                11
+            ],
+            "shoulder": [
+                2,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "cocos",
+                "coco seco"
+            ]
+        },
+        {
+            "name": "cupuaçu",
+            "kind": "frutta",
+            "peak": [
+                3,
+                5,
+                8,
+                9,
+                10
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                6,
+                7
+            ],
+            "imported": false,
+            "aliases": [
+                "cupuacu",
+                "cupuaçus",
+                "cupuacus"
+            ]
+        },
+        {
+            "name": "damasco",
+            "kind": "frutta",
+            "peak": [
+                1,
+                11,
+                12
+            ],
+            "shoulder": [
+                2,
+                4,
+                5,
+                9,
+                10
+            ],
+            "imported": true,
+            "aliases": [
+                "damascos"
+            ]
+        },
+        {
+            "name": "figo",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3,
+                5,
+                12
+            ],
+            "shoulder": [
+                4,
+                6
+            ],
+            "imported": false,
+            "aliases": [
+                "figos"
+            ]
+        },
+        {
+            "name": "framboesa",
+            "kind": "frutta",
+            "peak": [
+                3,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                7,
+                8,
+                10
+            ],
+            "imported": false,
+            "aliases": [
+                "framboesas"
+            ]
+        },
+        {
+            "name": "goiaba",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3,
+                4
+            ],
+            "shoulder": [
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "goiabas"
+            ]
+        },
+        {
+            "name": "graviola",
+            "kind": "frutta",
+            "peak": [
+                4,
+                5
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "graviolas"
+            ]
+        },
+        {
+            "name": "jabuticaba",
+            "kind": "frutta",
+            "peak": [
+                8,
+                9,
+                10
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                7,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "jabuticabas",
+                "jaboticaba",
+                "jaboticabas"
+            ]
+        },
+        {
+            "name": "jaca",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3,
+                11,
+                12
+            ],
+            "shoulder": [
+                4,
+                10
+            ],
+            "imported": false,
+            "aliases": [
+                "jacas"
+            ]
+        },
+        {
+            "name": "kiwi",
+            "kind": "frutta",
+            "peak": [
+                3,
+                4,
+                5,
+                6
+            ],
+            "shoulder": [
+                2,
+                7,
+                12
+            ],
+            "imported": true,
+            "aliases": [
+                "kiwis",
+                "quiuí",
+                "quiui"
+            ]
+        },
+        {
+            "name": "laranja-lima",
+            "kind": "frutta",
+            "peak": [
+                5,
+                8,
+                9
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                6,
+                7,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "laranja lima",
+                "laranjas lima"
+            ]
+        },
+        {
+            "name": "laranja-baía",
+            "kind": "frutta",
+            "peak": [
+                5,
+                6,
+                7,
+                8,
+                9
+            ],
+            "shoulder": [
+                4,
+                10
+            ],
+            "imported": false,
+            "aliases": [
+                "laranja-baia",
+                "laranja baía",
+                "laranja baia",
+                "laranja bahia",
+                "laranja-bahia",
+                "laranja de umbigo"
+            ]
+        },
+        {
+            "name": "laranja-pera",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3
+            ],
+            "shoulder": [
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "laranja pera",
+                "laranja pêra",
+                "laranjas pera"
+            ]
+        },
+        {
+            "name": "laranja",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3
+            ],
+            "shoulder": [
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "laranjas"
+            ]
+        },
+        {
+            "name": "lichia",
+            "kind": "frutta",
+            "peak": [
+                1,
+                12
+            ],
+            "shoulder": [
+                2,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "lichias"
+            ]
+        },
+        {
+            "name": "lima-da-pérsia",
+            "kind": "frutta",
+            "peak": [
+                3,
+                4,
+                8
+            ],
+            "shoulder": [
+                1,
+                2,
+                5,
+                7,
+                9,
+                10
+            ],
+            "imported": false,
+            "aliases": [
+                "lima-da-persia",
+                "lima da pérsia",
+                "lima da persia",
+                "lima",
+                "limas"
+            ]
+        },
+        {
+            "name": "limão-siciliano",
+            "kind": "frutta",
+            "peak": [
+                1,
+                8,
+                9,
+                10
+            ],
+            "shoulder": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "limao-siciliano",
+                "limão siciliano",
+                "limao siciliano",
+                "limões sicilianos",
+                "limoes sicilianos"
+            ]
+        },
+        {
+            "name": "limão-cravo",
+            "kind": "frutta",
+            "peak": [
+                5,
+                6,
+                7,
+                8,
+                9
+            ],
+            "shoulder": [
+                3,
+                4,
+                10
+            ],
+            "imported": false,
+            "aliases": [
+                "limao-cravo",
+                "limão cravo",
+                "limao cravo",
+                "limão rosa",
+                "limao rosa",
+                "limão capeta",
+                "limao capeta"
+            ]
+        },
+        {
+            "name": "limão",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3
+            ],
+            "shoulder": [
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "limao",
+                "limões",
+                "limoes",
+                "limão taiti",
+                "limao taiti",
+                "limão-taiti",
+                "limao-taiti",
+                "limão tahiti",
+                "limao tahiti"
+            ]
+        },
+        {
+            "name": "maçã",
+            "kind": "frutta",
+            "peak": [
+                2,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                1,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "maca",
+                "maçãs",
+                "macas",
+                "maçã gala",
+                "maca gala",
+                "maçã fuji",
+                "maca fuji"
+            ]
+        },
+        {
+            "name": "mamão",
+            "kind": "frutta",
+            "peak": [
+                1,
+                5,
+                8,
+                9,
+                10,
+                11
+            ],
+            "shoulder": [
+                2,
+                3,
+                4,
+                6,
+                7,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "mamao",
+                "mamões",
+                "mamoes",
+                "mamão formosa",
+                "mamao formosa",
+                "mamão papaia",
+                "mamao papaia",
+                "mamão papaya",
+                "mamao papaya",
+                "papaia",
+                "papaya"
+            ]
+        },
+        {
+            "name": "manga",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9
+            ],
+            "imported": false,
+            "aliases": [
+                "mangas",
+                "manga tommy",
+                "manga palmer"
+            ]
+        },
+        {
+            "name": "maracujá",
+            "kind": "frutta",
+            "peak": [
+                8,
+                9,
+                10
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "maracuja",
+                "maracujás",
+                "maracujas",
+                "maracujá azedo",
+                "maracuja azedo"
+            ]
+        },
+        {
+            "name": "melancia",
+            "kind": "frutta",
+            "peak": [
+                9,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                10
+            ],
+            "imported": false,
+            "aliases": [
+                "melancias"
+            ]
+        },
+        {
+            "name": "melão",
+            "kind": "frutta",
+            "peak": [
+                3,
+                9,
+                10,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                5,
+                6,
+                7,
+                8,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "melao",
+                "melões",
+                "meloes",
+                "melão amarelo",
+                "melao amarelo"
+            ]
+        },
+        {
+            "name": "mirtilo",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                12
+            ],
+            "shoulder": [
+                3,
+                4,
+                5,
+                8,
+                10,
+                11
+            ],
+            "imported": true,
+            "aliases": [
+                "mirtilos",
+                "blueberry",
+                "blueberries"
+            ]
+        },
+        {
+            "name": "morango",
+            "kind": "frutta",
+            "peak": [
+                8,
+                9,
+                10
+            ],
+            "shoulder": [
+                1,
+                2,
+                6,
+                7,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "morangos"
+            ]
+        },
+        {
+            "name": "nectarina",
+            "kind": "frutta",
+            "peak": [
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                6,
+                7,
+                8,
+                9
+            ],
+            "imported": false,
+            "aliases": [
+                "nectarinas"
+            ]
+        },
+        {
+            "name": "nêspera",
+            "kind": "frutta",
+            "peak": [
+                8,
+                9,
+                10
+            ],
+            "shoulder": [
+                5,
+                7,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "nespera",
+                "nêsperas",
+                "nesperas"
+            ]
+        },
+        {
+            "name": "noz-pecã",
+            "kind": "frutta",
+            "peak": [
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9
+            ],
+            "imported": false,
+            "aliases": [
+                "noz-peca",
+                "noz pecã",
+                "noz peca",
+                "nozes pecã",
+                "nozes peca",
+                "noz pecan",
+                "nozes pecan"
+            ]
+        },
+        {
+            "name": "noz",
+            "kind": "frutta",
+            "peak": [
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                8,
+                9
+            ],
+            "imported": true,
+            "aliases": [
+                "nozes"
+            ]
+        },
+        {
+            "name": "amêndoa",
+            "kind": "frutta",
+            "peak": [
+                1,
+                9,
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                8
+            ],
+            "imported": true,
+            "aliases": [
+                "amendoa",
+                "amêndoas",
+                "amendoas"
+            ]
+        },
+        {
+            "name": "avelã",
+            "kind": "frutta",
+            "peak": [
+                2,
+                9,
+                10,
+                12
+            ],
+            "shoulder": [
+                4,
+                5,
+                11
+            ],
+            "imported": true,
+            "aliases": [
+                "avela",
+                "avelãs",
+                "avelas"
+            ]
+        },
+        {
+            "name": "tâmara",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                7,
+                11,
+                12
+            ],
+            "shoulder": [
+                9,
+                10
+            ],
+            "imported": true,
+            "aliases": [
+                "tamara",
+                "tâmaras",
+                "tamaras"
+            ]
+        },
+        {
+            "name": "cereja",
+            "kind": "frutta",
+            "peak": [
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                8,
+                10
+            ],
+            "imported": true,
+            "aliases": [
+                "cerejas"
+            ]
+        },
+        {
+            "name": "pera",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                6,
+                7,
+                8,
+                9,
+                10
+            ],
+            "imported": true,
+            "aliases": [
+                "peras",
+                "pêra",
+                "pêras"
+            ]
+        },
+        {
+            "name": "pêssego",
+            "kind": "frutta",
+            "peak": [
+                1,
+                11,
+                12
+            ],
+            "shoulder": [
+                2,
+                3,
+                4,
+                6,
+                7,
+                8,
+                9,
+                10
+            ],
+            "imported": false,
+            "aliases": [
+                "pessego",
+                "pêssegos",
+                "pessegos"
+            ]
+        },
+        {
+            "name": "pequi",
+            "kind": "frutta",
+            "peak": [
+                1,
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                2,
+                3,
+                9
+            ],
+            "imported": false,
+            "aliases": [
+                "pequis"
+            ]
+        },
+        {
+            "name": "pinha",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                8
+            ],
+            "shoulder": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "pinhas",
+                "fruta-do-conde",
+                "fruta do conde"
+            ]
+        },
+        {
+            "name": "pinhão",
+            "kind": "frutta",
+            "peak": [
+                4,
+                5,
+                6
+            ],
+            "shoulder": [
+                7
+            ],
+            "imported": false,
+            "aliases": [
+                "pinhao",
+                "pinhões",
+                "pinhoes"
+            ]
+        },
+        {
+            "name": "pitaia",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3,
+                4
+            ],
+            "shoulder": [
+                5,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "pitaias",
+                "pitaya",
+                "pitayas"
+            ]
+        },
+        {
+            "name": "pitanga",
+            "kind": "frutta",
+            "peak": [
+                10
+            ],
+            "shoulder": [
+                3,
+                4,
+                5,
+                6,
+                9,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "pitangas"
+            ]
+        },
+        {
+            "name": "romã",
+            "kind": "frutta",
+            "peak": [
+                4,
+                10,
+                12
+            ],
+            "shoulder": [
+                3,
+                5,
+                6,
+                7,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "romãs",
+                "romas"
+            ]
+        },
+        {
+            "name": "seriguela",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2,
+                3
+            ],
+            "shoulder": [
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "seriguelas",
+                "siriguela",
+                "ciriguela"
+            ]
+        },
+        {
+            "name": "sapoti",
+            "kind": "frutta",
+            "peak": [
+                9,
+                10,
+                11
+            ],
+            "shoulder": [
+                1,
+                2,
+                8,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "sapotis"
+            ]
+        },
+        {
+            "name": "tangerina murcote",
+            "kind": "frutta",
+            "peak": [
+                8,
+                9,
+                10,
+                11
+            ],
+            "shoulder": [
+                1,
+                7,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "mexerica murcote",
+                "murcote",
+                "tangerina murcott",
+                "morgote"
+            ]
+        },
+        {
+            "name": "tangerina cravo",
+            "kind": "frutta",
+            "peak": [
+                2,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                6,
+                7,
+                8
+            ],
+            "imported": false,
+            "aliases": [
+                "mexerica cravo"
+            ]
+        },
+        {
+            "name": "mexerica-rio",
+            "kind": "frutta",
+            "peak": [
+                7,
+                8,
+                9,
+                10
+            ],
+            "shoulder": [
+                5,
+                6,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "mexerica rio",
+                "mexerica do rio"
+            ]
+        },
+        {
+            "name": "tangerina",
+            "kind": "frutta",
+            "peak": [
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "shoulder": [
+                1,
+                3,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "tangerinas",
+                "mexerica",
+                "mexericas",
+                "bergamota",
+                "bergamotas",
+                "poncã",
+                "ponca",
+                "ponkan",
+                "tangerina poncã",
+                "tangerina ponca",
+                "tangerina ponkan"
+            ]
+        },
+        {
+            "name": "umbu",
+            "kind": "frutta",
+            "peak": [
+                1,
+                2
+            ],
+            "shoulder": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "umbus",
+                "imbu"
+            ]
+        },
+        {
+            "name": "uva-niágara",
+            "kind": "frutta",
+            "peak": [
+                1,
+                12
+            ],
+            "shoulder": [
+                2,
+                3,
+                4,
+                5,
+                8,
+                9
+            ],
+            "imported": false,
+            "aliases": [
+                "uva-niagara",
+                "uva niágara",
+                "uva niagara",
+                "uvas niágara",
+                "uvas niagara"
+            ]
+        },
+        {
+            "name": "uva passa",
+            "kind": "frutta",
+            "peak": [
+                9,
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "imported": true,
+            "aliases": [
+                "uvas passas",
+                "uva-passa",
+                "passas"
+            ]
+        },
+        {
+            "name": "uva",
+            "kind": "frutta",
+            "peak": [
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "uvas",
+                "uva itália",
+                "uva italia",
+                "uva rubi",
+                "uva vitória",
+                "uva vitoria",
+                "uva thompson"
+            ]
+        },
+        {
+            "name": "amendoim",
+            "kind": "frutta",
+            "peak": [
+                5,
+                6,
+                7,
+                8,
+                9
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "amendoins"
+            ]
+        },
+        {
+            "name": "abóbora japonesa",
+            "kind": "verdura",
+            "peak": [
+                3,
+                6
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                5,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "abobora japonesa",
+                "abóbora cabotiá",
+                "abobora cabotia",
+                "cabotiá",
+                "cabotia",
+                "abóbora kabocha",
+                "abobora kabocha"
+            ]
+        },
+        {
+            "name": "abóbora moranga",
+            "kind": "verdura",
+            "peak": [
+                2,
+                4,
+                5
+            ],
+            "shoulder": [
+                1,
+                3,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "abobora moranga",
+                "moranga",
+                "morangas"
+            ]
+        },
+        {
+            "name": "abobrinha",
+            "kind": "verdura",
+            "peak": [
+                2,
+                3,
+                5,
+                9
+            ],
+            "shoulder": [
+                1,
+                4,
+                6,
+                7,
+                8,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "abobrinhas",
+                "abobrinha italiana"
+            ]
+        },
+        {
+            "name": "abóbora",
+            "kind": "verdura",
+            "peak": [
+                5,
+                6,
+                11
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                7,
+                8,
+                9,
+                10,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "abobora",
+                "abóboras",
+                "aboboras",
+                "jerimum",
+                "abóbora seca",
+                "abobora seca",
+                "abóbora paulista",
+                "abobora paulista"
+            ]
+        },
+        {
+            "name": "açafrão-da-terra",
+            "kind": "verdura",
+            "peak": [
+                7,
+                9
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                8,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "acafrao-da-terra",
+                "açafrão da terra",
+                "acafrao da terra",
+                "açafrão",
+                "acafrao",
+                "cúrcuma"
+            ]
+        },
+        {
+            "name": "acelga",
+            "kind": "verdura",
+            "peak": [
+                5
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "acelgas"
+            ]
+        },
+        {
+            "name": "agrião",
+            "kind": "verdura",
+            "peak": [
+                1,
+                3,
+                5
+            ],
+            "shoulder": [
+                2,
+                4,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "agriao",
+                "agriões",
+                "agrioes"
+            ]
+        },
+        {
+            "name": "alcachofra",
+            "kind": "verdura",
+            "peak": [
+                9,
+                10
+            ],
+            "shoulder": [
+                6,
+                7,
+                8,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "alcachofras"
+            ]
+        },
+        {
+            "name": "alecrim",
+            "kind": "verdura",
+            "peak": [
+                1,
+                3,
+                5,
+                8,
+                12
+            ],
+            "shoulder": [
+                2,
+                4,
+                6,
+                7,
+                9,
+                10,
+                11
+            ],
+            "imported": false,
+            "aliases": []
+        },
+        {
+            "name": "alface",
+            "kind": "verdura",
+            "peak": [
+                1,
+                2,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "alfaces",
+                "alface crespa",
+                "alface americana",
+                "alface lisa",
+                "alface roxa"
+            ]
+        },
+        {
+            "name": "alho-poró",
+            "kind": "verdura",
+            "peak": [
+                3,
+                5,
+                6,
+                7
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "alho-poro",
+                "alho poró",
+                "alho poro",
+                "alho-porro",
+                "alho porró",
+                "alho porro"
+            ]
+        },
+        {
+            "name": "alho",
+            "kind": "verdura",
+            "peak": [
+                8,
+                9,
+                10,
+                11
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "alhos"
+            ]
+        },
+        {
+            "name": "almeirão",
+            "kind": "verdura",
+            "peak": [
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                1,
+                2,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "almeirao",
+                "almeirões",
+                "almeiroes"
+            ]
+        },
+        {
+            "name": "aspargo",
+            "kind": "verdura",
+            "peak": [
+                1,
+                4,
+                7,
+                8,
+                10
+            ],
+            "shoulder": [
+                3,
+                5,
+                6,
+                11,
+                12
+            ],
+            "imported": true,
+            "aliases": [
+                "aspargos"
+            ]
+        },
+        {
+            "name": "batata-doce",
+            "kind": "verdura",
+            "peak": [
+                3,
+                5
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "batata doce",
+                "batatas doces",
+                "batatas-doces"
+            ]
+        },
+        {
+            "name": "mandioquinha",
+            "kind": "verdura",
+            "peak": [
+                5,
+                6,
+                7,
+                8
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "mandioquinhas",
+                "mandioquinha-salsa",
+                "batata-baroa",
+                "batata baroa",
+                "batata-salsa",
+                "batata salsa"
+            ]
+        },
+        {
+            "name": "batata",
+            "kind": "verdura",
+            "peak": [
+                3,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "batatas",
+                "batata inglesa",
+                "batata asterix"
+            ]
+        },
+        {
+            "name": "berinjela",
+            "kind": "verdura",
+            "peak": [
+                2,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                1,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "berinjelas",
+                "beringela"
+            ]
+        },
+        {
+            "name": "beterraba",
+            "kind": "verdura",
+            "peak": [
+                3,
+                9,
+                10
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                5,
+                6,
+                7,
+                8,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "beterrabas"
+            ]
+        },
+        {
+            "name": "brócolis",
+            "kind": "verdura",
+            "peak": [
+                6,
+                7,
+                8
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "brocolis",
+                "brócoli",
+                "brocoli",
+                "brócolos",
+                "brocolos"
+            ]
+        },
+        {
+            "name": "cará",
+            "kind": "verdura",
+            "peak": [
+                5,
+                8,
+                9,
+                10
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                6,
+                7,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "carás",
+                "caras"
+            ]
+        },
+        {
+            "name": "catalonha",
+            "kind": "verdura",
+            "peak": [
+                3,
+                5,
+                6,
+                8
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                7,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "catalônia",
+                "catalonia"
+            ]
+        },
+        {
+            "name": "cebolinha",
+            "kind": "verdura",
+            "peak": [
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                1,
+                2,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "cebolinhas"
+            ]
+        },
+        {
+            "name": "cheiro-verde",
+            "kind": "verdura",
+            "peak": [
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                1,
+                2,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "cheiro verde"
+            ]
+        },
+        {
+            "name": "cebola",
+            "kind": "verdura",
+            "peak": [
+                1
+            ],
+            "shoulder": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "cebolas",
+                "cebola roxa"
+            ]
+        },
+        {
+            "name": "cenoura",
+            "kind": "verdura",
+            "peak": [
+                5,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "cenouras"
+            ]
+        },
+        {
+            "name": "chicória",
+            "kind": "verdura",
+            "peak": [
+                7,
+                8
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "chicoria",
+                "chicórias",
+                "chicorias"
+            ]
+        },
+        {
+            "name": "chuchu",
+            "kind": "verdura",
+            "peak": [
+                3,
+                5,
+                10,
+                11
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                6,
+                7,
+                8,
+                9,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "chuchus"
+            ]
+        },
+        {
+            "name": "coentro",
+            "kind": "verdura",
+            "peak": [
+                3,
+                4,
+                5,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11
+            ],
+            "imported": false,
+            "aliases": []
+        },
+        {
+            "name": "cogumelo",
+            "kind": "verdura",
+            "peak": [
+                1,
+                3,
+                5
+            ],
+            "shoulder": [
+                2,
+                4,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "cogumelos",
+                "champignon",
+                "shimeji",
+                "shitake",
+                "shiitake",
+                "cogumelo paris",
+                "portobello"
+            ]
+        },
+        {
+            "name": "couve-de-bruxelas",
+            "kind": "verdura",
+            "peak": [
+                7,
+                8,
+                9,
+                10,
+                11
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "couve de bruxelas"
+            ]
+        },
+        {
+            "name": "couve-flor",
+            "kind": "verdura",
+            "peak": [
+                7,
+                8,
+                9
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "couve flor"
+            ]
+        },
+        {
+            "name": "couve",
+            "kind": "verdura",
+            "peak": [
+                3,
+                5,
+                7,
+                8,
+                9
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                6,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "couves",
+                "couve manteiga",
+                "couve-manteiga"
+            ]
+        },
+        {
+            "name": "erva-doce",
+            "kind": "verdura",
+            "peak": [
+                1,
+                2,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "erva doce",
+                "funcho"
+            ]
+        },
+        {
+            "name": "ervilha-torta",
+            "kind": "verdura",
+            "peak": [
+                7,
+                8,
+                9
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "ervilha torta",
+                "ervilha",
+                "ervilhas"
+            ]
+        },
+        {
+            "name": "escarola",
+            "kind": "verdura",
+            "peak": [
+                1,
+                2,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "escarolas"
+            ]
+        },
+        {
+            "name": "espinafre",
+            "kind": "verdura",
+            "peak": [
+                1,
+                2,
+                3,
+                5,
+                8
+            ],
+            "shoulder": [
+                4,
+                6,
+                7,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "espinafres"
+            ]
+        },
+        {
+            "name": "feijão-de-corda",
+            "kind": "verdura",
+            "peak": [
+                1,
+                11,
+                12
+            ],
+            "shoulder": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+            ],
+            "imported": false,
+            "aliases": [
+                "feijao-de-corda",
+                "feijão de corda",
+                "feijao de corda",
+                "feijão verde",
+                "feijao verde"
+            ]
+        },
+        {
+            "name": "gengibre",
+            "kind": "verdura",
+            "peak": [
+                4,
+                5,
+                6,
+                7
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "gengibres"
+            ]
+        },
+        {
+            "name": "hortelã",
+            "kind": "verdura",
+            "peak": [
+                1,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                2,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "hortela",
+                "hortelãs",
+                "hortelas"
+            ]
+        },
+        {
+            "name": "inhame",
+            "kind": "verdura",
+            "peak": [
+                4,
+                5,
+                6
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "inhames"
+            ]
+        },
+        {
+            "name": "jiló",
+            "kind": "verdura",
+            "peak": [
+                4,
+                5,
+                8
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                6,
+                7,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "jilo",
+                "jilós",
+                "jilos"
+            ]
+        },
+        {
+            "name": "louro",
+            "kind": "verdura",
+            "peak": [
+                1,
+                3,
+                4,
+                5,
+                10
+            ],
+            "shoulder": [
+                2,
+                6,
+                7,
+                8,
+                9,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "folha de louro",
+                "folhas de louro"
+            ]
+        },
+        {
+            "name": "mandioca",
+            "kind": "verdura",
+            "peak": [
+                5,
+                6,
+                7,
+                8
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "mandiocas",
+                "aipim",
+                "macaxeira"
+            ]
+        },
+        {
+            "name": "manjericão",
+            "kind": "verdura",
+            "peak": [
+                1,
+                3,
+                4
+            ],
+            "shoulder": [
+                2,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "manjericao",
+                "manjericões",
+                "manjericoes"
+            ]
+        },
+        {
+            "name": "manjerona",
+            "kind": "verdura",
+            "peak": [
+                5,
+                7,
+                8,
+                10
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                6,
+                9,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": []
+        },
+        {
+            "name": "maxixe",
+            "kind": "verdura",
+            "peak": [
+                2,
+                3,
+                9,
+                12
+            ],
+            "shoulder": [
+                1,
+                4,
+                5,
+                6,
+                7,
+                8,
+                10,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "maxixes"
+            ]
+        },
+        {
+            "name": "milho-verde",
+            "kind": "verdura",
+            "peak": [
+                6,
+                7
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "milho verde",
+                "milho"
+            ]
+        },
+        {
+            "name": "mostarda",
+            "kind": "verdura",
+            "peak": [
+                1,
+                11,
+                12
+            ],
+            "shoulder": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+            ],
+            "imported": false,
+            "aliases": []
+        },
+        {
+            "name": "moyashi",
+            "kind": "verdura",
+            "peak": [
+                1,
+                2,
+                3
+            ],
+            "shoulder": [
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "broto de feijão",
+                "broto de feijao"
+            ]
+        },
+        {
+            "name": "nabo",
+            "kind": "verdura",
+            "peak": [
+                1,
+                3,
+                5,
+                8
+            ],
+            "shoulder": [
+                2,
+                4,
+                6,
+                7,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "nabos"
+            ]
+        },
+        {
+            "name": "orégano",
+            "kind": "verdura",
+            "peak": [
+                2,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                1,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "oregano"
+            ]
+        },
+        {
+            "name": "palmito",
+            "kind": "verdura",
+            "peak": [
+                8,
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                9
+            ],
+            "imported": false,
+            "aliases": [
+                "palmitos"
+            ]
+        },
+        {
+            "name": "pepino",
+            "kind": "verdura",
+            "peak": [
+                1,
+                2,
+                3,
+                4
+            ],
+            "shoulder": [
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "pepinos",
+                "pepino japonês",
+                "pepino japones"
+            ]
+        },
+        {
+            "name": "pimentão",
+            "kind": "verdura",
+            "peak": [
+                1,
+                10,
+                12
+            ],
+            "shoulder": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "pimentao",
+                "pimentões",
+                "pimentoes"
+            ]
+        },
+        {
+            "name": "pimenta",
+            "kind": "verdura",
+            "peak": [
+                3
+            ],
+            "shoulder": [
+                1,
+                2,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "pimentas",
+                "pimenta dedo-de-moça",
+                "pimenta dedo-de-moca",
+                "pimenta malagueta",
+                "pimenta biquinho"
+            ]
+        },
+        {
+            "name": "quiabo",
+            "kind": "verdura",
+            "peak": [
+                1,
+                2,
+                3,
+                11
+            ],
+            "shoulder": [
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "quiabos"
+            ]
+        },
+        {
+            "name": "rabanete",
+            "kind": "verdura",
+            "peak": [
+                3,
+                4,
+                5,
+                7
+            ],
+            "shoulder": [
+                1,
+                2,
+                6,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "rabanetes"
+            ]
+        },
+        {
+            "name": "repolho",
+            "kind": "verdura",
+            "peak": [
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                1,
+                2,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "repolhos",
+                "repolho roxo"
+            ]
+        },
+        {
+            "name": "rúcula",
+            "kind": "verdura",
+            "peak": [
+                2,
+                3,
+                4,
+                10
+            ],
+            "shoulder": [
+                1,
+                5,
+                6,
+                7,
+                8,
+                9,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "rucula",
+                "rúculas",
+                "ruculas"
+            ]
+        },
+        {
+            "name": "salsa",
+            "kind": "verdura",
+            "peak": [
+                1,
+                2,
+                3,
+                4,
+                5
+            ],
+            "shoulder": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "salsas",
+                "salsinha",
+                "salsinhas"
+            ]
+        },
+        {
+            "name": "salsão",
+            "kind": "verdura",
+            "peak": [
+                1,
+                3,
+                4,
+                12
+            ],
+            "shoulder": [
+                2,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "salsao",
+                "salsões",
+                "salsoes",
+                "aipo"
+            ]
+        },
+        {
+            "name": "sálvia",
+            "kind": "verdura",
+            "peak": [
+                1,
+                2,
+                3,
+                4
+            ],
+            "shoulder": [
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+            ],
+            "imported": false,
+            "aliases": []
+        },
+        {
+            "name": "tomate-cereja",
+            "kind": "verdura",
+            "peak": [
+                9,
+                10,
+                11,
+                12
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "imported": false,
+            "aliases": [
+                "tomate cereja",
+                "tomates cereja",
+                "tomate grape",
+                "tomate sweet grape"
+            ]
+        },
+        {
+            "name": "tomate",
+            "kind": "verdura",
+            "peak": [
+                10,
+                11
+            ],
+            "shoulder": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                12
+            ],
+            "imported": false,
+            "aliases": [
+                "tomates",
+                "tomate italiano",
+                "tomate débora",
+                "tomate debora"
+            ]
+        },
+        {
+            "name": "tomilho",
+            "kind": "verdura",
+            "peak": [
+                1,
+                3,
+                10,
+                11
+            ],
+            "shoulder": [
+                2,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                12
+            ],
+            "imported": false,
+            "aliases": []
+        },
+        {
+            "name": "vagem",
+            "kind": "verdura",
+            "peak": [
+                1,
+                12
+            ],
+            "shoulder": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11
+            ],
+            "imported": false,
+            "aliases": [
+                "vagens"
+            ]
+        }
+    ]
+}

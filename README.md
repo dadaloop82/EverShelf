@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.3.13-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.3.14-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -58,7 +58,7 @@ the wall, three different list layouts, and a demo that answered with an empty p
 | **Medicines** | — | opt-in cabinet, national catalogues imported locally, PAO on the pack, **no model in the loop** |
 | **Stocktake** | one row at a time, one device | three ways, **one ledger**, resumable from any device |
 | **AI** | Gemini only | Gemini · OpenAI · Llama · OpenCode, one provider switch |
-| **Demo** | a “mock pantry” that did not exist | its own seeded database, English first, six languages, embeddable in a page |
+| **Demo** | a “mock pantry” that did not exist | its own seeded database, English first, seven languages, embeddable in a page |
 | **Security** | token optional | token **minted on first boot**, pairing code, single-use OAuth state, webhook secret |
 
 ---
@@ -202,10 +202,10 @@ camera inside the sheet) all count in the same session, and a run started at the
 on any device — the state lives on the server, never in one browser. One answer covers every
 pack of that article in that place, so the same name is never asked twice.
 
-### 6. Text and vocabulary are data — six locales, enforced
+### 6. Text and vocabulary are data — seven locales, enforced
 
 Every user-facing string is a translation key in `translations/*.json` (IT · EN · DE · FR ·
-ES · ZH) and every product word lives in `api/vocab/<lang>.json`. CI fails on a key that is
+ES · ZH · PT-BR) and every product word lives in `api/vocab/<lang>.json`. CI fails on a key that is
 used but missing, on a generated file that no longer matches its JSON, and on vocabulary words
 creeping back into the logic files.
 
@@ -234,6 +234,12 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.3.14 — EverShelf speaks Brazilian Portuguese.** A seventh locale (`pt`), contributed by
+@jpocabral: interface, recipe and pantry vocabulary, AI prompts, the Brazilian seasonal produce
+calendar, demo data and food facts — plus Portuguese entries in the medicine charts (symptom
+search, PAO per pack form) and one single table of language names on the server, so no prompt
+falls back to «Italian» again.
 
 **v2.3.13 — OpenCode as an AI provider (and PHP 8.6 barcode fix).** You can now run EverShelf's
 AI on an **OpenCode Go** subscription — the same model pool as the OpenCode client — or on the
@@ -655,8 +661,8 @@ Older releases live in [CHANGELOG.md](CHANGELOG.md).
 [MCP server](mcp-server/README.md) · [Health Bridge](evershelf-health-bridge/README.md) ·
 [Android kiosk](evershelf-kiosk/README.md)
 
-**Languages:** Italiano · English · Deutsch · Français · Español · 中文 — the interface is
-translated entirely, including the idle screen and every server message.
+**Languages:** Italiano · English · Deutsch · Français · Español · 中文 · Português (Brasil) — the
+interface is translated entirely, including the idle screen and every server message.
 
 ---
 
@@ -671,7 +677,7 @@ api/index.php         the backend: one switch(action) and its handlers
 api/lib/*.php         domain libraries (AI, health, seasonal, medicines, security, support…)
 api/database.php      schema + migrations, applied on the first request
 data/                 SQLite database, caches and logs — never served over HTTP
-translations/*.json   six locales; api/vocab/*.json holds the product vocabulary
+translations/*.json   seven locales; api/vocab/*.json holds the product vocabulary
 ```
 
 The two monoliths are navigated with generated indexes (`docs/INDEX-app-js.md`,

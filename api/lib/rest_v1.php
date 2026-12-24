@@ -24,7 +24,7 @@ require_once __DIR__ . '/i18n.php';
  * Resolve preferred 2-letter locale from query param, Accept-Language header, or APP_LANG.
  */
 function restV1ResolveLang(array $query = [], string $acceptLanguage = '', string $defaultLang = 'en'): string {
-    $supported = ['en', 'it', 'de', 'es', 'fr', 'zh'];
+    $supported = ['en', 'it', 'de', 'es', 'fr', 'zh', 'pt'];
     $cand = strtolower(trim((string)($query['lang'] ?? '')));
     if (in_array($cand, $supported, true)) {
         return $cand;

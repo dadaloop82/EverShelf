@@ -15,6 +15,7 @@
                 "de": "Vollmilch",
                 "fr": "Lait entier",
                 "es": "Leche entera",
+                "pt": "Leite integral",
                 "zh": "全脂牛奶"
             },
             "brand": "Granarolo",
@@ -33,6 +34,7 @@
                 "de": "Naturjoghurt",
                 "fr": "Yaourt nature",
                 "es": "Yogur natural",
+                "pt": "Iogurte natural",
                 "zh": "原味酸奶"
             },
             "brand": "Müller",
@@ -52,6 +54,7 @@
                 "de": "Erdbeerjoghurt",
                 "fr": "Yaourt à la fraise",
                 "es": "Yogur de fresa",
+                "pt": "Iogurte de morango",
                 "zh": "草莓酸奶"
             },
             "brand": "Müller",
@@ -70,6 +73,7 @@
                 "de": "Eier",
                 "fr": "Œufs",
                 "es": "Huevos",
+                "pt": "Ovos",
                 "zh": "鸡蛋"
             },
             "brand": "",
@@ -88,6 +92,7 @@
                 "de": "Butter",
                 "fr": "Beurre",
                 "es": "Mantequilla",
+                "pt": "Manteiga",
                 "zh": "黄油"
             },
             "brand": "Kerrygold",
@@ -107,6 +112,7 @@
                 "de": "Parmesan",
                 "fr": "Parmesan",
                 "es": "Parmesano",
+                "pt": "Queijo parmesão",
                 "zh": "帕尔马干酪"
             },
             "brand": "Consorzio",
@@ -126,6 +132,7 @@
                 "de": "Äpfel",
                 "fr": "Pommes",
                 "es": "Manzanas",
+                "pt": "Maçãs",
                 "zh": "苹果"
             },
             "brand": "",
@@ -144,6 +151,7 @@
                 "de": "Bananen",
                 "fr": "Bananes",
                 "es": "Plátanos",
+                "pt": "Bananas",
                 "zh": "香蕉"
             },
             "brand": "Chiquita",
@@ -162,6 +170,7 @@
                 "de": "Tomaten",
                 "fr": "Tomates",
                 "es": "Tomates",
+                "pt": "Tomates",
                 "zh": "番茄"
             },
             "brand": "",
@@ -180,6 +189,7 @@
                 "de": "Blattsalat",
                 "fr": "Salade mélangée",
                 "es": "Ensalada mixta",
+                "pt": "Mix de folhas",
                 "zh": "混合沙拉"
             },
             "brand": "Bonduelle",
@@ -198,6 +208,7 @@
                 "de": "Vollkornbrot",
                 "fr": "Pain complet",
                 "es": "Pan integral",
+                "pt": "Pão integral",
                 "zh": "全麦面包"
             },
             "brand": "Mulino Bianco",
@@ -216,6 +227,7 @@
                 "de": "Spaghetti",
                 "fr": "Spaghetti",
                 "es": "Espaguetis",
+                "pt": "Espaguete",
                 "zh": "意大利面条"
             },
             "brand": "Barilla",
@@ -234,6 +246,7 @@
                 "de": "Basmatireis",
                 "fr": "Riz basmati",
                 "es": "Arroz basmati",
+                "pt": "Arroz basmati",
                 "zh": "巴斯马蒂大米"
             },
             "brand": "Curtiriso",
@@ -252,6 +265,7 @@
                 "de": "Weizenmehl",
                 "fr": "Farine de blé",
                 "es": "Harina de trigo",
+                "pt": "Farinha de trigo",
                 "zh": "小麦面粉"
             },
             "brand": "Farina del Sacchetto",
@@ -270,6 +284,7 @@
                 "de": "Natives Olivenöl extra",
                 "fr": "Huile d'olive vierge extra",
                 "es": "Aceite de oliva virgen extra",
+                "pt": "Azeite de oliva extravirgem",
                 "zh": "特级初榨橄榄油"
             },
             "brand": "Monini",
@@ -289,6 +304,7 @@
                 "de": "Gemahlener Kaffee",
                 "fr": "Café moulu",
                 "es": "Café molido",
+                "pt": "Café moído",
                 "zh": "研磨咖啡"
             },
             "brand": "Lavazza",
@@ -308,6 +324,7 @@
                 "de": "Akazienhonig",
                 "fr": "Miel d'acacia",
                 "es": "Miel de acacia",
+                "pt": "Mel de acácia",
                 "zh": "洋槐蜂蜜"
             },
             "brand": "Ambrosoli",
@@ -326,6 +343,7 @@
                 "de": "Hähnchenbrust",
                 "fr": "Blanc de poulet",
                 "es": "Pechuga de pollo",
+                "pt": "Peito de frango",
                 "zh": "鸡胸肉"
             },
             "brand": "AIA",
@@ -344,6 +362,7 @@
                 "de": "Lachsfilet",
                 "fr": "Filet de saumon",
                 "es": "Filete de salmón",
+                "pt": "Filé de salmão",
                 "zh": "三文鱼柳"
             },
             "brand": "Findus",
@@ -362,6 +381,7 @@
                 "de": "Erbsen (TK)",
                 "fr": "Petits pois surgelés",
                 "es": "Guisantes congelados",
+                "pt": "Ervilha congelada",
                 "zh": "冷冻豌豆"
             },
             "brand": "Findus",
@@ -380,6 +400,7 @@
                 "de": "Orangensaft",
                 "fr": "Jus d'orange",
                 "es": "Zumo de naranja",
+                "pt": "Suco de laranja",
                 "zh": "橙汁"
             },
             "brand": "Yoga",
@@ -399,6 +420,7 @@
                 "de": "Weißwein",
                 "fr": "Vin blanc",
                 "es": "Vino blanco",
+                "pt": "Vinho branco",
                 "zh": "白葡萄酒"
             },
             "brand": "Pinot Grigio",
@@ -418,6 +440,7 @@
                 "de": "Zartbitterschokolade",
                 "fr": "Chocolat noir",
                 "es": "Chocolate negro",
+                "pt": "Chocolate amargo",
                 "zh": "黑巧克力"
             },
             "brand": "Lindt",
@@ -436,6 +459,7 @@
                 "de": "Mineralwasser",
                 "fr": "Eau gazeuse",
                 "es": "Agua con gas",
+                "pt": "Água com gás",
                 "zh": "气泡水"
             },
             "brand": "San Pellegrino",
@@ -454,6 +478,7 @@
                 "de": "Thunfisch (Dose)",
                 "fr": "Thon en conserve",
                 "es": "Atún en lata",
+                "pt": "Atum em lata",
                 "zh": "金枪鱼罐头"
             },
             "brand": "Rio Mare",
@@ -472,6 +497,7 @@
                 "de": "Passierte Tomaten",
                 "fr": "Coulis de tomate",
                 "es": "Tomate triturado",
+                "pt": "Passata de tomate",
                 "zh": "番茄酱"
             },
             "brand": "Mutti",
@@ -490,6 +516,7 @@
                 "de": "Kekse",
                 "fr": "Biscuits",
                 "es": "Galletas",
+                "pt": "Biscoitos",
                 "zh": "饼干"
             },
             "brand": "Mulino Bianco",
@@ -508,6 +535,7 @@
                 "de": "Aprikosenkonfitüre",
                 "fr": "Confiture d'abricots",
                 "es": "Mermelada de albaricoque",
+                "pt": "Geleia de damasco",
                 "zh": "杏子果酱"
             },
             "brand": "Santa Rosa",
@@ -526,6 +554,7 @@
                 "de": "Spülmittel",
                 "fr": "Liquide vaisselle",
                 "es": "Lavavajillas",
+                "pt": "Detergente para louça",
                 "zh": "洗洁精"
             },
             "brand": "Fairy",
@@ -544,6 +573,7 @@
                 "de": "Shampoo",
                 "fr": "Shampooing",
                 "es": "Champú",
+                "pt": "Xampu",
                 "zh": "洗发水"
             },
             "brand": "Nivea",
@@ -895,6 +925,7 @@
                 "de": "Milch",
                 "fr": "Lait",
                 "es": "Leche",
+                "pt": "Leite",
                 "zh": "牛奶"
             },
             "qty": 2,
@@ -905,6 +936,7 @@
                 "de": "2 l",
                 "fr": "2 l",
                 "es": "2 l",
+                "pt": "2 l",
                 "zh": "2 升"
             }
         },
@@ -915,6 +947,7 @@
                 "de": "Brot",
                 "fr": "Pain",
                 "es": "Pan",
+                "pt": "Pão",
                 "zh": "面包"
             },
             "qty": 1,
@@ -925,6 +958,7 @@
                 "de": "1 Stk",
                 "fr": "1 pièce",
                 "es": "1 ud",
+                "pt": "1 un",
                 "zh": "1 个"
             }
         },
@@ -935,6 +969,7 @@
                 "de": "Eier",
                 "fr": "Œufs",
                 "es": "Huevos",
+                "pt": "Ovos",
                 "zh": "鸡蛋"
             },
             "qty": 6,
@@ -945,6 +980,7 @@
                 "de": "6 Stk",
                 "fr": "6 pièces",
                 "es": "6 uds",
+                "pt": "6 un",
                 "zh": "6 个"
             }
         },
@@ -955,6 +991,7 @@
                 "de": "Tomaten",
                 "fr": "Tomates",
                 "es": "Tomates",
+                "pt": "Tomates",
                 "zh": "番茄"
             },
             "qty": 1,
@@ -965,6 +1002,7 @@
                 "de": "1 kg",
                 "fr": "1 kg",
                 "es": "1 kg",
+                "pt": "1 kg",
                 "zh": "1 公斤"
             }
         },
@@ -975,6 +1013,7 @@
                 "de": "Spülmittel",
                 "fr": "Liquide vaisselle",
                 "es": "Lavavajillas",
+                "pt": "Detergente para louça",
                 "zh": "洗洁精"
             },
             "qty": 1,
@@ -985,6 +1024,7 @@
                 "de": "1 Stk",
                 "fr": "1 pièce",
                 "es": "1 ud",
+                "pt": "1 un",
                 "zh": "1 个"
             }
         }

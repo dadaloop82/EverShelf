@@ -2426,7 +2426,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261222a'; // bump when translations change
+const _I18N_VERSION = '20261224a'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -6984,7 +6984,7 @@ async function _renderInfoTab() {
         const s = getSettings();
 
         // ── Locale & helpers ─────────────────────────────────────────────────
-        const langMap = {it:'it-IT', en:'en-US', de:'de-DE', fr:'fr-FR', es:'es-ES', zh:'zh-CN'};
+        const langMap = {it:'it-IT', en:'en-US', de:'de-DE', fr:'fr-FR', es:'es-ES', zh:'zh-CN', pt:'pt-BR'};
         const locale  = langMap[s.language] || langMap[navigator.language?.slice(0,2)] || 'it-IT';
         const [yr, mo] = (d.month || '').split('-');
         const monthLabel = new Intl.DateTimeFormat(locale, {month:'long', year:'numeric'})
@@ -11113,7 +11113,7 @@ function _renderMonthlyStatsSection(data) {
 
     // Month label from 'YYYY-MM' → formatted locale string
     const [yr, mo] = data.month.split('-').map(Number);
-    const localeMap = { de: 'de-DE', fr: 'fr-FR', es: 'es-ES', en: 'en-GB', it: 'it-IT', zh: 'zh-CN' };
+    const localeMap = { de: 'de-DE', fr: 'fr-FR', es: 'es-ES', en: 'en-GB', it: 'it-IT', zh: 'zh-CN', pt: 'pt-BR' };
     const locale = localeMap[_currentLang] || 'it-IT';
     const monthLabel = new Date(yr, mo - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
     const prevLabel  = new Date(yr, mo - 2, 1).toLocaleDateString(locale, { month: 'long' });
@@ -11238,7 +11238,7 @@ function _renderSpendSection(data) {
     }
 
     const sym = data.currency_symbol || '€';
-    const localeMap = { de: 'de-DE', fr: 'fr-FR', es: 'es-ES', en: 'en-GB', it: 'it-IT', zh: 'zh-CN' };
+    const localeMap = { de: 'de-DE', fr: 'fr-FR', es: 'es-ES', en: 'en-GB', it: 'it-IT', zh: 'zh-CN', pt: 'pt-BR' };
     const locale = localeMap[_currentLang] || 'it-IT';
 
     const amounts = data.totals.map(t => Number(t.amount || 0));
@@ -23728,7 +23728,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261222a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261224a';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23738,7 +23738,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261222a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261224a';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
