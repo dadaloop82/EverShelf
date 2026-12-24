@@ -5,10 +5,28 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - Brazilian Portuguese
+## [2.3.14] - 2026-12-24
 
-### Added
-- `pt` (Brazilian Portuguese) locale: UI, recipe/pantry vocabulary, AI prompts, Brazilian seasonal produce, demo data and food facts. Relates to #93.
+### EverShelf speaks Brazilian Portuguese
+
+- **`pt` (Brazilian Portuguese) locale**, contributed by @jpocabral (PR #374): UI
+  (`translations/pt.json`, 3738/3738 keys), recipe and pantry vocabulary
+  (`api/vocab/pt.json` + regenerated `vocab.generated.js`), server prompts and labels
+  (`api/prompts/pt.json`, 294/294 keys), the Brazilian seasonal produce catalogue, demo
+  data and food facts (#93). The language picker, the recogniser tag and the collation
+  come from the vocabulary file, so nothing in `app.js` lists the languages by hand.
+- **One table of language names** (`evershelfLangName()`, `api/lib/env.php`): every server
+  prompt or label that embeds a language name ("answer in …") used its own hand-written
+  `match ($lang)` and silently answered «Italian» for any locale it did not know. There is
+  now a single list, and the prompt hint, the shopping tip, the discrepancy explainer, the
+  receipt OCR, the barcode visual and the barcode lookup all read it.
+- **Medicines and seasonal produce in Portuguese**: `data/medical_categories.json`,
+  `data/medical_atc.json` and `data/medical_pao.json` carry `pt` (symptom search and PAO
+  per pack form: colírio 28 days, xarope 30, pomada 90); `api/lib/seasonal.php` knows the
+  Brazilian preserve words («em conserva», «em calda», «compota»), so a jarred product is
+  not flagged out of season while «ameixa seca» and «uva passa» stay seasonal.
+- Docs: the README language list, `docs/wiki/Translations` (PT-BR row, and the
+  «adding a language» steps now describe the files a complete locale ships).
 
 ## [2.3.13] - 2026-12-22
 
