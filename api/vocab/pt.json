@@ -1,0 +1,3861 @@
+{
+  "lang": "pt",
+  "fold": {
+    "à": "a",
+    "á": "a",
+    "â": "a",
+    "ä": "a",
+    "ã": "a",
+    "å": "a",
+    "è": "e",
+    "é": "e",
+    "ê": "e",
+    "ë": "e",
+    "ì": "i",
+    "í": "i",
+    "î": "i",
+    "ï": "i",
+    "ò": "o",
+    "ó": "o",
+    "ô": "o",
+    "ö": "o",
+    "õ": "o",
+    "ù": "u",
+    "ú": "u",
+    "û": "u",
+    "ü": "u",
+    "ç": "c",
+    "ñ": "n",
+    "ß": "ss",
+    "œ": "oe",
+    "æ": "ae"
+  },
+  "word_separators": " \t\n\r.,;:!?()[]{}\"'«»…/\\-–—_+*&%#@|",
+  "plural_pairs": [
+    [
+      "s",
+      ""
+    ],
+    [
+      "es",
+      ""
+    ],
+    [
+      "oes",
+      "ao"
+    ],
+    [
+      "aes",
+      "ao"
+    ],
+    [
+      "ns",
+      "m"
+    ],
+    [
+      "ais",
+      "al"
+    ],
+    [
+      "eis",
+      "el"
+    ],
+    [
+      "ois",
+      "ol"
+    ],
+    [
+      "is",
+      "il"
+    ]
+  ],
+  "pack_size_units": [
+    "g",
+    "gr",
+    "grama",
+    "gramas",
+    "kg",
+    "quilo",
+    "quilos",
+    "ml",
+    "cl",
+    "l",
+    "lt",
+    "litro",
+    "litros"
+  ],
+  "stop_words": [
+    "de",
+    "do",
+    "da",
+    "dos",
+    "das",
+    "em",
+    "no",
+    "na",
+    "nos",
+    "nas",
+    "com",
+    "sem",
+    "para",
+    "pra",
+    "por",
+    "sobre",
+    "a",
+    "o",
+    "as",
+    "os",
+    "e",
+    "um",
+    "uma",
+    "uns",
+    "umas",
+    "ao",
+    "aos",
+    "à",
+    "às",
+    "tipo",
+    "sabor",
+    "uht",
+    "integral",
+    "desnatado",
+    "desnatada",
+    "semidesnatado",
+    "semidesnatada",
+    "orgânico",
+    "orgânica",
+    "organico",
+    "organica",
+    "light",
+    "diet",
+    "zero",
+    "fresco",
+    "fresca",
+    "frescos",
+    "frescas"
+  ],
+  "number_forms": {
+    "Abacate": [
+      "Abacate",
+      "Abacates",
+      "m"
+    ],
+    "Abacaxi": [
+      "Abacaxi",
+      "Abacaxis",
+      "m"
+    ],
+    "Abóbora": [
+      "Abóbora",
+      "Abóboras",
+      "f"
+    ],
+    "Abobrinha": [
+      "Abobrinha",
+      "Abobrinhas",
+      "f"
+    ],
+    "Alho-poró": [
+      "Alho-poró",
+      "Alhos-porós",
+      "m"
+    ],
+    "Almôndega": [
+      "Almôndega",
+      "Almôndegas",
+      "f"
+    ],
+    "Ameixa": [
+      "Ameixa",
+      "Ameixas",
+      "f"
+    ],
+    "Banana": [
+      "Banana",
+      "Bananas",
+      "f"
+    ],
+    "Batata": [
+      "Batata",
+      "Batatas",
+      "f"
+    ],
+    "Batata-doce": [
+      "Batata-doce",
+      "Batatas-doces",
+      "f"
+    ],
+    "Berinjela": [
+      "Berinjela",
+      "Berinjelas",
+      "f"
+    ],
+    "Beterraba": [
+      "Beterraba",
+      "Beterrabas",
+      "f"
+    ],
+    "Biscoito": [
+      "Biscoito",
+      "Biscoitos",
+      "m"
+    ],
+    "Bolacha": [
+      "Bolacha",
+      "Bolachas",
+      "f"
+    ],
+    "Bolo": [
+      "Bolo",
+      "Bolos",
+      "m"
+    ],
+    "Brócolis": [
+      "Brócolis",
+      "Brócolis",
+      "m"
+    ],
+    "Caju": [
+      "Caju",
+      "Cajus",
+      "m"
+    ],
+    "Caqui": [
+      "Caqui",
+      "Caquis",
+      "m"
+    ],
+    "Cebola": [
+      "Cebola",
+      "Cebolas",
+      "f"
+    ],
+    "Cenoura": [
+      "Cenoura",
+      "Cenouras",
+      "f"
+    ],
+    "Chuchu": [
+      "Chuchu",
+      "Chuchus",
+      "m"
+    ],
+    "Couve-flor": [
+      "Couve-flor",
+      "Couves-flores",
+      "f"
+    ],
+    "Goiaba": [
+      "Goiaba",
+      "Goiabas",
+      "f"
+    ],
+    "Hambúrguer": [
+      "Hambúrguer",
+      "Hambúrgueres",
+      "m"
+    ],
+    "Iogurte": [
+      "Iogurte",
+      "Iogurtes",
+      "m"
+    ],
+    "Jabuticaba": [
+      "Jabuticaba",
+      "Jabuticabas",
+      "f"
+    ],
+    "Jiló": [
+      "Jiló",
+      "Jilós",
+      "m"
+    ],
+    "Laranja": [
+      "Laranja",
+      "Laranjas",
+      "f"
+    ],
+    "Limão": [
+      "Limão",
+      "Limões",
+      "m"
+    ],
+    "Linguiça": [
+      "Linguiça",
+      "Linguiças",
+      "f"
+    ],
+    "Maçã": [
+      "Maçã",
+      "Maçãs",
+      "f"
+    ],
+    "Mamão": [
+      "Mamão",
+      "Mamões",
+      "m"
+    ],
+    "Manga": [
+      "Manga",
+      "Mangas",
+      "f"
+    ],
+    "Maracujá": [
+      "Maracujá",
+      "Maracujás",
+      "m"
+    ],
+    "Melancia": [
+      "Melancia",
+      "Melancias",
+      "f"
+    ],
+    "Melão": [
+      "Melão",
+      "Melões",
+      "m"
+    ],
+    "Mexerica": [
+      "Mexerica",
+      "Mexericas",
+      "f"
+    ],
+    "Morango": [
+      "Morango",
+      "Morangos",
+      "m"
+    ],
+    "Ovo": [
+      "Ovo",
+      "Ovos",
+      "m"
+    ],
+    "Pão": [
+      "Pão",
+      "Pães",
+      "m"
+    ],
+    "Pepino": [
+      "Pepino",
+      "Pepinos",
+      "m"
+    ],
+    "Pequi": [
+      "Pequi",
+      "Pequis",
+      "m"
+    ],
+    "Pera": [
+      "Pera",
+      "Peras",
+      "f"
+    ],
+    "Pêssego": [
+      "Pêssego",
+      "Pêssegos",
+      "m"
+    ],
+    "Pimentão": [
+      "Pimentão",
+      "Pimentões",
+      "m"
+    ],
+    "Pimenta": [
+      "Pimenta",
+      "Pimentas",
+      "f"
+    ],
+    "Quiabo": [
+      "Quiabo",
+      "Quiabos",
+      "m"
+    ],
+    "Repolho": [
+      "Repolho",
+      "Repolhos",
+      "m"
+    ],
+    "Salsicha": [
+      "Salsicha",
+      "Salsichas",
+      "f"
+    ],
+    "Tangerina": [
+      "Tangerina",
+      "Tangerinas",
+      "f"
+    ],
+    "Tomate": [
+      "Tomate",
+      "Tomates",
+      "m"
+    ],
+    "Tomatinho": [
+      "Tomatinho",
+      "Tomatinhos",
+      "m"
+    ],
+    "Vagem": [
+      "Vagem",
+      "Vagens",
+      "f"
+    ]
+  },
+  "agreement_forms": [
+    [
+      "orgânico",
+      "orgânica",
+      "orgânicos",
+      "orgânicas"
+    ],
+    [
+      "cozido",
+      "cozida",
+      "cozidos",
+      "cozidas"
+    ],
+    [
+      "cru",
+      "crua",
+      "crus",
+      "cruas"
+    ],
+    [
+      "fresco",
+      "fresca",
+      "frescos",
+      "frescas"
+    ],
+    [
+      "maduro",
+      "madura",
+      "maduros",
+      "maduras"
+    ],
+    [
+      "verde",
+      "verde",
+      "verdes",
+      "verdes"
+    ],
+    [
+      "vermelho",
+      "vermelha",
+      "vermelhos",
+      "vermelhas"
+    ],
+    [
+      "amarelo",
+      "amarela",
+      "amarelos",
+      "amarelas"
+    ],
+    [
+      "roxo",
+      "roxa",
+      "roxos",
+      "roxas"
+    ],
+    [
+      "branco",
+      "branca",
+      "brancos",
+      "brancas"
+    ],
+    [
+      "preto",
+      "preta",
+      "pretos",
+      "pretas"
+    ],
+    [
+      "doce",
+      "doce",
+      "doces",
+      "doces"
+    ],
+    [
+      "grande",
+      "grande",
+      "grandes",
+      "grandes"
+    ],
+    [
+      "médio",
+      "média",
+      "médios",
+      "médias"
+    ],
+    [
+      "pequeno",
+      "pequena",
+      "pequenos",
+      "pequenas"
+    ],
+    [
+      "inteiro",
+      "inteira",
+      "inteiros",
+      "inteiras"
+    ],
+    [
+      "picado",
+      "picada",
+      "picados",
+      "picadas"
+    ],
+    [
+      "ralado",
+      "ralada",
+      "ralados",
+      "raladas"
+    ],
+    [
+      "fatiado",
+      "fatiada",
+      "fatiados",
+      "fatiadas"
+    ],
+    [
+      "congelado",
+      "congelada",
+      "congelados",
+      "congeladas"
+    ],
+    [
+      "seco",
+      "seca",
+      "secos",
+      "secas"
+    ],
+    [
+      "moído",
+      "moída",
+      "moídos",
+      "moídas"
+    ],
+    [
+      "integral",
+      "integral",
+      "integrais",
+      "integrais"
+    ],
+    [
+      "caipira",
+      "caipira",
+      "caipiras",
+      "caipiras"
+    ],
+    [
+      "natural",
+      "natural",
+      "naturais",
+      "naturais"
+    ],
+    [
+      "desnatado",
+      "desnatada",
+      "desnatados",
+      "desnatadas"
+    ],
+    [
+      "defumado",
+      "defumada",
+      "defumados",
+      "defumadas"
+    ],
+    [
+      "temperado",
+      "temperada",
+      "temperados",
+      "temperadas"
+    ]
+  ],
+  "phrase_map": {
+    "pão de queijo": "Pão de queijo",
+    "pao de queijo": "Pão de queijo",
+    "pão de forma": "Pão de forma",
+    "pao de forma": "Pão de forma",
+    "farinha de rosca": "Farinha de rosca",
+    "creme de leite": "Creme de leite",
+    "leite condensado": "Leite condensado",
+    "doce de leite": "Doce de leite",
+    "leite de coco": "Leite de coco",
+    "leite em pó": "Leite em pó",
+    "leite em po": "Leite em pó",
+    "leite de soja": "Bebida vegetal",
+    "leite de aveia": "Bebida vegetal",
+    "leite de amêndoa": "Bebida vegetal",
+    "leite de amendoa": "Bebida vegetal",
+    "leite vegetal": "Bebida vegetal",
+    "bebida vegetal": "Bebida vegetal",
+    "requeijão cremoso": "Requeijão",
+    "requeijao cremoso": "Requeijão",
+    "extrato de tomate": "Extrato de tomate",
+    "molho de tomate": "Molho de tomate",
+    "passata de tomate": "Molho de tomate",
+    "polpa de tomate": "Molho de tomate",
+    "tomate pelado": "Molho de tomate",
+    "tomates pelados": "Molho de tomate",
+    "tomate cereja": "Tomatinho",
+    "tomate-cereja": "Tomatinho",
+    "tomate sweet grape": "Tomatinho",
+    "batata doce": "Batata-doce",
+    "batata-doce": "Batata-doce",
+    "batata palha": "Batata palha",
+    "couve-flor": "Couve-flor",
+    "couve flor": "Couve-flor",
+    "alho-poró": "Alho-poró",
+    "alho poró": "Alho-poró",
+    "alho poro": "Alho-poró",
+    "cheiro-verde": "Cheiro-verde",
+    "cheiro verde": "Cheiro-verde",
+    "farinha de mandioca": "Farinha de mandioca",
+    "farinha de trigo": "Farinha de trigo",
+    "farinha de milho": "Farinha de milho",
+    "amido de milho": "Amido de milho",
+    "açúcar mascavo": "Açúcar mascavo",
+    "acucar mascavo": "Açúcar mascavo",
+    "açúcar de confeiteiro": "Açúcar de confeiteiro",
+    "acucar de confeiteiro": "Açúcar de confeiteiro",
+    "água de coco": "Água de coco",
+    "agua de coco": "Água de coco",
+    "água sanitária": "Água sanitária",
+    "agua sanitaria": "Água sanitária",
+    "papel higiênico": "Papel higiênico",
+    "papel higienico": "Papel higiênico",
+    "ração para gatos": "Ração para gatos",
+    "racao para gatos": "Ração para gatos",
+    "ração para gato": "Ração para gatos",
+    "alimento para gatos": "Ração para gatos",
+    "ração para cães": "Ração para cães",
+    "racao para caes": "Ração para cães",
+    "ração para cachorro": "Ração para cães",
+    "alimento para cães": "Ração para cães",
+    "areia para gatos": "Areia para gatos",
+    "areia sanitária": "Areia para gatos",
+    "areia higiênica": "Areia para gatos"
+  },
+  "keyword_map": {
+    "abacate": "Abacate",
+    "abacates": "Abacate",
+    "abacaxi": "Abacaxi",
+    "abacaxis": "Abacaxi",
+    "abóbora": "Abóbora",
+    "abóboras": "Abóbora",
+    "abobrinha": "Abobrinha",
+    "abobrinhas": "Abobrinha",
+    "alho-poró": "Alho-poró",
+    "alhos-porós": "Alho-poró",
+    "almôndega": "Almôndega",
+    "almôndegas": "Almôndega",
+    "ameixa": "Ameixa",
+    "ameixas": "Ameixa",
+    "banana": "Banana",
+    "bananas": "Banana",
+    "batata": "Batata",
+    "batatas": "Batata",
+    "batata-doce": "Batata-doce",
+    "batatas-doces": "Batata-doce",
+    "berinjela": "Berinjela",
+    "berinjelas": "Berinjela",
+    "beterraba": "Beterraba",
+    "beterrabas": "Beterraba",
+    "biscoito": "Biscoito",
+    "biscoitos": "Biscoito",
+    "bolacha": "Bolacha",
+    "bolachas": "Bolacha",
+    "bolo": "Bolo",
+    "bolos": "Bolo",
+    "brócolis": "Brócolis",
+    "caju": "Caju",
+    "cajus": "Caju",
+    "caqui": "Caqui",
+    "caquis": "Caqui",
+    "cebola": "Cebola",
+    "cebolas": "Cebola",
+    "cenoura": "Cenoura",
+    "cenouras": "Cenoura",
+    "chuchu": "Chuchu",
+    "chuchus": "Chuchu",
+    "couve-flor": "Couve-flor",
+    "couves-flores": "Couve-flor",
+    "goiaba": "Goiaba",
+    "goiabas": "Goiaba",
+    "hambúrguer": "Hambúrguer",
+    "hambúrgueres": "Hambúrguer",
+    "iogurte": "Iogurte",
+    "iogurtes": "Iogurte",
+    "jabuticaba": "Jabuticaba",
+    "jabuticabas": "Jabuticaba",
+    "jiló": "Jiló",
+    "jilós": "Jiló",
+    "laranja": "Laranja",
+    "laranjas": "Laranja",
+    "limão": "Limão",
+    "limões": "Limão",
+    "linguiça": "Linguiça",
+    "linguiças": "Linguiça",
+    "maçã": "Maçã",
+    "maçãs": "Maçã",
+    "mamão": "Mamão",
+    "mamões": "Mamão",
+    "manga": "Manga",
+    "mangas": "Manga",
+    "maracujá": "Maracujá",
+    "maracujás": "Maracujá",
+    "melancia": "Melancia",
+    "melancias": "Melancia",
+    "melão": "Melão",
+    "melões": "Melão",
+    "mexerica": "Mexerica",
+    "mexericas": "Mexerica",
+    "morango": "Morango",
+    "morangos": "Morango",
+    "ovo": "Ovo",
+    "ovos": "Ovo",
+    "pão": "Pão",
+    "pães": "Pão",
+    "pepino": "Pepino",
+    "pepinos": "Pepino",
+    "pequi": "Pequi",
+    "pequis": "Pequi",
+    "pera": "Pera",
+    "peras": "Pera",
+    "pêssego": "Pêssego",
+    "pêssegos": "Pêssego",
+    "pimentão": "Pimentão",
+    "pimentões": "Pimentão",
+    "pimenta": "Pimenta",
+    "pimentas": "Pimenta",
+    "quiabo": "Quiabo",
+    "quiabos": "Quiabo",
+    "repolho": "Repolho",
+    "repolhos": "Repolho",
+    "salsicha": "Salsicha",
+    "salsichas": "Salsicha",
+    "tangerina": "Tangerina",
+    "tangerinas": "Tangerina",
+    "tomate": "Tomate",
+    "tomates": "Tomate",
+    "tomatinho": "Tomatinho",
+    "tomatinhos": "Tomatinho",
+    "vagem": "Vagem",
+    "vagens": "Vagem",
+    "maca": "Maçã",
+    "macas": "Maçã",
+    "limao": "Limão",
+    "limoes": "Limão",
+    "mamao": "Mamão",
+    "papaia": "Mamão",
+    "melao": "Melão",
+    "pao": "Pão",
+    "paes": "Pão",
+    "pãozinho": "Pão",
+    "pãezinhos": "Pão",
+    "bisnaguinha": "Pão",
+    "bisnaguinhas": "Pão",
+    "bergamota": "Tangerina",
+    "bergamotas": "Tangerina",
+    "ponkan": "Tangerina",
+    "poncã": "Tangerina",
+    "mandioca": "Mandioca",
+    "aipim": "Mandioca",
+    "macaxeira": "Mandioca",
+    "alface": "Alface",
+    "alfaces": "Alface",
+    "rúcula": "Rúcula",
+    "rucula": "Rúcula",
+    "couve": "Couve",
+    "agrião": "Agrião",
+    "agriao": "Agrião",
+    "espinafre": "Espinafre",
+    "alho": "Alho",
+    "uva": "Uva",
+    "uvas": "Uva",
+    "kiwi": "Kiwi",
+    "quiuí": "Kiwi",
+    "inhame": "Inhame",
+    "cará": "Cará",
+    "milho": "Milho",
+    "leite": "Leite",
+    "iogurt": "Iogurte",
+    "yogurt": "Iogurte",
+    "queijo": "Queijo",
+    "queijos": "Queijo",
+    "muçarela": "Muçarela",
+    "mussarela": "Muçarela",
+    "mozarela": "Muçarela",
+    "mozzarella": "Muçarela",
+    "requeijão": "Requeijão",
+    "requeijao": "Requeijão",
+    "manteiga": "Manteiga",
+    "margarina": "Margarina",
+    "ricota": "Ricota",
+    "nata": "Nata",
+    "presunto": "Presunto",
+    "mortadela": "Mortadela",
+    "salame": "Salame",
+    "bacon": "Bacon",
+    "toucinho": "Bacon",
+    "frango": "Frango",
+    "carne": "Carne",
+    "patinho": "Carne",
+    "acém": "Carne",
+    "acem": "Carne",
+    "alcatra": "Carne",
+    "coxão": "Carne",
+    "picanha": "Carne",
+    "maminha": "Carne",
+    "fraldinha": "Carne",
+    "peixe": "Peixe",
+    "tilápia": "Peixe",
+    "tilapia": "Peixe",
+    "atum": "Atum",
+    "sardinha": "Sardinha",
+    "sardinhas": "Sardinha",
+    "arroz": "Arroz",
+    "feijão": "Feijão",
+    "feijao": "Feijão",
+    "feijões": "Feijão",
+    "lentilha": "Lentilha",
+    "lentilhas": "Lentilha",
+    "grão-de-bico": "Grão-de-bico",
+    "grao-de-bico": "Grão-de-bico",
+    "ervilha": "Ervilha",
+    "ervilhas": "Ervilha",
+    "macarrão": "Macarrão",
+    "macarrao": "Macarrão",
+    "espaguete": "Macarrão",
+    "penne": "Macarrão",
+    "parafuso": "Macarrão",
+    "talharim": "Macarrão",
+    "lasanha": "Macarrão",
+    "miojo": "Macarrão",
+    "farinha": "Farinha",
+    "fubá": "Fubá",
+    "fuba": "Fubá",
+    "polvilho": "Polvilho",
+    "tapioca": "Tapioca",
+    "cuscuz": "Cuscuz",
+    "flocão": "Cuscuz",
+    "flocao": "Cuscuz",
+    "açúcar": "Açúcar",
+    "acucar": "Açúcar",
+    "sal": "Sal",
+    "óleo": "Óleo",
+    "oleo": "Óleo",
+    "azeite": "Azeite",
+    "vinagre": "Vinagre",
+    "fermento": "Fermento",
+    "maionese": "Maionese",
+    "ketchup": "Ketchup",
+    "catchup": "Ketchup",
+    "mostarda": "Mostarda",
+    "mel": "Mel",
+    "geleia": "Geleia",
+    "geléia": "Geleia",
+    "goiabada": "Goiabada",
+    "café": "Café",
+    "cafe": "Café",
+    "chá": "Chá",
+    "achocolatado": "Achocolatado",
+    "nescau": "Achocolatado",
+    "toddy": "Achocolatado",
+    "suco": "Suco",
+    "refrigerante": "Refrigerante",
+    "guaraná": "Refrigerante",
+    "guarana": "Refrigerante",
+    "água": "Água",
+    "agua": "Água",
+    "cerveja": "Cerveja",
+    "chopp": "Cerveja",
+    "vinho": "Vinho",
+    "cachaça": "Cachaça",
+    "cachaca": "Cachaça",
+    "chocolate": "Chocolate",
+    "torrada": "Torrada",
+    "torradas": "Torrada",
+    "cereal": "Cereal",
+    "cereais": "Cereal",
+    "granola": "Cereal",
+    "muesli": "Cereal",
+    "aveia": "Aveia",
+    "sorvete": "Sorvete",
+    "açaí": "Açaí",
+    "acai": "Açaí",
+    "detergente": "Detergente",
+    "sabão": "Sabão",
+    "sabao": "Sabão",
+    "amaciante": "Amaciante",
+    "desinfetante": "Desinfetante",
+    "sabonete": "Sabonete",
+    "xampu": "Xampu",
+    "shampoo": "Xampu",
+    "condicionador": "Condicionador",
+    "dentifrício": "Creme dental",
+    "dentifricio": "Creme dental",
+    "desodorante": "Desodorante"
+  },
+  "trailing_genre": [
+    "abacate",
+    "abacates",
+    "granola",
+    "muesli",
+    "cereal",
+    "cereais",
+    "iogurte",
+    "yogurt",
+    "sorvete",
+    "açaí",
+    "acai",
+    "leite",
+    "tomate",
+    "tomates"
+  ],
+  "ingredient_phrase_heads": [
+    "farinha",
+    "óleo",
+    "azeite",
+    "sal",
+    "açúcar",
+    "vinagre",
+    "fermento",
+    "amido"
+  ],
+  "phrase_connectors": [
+    "de",
+    "do",
+    "da",
+    "dos",
+    "das",
+    "d'"
+  ],
+  "shopping_container_heads": [
+    "fruta",
+    "frutas",
+    "verdura",
+    "verduras",
+    "legume",
+    "legumes",
+    "hortifruti",
+    "laticínio",
+    "laticínios",
+    "frios",
+    "condimento",
+    "condimentos",
+    "tempero",
+    "temperos",
+    "bebida",
+    "bebidas",
+    "congelado",
+    "congelados",
+    "snack",
+    "petisco",
+    "petiscos",
+    "conserva",
+    "conservas",
+    "enlatado",
+    "enlatados",
+    "carne",
+    "peixe",
+    "cereal",
+    "cereais",
+    "mercearia",
+    "matinais",
+    "misto"
+  ],
+  "umbrella_labels": [
+    "snacks & sweets",
+    "snack & dolci",
+    "snacks and sweets",
+    "snacks & süßwaren",
+    "cereals & legumes",
+    "cereali & legumi",
+    "cereals and legumes",
+    "getreide & hülsenfrüchte",
+    "vegetables",
+    "condiments",
+    "dairy",
+    "meat",
+    "fruit",
+    "fruits",
+    "gemüse",
+    "milchprodukte",
+    "fleisch",
+    "obst",
+    "fruits-based-foods",
+    "fruits based foods",
+    "plant-based-foods",
+    "plant-based-foods-and-beverages",
+    "sponge cake",
+    "farmaco",
+    "farmaci",
+    "medicine",
+    "medicines",
+    "medicinal",
+    "medicinale",
+    "medicinali",
+    "medikament",
+    "arzneimittel",
+    "médicament",
+    "médicaments",
+    "medicamento",
+    "medicamentos",
+    "药品",
+    "integratore alimentare",
+    "integratori alimentari",
+    "integratore",
+    "integratori",
+    "parafarmaco",
+    "parafarmaci",
+    "dispositivo medico",
+    "dispositivi medici",
+    "non alimentare",
+    "non-food",
+    "non food",
+    "nicht lebensmittel",
+    "non alimentaire",
+    "no alimentario",
+    "lanches e doces",
+    "doces e snacks",
+    "cereais e leguminosas",
+    "frutas",
+    "verduras",
+    "legumes",
+    "hortifruti",
+    "laticínios",
+    "carnes",
+    "condimentos",
+    "bebidas",
+    "padaria",
+    "frutos do mar",
+    "congelados",
+    "remédio",
+    "remédios",
+    "medicamento alimentar",
+    "suplemento alimentar",
+    "suplemento",
+    "suplementos",
+    "produto para saúde",
+    "não alimentício",
+    "não alimentar"
+  ],
+  "english_tab_labels": [
+    "vegetables",
+    "condiments",
+    "dairy",
+    "meat",
+    "fruit",
+    "fruits",
+    "snacks",
+    "cereals",
+    "legumes",
+    "beverages",
+    "bakery",
+    "seafood",
+    "fruitsbasedfoods",
+    "plantbasedfoods",
+    "spongecake"
+  ],
+  "synonyms": {
+    "yogurt": "iogurte",
+    "yoghurt": "iogurte",
+    "mozzarella": "muçarela",
+    "mussarela": "muçarela",
+    "shampoo": "xampu",
+    "aipim": "mandioca",
+    "macaxeira": "mandioca",
+    "bergamota": "tangerina",
+    "ponkan": "tangerina",
+    "jerimum": "abóbora",
+    "bolacha": "biscoito",
+    "catchup": "ketchup"
+  },
+  "categories": [
+    {
+      "cat": "pasta",
+      "terms": [
+        "macarrão",
+        "espaguete",
+        "penne",
+        "parafuso",
+        "fusilli",
+        "talharim",
+        "fettuccine",
+        "lasanha",
+        "nhoque",
+        "capelete",
+        "ravióli",
+        "rondelli",
+        "canelone",
+        "cabelo de anjo",
+        "miojo",
+        "lámen",
+        "massa",
+        "arroz",
+        "parboilizado",
+        "arbóreo",
+        "cevadinha",
+        "trigo para quibe",
+        "cuscuz",
+        "flocão"
+      ]
+    },
+    {
+      "cat": "pane",
+      "terms": [
+        "pão",
+        "pães",
+        "pãozinho",
+        "pãezinhos",
+        "bisnaguinha*",
+        "pão de forma",
+        "pão francês",
+        "pão de queijo",
+        "torrada*",
+        "cream cracker",
+        "bolacha de água e sal",
+        "biscoito de polvilho",
+        "pão sírio",
+        "pão árabe",
+        "ciabatta",
+        "baguete",
+        "focaccia",
+        "rap10",
+        "tortilha*",
+        "wrap",
+        "farinha de rosca",
+        "broa*",
+        "sanduíche"
+      ]
+    },
+    {
+      "cat": "latticini",
+      "terms": [
+        "leite",
+        "iogurte*",
+        "yogurt",
+        "coalhada",
+        "queijo*",
+        "muçarela",
+        "mussarela",
+        "mozzarella",
+        "parmesão",
+        "queijo minas",
+        "queijo coalho",
+        "queijo prato",
+        "requeijão",
+        "catupiry",
+        "manteiga",
+        "margarina",
+        "nata",
+        "creme de leite",
+        "chantilly",
+        "ricota",
+        "cottage",
+        "cream cheese",
+        "provolone",
+        "gorgonzola",
+        "brie",
+        "gouda",
+        "cheddar",
+        "ovo",
+        "ovos",
+        "kefir",
+        "leite fermentado"
+      ]
+    },
+    {
+      "cat": "conserve",
+      "terms": [
+        "molho de tomate",
+        "extrato de tomate",
+        "passata",
+        "polpa de tomate",
+        "tomate pelado",
+        "tomates pelados",
+        "molho+tomate",
+        "leite condensado",
+        "leite de coco",
+        "geleia*",
+        "goiabada",
+        "mel",
+        "feijão",
+        "feijoada pronta",
+        "lentilha*",
+        "grão de bico",
+        "milho verde",
+        "ervilha em lata",
+        "seleta",
+        "azeitona*",
+        "palmito",
+        "picles",
+        "conserva de",
+        "atum",
+        "sardinha em lata",
+        "caldo de",
+        "caldo em cubo",
+        "sachê de molho",
+        "molho pronto"
+      ]
+    },
+    {
+      "cat": "condimenti",
+      "terms": [
+        "óleo",
+        "azeite",
+        "vinagre",
+        "sal",
+        "pimenta do reino",
+        "pimenta calabresa",
+        "açúcar*",
+        "adoçante",
+        "farinha*",
+        "fubá",
+        "polvilho",
+        "tapioca",
+        "goma de tapioca",
+        "amido",
+        "maisena",
+        "maizena",
+        "fermento",
+        "bicarbonato",
+        "maionese",
+        "ketchup",
+        "catchup",
+        "mostarda",
+        "molho",
+        "shoyu",
+        "molho inglês",
+        "colorau",
+        "colorífico",
+        "açafrão",
+        "cúrcuma",
+        "cominho",
+        "páprica",
+        "curry",
+        "canela",
+        "noz moscada",
+        "cravo",
+        "orégano",
+        "alecrim",
+        "tomilho",
+        "manjericão",
+        "salsinha",
+        "cebolinha",
+        "coentro",
+        "cheiro verde",
+        "louro",
+        "tempero*",
+        "sazón",
+        "baunilha",
+        "essência",
+        "cacau em pó",
+        "chocolate em pó",
+        "pasta de amendoim",
+        "tahine"
+      ]
+    },
+    {
+      "cat": "bevande",
+      "terms": [
+        "água",
+        "água de coco",
+        "cerveja*",
+        "chopp",
+        "vinho*",
+        "cachaça",
+        "vodka",
+        "suco*",
+        "néctar",
+        "refresco",
+        "refrigerante*",
+        "guaraná",
+        "coca cola",
+        "café",
+        "chá",
+        "chá mate",
+        "erva mate",
+        "camomila",
+        "achocolatado",
+        "nescau",
+        "toddy",
+        "bebida*",
+        "energético",
+        "isotônico",
+        "limonada",
+        "kombucha"
+      ]
+    },
+    {
+      "cat": "carne",
+      "terms": [
+        "carne*",
+        "frango",
+        "sobrecoxa",
+        "coxa de frango",
+        "peito de frango",
+        "patinho",
+        "acém",
+        "alcatra",
+        "coxão*",
+        "contrafilé",
+        "filé mignon",
+        "picanha",
+        "maminha",
+        "fraldinha",
+        "costela",
+        "cupim",
+        "músculo",
+        "paleta",
+        "pernil",
+        "lombo",
+        "porco",
+        "suíno",
+        "bisteca",
+        "bife*",
+        "hambúrguer*",
+        "almôndega*",
+        "linguiça*",
+        "salsicha*",
+        "presunto",
+        "apresuntado",
+        "mortadela",
+        "salame",
+        "peito de peru",
+        "peru",
+        "bacon",
+        "toucinho",
+        "torresmo",
+        "carne seca",
+        "charque",
+        "cordeiro",
+        "fígado",
+        "moela"
+      ]
+    },
+    {
+      "cat": "pesce",
+      "terms": [
+        "peixe*",
+        "tilápia",
+        "salmão",
+        "atum",
+        "sardinha*",
+        "bacalhau",
+        "merluza",
+        "pescada",
+        "cação",
+        "tambaqui",
+        "pintado",
+        "camarão",
+        "camarões",
+        "lula",
+        "polvo",
+        "mexilhão",
+        "mexilhões",
+        "marisco*",
+        "kani",
+        "filé de peixe"
+      ]
+    },
+    {
+      "cat": "frutta",
+      "terms": [
+        "fruta*",
+        "maçã*",
+        "pera",
+        "peras",
+        "banana*",
+        "laranja*",
+        "tangerina*",
+        "mexerica*",
+        "bergamota*",
+        "ponkan",
+        "limão",
+        "limões",
+        "lima",
+        "mamão",
+        "mamões",
+        "papaia",
+        "manga",
+        "mangas",
+        "abacaxi*",
+        "melão",
+        "melões",
+        "melancia*",
+        "uva",
+        "uvas",
+        "morango*",
+        "goiaba*",
+        "maracujá*",
+        "caju",
+        "cajus",
+        "caqui*",
+        "jabuticaba*",
+        "acerola*",
+        "açaí",
+        "cupuaçu",
+        "graviola",
+        "pitanga*",
+        "carambola*",
+        "pitaya*",
+        "kiwi",
+        "ameixa*",
+        "pêssego*",
+        "nectarina*",
+        "figo",
+        "figos",
+        "coco",
+        "cocos",
+        "abacate*",
+        "romã*",
+        "framboesa*",
+        "mirtilo*",
+        "amora*",
+        "tâmara*",
+        "damasco*"
+      ]
+    },
+    {
+      "cat": "verdura",
+      "terms": [
+        "verdura*",
+        "legume*",
+        "salada*",
+        "alface*",
+        "rúcula",
+        "agrião",
+        "couve",
+        "couve flor",
+        "brócolis",
+        "repolho*",
+        "acelga",
+        "espinafre",
+        "almeirão",
+        "chicória",
+        "escarola",
+        "ora pro nobis",
+        "tomate*",
+        "tomatinho*",
+        "cebola*",
+        "alho",
+        "alho poró",
+        "cenoura*",
+        "batata*",
+        "batata doce",
+        "mandioca",
+        "aipim",
+        "macaxeira",
+        "mandioquinha",
+        "inhame",
+        "cará",
+        "abóbora*",
+        "cabotiá",
+        "moranga",
+        "abobrinha*",
+        "berinjela*",
+        "pimentão",
+        "pimentões",
+        "pepino*",
+        "chuchu*",
+        "quiabo*",
+        "jiló*",
+        "maxixe*",
+        "vagem",
+        "vagens",
+        "ervilha*",
+        "milho",
+        "beterraba*",
+        "rabanete*",
+        "nabo",
+        "gengibre",
+        "cogumelo*",
+        "champignon",
+        "shimeji",
+        "salsão",
+        "aipo",
+        "pequi*",
+        "palmito pupunha"
+      ]
+    },
+    {
+      "cat": "surgelati",
+      "terms": [
+        "congelado*",
+        "congelada*",
+        "sorvete*",
+        "picolé*",
+        "polpa de fruta",
+        "batata pré frita",
+        "pão de queijo congelado",
+        "nuggets",
+        "empanado*",
+        "pizza congelada",
+        "lasanha congelada",
+        "seara lasanha"
+      ]
+    },
+    {
+      "cat": "snack",
+      "terms": [
+        "biscoito*",
+        "bolacha*",
+        "chocolate*",
+        "bombom",
+        "bombons",
+        "brigadeiro",
+        "paçoca*",
+        "pé de moleque",
+        "doce*",
+        "doce de leite",
+        "bala",
+        "balas",
+        "chiclete*",
+        "salgadinho*",
+        "batata palha",
+        "batata chips",
+        "pipoca*",
+        "amendoim",
+        "castanha*",
+        "nozes",
+        "amêndoa*",
+        "bolo*",
+        "bolinho*",
+        "panetone",
+        "chocotone",
+        "wafer*",
+        "waffle",
+        "rosquinha*",
+        "sequilho*",
+        "sobremesa",
+        "gelatina",
+        "pudim",
+        "mousse",
+        "barra de cereal",
+        "snack*",
+        "petisco*"
+      ]
+    },
+    {
+      "cat": "cereali",
+      "terms": [
+        "cereal",
+        "cereais",
+        "granola",
+        "muesli",
+        "aveia",
+        "flocos de milho",
+        "sucrilhos",
+        "quinoa",
+        "chia",
+        "linhaça",
+        "farelo*",
+        "mingau",
+        "farinha láctea",
+        "mucilon"
+      ]
+    },
+    {
+      "cat": "igiene",
+      "terms": [
+        "sabonete*",
+        "xampu",
+        "shampoo",
+        "condicionador",
+        "creme dental",
+        "pasta de dente",
+        "escova de dente*",
+        "fio dental",
+        "enxaguante",
+        "desodorante",
+        "papel higiênico",
+        "lenço*",
+        "cotonete*",
+        "hastes flexíveis",
+        "absorvente*",
+        "aparelho de barbear",
+        "lâmina de barbear",
+        "espuma de barbear",
+        "hidratante",
+        "protetor solar",
+        "algodão",
+        "fralda*"
+      ]
+    },
+    {
+      "cat": "pulizia",
+      "terms": [
+        "detergente",
+        "sabão",
+        "sabão em pó",
+        "sabão em barra",
+        "lava roupas",
+        "amaciante",
+        "alvejante",
+        "água sanitária",
+        "desinfetante",
+        "multiuso",
+        "desengordurante",
+        "limpador",
+        "limpa vidros",
+        "lustra móveis",
+        "esponja*",
+        "palha de aço",
+        "bombril",
+        "saco de lixo",
+        "papel toalha",
+        "tira manchas",
+        "lava louças"
+      ]
+    },
+    {
+      "cat": "animali",
+      "terms": [
+        "ração",
+        "rações",
+        "ração para cães",
+        "ração para gatos",
+        "ração+gato",
+        "ração+cachorro",
+        "areia para gatos",
+        "areia sanitária",
+        "areia higiênica",
+        "petisco para cães",
+        "petisco para gatos",
+        "biscoito para cães",
+        "alimento para pássaros",
+        "alimento para peixes",
+        "sachê para gatos",
+        "sachê para cães",
+        "tapete higiênico",
+        "pet food"
+      ]
+    }
+  ],
+  "brands": [
+    {
+      "cat": "snack",
+      "terms": [
+        "bauducco",
+        "marilan",
+        "piraquê",
+        "mabel",
+        "vitarella",
+        "fortaleza",
+        "trakinas",
+        "passatempo",
+        "negresco",
+        "bono",
+        "oreo",
+        "club social",
+        "lacta",
+        "garoto",
+        "nestlé",
+        "hershey's",
+        "arcor",
+        "elma chips",
+        "ruffles",
+        "doritos",
+        "fandangos",
+        "cheetos",
+        "torcida",
+        "pringles",
+        "yoki",
+        "dori",
+        "santa helena",
+        "kinder",
+        "kit kat",
+        "bis",
+        "sonho de valsa",
+        "ouro branco",
+        "trento",
+        "fini"
+      ]
+    },
+    {
+      "cat": "pasta",
+      "terms": [
+        "adria",
+        "renata",
+        "dona benta",
+        "santa amália",
+        "barilla",
+        "vilma",
+        "galo",
+        "camil",
+        "tio joão",
+        "prato fino",
+        "nissin"
+      ]
+    },
+    {
+      "cat": "latticini",
+      "terms": [
+        "itambé",
+        "piracanjuba",
+        "parmalat",
+        "italac",
+        "tirol",
+        "elegê",
+        "batavo",
+        "vigor",
+        "danone",
+        "polenguinho",
+        "polenghi",
+        "tirolez",
+        "catupiry",
+        "aviação",
+        "qualy",
+        "doriana",
+        "delícia",
+        "yakult",
+        "frimesa",
+        "aurora laticínios",
+        "ninho",
+        "molico"
+      ]
+    },
+    {
+      "cat": "conserve",
+      "terms": [
+        "quero",
+        "fugini",
+        "pomarola",
+        "elefante",
+        "heinz",
+        "predilecta",
+        "oderich",
+        "gomes da costa",
+        "coqueiro",
+        "sofruta",
+        "cica",
+        "tarantella"
+      ]
+    },
+    {
+      "cat": "bevande",
+      "terms": [
+        "ypê água",
+        "crystal",
+        "minalba",
+        "bonafont",
+        "indaiá",
+        "del valle",
+        "maguary",
+        "tang",
+        "clight",
+        "antarctica",
+        "skol",
+        "brahma",
+        "heineken",
+        "itaipava",
+        "amstel",
+        "spaten",
+        "pilão",
+        "melitta",
+        "3 corações",
+        "santa clara",
+        "leão",
+        "matte leão",
+        "red bull",
+        "monster",
+        "gatorade",
+        "coca cola",
+        "sprite",
+        "fanta",
+        "pepsi"
+      ]
+    }
+  ],
+  "piece_produce": [
+    "abacate*",
+    "banana*",
+    "maçã*",
+    "pera",
+    "peras",
+    "laranja",
+    "laranjas",
+    "tangerina*",
+    "mexerica*",
+    "bergamota*",
+    "ponkan",
+    "limão",
+    "limões",
+    "lima",
+    "kiwi",
+    "manga",
+    "mangas",
+    "abacaxi*",
+    "melão",
+    "melões",
+    "melancia*",
+    "nectarina*",
+    "damasco*",
+    "pêssego*",
+    "ameixa*",
+    "figo",
+    "figos",
+    "romã*",
+    "mamão",
+    "mamões",
+    "coco",
+    "cocos",
+    "caqui*",
+    "goiaba*",
+    "maracujá*",
+    "caju",
+    "cajus",
+    "cebola*",
+    "alho",
+    "batata*",
+    "mandioquinha",
+    "inhame",
+    "cará",
+    "abobrinha*",
+    "berinjela*",
+    "pimentão",
+    "pimentões",
+    "cenoura*",
+    "alho poró",
+    "chuchu*",
+    "salada",
+    "alface*",
+    "couve flor",
+    "repolho*",
+    "pepino*",
+    "abóbora*",
+    "moranga",
+    "beterraba*",
+    "tomate*",
+    "tomatinho*",
+    "rúcula",
+    "agrião",
+    "espinafre",
+    "couve",
+    "brócolis",
+    "quiabo*",
+    "jiló*",
+    "vagem",
+    "ervilha*",
+    "milho verde"
+  ],
+  "classic_piece_defaults": [
+    "abacate",
+    "abacates",
+    "banana*",
+    "maçã",
+    "maçãs",
+    "pera",
+    "peras",
+    "laranja",
+    "laranjas",
+    "tangerina",
+    "tangerinas",
+    "mexerica",
+    "mexericas",
+    "limão",
+    "limões",
+    "lima",
+    "kiwi",
+    "manga",
+    "mangas",
+    "cebola*",
+    "alho",
+    "pimentão",
+    "pimentões",
+    "tomate*",
+    "ovo",
+    "ovos"
+  ],
+  "produce_preparations": [
+    "por kg",
+    "o quilo",
+    "em cubos",
+    "picad*",
+    "fatiad*",
+    "em rodelas",
+    "maço",
+    "folhas",
+    "a granel",
+    "moíd*",
+    "ralad*",
+    "descascad*",
+    "passata",
+    "molho",
+    "extrato",
+    "concentrad*",
+    "polpa",
+    "sec*",
+    "desidratad*",
+    "em conserva",
+    "em óleo",
+    "em pó",
+    "palha",
+    "chips",
+    "congelad*"
+  ],
+  "processed": [
+    "geleia*",
+    "goiabada",
+    "doce de",
+    "doce",
+    "iogurte",
+    "yogurt",
+    "suco",
+    "néctar",
+    "sorvete",
+    "creme",
+    "bolo",
+    "biscoito*",
+    "bolacha*",
+    "molho",
+    "extrato",
+    "passata",
+    "pelad*",
+    "polpa",
+    "concentrad*",
+    "em conserva",
+    "em óleo",
+    "em calda",
+    "calda",
+    "xarope",
+    "desidratad*",
+    "sec*",
+    "passa",
+    "cristalizad*",
+    "snack",
+    "chips",
+    "palha",
+    "barra*",
+    "pudim",
+    "mousse",
+    "gelatina",
+    "bebida*",
+    "refresco"
+  ],
+  "recipe_match": {
+    "noun_head": "first",
+    "head_breaks": [],
+    "modifiers_distinguish": false,
+    "elision": true,
+    "prep_words": [
+      "moído",
+      "moída",
+      "moídos",
+      "moídas",
+      "picado",
+      "picada",
+      "picados",
+      "picadas",
+      "ralado",
+      "ralada",
+      "ralados",
+      "raladas",
+      "fresco",
+      "fresca",
+      "frescos",
+      "frescas",
+      "seco",
+      "seca",
+      "secos",
+      "secas",
+      "desidratado",
+      "desidratada",
+      "desidratados",
+      "desidratadas",
+      "inteiro",
+      "inteira",
+      "inteiros",
+      "inteiras",
+      "triturado",
+      "triturada",
+      "triturados",
+      "trituradas",
+      "congelado",
+      "congelada",
+      "congelados",
+      "congeladas",
+      "fatiado",
+      "fatiada",
+      "fatiados",
+      "fatiadas",
+      "cortado",
+      "cortada",
+      "cortados",
+      "cortadas",
+      "descascado",
+      "descascada",
+      "descascados",
+      "descascadas",
+      "lavado",
+      "lavada",
+      "lavados",
+      "lavadas",
+      "limpo",
+      "limpa",
+      "limpos",
+      "limpas",
+      "desossado",
+      "desossada",
+      "desossados",
+      "desossadas",
+      "escorrido",
+      "escorrida",
+      "escorridos",
+      "escorridas",
+      "derretido",
+      "derretida",
+      "derretidos",
+      "derretidas",
+      "batido",
+      "batida",
+      "batidos",
+      "batidas",
+      "peneirado",
+      "peneirada",
+      "peneirados",
+      "peneiradas",
+      "amassado",
+      "amassada",
+      "amassados",
+      "amassadas",
+      "cozido",
+      "cozida",
+      "cozidos",
+      "cozidas",
+      "torrado",
+      "torrada",
+      "torrados",
+      "torradas",
+      "orgânico",
+      "orgânica",
+      "orgânicos",
+      "orgânicas",
+      "puro",
+      "pura",
+      "puros",
+      "puras",
+      "selecionado",
+      "selecionada",
+      "selecionados",
+      "selecionadas",
+      "fino",
+      "fina",
+      "finos",
+      "finas",
+      "grosso",
+      "grossa",
+      "grossos",
+      "grossas",
+      "pequeno",
+      "pequena",
+      "pequenos",
+      "pequenas",
+      "médio",
+      "média",
+      "médios",
+      "médias",
+      "maduro",
+      "madura",
+      "maduros",
+      "maduras",
+      "amolecido",
+      "amolecida",
+      "amolecidos",
+      "amolecidas",
+      "na hora",
+      "finamente",
+      "grosseiramente",
+      "bem",
+      "sem pele",
+      "sem osso",
+      "sem sementes",
+      "natural",
+      "naturais",
+      "extra",
+      "grande",
+      "grandes",
+      "dente",
+      "dentes",
+      "ramo",
+      "ramos",
+      "talo",
+      "talos",
+      "filé",
+      "filés",
+      "xícara",
+      "xícaras",
+      "colher",
+      "colheres",
+      "pitada",
+      "maço"
+    ],
+    "form_words": [
+      "pó",
+      "folha",
+      "folhas",
+      "semente",
+      "sementes",
+      "pau",
+      "paus",
+      "rama",
+      "ramas",
+      "flocos",
+      "floco",
+      "grãos",
+      "grão",
+      "cubos",
+      "cubo",
+      "lascas",
+      "raspas"
+    ],
+    "preparation_heads": [
+      "tempero",
+      "base",
+      "mistura",
+      "preparado",
+      "marinada",
+      "xarope",
+      "molho",
+      "caldo",
+      "creme",
+      "pasta",
+      "geleia",
+      "condimento",
+      "especiarias"
+    ]
+  },
+  "recipe_weak_tokens": [
+    "arroz",
+    "massa",
+    "macarrão",
+    "pão",
+    "leite",
+    "óleo",
+    "azeite",
+    "vinho",
+    "vinagre",
+    "sal",
+    "pimenta",
+    "água",
+    "ovos",
+    "ovo",
+    "carne",
+    "peixe",
+    "frango",
+    "queijo",
+    "iogurte",
+    "mel",
+    "farinha",
+    "açúcar",
+    "biscoitos",
+    "biscoito",
+    "suco",
+    "molho",
+    "creme",
+    "nata",
+    "manteiga",
+    "presunto",
+    "salame",
+    "atum",
+    "milho",
+    "ervilha",
+    "ervilhas",
+    "feijão",
+    "lentilha",
+    "batatas",
+    "batata",
+    "maçã",
+    "maçãs",
+    "banana",
+    "salada",
+    "tomate",
+    "tomates",
+    "cebola",
+    "alho",
+    "abobrinha",
+    "abobrinhas",
+    "cenouras",
+    "cenoura",
+    "integral",
+    "clássico",
+    "tradicional",
+    "fresco",
+    "fresca",
+    "doce",
+    "branco",
+    "vermelho",
+    "vermelha",
+    "grande",
+    "baby",
+    "mini",
+    "cru",
+    "crua",
+    "virgem"
+  ],
+  "recipe_free_staples": [
+    "água",
+    "sal",
+    "sal grosso",
+    "sal refinado",
+    "sal marinho",
+    "pimenta",
+    "pimenta do reino",
+    "pimenta-do-reino",
+    "pimenta preta",
+    "pimenta branca",
+    "óleo",
+    "óleo vegetal",
+    "óleo de soja",
+    "óleo de girassol",
+    "óleo de canola",
+    "azeite",
+    "azeite de oliva",
+    "azeite extravirgem",
+    "azeite extra virgem"
+  ],
+  "prepared_salad": {
+    "phrases": [
+      [
+        "salada",
+        "de",
+        "arroz"
+      ],
+      [
+        "salada",
+        "de",
+        "macarrão"
+      ],
+      [
+        "salada",
+        "de",
+        "massa"
+      ],
+      [
+        "salada",
+        "de",
+        "batata"
+      ],
+      [
+        "salada",
+        "de",
+        "quinoa"
+      ],
+      [
+        "salada",
+        "de",
+        "cuscuz"
+      ],
+      [
+        "salada",
+        "de",
+        "grãos"
+      ],
+      [
+        "salada",
+        "de",
+        "feijão"
+      ],
+      [
+        "salada",
+        "de",
+        "grão de bico"
+      ],
+      [
+        "salada",
+        "de",
+        "lentilha"
+      ],
+      [
+        "salada",
+        "de",
+        "trigo"
+      ],
+      [
+        "salada",
+        "de",
+        "frutas"
+      ]
+    ],
+    "requires": [
+      [
+        "arroz",
+        "salada"
+      ],
+      [
+        "macarrão",
+        "salada"
+      ]
+    ]
+  },
+  "translated_from": "en",
+  "translated_with": "ai:claude",
+  "company_stop_words": [
+    "laboratório",
+    "laboratórios",
+    "laboratorio",
+    "laboratorios",
+    "farmacêutica",
+    "farmacêutico",
+    "farmaceutica",
+    "farmaceutico",
+    "indústria",
+    "indústrias",
+    "industria",
+    "industrias",
+    "química",
+    "químico",
+    "quimica",
+    "quimico",
+    "comércio",
+    "comercio",
+    "produtos",
+    "companhia",
+    "cia",
+    "grupo",
+    "holding",
+    "ltda",
+    "limitada",
+    "sa",
+    "eireli",
+    "epp",
+    "me",
+    "pharma",
+    "brasil",
+    "do",
+    "da",
+    "de",
+    "dos",
+    "das"
+  ],
+  "cooking_voice": {
+    "next": [
+      "próximo",
+      "próxima",
+      "proximo",
+      "avançar",
+      "avança",
+      "seguir",
+      "continuar",
+      "continua",
+      "pode seguir"
+    ],
+    "prev": [
+      "voltar",
+      "volta",
+      "anterior",
+      "passo anterior"
+    ],
+    "replay": [
+      "repetir",
+      "repete",
+      "repita",
+      "de novo",
+      "ler de novo",
+      "lê de novo",
+      "outra vez"
+    ]
+  },
+  "capture": {
+    "intent": {
+      "recipe": [
+        "o que posso cozinhar",
+        "o que eu cozinho",
+        "o que cozinhar",
+        "o que posso fazer",
+        "o que eu faço",
+        "o que faço com",
+        "receita",
+        "receitas",
+        "cozinhar",
+        "cozinho",
+        "fazer com"
+      ],
+      "throw": [
+        "joguei fora",
+        "joguei no lixo",
+        "jogar fora",
+        "jogar no lixo",
+        "jogar",
+        "joguei",
+        "jogado",
+        "jogada",
+        "descartar",
+        "descartei",
+        "descartado",
+        "descarta",
+        "botei fora",
+        "estragou",
+        "venceu e joguei"
+      ],
+      "consume": [
+        "usei",
+        "usar",
+        "usado",
+        "usada",
+        "usados",
+        "usadas",
+        "consumi",
+        "consumir",
+        "consumido",
+        "consumida",
+        "comi",
+        "comer",
+        "comido",
+        "comida",
+        "bebi",
+        "beber",
+        "bebido",
+        "tomei",
+        "tomar",
+        "tomado",
+        "tomada",
+        "provei",
+        "acabei",
+        "acabou",
+        "terminei",
+        "terminou",
+        "gastei",
+        "esvaziei",
+        "engoli",
+        "estou comendo",
+        "estou bebendo",
+        "estou tomando",
+        "tô comendo",
+        "tô tomando"
+      ],
+      "shop": [
+        "lista de compras",
+        "lista de compra",
+        "na lista",
+        "lista do mercado",
+        "lista da feira",
+        "para comprar",
+        "pra comprar",
+        "falta comprar",
+        "preciso comprar"
+      ],
+      "add": [
+        "adicionar",
+        "adiciona",
+        "adicione",
+        "adicionei",
+        "acrescentar",
+        "acrescenta",
+        "colocar",
+        "coloca",
+        "coloquei",
+        "botar",
+        "bota",
+        "botei",
+        "comprar",
+        "comprei",
+        "compra",
+        "guardar",
+        "guardei",
+        "guarda",
+        "repor",
+        "repus",
+        "abastecer"
+      ],
+      "symptom": [
+        "dor de cabeça",
+        "dor de cabeca",
+        "dor de garganta",
+        "dor de estômago",
+        "dor de estomago",
+        "dor de barriga",
+        "dor nas costas",
+        "estou com febre",
+        "tô com febre",
+        "febre",
+        "tosse",
+        "resfriado",
+        "gripe",
+        "alergia",
+        "náusea",
+        "nausea",
+        "enjoo",
+        "diarreia",
+        "prisão de ventre",
+        "azia",
+        "cólica",
+        "colica",
+        "o que tenho para",
+        "o que eu tenho para",
+        "o que tem para",
+        "algo para",
+        "para a tosse",
+        "para a febre",
+        "sintoma",
+        "sintomas",
+        "caixa de remédios",
+        "farmácia",
+        "farmacia",
+        "remédio",
+        "remedio",
+        "medicamento",
+        "qual remédio para"
+      ]
+    },
+    "numbers": {
+      "um": 1,
+      "uma": 1,
+      "dois": 2,
+      "duas": 2,
+      "três": 3,
+      "tres": 3,
+      "quatro": 4,
+      "cinco": 5,
+      "seis": 6,
+      "meia dúzia": 6,
+      "sete": 7,
+      "oito": 8,
+      "nove": 9,
+      "dez": 10,
+      "onze": 11,
+      "doze": 12
+    },
+    "units": {
+      "g": [
+        "g",
+        1
+      ],
+      "gr": [
+        "g",
+        1
+      ],
+      "grama": [
+        "g",
+        1
+      ],
+      "gramas": [
+        "g",
+        1
+      ],
+      "kg": [
+        "kg",
+        1
+      ],
+      "quilo": [
+        "kg",
+        1
+      ],
+      "quilos": [
+        "kg",
+        1
+      ],
+      "kilo": [
+        "kg",
+        1
+      ],
+      "kilos": [
+        "kg",
+        1
+      ],
+      "quilograma": [
+        "kg",
+        1
+      ],
+      "quilogramas": [
+        "kg",
+        1
+      ],
+      "ml": [
+        "ml",
+        1
+      ],
+      "mililitro": [
+        "ml",
+        1
+      ],
+      "mililitros": [
+        "ml",
+        1
+      ],
+      "cl": [
+        "cl",
+        1
+      ],
+      "dl": [
+        "dl",
+        1
+      ],
+      "l": [
+        "l",
+        1
+      ],
+      "lt": [
+        "l",
+        1
+      ],
+      "litro": [
+        "l",
+        1
+      ],
+      "litros": [
+        "l",
+        1
+      ],
+      "pz": [
+        "pz",
+        1
+      ],
+      "un": [
+        "pz",
+        1
+      ],
+      "und": [
+        "pz",
+        1
+      ],
+      "unidade": [
+        "pz",
+        1
+      ],
+      "unidades": [
+        "pz",
+        1
+      ],
+      "peça": [
+        "pz",
+        1
+      ],
+      "peças": [
+        "pz",
+        1
+      ],
+      "pedaço": [
+        "pz",
+        1
+      ],
+      "pedaços": [
+        "pz",
+        1
+      ],
+      "fatia": [
+        "pz",
+        1
+      ],
+      "fatias": [
+        "pz",
+        1
+      ],
+      "pé": [
+        "pz",
+        1
+      ],
+      "pés": [
+        "pz",
+        1
+      ],
+      "cabeça": [
+        "pz",
+        1
+      ],
+      "cabeças": [
+        "pz",
+        1
+      ],
+      "dúzia": [
+        "pz",
+        12
+      ],
+      "dúzias": [
+        "pz",
+        12
+      ],
+      "duzia": [
+        "pz",
+        12
+      ],
+      "duzias": [
+        "pz",
+        12
+      ],
+      "conf": [
+        "conf",
+        1
+      ],
+      "pacote": [
+        "conf",
+        1
+      ],
+      "pacotes": [
+        "conf",
+        1
+      ],
+      "embalagem": [
+        "conf",
+        1
+      ],
+      "embalagens": [
+        "conf",
+        1
+      ],
+      "caixa": [
+        "conf",
+        1
+      ],
+      "caixas": [
+        "conf",
+        1
+      ],
+      "caixinha": [
+        "conf",
+        1
+      ],
+      "caixinhas": [
+        "conf",
+        1
+      ],
+      "garrafa": [
+        "conf",
+        1
+      ],
+      "garrafas": [
+        "conf",
+        1
+      ],
+      "lata": [
+        "conf",
+        1
+      ],
+      "latas": [
+        "conf",
+        1
+      ],
+      "latinha": [
+        "conf",
+        1
+      ],
+      "latinhas": [
+        "conf",
+        1
+      ],
+      "pote": [
+        "conf",
+        1
+      ],
+      "potes": [
+        "conf",
+        1
+      ],
+      "vidro": [
+        "conf",
+        1
+      ],
+      "vidros": [
+        "conf",
+        1
+      ],
+      "saco": [
+        "conf",
+        1
+      ],
+      "sacos": [
+        "conf",
+        1
+      ],
+      "saquinho": [
+        "conf",
+        1
+      ],
+      "saquinhos": [
+        "conf",
+        1
+      ],
+      "sachê": [
+        "conf",
+        1
+      ],
+      "sachês": [
+        "conf",
+        1
+      ],
+      "bandeja": [
+        "conf",
+        1
+      ],
+      "bandejas": [
+        "conf",
+        1
+      ],
+      "fardo": [
+        "conf",
+        1
+      ],
+      "fardos": [
+        "conf",
+        1
+      ],
+      "maço": [
+        "conf",
+        1
+      ],
+      "maços": [
+        "conf",
+        1
+      ]
+    },
+    "fractions": [
+      [
+        "três quartos",
+        0.75
+      ],
+      [
+        "um quarto",
+        0.25
+      ],
+      [
+        "metade",
+        0.5
+      ],
+      [
+        "meio",
+        0.5
+      ],
+      [
+        "meia",
+        0.5
+      ]
+    ],
+    "all_words": [
+      "tudo",
+      "todo",
+      "toda",
+      "todos",
+      "todas",
+      "inteiro",
+      "inteira",
+      "acabou",
+      "acabei",
+      "terminei",
+      "vazio",
+      "vazia",
+      "esvaziei"
+    ],
+    "stop_words": [
+      "o",
+      "a",
+      "os",
+      "as",
+      "um",
+      "uma",
+      "uns",
+      "umas",
+      "de",
+      "do",
+      "da",
+      "dos",
+      "das",
+      "com",
+      "para",
+      "pra",
+      "em",
+      "no",
+      "na",
+      "nos",
+      "nas",
+      "ao",
+      "à",
+      "meu",
+      "minha",
+      "meus",
+      "minhas",
+      "me",
+      "eu",
+      "tenho",
+      "tem",
+      "tinha",
+      "que",
+      "esse",
+      "essa",
+      "este",
+      "esta",
+      "esses",
+      "essas",
+      "e",
+      "ou",
+      "então",
+      "aí",
+      "lá",
+      "foi"
+    ]
+  },
+  "category_descriptions": {
+    "altro": "produto genérico vários outros diversos",
+    "pasta": "macarrão espaguete penne parafuso fusilli talharim fettuccine lasanha nhoque capelete ravióli rondelli canelone cabelo de anjo miojo lámen massa arroz parboilizado arbóreo cevadinha trigo para quibe cuscuz flocão",
+    "pane": "pão pães pãozinho pãezinhos bisnaguinha pão de forma pão francês pão de queijo torrada cream cracker bolacha de água e sal biscoito de polvilho pão sírio pão árabe ciabatta baguete focaccia rap10 tortilha wrap farinha de rosca broa sanduíche",
+    "latticini": "leite iogurte yogurt coalhada queijo muçarela mussarela mozzarella parmesão queijo minas queijo coalho queijo prato requeijão catupiry manteiga margarina nata creme de leite chantilly ricota cottage cream cheese provolone gorgonzola brie gouda cheddar ovo ovos kefir leite fermentado",
+    "conserve": "molho de tomate extrato de tomate passata polpa de tomate tomate pelado tomates pelados molho tomate leite condensado leite de coco geleia goiabada mel feijão feijoada pronta lentilha grão de bico milho verde ervilha em lata seleta azeitona palmito picles conserva de atum sardinha em lata caldo de caldo em cubo sachê de molho molho pronto",
+    "condimenti": "óleo azeite vinagre sal pimenta do reino pimenta calabresa açúcar adoçante farinha fubá polvilho tapioca goma de tapioca amido maisena maizena fermento bicarbonato maionese ketchup catchup mostarda molho shoyu molho inglês colorau colorífico açafrão cúrcuma cominho páprica curry canela noz moscada cravo orégano alecrim tomilho manjericão salsinha cebolinha coentro cheiro verde louro tempero sazón baunilha essência cacau em pó chocolate em pó pasta de amendoim tahine",
+    "bevande": "água água de coco cerveja chopp vinho cachaça vodka suco néctar refresco refrigerante guaraná coca cola café chá chá mate erva mate camomila achocolatado nescau toddy bebida energético isotônico limonada kombucha",
+    "carne": "carne frango sobrecoxa coxa de frango peito de frango patinho acém alcatra coxão contrafilé filé mignon picanha maminha fraldinha costela cupim músculo paleta pernil lombo porco suíno bisteca bife hambúrguer almôndega linguiça salsicha presunto apresuntado mortadela salame peito de peru peru bacon toucinho torresmo carne seca charque cordeiro fígado moela",
+    "pesce": "peixe tilápia salmão atum sardinha bacalhau merluza pescada cação tambaqui pintado camarão camarões lula polvo mexilhão mexilhões marisco kani filé de peixe",
+    "frutta": "fruta maçã pera peras banana laranja tangerina mexerica bergamota ponkan limão limões lima mamão mamões papaia manga mangas abacaxi melão melões melancia uva uvas morango goiaba maracujá caju cajus caqui jabuticaba acerola açaí cupuaçu graviola pitanga carambola pitaya kiwi ameixa pêssego nectarina figo figos coco cocos abacate romã framboesa mirtilo amora tâmara damasco",
+    "verdura": "verdura legume salada alface rúcula agrião couve couve flor brócolis repolho acelga espinafre almeirão chicória escarola ora pro nobis tomate tomatinho cebola alho alho poró cenoura batata batata doce mandioca aipim macaxeira mandioquinha inhame cará abóbora cabotiá moranga abobrinha berinjela pimentão pimentões pepino chuchu quiabo jiló maxixe vagem vagens ervilha milho beterraba rabanete nabo gengibre cogumelo champignon shimeji salsão aipo pequi palmito pupunha",
+    "surgelati": "congelado congelada sorvete picolé polpa de fruta batata pré frita pão de queijo congelado nuggets empanado pizza congelada lasanha congelada seara lasanha",
+    "snack": "biscoito bolacha chocolate bombom bombons brigadeiro paçoca pé de moleque doce doce de leite bala balas chiclete salgadinho batata palha batata chips pipoca amendoim castanha nozes amêndoa bolo bolinho panetone chocotone wafer waffle rosquinha sequilho sobremesa gelatina pudim mousse barra de cereal snack petisco",
+    "cereali": "cereal cereais granola muesli aveia flocos de milho sucrilhos quinoa chia linhaça farelo mingau farinha láctea mucilon",
+    "igiene": "sabonete xampu shampoo condicionador creme dental pasta de dente escova de dente fio dental enxaguante desodorante papel higiênico lenço cotonete hastes flexíveis absorvente aparelho de barbear lâmina de barbear espuma de barbear hidratante protetor solar algodão fralda",
+    "pulizia": "detergente sabão sabão em pó sabão em barra lava roupas amaciante alvejante água sanitária desinfetante multiuso desengordurante limpador limpa vidros lustra móveis esponja palha de aço bombril saco de lixo papel toalha tira manchas lava louças",
+    "animali": "ração rações ração para cães ração para gatos ração gato ração cachorro areia para gatos areia sanitária areia higiênica petisco para cães petisco para gatos biscoito para cães alimento para pássaros alimento para peixes sachê para gatos sachê para cães tapete higiênico pet food"
+  },
+  "meal_plan_keywords": {
+    "riso": [
+      "arroz",
+      "arroz integral",
+      "macarrão",
+      "espaguete",
+      "penne",
+      "parafuso",
+      "talharim",
+      "lasanha",
+      "nhoque",
+      "massa",
+      "cuscuz",
+      "quinoa",
+      "cevadinha",
+      "trigo para quibe",
+      "aveia",
+      "granola",
+      "muesli",
+      "cereais",
+      "risoto"
+    ],
+    "legumi": [
+      "feijão",
+      "lentilha",
+      "grão de bico",
+      "ervilha",
+      "soja",
+      "fava",
+      "leguminosas"
+    ],
+    "uova": [
+      "queijo",
+      "leite",
+      "iogurte",
+      "manteiga",
+      "requeijão",
+      "catupiry",
+      "nata",
+      "creme de leite",
+      "ovo",
+      "ovos",
+      "omelete",
+      "muçarela",
+      "mussarela",
+      "parmesão",
+      "ricota",
+      "cottage",
+      "cream cheese",
+      "provolone",
+      "gorgonzola",
+      "brie",
+      "cheddar",
+      "kefir",
+      "coalhada"
+    ],
+    "pizza": [
+      "pizza",
+      "massa de pizza",
+      "farinha de trigo",
+      "fermento",
+      "focaccia"
+    ],
+    "affettati": [
+      "frios",
+      "presunto",
+      "apresuntado",
+      "mortadela",
+      "salame",
+      "peito de peru",
+      "copa"
+    ],
+    "zuppa": [
+      "sopa",
+      "caldo",
+      "canja",
+      "creme de legumes",
+      "caldinho"
+    ],
+    "insalata": [
+      "salada",
+      "alface",
+      "rúcula",
+      "agrião",
+      "mix de folhas",
+      "espinafre"
+    ],
+    "dolce": [
+      "sobremesa",
+      "chocolate",
+      "cacau",
+      "biscoito",
+      "bolacha",
+      "leite condensado",
+      "doce de leite",
+      "goiabada",
+      "geleia",
+      "mel",
+      "açúcar",
+      "bolo",
+      "pudim"
+    ],
+    "pesce": [
+      "peixe",
+      "tilápia",
+      "salmão",
+      "atum",
+      "sardinha",
+      "bacalhau",
+      "merluza",
+      "pescada",
+      "cação",
+      "tambaqui",
+      "pintado",
+      "camarão",
+      "camarões",
+      "lula",
+      "polvo",
+      "mexilhão",
+      "mexilhões",
+      "marisco",
+      "kani",
+      "filé de peixe"
+    ],
+    "carne": [
+      "carne",
+      "frango",
+      "patinho",
+      "acém",
+      "alcatra",
+      "coxão",
+      "contrafilé",
+      "picanha",
+      "maminha",
+      "fraldinha",
+      "costela",
+      "pernil",
+      "lombo",
+      "porco",
+      "bisteca",
+      "bife",
+      "hambúrguer",
+      "almôndega",
+      "linguiça",
+      "salsicha",
+      "presunto",
+      "mortadela",
+      "salame",
+      "peru",
+      "bacon",
+      "carne seca",
+      "charque",
+      "cordeiro",
+      "fígado"
+    ],
+    "pasta": [
+      "arroz",
+      "arroz integral",
+      "macarrão",
+      "espaguete",
+      "penne",
+      "parafuso",
+      "talharim",
+      "lasanha",
+      "nhoque",
+      "massa",
+      "cuscuz",
+      "quinoa",
+      "cevadinha",
+      "trigo para quibe",
+      "risoto"
+    ],
+    "verdure": [
+      "alface",
+      "rúcula",
+      "agrião",
+      "couve",
+      "couve flor",
+      "brócolis",
+      "repolho",
+      "acelga",
+      "espinafre",
+      "almeirão",
+      "chicória",
+      "escarola",
+      "ora pro nobis",
+      "tomate",
+      "tomatinho",
+      "cebola",
+      "alho",
+      "alho poró",
+      "cenoura",
+      "batata",
+      "batata doce",
+      "mandioca",
+      "aipim",
+      "macaxeira",
+      "mandioquinha",
+      "inhame",
+      "cará",
+      "abóbora",
+      "cabotiá",
+      "moranga",
+      "abobrinha",
+      "berinjela",
+      "pimentão",
+      "pimentões",
+      "pepino",
+      "chuchu",
+      "quiabo",
+      "jiló",
+      "maxixe",
+      "vagem",
+      "vagens",
+      "ervilha",
+      "milho",
+      "beterraba",
+      "rabanete",
+      "nabo",
+      "gengibre",
+      "cogumelo",
+      "champignon",
+      "shimeji",
+      "salsão",
+      "aipo",
+      "pequi",
+      "palmito pupunha"
+    ],
+    "pane": [
+      "pão",
+      "pão de forma",
+      "pão francês",
+      "pão de queijo",
+      "bisnaguinha",
+      "torrada",
+      "baguete",
+      "ciabatta",
+      "focaccia",
+      "pão sírio",
+      "tortilha",
+      "wrap",
+      "farinha de rosca",
+      "sanduíche"
+    ],
+    "formaggio": [
+      "queijo",
+      "leite",
+      "iogurte",
+      "manteiga",
+      "requeijão",
+      "catupiry",
+      "nata",
+      "creme de leite",
+      "ovo",
+      "ovos",
+      "omelete",
+      "muçarela",
+      "mussarela",
+      "parmesão",
+      "ricota",
+      "cottage",
+      "cream cheese",
+      "provolone",
+      "gorgonzola",
+      "brie",
+      "cheddar",
+      "kefir",
+      "coalhada"
+    ]
+  },
+  "shopping_name_phrases": [
+    [
+      "extrato de tomate",
+      "extrato de tomate"
+    ],
+    [
+      "passata de tomate",
+      "molho de tomate"
+    ],
+    [
+      "polpa de tomate",
+      "polpa de tomate"
+    ],
+    [
+      "molho de tomate",
+      "molho de tomate"
+    ],
+    [
+      "tomate pelado",
+      "tomate pelado"
+    ],
+    [
+      "tomates pelados",
+      "tomate pelado"
+    ],
+    [
+      "tomate cereja",
+      "tomatinhos"
+    ],
+    [
+      "creme de leite",
+      "creme de leite"
+    ],
+    [
+      "leite condensado",
+      "leite condensado"
+    ],
+    [
+      "chá de limão",
+      "chá de limão"
+    ],
+    [
+      "tomate",
+      "tomates"
+    ],
+    [
+      "tomates",
+      "tomates"
+    ]
+  ],
+  "recipe_match_stop_tokens": [
+    "de",
+    "do",
+    "da",
+    "dos",
+    "das",
+    "e",
+    "ou",
+    "com",
+    "para",
+    "em",
+    "no",
+    "na",
+    "a",
+    "o",
+    "um",
+    "uma",
+    "dop",
+    "igp",
+    "igt",
+    "bio",
+    "pz",
+    "un",
+    "g",
+    "ml",
+    "kg",
+    "conf",
+    "gr"
+  ],
+  "kitchen_tools": [
+    {
+      "re": "\\bforn[oi]\\b|oven|backofen|four|horno|烤箱",
+      "label": "Forno"
+    },
+    {
+      "re": "\\bmicroond[ea]\\b|microwave|mikrowelle|micro-ondes|microondas|微波炉|micro-?ondas",
+      "label": "Micro-ondas"
+    },
+    {
+      "re": "\\bfrullator[ei]\\b|blender|mixer\\b|pimer|frullatore a immersione|stabmixer|mixeur|batidora|licuadora|搅拌机|料理机|liquidificador",
+      "label": "Liquidificador"
+    },
+    {
+      "re": "\\bfritteuse\\b|friggitrici[ae]\\b|air\\s*fry|friggitric[ae]\\b|friggi\\b|friteuse|airfryer|freidora de aire|空气炸锅|fritadeira",
+      "label": "Air fryer"
+    },
+    {
+      "re": "\\bpentola\\s+a\\s+pressione\\b|pressure\\s*cook|schnellkochtopf|cookeo|instant\\s*pot|autocuiseur|olla a presión|高压锅|panela de press[ãa]o",
+      "label": "Panela de pressão"
+    },
+    {
+      "re": "\\bbimby\\b|thermomix\\b|monsieur\\s+cuisine|美善品",
+      "label": "Thermomix"
+    },
+    {
+      "re": "\\bimpastatric[ae]\\b|planetari[ao]\\b|stand\\s*mixer|knetmaschine|pétrin|amassadora|厨师机|batedeira",
+      "label": "Batedeira"
+    },
+    {
+      "re": "\\bvapore\\b|steamer\\b|dampfgarer\\b|cuit-vapeur|vaporera|蒸锅|vapor\\b|cuscuzeira",
+      "label": "Panela a vapor"
+    },
+    {
+      "re": "\\bslow\\s*cook|cottura\\s+lenta\\b|schongarer|mijoteuse|olla lenta|慢炖锅|cozimento lento|panela el[ée]trica lenta",
+      "label": "Panela de cozimento lento"
+    },
+    {
+      "re": "\\bgrill[eo]?\\b|griglia\\b|grillpfanne|gril|parrilla|烤架|grelha|churrasqueira",
+      "label": "Grelha"
+    },
+    {
+      "re": "\\bmacchina\\s+del\\s+pane\\b|bread\\s*machine|brotbackautomat|machine à pain|panificadora|面包机|m[áa]quina de p[ãa]o|panificadora",
+      "label": "Máquina de pão"
+    },
+    {
+      "re": "\\bessiccator[ei]\\b|dehydrator\\b|dörrgerät|déshydrateur|deshidratador|烘干机|desidratador",
+      "label": "Desidratador"
+    }
+  ],
+  "appliance_keys": {
+    "forno": "oven",
+    "micro-ondas": "microwave",
+    "microondas": "microwave",
+    "air fryer": "air_fryer",
+    "airfryer": "air_fryer",
+    "fritadeira": "air_fryer",
+    "fritadeira sem óleo": "air_fryer",
+    "fritadeira elétrica": "air_fryer",
+    "panificadora": "bread_maker",
+    "máquina de pão": "bread_maker",
+    "bimby": "bimby",
+    "thermomix": "bimby",
+    "moulinex cookeo": "bimby",
+    "bimby/cookeo": "bimby",
+    "thermomix/cookeo": "bimby",
+    "bimby/moulinex cookeo": "bimby",
+    "batedeira": "mixer",
+    "batedeira planetária": "mixer",
+    "panela a vapor": "steamer",
+    "cozedor a vapor": "steamer",
+    "cuscuzeira": "steamer",
+    "panela de pressão": "pressure_cooker",
+    "torradeira": "toaster",
+    "liquidificador": "blender",
+    "mixer": "blender"
+  },
+  "prepared_salad_title": "Salada de arroz",
+  "timer_fillers": [
+    "o",
+    "a",
+    "os",
+    "as",
+    "um",
+    "uma",
+    "de",
+    "do",
+    "da",
+    "dos",
+    "das",
+    "no",
+    "na",
+    "nos",
+    "nas",
+    "em",
+    "ao",
+    "aos",
+    "à",
+    "às",
+    "e",
+    "ou",
+    "para",
+    "pra",
+    "por",
+    "com",
+    "que",
+    "então",
+    "depois",
+    "agora",
+    "até",
+    "enquanto",
+    "quando",
+    "antes",
+    "cerca",
+    "bem",
+    "ainda",
+    "logo",
+    "mais",
+    "menos",
+    "tudo",
+    "se",
+    "não"
+  ],
+  "timer_time_patterns": [
+    "meia\\s+hora",
+    "\\bhoras?\\b",
+    "\\bmin(?:uto)?s?\\b",
+    "\\bseg(?:undo)?s?\\b",
+    "quarto\\s+de\\s+hora"
+  ],
+  "timer_leading_verbs": [
+    "coloque",
+    "leve",
+    "deixe",
+    "mantenha",
+    "ponha",
+    "adicione",
+    "acrescente",
+    "depois",
+    "então",
+    "agora",
+    "em seguida",
+    "por fim"
+  ],
+  "timer_context_words": [
+    "no",
+    "na",
+    "nos",
+    "nas",
+    "em",
+    "dentro",
+    "com",
+    "sobre"
+  ],
+  "timer_actions": [
+    {
+      "re": "\\b(refog\\w*|dour\\w*|sel[ae]\\w*|rosolatur\\w*|rosola\\w*|soffrigg\\w*|sear\\w*|brown\\w*|anbrat\\w*|faire revenir|sofr[ie]e?\\w*|rehogar\\w*|翻炒|煎)\\b",
+      "key": "cooking.timer_action_sear"
+    },
+    {
+      "re": "\\b(ensop\\w*|refogad\\w*|guis\\w*|stuf\\w*|stew\\w*|schmor\\w*|mijot\\w*|guis\\w*|炖)\\b",
+      "key": "cooking.timer_action_stew"
+    },
+    {
+      "re": "\\b(ferv\\w*|boll\\w*|sobboll\\w*|boil\\w*|koch\\w*|kochen|bouill\\w*|ébullition|hervor|hervir\\w*|煮沸)\\b",
+      "key": "cooking.timer_action_boil"
+    },
+    {
+      "re": "\\b(cozinh\\w*|coz[ei]\\w*|ass[ae]\\w*|cuoc\\w*|cottur\\w*|cook\\w*|gar\\w*|cuisson|cocci[oó]n|cocer|烹饪)\\b",
+      "key": "cooking.timer_action_cook"
+    },
+    {
+      "re": "\\b(torr\\w*|grelh\\w*|gratin\\w*|tost\\w*|toast\\w*|röst\\w*|grill\\w*|tostad\\w*|烘烤)\\b",
+      "key": "cooking.timer_action_toast"
+    },
+    {
+      "re": "\\b(mistur\\w*|mex[ae]\\w*|bata|bater|mescol\\w*|mischi\\w*|mix\\w*|misch\\w*|mélang\\w*|mezcl\\w*|搅拌)\\b",
+      "key": "cooking.timer_action_mix"
+    },
+    {
+      "re": "\\b(descans\\w*|repous\\w*|ripos\\w*|rest\\w*|ruh\\w*|repos\\w*|静置)\\b",
+      "key": "cooking.timer_action_rest"
+    },
+    {
+      "re": "\\b(marin\\w*|marin\\w*|marinier\\w*|marinade|marinad\\w*|腌制)\\b",
+      "key": "cooking.timer_action_marinate"
+    },
+    {
+      "re": "\\b(preaque\\w*|pr[ée]-aque\\w*|aque[çc]\\w*|preriscald\\w*|accend\\w*|scald\\w*|preheat\\w*|vorheiz\\w*|préchauff\\w*|precalent\\w*|预热)\\b",
+      "key": "cooking.timer_action_preheat"
+    }
+  ],
+  "locale": {
+    "name": "Português (Brasil)",
+    "collation": "pt-BR",
+    "speech_tag": "pt-BR"
+  },
+  "recipe_intelligence": {
+    "optional_markers": [
+      "opcional",
+      "se quiser",
+      "a gosto",
+      "para decorar",
+      "para enfeitar",
+      "para servir",
+      "para polvilhar",
+      "para finalizar"
+    ],
+    "optional_garnishes": [
+      "salsinha",
+      "salsa",
+      "coentro",
+      "cebolinha",
+      "cheiro-verde",
+      "hortelã",
+      "endro",
+      "gergelim",
+      "pinoli",
+      "raspas de limão",
+      "pimenta calabresa"
+    ],
+    "substitutions": {
+      "saquê": [
+        {
+          "alt": "vinho branco seco",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "cebola roxa": [
+        {
+          "alt": "cebola",
+          "ratio": "1:1",
+          "note": "lave em água fria para suavizar"
+        }
+      ],
+      "chalota": [
+        {
+          "alt": "cebola roxa",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "cebola",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "vinagre de maçã": [
+        {
+          "alt": "vinagre de vinho branco",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "vinagre de arroz",
+          "ratio": "1:1",
+          "note": "acidez mais suave"
+        }
+      ],
+      "vinagre de arroz": [
+        {
+          "alt": "vinagre de maçã",
+          "ratio": "1:1",
+          "note": "um pouco mais ácido"
+        }
+      ],
+      "amido de milho": [
+        {
+          "alt": "fécula de batata",
+          "ratio": "1:1",
+          "note": "adicione no fim do cozimento"
+        },
+        {
+          "alt": "polvilho doce",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "fécula de batata": [
+        {
+          "alt": "amido de milho",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "alho": [
+        {
+          "alt": "pasta de alho",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "alho em pó",
+          "ratio": "1/4 colher de chá por dente",
+          "note": ""
+        }
+      ],
+      "xarope de bordo": [
+        {
+          "alt": "mel",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "mel": [
+        {
+          "alt": "melado de cana",
+          "ratio": "1:1",
+          "note": "sabor mais forte"
+        }
+      ],
+      "lima": [
+        {
+          "alt": "limão",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "suco de lima": [
+        {
+          "alt": "suco de limão",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "iogurte grego": [
+        {
+          "alt": "iogurte natural",
+          "ratio": "1:1",
+          "note": "um pouco mais líquido"
+        },
+        {
+          "alt": "creme de leite",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "creme azedo": [
+        {
+          "alt": "iogurte natural",
+          "ratio": "1:1",
+          "note": ""
+        },
+        {
+          "alt": "creme de leite com limão",
+          "ratio": "1:1",
+          "note": ""
+        }
+      ],
+      "manteiga sem sal": [
+        {
+          "alt": "manteiga",
+          "ratio": "1:1",
+          "note": "reduza o sal da receita"
+        }
+      ],
+      "manteiga com sal": [
+        {
+          "alt": "manteiga sem sal",
+          "ratio": "1:1",
+          "note": "adicione uma pitada de sal"
+        }
+      ]
+    }
+  },
+  "household": {
+    "allergens": {
+      "gluten": [
+        "trigo",
+        "farinha de trigo",
+        "farinha de rosca",
+        "pão",
+        "pães",
+        "macarrão",
+        "massa",
+        "espaguete",
+        "lasanha",
+        "cuscuz marroquino",
+        "cevada",
+        "cevadinha",
+        "centeio",
+        "aveia",
+        "semolina",
+        "seitan",
+        "bolo",
+        "biscoito",
+        "bolacha",
+        "torrada",
+        "cerveja",
+        "trigo para quibe",
+        "pizza"
+      ],
+      "crustaceans": [
+        "camarão",
+        "camarões",
+        "caranguejo",
+        "siri",
+        "lagosta",
+        "lagostim"
+      ],
+      "eggs": [
+        "ovo",
+        "ovos",
+        "maionese",
+        "omelete",
+        "merengue",
+        "suspiro",
+        "gemada"
+      ],
+      "fish": [
+        "peixe",
+        "atum",
+        "salmão",
+        "bacalhau",
+        "anchova",
+        "sardinha",
+        "tilápia",
+        "truta",
+        "merluza",
+        "pescada",
+        "cação",
+        "linguado",
+        "tambaqui",
+        "pintado"
+      ],
+      "peanuts": [
+        "amendoim",
+        "pasta de amendoim",
+        "paçoca",
+        "pé de moleque"
+      ],
+      "soybeans": [
+        "soja",
+        "tofu",
+        "tempeh",
+        "edamame",
+        "missô",
+        "shoyu",
+        "broto de soja"
+      ],
+      "milk": [
+        "leite",
+        "queijo",
+        "manteiga",
+        "nata",
+        "creme de leite",
+        "leite condensado",
+        "doce de leite",
+        "iogurte",
+        "requeijão",
+        "catupiry",
+        "ricota",
+        "muçarela",
+        "mussarela",
+        "parmesão",
+        "cheddar",
+        "coalhada",
+        "kefir",
+        "chantilly"
+      ],
+      "nuts": [
+        "amêndoa",
+        "amêndoas",
+        "noz",
+        "nozes",
+        "avelã",
+        "avelãs",
+        "castanha de caju",
+        "castanha do pará",
+        "castanha-do-pará",
+        "pistache",
+        "pecã",
+        "macadâmia",
+        "pinoli"
+      ],
+      "celery": [
+        "aipo",
+        "salsão"
+      ],
+      "mustard": [
+        "mostarda"
+      ],
+      "sesame": [
+        "gergelim",
+        "tahine"
+      ],
+      "sulphites": [
+        "sulfito",
+        "sulfitos",
+        "vinho",
+        "cerveja",
+        "vinagre",
+        "fruta seca",
+        "damasco seco"
+      ],
+      "lupin": [
+        "tremoço",
+        "tremoços",
+        "farinha de tremoço"
+      ],
+      "molluscs": [
+        "mexilhão",
+        "mexilhões",
+        "marisco",
+        "mariscos",
+        "ostra",
+        "ostras",
+        "lula",
+        "polvo",
+        "vieira",
+        "sururu",
+        "frutos do mar"
+      ]
+    },
+    "diet_terms": {
+      "vegan": [
+        "carne",
+        "frango",
+        "boi",
+        "porco",
+        "presunto",
+        "bacon",
+        "toucinho",
+        "linguiça",
+        "salsicha",
+        "salame",
+        "mortadela",
+        "peru",
+        "cordeiro",
+        "hambúrguer",
+        "charque",
+        "banha",
+        "gelatina",
+        "peixe",
+        "mel",
+        "leite",
+        "queijo",
+        "manteiga",
+        "ovo",
+        "ovos"
+      ],
+      "vegetarian": [
+        "carne",
+        "frango",
+        "boi",
+        "porco",
+        "presunto",
+        "bacon",
+        "toucinho",
+        "linguiça",
+        "salsicha",
+        "salame",
+        "mortadela",
+        "peru",
+        "cordeiro",
+        "hambúrguer",
+        "charque",
+        "banha",
+        "gelatina",
+        "peixe"
+      ],
+      "pescatarian": [
+        "carne",
+        "frango",
+        "boi",
+        "porco",
+        "presunto",
+        "bacon",
+        "toucinho",
+        "linguiça",
+        "salsicha",
+        "salame",
+        "mortadela",
+        "peru",
+        "cordeiro",
+        "hambúrguer",
+        "charque",
+        "banha",
+        "gelatina"
+      ],
+      "keto": [
+        "açúcar",
+        "pão",
+        "massa",
+        "macarrão",
+        "arroz",
+        "batata",
+        "farinha",
+        "milho",
+        "pizza",
+        "bolo",
+        "biscoito",
+        "mel",
+        "geleia",
+        "banana",
+        "uva",
+        "cuscuz",
+        "mandioca",
+        "tapioca",
+        "feijão"
+      ],
+      "gluten_free": []
+    }
+  }
+}

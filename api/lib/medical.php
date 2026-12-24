@@ -769,7 +769,7 @@ function medicalPaoWordMatches(string $hayStack, string $word): bool
  * The PAO suggested for a medicine, from the FORM its name (or its pack notes) declares.
  *
  * The notes matter as much as the name: the cabinet stores «Fastum» with «gel 2,5% 25 mg/g tubo
- * 50 g» in them. Both are folded (case + accents) and every rule is asked in the SIX languages
+ * 50 g» in them. Both are folded (case + accents) and every rule is asked in every shipped language
  * at once — the catalogue's language and the UI's are not the same thing.
  *
  * @param string $name  the medicine title (any language of the catalogue)

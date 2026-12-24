@@ -43,7 +43,7 @@ $required = [
     'banner_opened_extend_option',
     'banner_opened_extend_last',
 ];
-foreach (['it', 'en', 'de', 'fr', 'es', 'zh'] as $lang) {
+foreach (['it', 'en', 'de', 'fr', 'es', 'zh', 'pt'] as $lang) {
     $json = json_decode((string)file_get_contents($root . "/translations/{$lang}.json"), true);
     $dash = $json['dashboard'] ?? [];
     foreach ($required as $key) {

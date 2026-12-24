@@ -45,7 +45,7 @@ assertSameV1('es', restV1ResolveLang([], 'es-MX,en;q=0.8', 'en'), 'Accept-Langua
 assertSameV1('zh', restV1ResolveLang([], '', 'zh'), 'default APP_LANG resolves');
 
 // Verify all 6 locales resolve every rest.* key cleanly (no fallback to raw key)
-foreach (['en', 'it', 'de', 'es', 'fr', 'zh'] as $lc) {
+foreach (['en', 'it', 'de', 'es', 'fr', 'zh', 'pt'] as $lc) {
     foreach (['unauthorized', 'api_key_not_configured', 'not_found', 'method_not_allowed', 'invalid_payload', 'missing_fields', 'product_not_found', 'item_not_found', 'no_changes'] as $k) {
         $tr = evershelfTr('rest.' . $k, $lc);
         assertTrueV1($tr !== 'rest.' . $k && $tr !== '', "locale {$lc} has rest.{$k}");

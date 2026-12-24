@@ -296,7 +296,7 @@ function env(string $key, string $default = ''): string {
     return $vars[$key] ?? $default;
 }
 
-/** Normalize a language tag to one of the six shipped locales; null when unsupported. */
+/** Normalize a language tag to one of the shipped locales; null when unsupported. */
 function evershelfLangCode($lang): ?string {
     $lang = strtolower(trim((string)$lang));
     if ($lang === '') {
@@ -306,7 +306,28 @@ function evershelfLangCode($lang): ?string {
         return 'zh';
     }
     $lang = substr($lang, 0, 2);
-    return in_array($lang, ['it', 'en', 'de', 'fr', 'es', 'zh'], true) ? $lang : null;
+    return in_array($lang, ['it', 'en', 'de', 'fr', 'es', 'zh', 'pt'], true) ? $lang : null;
+}
+
+/**
+ * The human name of a shipped locale, for the AI prompts that must say «answer in …»:
+ * the recipe chat, the receipt reader, the product hint, the shopping tips, the
+ * discrepancy explainer and the barcode lookup all ask the model in this one name.
+ *
+ * One table for the whole server: a new locale is one line here, never another
+ * `match ($lang)` that silently answers «Italian» for a language nobody listed.
+ * An unknown tag falls back to English (what the model does best) — never to Italian.
+ */
+function evershelfLangName($lang): string {
+    return [
+        'it' => 'Italian',
+        'en' => 'English',
+        'de' => 'German',
+        'fr' => 'French',
+        'es' => 'Spanish',
+        'zh' => 'Simplified Chinese',
+        'pt' => 'Brazilian Portuguese',
+    ][evershelfLangCode($lang) ?? 'en'] ?? 'English';
 }
 
 /**

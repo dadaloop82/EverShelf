@@ -6,7 +6,7 @@
 // One emoji per label: it lives in the translation (or in the template), never both.
 import { readFileSync, readdirSync } from 'node:fs';
 
-const locales = ['it', 'en', 'de', 'fr', 'es', 'zh'];
+const locales = ['it', 'en', 'de', 'fr', 'es', 'zh', 'pt'];
 const it = JSON.parse(readFileSync(new URL('../translations/it.json', import.meta.url), 'utf8'));
 const flatten = (obj, prefix = '') => Object.entries(obj).reduce((out, [k, v]) => {
     const key = prefix ? `${prefix}.${k}` : k;
