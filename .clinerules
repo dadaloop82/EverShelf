@@ -71,9 +71,9 @@ Router anchor: `grep -n 'switch ($action)' api/index.php` (**~line 1038** on 23/
 ## 4. Golden rules that always apply (digest)
 
 - **Language**: code, comments, docs **English**; UI strings only via `t('key')` (JS) /
-  `data-i18n="key"` (HTML), and the key goes into **all six** locales (it, en, de, fr, es, zh).
+  `data-i18n="key"` (HTML), and the key goes into **every** locale (it, en, de, fr, es, zh, pt).
   Never hardcode a user-facing string in PHP or JS.
-- **Server prompts & labels are data**: `api/prompts/<lang>.json` (six locales) read through
+- **Server prompts & labels are data**: `api/prompts/<lang>.json` (one per locale: it, en, de, fr, es, zh, pt) read through
   `api/lib/prompt_pack.php` (`evershelfPromptPack/Get/Text/Fill`); vocabulary in
   `api/vocab/<lang>.json` + `assets/js/core/vocab.js`. PHP returns keys (`hint_key`, `tip_key`,
   `reasons[]`), never sentences.
