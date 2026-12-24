@@ -1570,7 +1570,8 @@
     "transferring": "Transferring...",
     "transferred": "Added to Recipes!",
     "open_recipe": "Open recipe",
-    "quick_recipe_prompt": "Suggest a quick recipe FOR ONE PERSON using the products that expire first! Ignore freezer items, focus on fridge and pantry.",
+    "quick_recipe_prompt": "Suggest a quick recipe for {n} people using the products that expire first! Ignore freezer items, focus on fridge and pantry.",
+    "quick_recipe_prompt_one": "Suggest a quick recipe FOR ONE PERSON using the products that expire first! Ignore freezer items, focus on fridge and pantry.",
     "send": "Send"
   },
   "cooking": {

@@ -2426,7 +2426,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261224a'; // bump when translations change
+const _I18N_VERSION = '20261224c'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -14806,7 +14806,12 @@ async function quickRecipeSuggestion() {
     await _chatStartFresh();
     _openChatSheet({ fresh: true });
     setTimeout(() => {
-        document.getElementById('chat-input').value = t('chat.quick_recipe_prompt');
+        // The prompt follows Settings → 👥 Persone predefinite: a household that cooks for one
+        // must not ask the model for a dish «for one person» while the default says otherwise.
+        const persons = parseInt(getSettings().default_persons, 10) || 1;
+        document.getElementById('chat-input').value = persons === 1
+            ? t('chat.quick_recipe_prompt_one')
+            : t('chat.quick_recipe_prompt', { n: persons });
         sendChatMessage({ fresh: true });
     }, 500);
 }
@@ -23728,7 +23733,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261224a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261224c';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23738,7 +23743,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261224a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261224c';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -46543,9 +46548,13 @@ async function chatTransferToRecipes(btn, replyText) {
     };
     try {
         const settings = getSettings();
+        const defaultPersons = parseInt(settings.default_persons, 10) || 1;
         const result = await api('chat_to_recipe', {}, 'POST', {
             text: replyText,
             lang: settings.lang || 'it',
+            // The household's default servings (Settings → 👥 Persone predefinite): the reply
+            // text usually states no number, and the recipe must come out for this many people.
+            persons: defaultPersons,
             diners: _householdDinersPayload(),
         });
         if (!result || !result.success || !result.recipe) {
@@ -46556,7 +46565,7 @@ async function chatTransferToRecipes(btn, replyText) {
         const recipe = result.recipe;
         // renderRecipe expects `persons`; Gemini might return `servings`
         if (!recipe.persons && recipe.servings) recipe.persons = recipe.servings;
-        if (!recipe.persons) recipe.persons = 2;
+        if (!recipe.persons) recipe.persons = defaultPersons;
         const archiveId = await saveRecipeToArchive(recipe);
         _cachedRecipe = { meal: recipe.meal || '', recipe, id: archiveId || undefined };
         await renderRecipe(recipe);
@@ -46636,7 +46645,12 @@ async function generateRecipeForIngredient(ingredientName) {
     const loadingMsg = document.getElementById('recipe-loading-msg');
     if (loadingMsg) loadingMsg.textContent = '👨‍🍳 ' + (t('recipes.loading_msg'));
     try {
-        const result = await api('recipe_from_ingredient', {}, 'POST', { ingredient: ingredientName, lang: _currentLang });
+        const defaultPersons = parseInt(getSettings().default_persons, 10) || 1;
+        const result = await api('recipe_from_ingredient', {}, 'POST', {
+            ingredient: ingredientName,
+            lang: _currentLang,
+            persons: defaultPersons,
+        });
         if (!result || !result.success || !result.recipe) {
             document.getElementById('recipe-overlay').style.display = 'none';
             showToast('⚠️ ' + _recipeApiErrorMessage(result), 'error');
@@ -46644,7 +46658,7 @@ async function generateRecipeForIngredient(ingredientName) {
         }
         const recipe = result.recipe;
         if (!recipe.persons && recipe.servings) recipe.persons = recipe.servings;
-        if (!recipe.persons) recipe.persons = 2;
+        if (!recipe.persons) recipe.persons = defaultPersons;
         const archiveId = await saveRecipeToArchive(recipe);
         _cachedRecipe = { meal: recipe.meal || '', recipe, id: archiveId || undefined };
         await renderRecipe(recipe);
@@ -46704,6 +46718,9 @@ async function sendChatMessage(opts = {}) {
             history: fresh ? [] : chatHistory.slice(0, -1).slice(-20),
             appliances: settings.appliances || [],
             dietary_restrictions: settings.dietary_restrictions || '',
+            // Servings the house cooks for by default: the server prompt states them, so a chat
+            // recipe is written for this many people instead of the model's habit of two.
+            persons: parseInt(settings.default_persons, 10) || 1,
             diners: _householdDinersPayload(),
             lang: _currentLang,
             fresh: fresh,

@@ -1570,7 +1570,8 @@
     "transferring": "Trasferimento in corso...",
     "transferred": "Aggiunta alle Ricette!",
     "open_recipe": "Apri la ricetta",
-    "quick_recipe_prompt": "Suggeriscimi una ricetta veloce PER UNA PERSONA usando i prodotti che scadono prima! Ignora i prodotti in freezer, concentrati su frigo e dispensa.",
+    "quick_recipe_prompt": "Suggeriscimi una ricetta veloce per {n} persone usando i prodotti che scadono prima! Ignora i prodotti in freezer, concentrati su frigo e dispensa.",
+    "quick_recipe_prompt_one": "Suggeriscimi una ricetta veloce PER UNA PERSONA usando i prodotti che scadono prima! Ignora i prodotti in freezer, concentrati su frigo e dispensa.",
     "send": "Invia"
   },
   "cooking": {

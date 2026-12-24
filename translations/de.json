@@ -1570,7 +1570,8 @@
     "transferring": "Übertrage...",
     "transferred": "Zu Rezepten hinzugefügt!",
     "open_recipe": "Rezept öffnen",
-    "quick_recipe_prompt": "Schlage mir ein schnelles Rezept FÜR EINE PERSON vor, das die Produkte mit dem nächsten Ablaufdatum verwendet! Ignoriere Tiefkühlprodukte, konzentriere dich auf Kühlschrank und Vorratsschrank.",
+    "quick_recipe_prompt": "Schlage mir ein schnelles Rezept für {n} Personen vor, das die Produkte mit dem nächsten Ablaufdatum verwendet! Ignoriere Tiefkühlprodukte, konzentriere dich auf Kühlschrank und Vorratsschrank.",
+    "quick_recipe_prompt_one": "Schlage mir ein schnelles Rezept FÜR EINE PERSON vor, das die Produkte mit dem nächsten Ablaufdatum verwendet! Ignoriere Tiefkühlprodukte, konzentriere dich auf Kühlschrank und Vorratsschrank.",
     "send": "Senden"
   },
   "cooking": {
