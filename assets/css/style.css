@@ -3096,6 +3096,28 @@ body.offline-mode .offline-banner-retry {
     gap: 6px;
 }
 
+/* «Choose a place!» — the add form's ONE required answer (submitAdd → _blinkAddLocation()).
+   Slow pulses, not a strobe: the row has to be noticed from across the kitchen counter. */
+@keyframes locRequiredPulse {
+    0%, 100% { outline-color: transparent; background-color: transparent; }
+    50%      { outline-color: var(--danger, #ef4444); background-color: rgba(239, 68, 68, 0.10); }
+}
+
+.form-group.loc-required {
+    outline: 2px solid transparent;
+    outline-offset: 3px;
+    border-radius: var(--radius-sm);
+    animation: locRequiredPulse 0.9s ease-in-out 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .form-group.loc-required {
+        animation: none;
+        outline-color: var(--danger, #ef4444);
+        background-color: rgba(239, 68, 68, 0.10);
+    }
+}
+
 .loc-btn {
     background: var(--bg-card);
     border: 2px solid var(--border);

@@ -807,6 +807,7 @@
     "expiry_soon": "注意：还有 {days} 天到期。",
     "expiry_from_pack": "请输入包装上印刷的有效期。",
     "expiry_required": "请输入包装上印刷的有效期，提醒才能生效。",
+    "location_required": "请选择存放位置：尚未选择任何位置。",
     "existing_stock_confirm": "「{name}」在{location}已有 {have}。\n\n再添加 {qty} 吗？"
   },
   "use": {

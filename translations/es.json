@@ -807,6 +807,7 @@
     "expiry_soon": "Atención: caduca en {days} días.",
     "expiry_from_pack": "Escribe la fecha de caducidad impresa en la caja.",
     "expiry_required": "Escribe la fecha impresa en la caja: es la que hace funcionar el aviso.",
+    "location_required": "Elige dónde ponerlo: no hay ningún lugar seleccionado.",
     "existing_stock_confirm": "Ya tienes {have} de «{name}» en {location}.\n\n¿Añadir otros {qty}?"
   },
   "use": {
