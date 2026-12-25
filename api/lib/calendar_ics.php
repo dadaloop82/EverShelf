@@ -31,7 +31,18 @@ function evershelfIcsPastDays(): int {
     return max(0, min(60, (int)env('ICS_PAST_DAYS', '7')));
 }
 
+/**
+ * The feed secret from .env.
+ *
+ * A demo never sees it: the token belongs to the instance HOSTING the demo, not to the demo
+ * itself, and `?demo=1` is unauthenticated by design (see evershelfDemoRequested()). Reading
+ * it here is the last line of defence — `getIcsSettings()` redacts it as well, so a future
+ * caller that echoes the token cannot leak it by accident.
+ */
 function evershelfIcsToken(): string {
+    if (function_exists('evershelfDemoRequested') && evershelfDemoRequested()) {
+        return '';
+    }
     return trim(env('ICS_TOKEN', ''));
 }
 
@@ -286,10 +297,21 @@ function calendarIcsFeed(PDO $db): void {
     echo $feed['ics'];
 }
 
-/** GET ?action=get_ics_settings — status + the subscribe URL shown in Settings. */
+/**
+ * GET ?action=get_ics_settings — status + the subscribe URL shown in Settings.
+ *
+ * The status is the household's (the Settings → Calendar tab reads it to draw its card), the
+ * secret is not. This action answers unauthenticated while a demo is requested — `?demo=1`
+ * skips the API token check and the action sits in evershelfDemoReadOnlyActions() — and
+ * ICS_TOKEN lives in the host's .env, not in the demo database: echoing it here let any
+ * visitor of a public demo read the token and subscribe to the LIVE pantry's expiry feed
+ * (`calendar_ics` is public and validates exactly that token). So a demo reports the status
+ * with the token and the URL blanked — the same policy get_settings() applies to its secrets.
+ */
 function getIcsSettings(PDO $db): void {
     EverLog::debug('getIcsSettings');
-    $token = evershelfIcsToken();
+    $demo  = evershelfDemoRequested();
+    $token = $demo ? '' : evershelfIcsToken();
     $count = 0;
     try {
         $count = count(evershelfIcsRows($db));
@@ -301,7 +323,7 @@ function getIcsSettings(PDO $db): void {
         'ics_enabled'   => evershelfIcsEnabled(),
         'ics_days'      => evershelfIcsDays(),
         'ics_past_days' => evershelfIcsPastDays(),
-        'ics_token'     => $token,
+        'ics_token'     => $token, // blanked for a demo: the secret stays on the server
         'ics_url'       => $token !== '' ? evershelfIcsFeedUrl($token) : '',
         'ics_count'     => $count,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
