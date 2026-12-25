@@ -5,6 +5,51 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+
+## [2.3.19] - 2026-12-25
+
+### The weighing cues are heard (and can be tried)
+
+Report: «come mai non sento gli effetti sonori? sulla mia istanza per esempio non gli ho
+disattivati ... intendo gli effetti di quando peso (peso vicino, peso superato eccetera)». They
+were on — and practically inaudible: a 0.05 peak gain for 80 ms, fired only on a settled
+reading, in a sheet few weighings pass through.
+
+- **The note is audible now** (`assets/js/app.js`, `_scaleCuePlay`): peak gain 0.10-0.12 and
+  notes of 0.12-0.20 s (the cooking-timer beep sits at 0.12), same 20 ms attack, still soft.
+- **The cue follows the pour, not only the settle** (`_recipeUseLiveUpdate`): the X / Y
+  compare, the hint and the cue ladder run on EVERY reading; the auto-fill (input value,
+  stability bar, auto-confirm) still waits for a stable one. The unit/density conversion moved
+  into `_recipeUseMsgAmount()`, shared by the live half and the fill.
+- **«🔔 Prova i suoni» in Settings → Bilancia** (`testScaleCues`): plays near → reached → over
+  from a real tap — the user gesture that also unlocks the AudioContext — and says that
+  silence is the device (volume, the iPhone side switch), not the app. Two new keys in all
+  seven locales (`settings.scale.cues_test`, `settings.scale.cues_test_hint`).
+- **Test**: `scripts/check-scale-cues.mjs` locks the live path (an unstable reading walks the
+  ladder and moves the box), the minimum level of the notes and the test button.
+
+## [2.3.18] - 2026-12-25
+
+### The scan says which step it is on
+
+Report: «quando scansiono i prodotti viene fuori "identifica" — al posto di identifica puoi
+dirmi esattamente cosa stai facendo?». One word, «Identificazione…», covered everything: the
+household's own database, the live catalogues, the model, a code being saved onto a product.
+
+- **`resolve_barcode` takes a `stage=`** (`api/index.php`): `local` (the household's products,
+  the offline catalog and the short cache), `online` (Open Food Facts and the other live
+  catalogues), `ai` (the model, and only when `BARCODE_AI_FALLBACK` is on) and `fallback` (the
+  older copy in another language, or the recorded miss). Without `stage` the answer is the
+  one-shot lookup, unchanged; the 30-minute negative cache and the language rule (#346) stay as
+  they were — an offline row in another language is still left for the online step to refresh.
+- **The status line names the step** (`assets/js/app.js`): «Cerco nel catalogo locale…» →
+  «Cerco nei database online…» → «Chiedo all'AI di riconoscere il prodotto…», in the scan chip
+  and in the waiting overlay, in all seven locales (`scan.status_lookup_local|online|ai`).
+  Writing a barcode onto a product now says «Salvo il codice…» (`barcode.verify_saving`) instead
+  of claiming to identify something.
+- **Test**: `scripts/check-scan-lookup-steps.mjs` (one request per step, stop at the first
+  answer, no AI step when the household turned it off, an in-store number asks nobody).
+
 ## [2.3.17] - 2026-12-25
 
 ### «Where do I put it?» is asked again, out loud

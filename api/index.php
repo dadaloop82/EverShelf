@@ -5128,9 +5128,14 @@ function _parseUpcItemDbJson(?string $json): ?array {
 
 /**
  * Query free barcode databases in parallel (OFF, OPF, OBF, OPFF, UPCitemdb, …).
- * Uses offline catalog first, then cache, then live APIs.
+ * Uses offline catalog first, then cache, then live APIs, then (opt-in) the model.
+ *
+ * `$phase` lets a caller walk the same answer in steps, so the screen can name the step the
+ * household is waiting on (see `resolveBarcode`): `cache` stops after the household's own copy
+ * (offline catalog + short cache), `online` stops after the live catalogues, `fallback` returns
+ * the older copy in another language (or records the miss). `all` is the whole lookup, as before.
  */
-function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = false, ?string $lang = null): ?array {
+function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = false, ?string $lang = null, string $phase = 'all'): ?array {
     $barcode = barcodeNormalizeDigits($barcode);
     // In-store codes (200…) have no external meaning: see barcodeIsInStoreRange().
     if ($barcode === '' || barcodeIsInStoreRange($barcode)) {
@@ -5173,6 +5178,15 @@ function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = f
             }
             $cachedFallback = $cached;
         }
+    }
+
+    // The scan page's steps (see `resolveBarcode`): `cache` already has the household's copy
+    // and needs nothing from the network; `fallback` wants only what an older row knows.
+    if ($phase === 'cache') {
+        return null;
+    }
+    if ($phase === 'fallback') {
+        return _barcodeResolveStale($db, $barcode, $cachedFallback, $offlineFallback, $forceRefresh);
     }
 
     $langs = _offLookupLangs($lang);
@@ -5255,57 +5269,135 @@ function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = f
         }
     }
 
-    $apiKey = aiCredential();
-    if ($apiKey && env('BARCODE_AI_FALLBACK', 'false') === 'true') {
-        $geminiProduct = _barcodeLookupGemini($barcode, $apiKey, $lang);
-        if ($geminiProduct !== null) {
-            $result = ['found' => true, 'source' => 'gemini', 'product' => $geminiProduct];
-            $cachePayload = $result + ['_lang' => $lang];
-            barcodeCacheSet($db, $barcode, $cachePayload, true);
-            if (barcodeOfflineEnabled()) {
-                barcodeCatalogUpsert($db, $barcode, $cachePayload, 'gemini');
-            }
-            return $result;
-        }
+    // `online` asked the live catalogues only: the model is the next question, not this one.
+    if ($phase === 'online') {
+        return null;
     }
 
-    // The live catalogues could not be reached (or had no entry in this language): an older
-    // cached/offline translation is still better than «not found», exactly as before #346.
+    $gemini = barcodeResolveAiOnly($db, $barcode, $lang);
+    if ($gemini !== null) {
+        return $gemini;
+    }
+
+    return _barcodeResolveStale($db, $barcode, $cachedFallback, $offlineFallback, $forceRefresh);
+}
+
+/** Is the «ask the AI» step part of the barcode lookup for this household? */
+function barcodeAiFallbackEnabled(): bool {
+    return (bool)aiCredential() && env('BARCODE_AI_FALLBACK', 'false') === 'true';
+}
+
+/**
+ * The model's answer to a barcode, and only when the household turned it on
+ * (`BARCODE_AI_FALLBACK`). Its own step, so the status line can say the AI is being asked.
+ */
+function barcodeResolveAiOnly(PDO $db, string $barcode, ?string $lang = null): ?array {
+    $apiKey = aiCredential();
+    if (!barcodeAiFallbackEnabled()) {
+        return null;
+    }
+    $barcode = barcodeNormalizeDigits($barcode);
+    // An in-store number (200…) means nothing outside that shop: never ask the model.
+    if ($barcode === '' || barcodeIsInStoreRange($barcode)) {
+        return null;
+    }
+    $lang = function_exists('evershelfEffectiveLang')
+        ? evershelfEffectiveLang($lang)
+        : productKindNormalizeLang($lang ?? env('APP_LANG', 'en'));
+    $product = _barcodeLookupGemini($barcode, $apiKey, $lang);
+    if ($product === null) {
+        return null;
+    }
+    $result = ['found' => true, 'source' => 'gemini', 'product' => $product];
+    $cachePayload = $result + ['_lang' => $lang];
+    barcodeCacheSet($db, $barcode, $cachePayload, true);
+    if (barcodeOfflineEnabled()) {
+        barcodeCatalogUpsert($db, $barcode, $cachePayload, 'gemini');
+    }
+    return $result;
+}
+
+/**
+ * The last line of a lookup: an older cached or offline translation is still better than
+ * «not found», exactly as before #346; and when nothing at all was found the miss is recorded
+ * for 30 minutes, so a repeat scan of an unknown code does not hammer the external catalogues.
+ */
+function _barcodeResolveStale(PDO $db, string $barcode, ?array $cachedFallback, ?array $offlineFallback, bool $forceRefresh = false): ?array {
     foreach ([$cachedFallback, $offlineFallback] as $fallback) {
         if (is_array($fallback)) {
             unset($fallback['_lang']);
             return $fallback;
         }
     }
-
     if (!$forceRefresh) {
         barcodeCacheSet($db, $barcode, ['found' => false, 'source' => 'miss'], false);
     }
     return null;
 }
 
-/** Local DB first, then parallel external lookup — single round-trip for the client. */
+/**
+ * Local DB first, then parallel external lookup — single round-trip for the client.
+ *
+ * The scan page asks in steps (`stage=`), so its status line can name what the household is
+ * waiting on: `local` (this server: household products, offline catalog, short cache), `online`
+ * (the live catalogues), `ai` (the model, when the household enabled it) and `fallback` (the
+ * older copy in another language, or the recorded miss). A caller that sends no `stage` keeps
+ * the one-shot lookup.
+ */
 function resolveBarcode(PDO $db): void {
     $barcode = barcodeNormalizeDigits($_GET['barcode'] ?? '');
     if ($barcode === '') {
         echo json_encode(['found' => false, 'error' => 'No barcode provided']);
         return;
     }
+    $stage = strtolower(trim((string)($_GET['stage'] ?? '')));
+    if (!in_array($stage, ['local', 'online', 'ai', 'fallback'], true)) {
+        $stage = '';
+    }
 
-    $local = barcodeFindLocalProduct($db, $barcode);
-    if ($local) {
-        $consolidated = safeConsolidateDuplicateProducts($db, (int)$local['id']);
-        if ($consolidated['merged']) {
-            $refreshed = loadProductRow($db, $consolidated['id']);
-            if ($refreshed) {
-                $local = $refreshed;
+    if ($stage === '' || $stage === 'local') {
+        $local = barcodeFindLocalProduct($db, $barcode);
+        if ($local) {
+            $consolidated = safeConsolidateDuplicateProducts($db, (int)$local['id']);
+            if ($consolidated['merged']) {
+                $refreshed = loadProductRow($db, $consolidated['id']);
+                if ($refreshed) {
+                    $local = $refreshed;
+                }
             }
+            echo json_encode(['found' => true, 'source' => 'local', 'product' => $local], JSON_UNESCAPED_UNICODE);
+            return;
         }
-        echo json_encode(['found' => true, 'source' => 'local', 'product' => $local], JSON_UNESCAPED_UNICODE);
+        if ($stage === 'local') {
+            $known = barcodeResolveExternal($db, $barcode, false, null, 'cache');
+            if ($known) {
+                echo json_encode($known, JSON_UNESCAPED_UNICODE);
+                return;
+            }
+            // `ai_fallback` says whether a next question exists at all: the model is opt-in.
+            echo json_encode([
+                'found'       => false,
+                'source'      => 'none',
+                'stage'       => 'local',
+                'ai_fallback' => barcodeAiFallbackEnabled() && !barcodeIsInStoreRange($barcode),
+            ]);
+            return;
+        }
+    }
+
+    if ($stage === 'online' || $stage === 'ai') {
+        $answer = $stage === 'online'
+            ? barcodeResolveExternal($db, $barcode, false, null, 'online')
+            : barcodeResolveAiOnly($db, $barcode);
+        if ($answer) {
+            echo json_encode($answer, JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        echo json_encode(['found' => false, 'source' => 'none', 'stage' => $stage]);
         return;
     }
 
-    $external = barcodeResolveExternal($db, $barcode);
+    $external = barcodeResolveExternal($db, $barcode, false, null, $stage === 'fallback' ? 'fallback' : 'all');
     if ($external) {
         echo json_encode($external, JSON_UNESCAPED_UNICODE);
         return;
