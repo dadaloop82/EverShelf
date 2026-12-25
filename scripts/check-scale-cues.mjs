@@ -9,7 +9,9 @@
 //   2. the zones `_updateRecipeUseScaleCompare()` computes (far / near / ok / over) and the
 //      stability bar pace: twice as slow when the reading is far below the target or over
 //      the tolerance;
-//   3. the wiring: control, env key, payload, six locales.
+//   3. the wiring: control, env key, payload, six locales;
+//   4. the cue follows every reading (not only a settled one), is loud enough to hear and
+//      can be tested from Settings → Bilancia («Prova i suoni»).
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
@@ -218,6 +220,94 @@ for (const lang of ['it', 'en', 'de', 'fr', 'es', 'zh', 'pt']) {
     const sc = tr?.settings?.scale || {};
     assert.ok(typeof sc.cues_enabled === 'string' && sc.cues_enabled.length > 3, `${lang}: settings.scale.cues_enabled`);
     assert.ok(typeof sc.cues_hint === 'string' && sc.cues_hint.length > 20, `${lang}: settings.scale.cues_hint`);
+    assert.ok(typeof sc.cues_test === 'string' && sc.cues_test.length > 3, `${lang}: settings.scale.cues_test`);
+    assert.ok(typeof sc.cues_test_hint === 'string' && sc.cues_test_hint.length > 20, `${lang}: settings.scale.cues_test_hint`);
+}
+
+// ── 3b. the cue follows the POUR, not only the settled reading ────────────────────────────
+// The recipe-use sheet used to hear only a stable message, so the X / Y box froze while the
+// food went in and the «approaching» note came seconds late — or never, on a scale that
+// reports `stable` rarely. The live half (compare + hint + cue ladder) now runs on EVERY
+// reading; the auto-fill (input value, stability bar, auto-confirm) still needs a stable one.
+{
+    const handler = extract(appSrc, '_scaleOnMessage');
+    assert.match(handler,
+        /if \(liveMsg\.stable\) _scaleAutoFillRecipeUse\(liveMsg\);\s*\n\s*else _recipeUseLiveUpdate\(liveMsg\);/,
+        'an unstable reading still updates the compare and the cue ladder');
+    assert.equal((handler.match(/_recipeUseLiveUpdate\(/g) || []).length, 1,
+        'the message handler calls the live half in one place');
+
+    const live = extract(appSrc, '_recipeUseLiveUpdate');
+    assert.match(live, /_updateRecipeUseScaleCompare\(amount\.val\)/, 'the live half feeds the compare');
+    assert.match(live, /return amount;/, 'the live half hands the amount to the auto-fill');
+    assert.match(extract(appSrc, '_scaleAutoFillRecipeUse'), /const live = _recipeUseLiveUpdate\(msg\);/,
+        'the auto-fill shares the live half: one conversion, one box, one cue ladder');
+    assert.match(extract(appSrc, '_recipeUseMsgAmount'), /return \{ val, unit, grams, srcUnit, hintExtra \};/,
+        'the conversion answers the amount, its unit and the grams it came from');
+}
+
+// ── 3c. the cues are AUDIBLE and the household can test them ──────────────────────────────
+// 0.05 peak gain for 80 ms was inaudible over a running tap: the notes now sit at 0.10-0.12
+// and hold 0.12-0.20 s. Settings → Bilancia → «Prova i suoni» plays the three cues from a
+// real tap, which is also the user gesture that unlocks the AudioContext: silence during the
+// test is the device (volume, iPhone side switch), not the app.
+{
+    const pattern = extract(appSrc, '_scaleCuePlay').match(/const pattern =[\s\S]*?\n\s*const play/);
+    assert.ok(pattern, 'the cue patterns are declared');
+    const notes = [...pattern[0].matchAll(/\[\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)\s*\]/g)]
+        .map((m) => ({ duration: parseFloat(m[2]), gain: parseFloat(m[4]) }));
+    assert.ok(notes.length >= 5, 'near / reached / over have their notes');
+    for (const n of notes) {
+        assert.ok(n.gain >= 0.09, `a cue note at gain ${n.gain} is back in inaudible territory`);
+        assert.ok(n.duration >= 0.10, `a cue note of ${n.duration}s is too short to hear`);
+    }
+
+    const test = extract(appSrc, 'testScaleCues');
+    assert.match(test, /_ensureAudioUnlocked\(\)/, 'the test tap unlocks the AudioContext');
+    assert.match(test, /_scaleCuePlay\(kind\)/, 'the test plays the real cues, not a copy');
+    assert.match(test, /settings\.scale\.cues_test_hint/, 'the test says what silence means');
+
+    assert.match(html, /id="btn-scale-cues-test"/, 'the test button exists in Settings → Bilancia');
+    assert.match(html, /onclick="testScaleCues\(\)"/);
+    assert.match(html, /data-i18n="settings\.scale\.cues_test"/);
+    assert.match(html, /id="scale-cues-test-status"/);
+}
+
+// ── 3d. behaviour: an UNSTABLE reading walks the ladder and sounds ───────────────────────
+// The whole point of the live half: the food is still going in, the scale says `stable:false`,
+// and «approaching» must still be heard — the auto-fill can wait for the settle, the ear cannot.
+{
+    const levels = [];
+    const els = {};
+    const el = (id) => (els[id] ||= {
+        id, textContent: '', hidden: false, style: {},
+        classList: { add: () => {}, remove: () => {}, contains: () => false },
+    });
+    const ctx = {
+        _recipeUseContext: { targetQty: 200, targetUnit: 'g' },
+        _recipeUseNormalUnit: 'g',
+        _recipeUseConfMode: null,
+        currentProduct: { name: 'Rice' },
+        _scaleDensityForProduct: () => 1,
+        _scaleCueUpdate: (key, zone) => levels.push(zone),
+        _scaleCueReset: () => {},
+        document: { getElementById: (id) => el(id) },
+        t: (k) => k,
+    };
+    runInNewContext([
+        extract(appSrc, '_fmtRecipeUseQty'),
+        extract(appSrc, '_recipeScaleBands'),
+        extract(appSrc, '_recipeUseMsgAmount'),
+        extract(appSrc, '_recipeUseLiveUpdate'),
+        extract(appSrc, '_updateRecipeUseScaleCompare'),
+    ].join('\n'), ctx);
+
+    const unstable = (v) => ({ value: v, unit: 'g', stable: false });
+    ctx._recipeUseLiveUpdate(unstable(10));    // first reading of the weighing: baseline
+    ctx._recipeUseLiveUpdate(unstable(180));   // near (the approach band is 15 % = 30 g)
+    ctx._recipeUseLiveUpdate(unstable(200));   // reached
+    assert.deepEqual(levels, ['far', 'near', 'ok'], 'the ladder sounds on unstable readings too');
+    assert.equal(el('ruse-scale-now').textContent, '200', 'the X / Y box follows the pour');
 }
 
 // ── 4. the settings page reads the switch before the server merge uses it ─────────────────

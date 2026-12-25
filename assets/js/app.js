@@ -1146,9 +1146,12 @@ function _scaleOnMessage(msg) {
         if (liveMsg.stable && _currentPageId === 'add') {
             _scaleAutoFillAdd(liveMsg);
         }
-        // Same for recipe-use modal
-        if (liveMsg.stable && document.getElementById('ruse-quantity') && !_scaleRecipeAutoFillPaused) {
-            _scaleAutoFillRecipeUse(liveMsg);
+        // Recipe-use sheet: the compare — and with it the sound cue ladder — follows EVERY
+        // reading, so the X / Y box moves while you pour and the «approaching» note is heard
+        // before the scale settles. The auto-fill only ever listens to a stable reading.
+        if (document.getElementById('ruse-quantity') && !_scaleRecipeAutoFillPaused) {
+            if (liveMsg.stable) _scaleAutoFillRecipeUse(liveMsg);
+            else _recipeUseLiveUpdate(liveMsg);
         }
         // Product "Usa" sheet (item detail): same stable fill as recipe, paused when the user types.
         if (liveMsg.stable && document.getElementById('item-detail-qty-input') && !_itemDetailScalePaused) {
@@ -1565,11 +1568,14 @@ function _scaleCuePlay(kind) {
         const ctx = (_sharedAudioCtx && _sharedAudioCtx.state !== 'closed') ? _sharedAudioCtx : null;
         if (!ctx) return;
         // [frequency Hz, duration s, offset s, peak gain]
+        // The first levels (0.05-0.07 for 80 ms) were inaudible over a running tap on a
+        // tablet speaker: these sit in the same league as the cooking-timer beep (0.12) and
+        // hold a little longer, still with a 20 ms attack so they stay soft, never an alarm.
         const pattern = kind === 'near'
-            ? [[659.3, 0.08, 0.00, 0.05]]
+            ? [[659.3, 0.12, 0.00, 0.10]]
             : kind === 'reached'
-                ? [[880.0, 0.09, 0.00, 0.07], [1174.7, 0.14, 0.11, 0.07]]
-                : [[392.0, 0.11, 0.00, 0.06], [329.6, 0.16, 0.13, 0.06]];
+                ? [[880.0, 0.12, 0.00, 0.12], [1174.7, 0.18, 0.14, 0.12]]
+                : [[392.0, 0.13, 0.00, 0.11], [329.6, 0.20, 0.16, 0.11]];
         const play = () => {
             const t0 = ctx.currentTime;
             for (const [f, d, o, g] of pattern) {
@@ -1713,20 +1719,27 @@ function _updateRecipeUseScaleCompare(currentVal) {
 }
 
 /**
- * Auto-fill ruse-quantity input from a stable scale reading (recipe-use modal).
+ * The recipe-use sheet's amount for one scale message.
+ *
+ * ONE conversion for the live compare and the auto-fill: the recipe's own unit (g or ml,
+ * or the pack sub-unit) wins, grams are converted with the product's density when the two
+ * disagree, and an unusable message (no recipe unit yet, no value) answers null.
+ *
+ * @param {object} msg scale weight message
+ * @returns {{val:number, unit:string, grams:number, srcUnit:string, hintExtra:string}|null}
  */
-function _scaleAutoFillRecipeUse(msg) {
-    if (!msg) return;
+function _recipeUseMsgAmount(msg) {
+    if (!msg) return null;
     let unit;
     if (_recipeUseConfMode && _recipeUseConfMode._activeUnit === 'sub') {
         unit = (_recipeUseConfMode.packageUnit || '').toLowerCase();
     } else {
         unit = _recipeUseNormalUnit;
     }
-    if (unit !== 'g' && unit !== 'ml') return;
+    if (unit !== 'g' && unit !== 'ml') return null;
 
     const rawVal = parseFloat(msg.value);
-    if (!isFinite(rawVal) || rawVal <= 0) return;
+    if (!isFinite(rawVal) || rawVal <= 0) return null;
     const srcUnit = (msg.unit || '').toLowerCase();
 
     let grams;
@@ -1758,13 +1771,30 @@ function _scaleAutoFillRecipeUse(msg) {
         }
     }
 
+    return { val, unit, grams, srcUnit, hintExtra };
+}
+
+/**
+ * The LIVE half of the recipe-use weighing: the X / Y compare, the hint and — through
+ * `_updateRecipeUseScaleCompare()` — the sound cue ladder.
+ *
+ * Runs on EVERY reading, stable or not, so the box follows the pour and the «approaching»
+ * note is heard while the food is still going in. The auto-fill (input value, stability
+ * bar, auto-confirm) keeps listening to a stable reading only: `_scaleAutoFillRecipeUse()`.
+ *
+ * @param {object} msg scale weight message
+ * @returns {{val:number, unit:string, grams:number, srcUnit:string, hintExtra:string}|null}
+ */
+function _recipeUseLiveUpdate(msg) {
+    const amount = _recipeUseMsgAmount(msg);
+    if (!amount) return null;
     const livLabel = document.getElementById('ruse-scale-live-label');
     const livStatus = document.getElementById('ruse-scale-live-status');
     if (livStatus) livStatus.textContent = msg.stable ? t('scale.stable') : '…';
 
     // Big X / Y compare — prefer converted value; fall back to raw if still tiny
-    if (val >= 1) {
-        _updateRecipeUseScaleCompare(val);
+    if (amount.val >= 1) {
+        _updateRecipeUseScaleCompare(amount.val);
     } else {
         _updateRecipeUseScaleCompare(null);
         if (livLabel) livLabel.textContent = `${msg.value} ${msg.unit || 'kg'}`;
@@ -1773,11 +1803,26 @@ function _scaleAutoFillRecipeUse(msg) {
     const hint = document.getElementById('ruse-scale-hint');
     if (hint) {
         hint.textContent = t('scale.reading', { value: msg.value, unit: msg.unit || 'kg' }) + (msg.stable ? ' ✓' : ' …');
-        if (unit === 'ml' && srcUnit !== 'ml') {
+        if (amount.unit === 'ml' && amount.srcUnit !== 'ml') {
             hint.textContent += ' ' + t('scale.ml_hint');
         }
         hint.style.display = '';
     }
+
+    return amount;
+}
+
+/**
+ * Auto-fill the recipe-use quantity from a STABLE reading: the 5 s — or 10 s, far from the
+ * dose — stability bar, then the auto-confirm countdown. The live half is shared with
+ * every reading (`_recipeUseLiveUpdate`), so it runs first here.
+ */
+function _scaleAutoFillRecipeUse(msg) {
+    const live = _recipeUseLiveUpdate(msg);
+    if (!live) return;
+    const { val, unit, grams, hintExtra } = live;
+    const livLabel = document.getElementById('ruse-scale-live-label');
+    const hint = document.getElementById('ruse-scale-hint');
 
     if (val < 10) {
         _cancelScaleStabilityWait(); // stop bar only; keep sentinel
@@ -2346,6 +2391,27 @@ function onScaleCuesChange() {
     if (!s.scale_cues_enabled) _scaleCueReset();
 }
 
+/**
+ * Play the three quantity cues one after the other — Settings → Bilancia → «Prova i suoni».
+ *
+ * THIS tap is the user gesture the browser asks for: the shared AudioContext is created and
+ * resumed right here, so silence during the test means the device (volume down, the iPhone
+ * side switch, a muted tab), never a missing sound. Independent of the on/off switch: the
+ * test has to work before you turn the cues on.
+ */
+function testScaleCues() {
+    if (typeof _ensureAudioUnlocked === 'function') _ensureAudioUnlocked();
+    ['near', 'reached', 'over'].forEach((kind, i) => {
+        setTimeout(() => _scaleCuePlay(kind), i * 500);
+    });
+    const status = document.getElementById('scale-cues-test-status');
+    if (status) {
+        status.style.display = '';
+        status.className = 'settings-hint';
+        status.textContent = t('settings.scale.cues_test_hint');
+    }
+}
+
 function testScaleConnection() {
     const urlEl = document.getElementById('setting-scale-url');
     const statusEl = document.getElementById('scale-test-status');
@@ -2426,7 +2492,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261225b'; // bump when translations change
+const _I18N_VERSION = '20261225d'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -23734,7 +23800,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261225b';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261225d';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23744,7 +23810,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261225b';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261225d';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -27168,7 +27234,9 @@ async function _barcodeVerifyHandle(barcode) {
     _barcodeVerifyBusy = true;
     try { stopScanner(); } catch (_) { /* already stopped */ }
     _setScanHudState('lookup');
-    _setScanStatus(t('scan.status_lookup'), 'retry', '');
+    // This step writes the code onto the product: say so, instead of «Identifying…», which
+    // sends the reader looking for a product that the app is not looking for at all.
+    _setScanStatus(t('barcode.verify_saving'), 'retry', '');
     if (navigator.vibrate) navigator.vibrate(100);
     if (target.barcode && _barcodeSameCode(target.barcode, code)) {
         _barcodeVerifyFinish({ kind: 'ok', code: target.barcode });
@@ -27354,6 +27422,12 @@ function _scanLookupPrompt(op, show) {
     }
 }
 
+/** The waiting overlay repeats the step the HUD is on: one sentence, two places on screen. */
+function _setScanLookupTitle(msg) {
+    const el = document.getElementById('scan-lookup-title');
+    if (el) el.textContent = msg;
+}
+
 function cancelScanLookup(resume = true) {
     clearTimeout(_speculativePrefetchTimer);
     const op = _scanLookup;
@@ -27392,10 +27466,42 @@ async function _resolveBarcodeLookup(barcode, op) {
     // `_scanLookup` guard below (that guard returned null for EVERY code a stocktake scanned
     // that was not already in this device's resolve table, which read as "non lo conosce").
     const controller = op && op.controller ? op.controller : null;
-    const result = await _apiFetchJson('resolve_barcode', { barcode: key }, 'GET', null, {}, _BARCODE_LOOKUP_TIMEOUT_MS, controller);
+    // The answer arrives in the steps the status line names (see `resolveBarcode`): the
+    // household's own copy, then the live catalogues, then the model when the household enabled
+    // it, then the older copy in another language. Asking one at a time is what lets the screen
+    // say WHAT is happening instead of a generic «Identifying…». A server that does not know
+    // `stage` ignores it and answers everything in the first call; the later steps then find the
+    // miss already recorded and come back at once.
+    const ask = (stage) => _apiFetchJson('resolve_barcode', { barcode: key, stage }, 'GET', null, {}, _BARCODE_LOOKUP_TIMEOUT_MS, controller);
+    const checked = (res) => {
+        if (res?.error || typeof res?.found !== 'boolean') {
+            throw new Error(res?.error || 'Invalid barcode lookup response');
+        }
+        return res;
+    };
+    const step = (stage) => {
+        if (op) op.stage = stage;
+        op?.onStage?.(stage);
+    };
+    step('local');
+    let result = checked(await ask('local'));
     if (op && _scanLookup !== op) return null;
-    if (result?.error || typeof result?.found !== 'boolean') {
-        throw new Error(result?.error || 'Invalid barcode lookup response');
+    // Offline (the mirror answers) and in-store codes (200…, only this household knows them)
+    // have nothing more to ask: the first step is the whole answer.
+    if (!result.found && result.source !== 'offline' && !isInStore) {
+        const aiFallback = !!result.ai_fallback;
+        step('online');
+        result = checked(await ask('online'));
+        if (op && _scanLookup !== op) return null;
+        if (!result.found && aiFallback) {
+            step('ai');
+            result = checked(await ask('ai'));
+            if (op && _scanLookup !== op) return null;
+        }
+        if (!result.found) {
+            result = checked(await ask('fallback'));
+            if (op && _scanLookup !== op) return null;
+        }
     }
     // Only a HIT is remembered. A miss used to stay in the session map for the whole visit,
     // so a code the household typed onto a product by hand kept answering «not found» until a
@@ -27611,9 +27717,20 @@ async function onBarcodeDetected(barcode) {
     const code = _barcodeCacheKey(barcode);
     const op = _beginScanLookup(code);
     op.foreground = true;
+    // The chip and the waiting overlay say WHICH step the household is waiting on, the same
+    // sentence in both places. `_resolveBarcodeLookup` owns the steps; a lookup the
+    // speculative prefetch already started reports the one it is on.
+    op.onStage = (stage) => {
+        if (_scanLookup !== op) return;
+        const label = stage === 'online' ? t('scan.status_lookup_online')
+            : stage === 'ai' ? t('scan.status_lookup_ai')
+                : t('scan.status_lookup_local');
+        _setScanStatus(label, 'retry', '');
+        _setScanLookupTitle(label);
+    };
     try {
         _setScanHudState('lookup');
-        _setScanStatus(t('scan.status_lookup'), 'retry', '');
+        op.onStage(op.stage || 'local');
         if (navigator.vibrate) navigator.vibrate(100);
         if (!_barcodeSessionCache.has(code) || /^2\d{12}$/.test(code)) _scanLookupPrompt(op, true);
         const result = await op.promise;

@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.3.17-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.3.19-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,18 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.3.19 — the weighing cues are heard, and you can try them.** The three quantity notes
+(approaching, reached, over) were played at 0.05 gain for 80 ms — inaudible over a running tap,
+and they only ever came on a settled reading. They are now twice as loud, hold longer, and
+follow every reading while you pour (the X / Y box does too). Settings → Bilancia → «🔔 Prova i
+suoni» plays the three notes from a real tap, so silence means the device (volume, iPhone side
+switch), not the app.
+
+**v2.3.18 — the scan says what it is doing.** No more one-word «Identificazione…»: the scan
+status names the step you are waiting on — «Cerco nel catalogo locale…», «Cerco nei database
+online…», «Chiedo all'AI di riconoscere il prodotto…» — and saving a barcode onto a product says
+«Salvo il codice…». All seven locales.
 
 **v2.3.17 — «where do I put it?» is asked again.** Adding a product with no place selected no
 longer ends in «Quel posto non esiste più»: the picker's row pulses, a toast says you have to

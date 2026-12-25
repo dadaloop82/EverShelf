@@ -8,8 +8,8 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 assert.match(html, /id="scan-lookup-cancel" onclick="cancelScanLookup\(\)"/);
 const functions = [
     '_syncScanCloseWatcher', '_apiFetchJson', '_scanNotFoundCooling', '_barcodeCacheKey',
-    '_beginScanLookup', '_resolveBarcodeLookup', '_scanLookupPrompt', 'cancelScanLookup',
-    'onBarcodeDetected', '_tryConfirmBarcode', '_scheduleSpeculativeBarcodePrefetch'
+    '_beginScanLookup', '_resolveBarcodeLookup', '_scanLookupPrompt', '_setScanLookupTitle',
+    'cancelScanLookup', 'onBarcodeDetected', '_tryConfirmBarcode', '_scheduleSpeculativeBarcodePrefetch'
 ].map(name => {
     const start = src.search(new RegExp('^(async )?function ' + name + '\\(', 'm'));
     assert.notEqual(start, -1, name);
