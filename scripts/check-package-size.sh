@@ -31,7 +31,8 @@ $casesToRun = [
     ['g', 425, 4, [null, null], 1700],
     ['conf', 100, 3, [425, 'g'], 3],
     ['g', 1, 0.5, [40, 'g'], 20],
-    ['g', 425, 1, [19, 'g'], 'error.quantity_below_min'],
+    ['g', 425, 1, [19, 'g'], 19],            // a spice under 20 g is real stock
+    ['g', 425, 0.5, [1, 'g'], 'error.quantity_below_min'],   // 0.5 g is under the 1 g floor
     ['g', 425, 1, [425, 'ml'], 'error.unit_mismatch'],
     ['ml', 330, 1, [500, 'g'], 'error.unit_mismatch'],
     ['g', 425, 1, [1, 'unknown'], 'error.invalid_package'],
@@ -43,7 +44,8 @@ $casesToRun = [
     ['g', 425, 1, ['1e400', 'g'], 'error.invalid_package'],
     ['g', 425, 4, ['1e308', 'g'], 'error.invalid_package'],
     ['g', 425, 1, [1, ['g']], 'error.invalid_package'],
-    ['g', 425, 19, [], 'error.quantity_below_min', 'g'],
+    ['g', 425, 19, [], 19, 'g'],             // a 19 g spice jar is accepted
+    ['g', 425, 0.5, [], 'error.quantity_below_min', 'g'],
     ['g', 1, 1700, [null, null], 1700, 'g'],
 ];
 $add = static function (array $body) use ($db): array {

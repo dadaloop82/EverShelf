@@ -114,7 +114,7 @@ function evershelfBuildApiManifest(): array {
                     'category'             => 'Exact category filter (case-insensitive).',
                     'expiring_within_days' => 'Non-negative integer; returns items with expiry_date <= today + N days.',
                     'fields'               => 'Set to "compact" for minimal AI-friendly rows (~75% smaller payload).',
-                    'include_depleted'     => '1 to include low-residual rows (<=20 g / <=20 ml).',
+                    'include_depleted'     => '1 to include low-residual rows (<=0.5 g / <=0.5 ml).',
                     'for_recipe'           => '1 to exclude medical items and include residual recipe stock.',
                 ],
             ],

@@ -2426,7 +2426,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261224c'; // bump when translations change
+const _I18N_VERSION = '20261225a'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -16938,14 +16938,15 @@ function _pzFractionLabel(n) {
 }
 
 /** Stock at/below depletion threshold — treat as finished, not expired.
- *  Keep these as true trace crumbs only (≤2 g/ml). A higher bar (e.g. 20 g)
- *  hid usable leftovers and triggered false “finished?” banners that wiped
- *  full jars from the ledger (e.g. orange honey). */
+ *  Keep these as true trace crumbs only (≤0.5 g/ml), below the 1 g/ml floor an add
+ *  can be created with: a spice jar weighed as 1 g must stay visible stock. A higher
+ *  bar (e.g. 20 g) hid usable leftovers and triggered false “finished?” banners that
+ *  wiped full jars from the ledger (e.g. orange honey). */
 function isInventoryDepleted(item) {
     const q = parseFloat(item?.quantity);
     if (isNaN(q) || q <= 0) return true;
     const unit = (item?.unit || 'pz').toLowerCase();
-    const thresholds = { g: 2, ml: 2, kg: 0.002, l: 0.002, conf: 0.05, pz: 0.25 };
+    const thresholds = { g: 0.5, ml: 0.5, kg: 0.0005, l: 0.0005, conf: 0.05, pz: 0.25 };
     return q <= (thresholds[unit] ?? 0.5);
 }
 
@@ -23733,7 +23734,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261224c';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261225a';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23743,7 +23744,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261224c';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261225a';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -30572,7 +30573,7 @@ function onAddUnitChange() {
     if (unit === 'conf' && currentQty > 10) qtyInput.value = 1;
 
     // A unit switch must never leave a quantity the pantry would refuse: "2" typed for
-    // pieces becomes 20 g the moment the unit turns to grams, never a 2 g row that the
+    // pieces becomes 1 g the moment the unit turns to grams, never a 0.2 g row that the
     // list would hide as finished.
     const floor = _addMinQtyForUnit(unit);
     if ((parseFloat(qtyInput.value) || 0) < floor) qtyInput.value = floor;
@@ -30586,10 +30587,11 @@ function onAddUnitChange() {
  * Smallest quantity the pantry can be *created* with, per unit. Mirrors
  * inventoryMinAddQuantity() in api/index.php (the server refuses the same values):
  * a row below the floor is hidden by the "finished" filter the moment it is written,
- * which is how "2 pieces of tomato" became an invisible 2 g. `pz`/`conf` keep the
- * floor the add form always had (1 piece, ¼ pack).
+ * which is how "2 pieces of tomato" became an invisible 2 g. 1 g/ml (not 20 g: a
+ * spice jar is often under 20 g), still above the 0.5 g/ml trace threshold. `pz`/`conf`
+ * keep the floor the add form always had (1 piece, ¼ pack).
  */
-const _ADD_MIN_QTY_BY_UNIT = { g: 20, ml: 20, kg: 0.02, l: 0.02, lt: 0.02, pz: 1, conf: 0.25 };
+const _ADD_MIN_QTY_BY_UNIT = { g: 1, ml: 1, kg: 0.001, l: 0.001, lt: 0.001, pz: 1, conf: 0.25 };
 
 function _addMinQtyForUnit(unit) {
     const u = String(unit || '').toLowerCase();

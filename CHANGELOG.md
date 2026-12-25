@@ -5,6 +5,22 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.16] - 2026-12-25
+
+### Spices under 20 g are stock
+
+Report: «quando inserisco le spezie spesso sono sotto i 20 g» — the add form refused every
+jar lighter than 20 g with «Quantità troppo bassa: aggiungi almeno 20 g».
+
+- **The floor of a new stock row is now 1 g/ml** (`inventoryMinAddQuantity()` in
+  `api/index.php`, mirrored by `_ADD_MIN_QTY_BY_UNIT` in `assets/js/app.js`), and `0.001` for
+  kg/l/lt; pieces and packs keep their own floor (1 piece, ¼ pack).
+- **The trace threshold dropped to 0.5 g/ml** (`EVERSHELF_TRACE_QTY` in
+  `api/lib/shopping_sync.php`, `productQtyThresholdForRecipe()` in `api/index.php`,
+  `isInventoryDepleted()` in `app.js`): the floor stays above the trace, so a spice weighed as
+  1 g is visible stock and not a crumb the pantry hides as finished.
+- **Test**: `scripts/check-package-size.sh` accepts a 19 g jar and still refuses 0.5 g.
+
 ## [2.3.15] - 2026-12-24
 
 ### Recipes for one, when the house cooks for one
