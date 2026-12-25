@@ -1994,6 +1994,13 @@
       "views_hint": "Jede Karte liest deine eigenen Daten: das Essen mit einem echten Rezept, die Daten, die Vorratsdiagramme und eine Idee aus dem Regal.",
       "interval_label": "⏭️ Wie oft er wechselt"
     },
+    "startup_sound": {
+      "card_title": "🔊 Startton",
+      "card_hint": "Drei leise Töne beim Öffnen von EverShelf — die Vorratskammer sagt Hallo.",
+      "label": "Beim Öffnen einen Ton abspielen",
+      "hint": "Erklingt beim Öffnen der App, direkt nach dem Startbildschirm. Wenn du nichts hörst, prüfe die Gerätelautstärke; auf iPhone/iPad schaltet der Seitenschalter diese Töne ebenfalls stumm.",
+      "test": "🔊 Ton testen"
+    },
     "scale": {
       "title": "⚖️ Smart-Waage",
       "hint": "Verbinde eine Bluetooth-Waage über das Android-Gateway, um das Gewicht automatisch auszulesen.",

@@ -11716,6 +11716,10 @@ function getServerSettings(?PDO $db = null): void {
         // (approaching / reached / exceeded). ON by default; switching it off is an answer
         // that must survive a reload and reach every device of the household.
         'scale_cues_enabled' => env('SCALE_CUES_ENABLED', 'true') === 'true',
+        // The welcome chime when the app opens (Settings → Aspetto). ON by default, and
+        // the answer is the household's, not the device's: the wall kiosk and the phone
+        // in a pocket sound the same.
+        'startup_sound_enabled' => env('STARTUP_SOUND_ENABLED', 'true') === 'true',
         'meal_plan_enabled' => env('MEAL_PLAN_ENABLED', 'false') === 'true',
         'screensaver_enabled' => env('SCREENSAVER_ENABLED', 'false') === 'true',
         'screensaver_timeout' => screensaverTimeoutMinutes(),
@@ -13167,6 +13171,7 @@ function saveSettings(): void {
         'weather_enabled' => 'WEATHER_ENABLED',
         'scale_enabled'   => 'SCALE_ENABLED',
         'scale_cues_enabled' => 'SCALE_CUES_ENABLED',
+        'startup_sound_enabled' => 'STARTUP_SOUND_ENABLED',
         'meal_plan_enabled' => 'MEAL_PLAN_ENABLED',
         'screensaver_enabled' => 'SCREENSAVER_ENABLED',
         'price_enabled' => 'PRICE_ENABLED',

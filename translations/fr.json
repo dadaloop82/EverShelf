@@ -1933,6 +1933,13 @@
       "views_hint": "Chaque carte lit tes propres données : le repas avec une vraie recette, les dates, les graphiques du garde-manger et une idée des étagères.",
       "interval_label": "⏭️ Toutes les combien de temps"
     },
+    "startup_sound": {
+      "card_title": "🔊 Son au démarrage",
+      "card_hint": "Trois notes douces à l'ouverture d'EverShelf — le garde-manger dit bonjour.",
+      "label": "Jouer un son à l'ouverture",
+      "hint": "Il retentit à l'ouverture de l'application, juste après l'écran de démarrage. Si vous n'entendez rien, vérifiez le volume de l'appareil ; sur iPhone/iPad le bouton latéral de silencieux coupe aussi ces sons.",
+      "test": "🔊 Tester le son"
+    },
     "scale": {
       "title": "⚖️ Balance connectée",
       "hint": "Connectez une balance Bluetooth via la passerelle Android pour lire automatiquement le poids.",

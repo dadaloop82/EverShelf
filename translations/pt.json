@@ -2038,6 +2038,13 @@
       "views_hint": "Cada cartão lê seus próprios dados: a refeição com uma receita real, as datas, os gráficos da despensa e uma ideia vinda das prateleiras.",
       "interval_label": "⏭️ Frequência de troca"
     },
+    "startup_sound": {
+      "card_title": "🔊 Som ao iniciar",
+      "card_hint": "Três notas suaves quando o EverShelf abre — a despensa dizendo oi.",
+      "label": "Tocar um som ao abrir o app",
+      "hint": "Soa quando o app abre, logo depois da tela de abertura. Se não ouvir nada, verifique o volume do aparelho; no iPhone/iPad a chavinha lateral de silencioso também silencia estes sons.",
+      "test": "🔊 Testar o som"
+    },
     "scale": {
       "title": "⚖️ Balança inteligente",
       "hint": "Conecte uma balança Bluetooth pelo gateway Android para ler o peso automaticamente.",

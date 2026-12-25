@@ -2038,6 +2038,13 @@
       "views_hint": "Every card reads your own data: the meal with a real recipe, the dates, the pantry charts and an idea from the shelves.",
       "interval_label": "⏭️ How often it changes"
     },
+    "startup_sound": {
+      "card_title": "🔊 Startup sound",
+      "card_hint": "Three soft notes when EverShelf opens — the pantry saying hello.",
+      "label": "Play a sound when the app opens",
+      "hint": "It sounds when the app opens, right after the splash screen. If you hear nothing, check the device volume; on iPhone/iPad the side silent switch mutes these sounds too.",
+      "test": "🔊 Try the sound"
+    },
     "scale": {
       "title": "⚖️ Smart Scale",
       "hint": "Connect a Bluetooth scale via the Android gateway to automatically read weight.",
