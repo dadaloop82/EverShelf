@@ -807,6 +807,7 @@
     "expiry_soon": "Careful: it expires in {days} days.",
     "expiry_from_pack": "Type the expiry date printed on the box.",
     "expiry_required": "Type the expiry date printed on the box: it is what makes the reminder work.",
+    "location_required": "Choose where to put it: no place is selected.",
     "existing_stock_confirm": "You already have {have} of “{name}” in {location}.\n\nAdd another {qty}?"
   },
   "use": {

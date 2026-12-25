@@ -807,6 +807,7 @@
     "expiry_soon": "Achtung: haltbar noch {days} Tage.",
     "expiry_from_pack": "Trage das auf der Packung gedruckte Haltbarkeitsdatum ein.",
     "expiry_required": "Trage das aufgedruckte Haltbarkeitsdatum ein: nur so kann die Erinnerung greifen.",
+    "location_required": "Wähle, wohin es gehört: es ist kein Ort ausgewählt.",
     "existing_stock_confirm": "Du hast bereits {have} von „{name}“ in {location}.\n\nNoch {qty} hinzufügen?"
   },
   "use": {

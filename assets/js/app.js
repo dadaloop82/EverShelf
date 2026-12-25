@@ -2426,7 +2426,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261225a'; // bump when translations change
+const _I18N_VERSION = '20261225b'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -23734,7 +23734,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261225a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261225b';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23744,7 +23744,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261225a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261225b';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -30392,11 +30392,17 @@ async function _fetchExpiryHistoryAndUpdate(productId) {
             document.getElementById('ai-hint-loading')?.remove();
             if (!_isExpiryManuallySet('add-expiry')) {
                 const locEl = document.getElementById('add-location');
-                if (data.preferred_location && locEl && !locEl.dataset.userPicked) {
+                // The place history remembers too must be a place that still EXISTS here: a
+                // renamed custom place came back as an invented slug (`custom_dispensa`) the
+                // picker could not light up, and the API answered `invalid_location`.
+                const preferred = data.preferred_location
+                    ? _existingLocationFor(data.preferred_location, _isMedicalRow(currentProduct))
+                    : '';
+                if (preferred && locEl && !locEl.dataset.userPicked) {
                     // By key, one button: the label of one place can contain the name of
                     // another ("Dispensa" ⊂ "Dispensa cucina").
-                    locEl.value = resolveLocationKey(data.preferred_location);
-                    markLocationButton('#page-add .loc-btn', locEl.value);
+                    locEl.value = preferred;
+                    markLocationButton('#page-add .loc-btn', preferred);
                 }
                 _addExpiryKind = storageKindOfLocation(document.getElementById('add-location')?.value);
                 const isVacuum = document.getElementById('add-vacuum-sealed')?.checked;
@@ -30472,8 +30478,13 @@ async function _applyAIProductHint() {
         currentProduct._aiHintFetched = true;
 
         const curLoc  = resolveLocationKey(document.getElementById('add-location')?.value);
-        const suggested = resolveLocationKey(data.location);
-        const locChanged = suggested !== curLoc;
+        // The hint speaks the household's WORDS ("dispensa", "in freezer"), not slugs, and the
+        // answer must be a place this household HAS. `resolveLocationKey()` invents a slug for a
+        // name it does not know (a pantry renamed «Dispensa cucina» answers `custom_dispensa`):
+        // that invented key lit NO button in the picker and the API refused the write with
+        // `invalid_location` — «Quel posto non esiste più», read as «this product is gone».
+        const suggested = _existingLocationFor(data.location, _isMedicalRow(currentProduct));
+        const locChanged = suggested !== '' && suggested !== curLoc;
 
         // Update location only while nobody has chosen one: a manual pick wins over any hint.
         const locEl = document.getElementById('add-location');
@@ -30788,6 +30799,8 @@ function selectLocation(btn, loc) {
         // The household chose this place: no history/AI hint may move it afterwards.
         hidden.dataset.userPicked = '1';
     }
+    // The row stops blinking the moment it is answered.
+    document.getElementById('add-location-group')?.classList.remove('loc-required');
     recalculateAddExpiry();
 }
 
@@ -31042,6 +31055,27 @@ function _apiErrorText(data) {
     return data?.error || t('error.generic');
 }
 
+/**
+ * «Choose a place!» — the add form has ONE required answer and it is the picker.
+ *
+ * `submitAdd()` refuses to write a row when no button of the picker carries the choice: a value
+ * the picker did not offer (a place renamed on another device, a hint resolved to a slug the
+ * household does not have) used to travel to the API and come back as «Quel posto non esiste
+ * più», a sentence about a PLACE that the household read as if the PRODUCT had vanished. The row
+ * pulses instead, so the eye lands on the question that is still open.
+ */
+function _blinkAddLocation() {
+    const group = document.getElementById('add-location-group');
+    if (!group) return;
+    // Restart the animation on a second attempt: the class has to leave and come back.
+    group.classList.remove('loc-required');
+    void group.offsetWidth;
+    group.classList.add('loc-required');
+    try { group.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+    clearTimeout(_blinkAddLocation._tid);
+    _blinkAddLocation._tid = setTimeout(() => group.classList.remove('loc-required'), 3000);
+}
+
 async function submitAdd(e) {
     e.preventDefault();
     clearAddFormIdleCountdown();
@@ -31083,6 +31117,20 @@ async function submitAdd(e) {
         }
     }
 
+    // The picker is a QUESTION, not a default: one of its buttons must carry the choice, and the
+    // value sent to the API must be that place. A form with nothing lit (a custom place renamed
+    // on another device, a suggestion that resolved to a place this household does not have) used
+    // to be sent as-is and refused with «Quel posto non esiste più» — read as «this product no
+    // longer exists». A medicine with no cabinet has no buttons at all: the server says which
+    // place is missing, with its own message.
+    const locBtns = Array.from(document.querySelectorAll('#page-add .location-selector .loc-btn'));
+    const locValue = document.getElementById('add-location')?.value || '';
+    if (locBtns.length > 0 && !locBtns.some(b => b.classList.contains('active') && b.dataset.loc === locValue)) {
+        showToast(t('add.location_required'), 'error', 5000);
+        _blinkAddLocation();
+        startAddFormIdleCountdown();
+        return;
+    }
     const location = document.getElementById('add-location').value;
     const addQty = parseFloat(document.getElementById('add-quantity').value) || 1;
     const pkgUnit = selectedUnit === 'conf' ? (document.getElementById('add-conf-unit')?.value || null) : null;
@@ -31318,6 +31366,9 @@ async function submitAdd(e) {
             }
         } else {
             showToast(_apiErrorText(result), 'error');
+            // The place the picker still shows is gone on the server (renamed or deleted from
+            // another device): point at the row that has to answer again.
+            if (result && result.error_key === 'error.invalid_location') _blinkAddLocation();
         }
     } catch (err) {
         showLoading(false);

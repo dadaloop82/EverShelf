@@ -5,6 +5,29 @@ All notable changes to EverShelf will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.17] - 2026-12-25
+
+### «Where do I put it?» is asked again, out loud
+
+Report: «se aggiungo un prodotto ma non seleziono dove lo metto mi dice che non esiste più».
+A jar of thyme was created, the add form sent the place `custom_dispensa`, and the API answered
+`error.invalid_location` — «Quel posto non esiste più: scegli un luogo e riprova», a sentence
+about a PLACE that reads as if the PRODUCT had vanished.
+
+- **The cause**: the AI shelf-life hint answers a WORD (`dispensa`) and
+  `_applyAIProductHint()` resolved it with `resolveLocationKey()`, which invents a slug for a
+  name it does not know. This household deleted the built-in pantry and renamed its custom one
+  «Dispensa cucina», so the hint produced `custom_dispensa`: no button of the picker lit up and
+  the write was refused. The hint and the remembered place (`expiry_history`) now resolve through
+  `_existingLocationFor()` — a place the picker offers, in the product's own domain.
+- **`submitAdd()` refuses before the request**: when no button of the picker carries the chosen
+  place, nothing is written — the row pulses (`.form-group.loc-required`) and a toast says
+  «Scegli dove metterlo: non hai selezionato nessun luogo» (`add.location_required`, all seven
+  locales). Tapping a place stops the pulse; a server `error.invalid_location` blinks the same row
+  so the answer can be fixed where it is asked.
+- **Test**: `scripts/check-add-location.mjs` (suggestion → real place, empty picker refused,
+  message and CSS pulse in every locale).
+
 ## [2.3.16] - 2026-12-25
 
 ### Spices under 20 g are stock

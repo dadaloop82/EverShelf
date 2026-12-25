@@ -807,6 +807,7 @@
     "expiry_soon": "Atenção: vence em {days} dias.",
     "expiry_from_pack": "Digite a data de validade impressa na embalagem.",
     "expiry_required": "Digite a data de validade impressa na embalagem: é ela que faz o lembrete funcionar.",
+    "location_required": "Escolha onde guardar: nenhum lugar selecionado.",
     "existing_stock_confirm": "Você já tem {have} de “{name}” em {location}.\n\nAdicionar mais {qty}?"
   },
   "use": {
