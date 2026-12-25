@@ -2492,7 +2492,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261225d'; // bump when translations change
+const _I18N_VERSION = '20261225e'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -6713,7 +6713,7 @@ function _applySyncedSettings(serverSettings) {
         'custom_locations',
         'ai_provider','ai_enabled','openai_base_url','openai_model','llama_base_url','llama_model',
         'opencode_base_url','opencode_model',
-        'camera_facing','scale_enabled','scale_gateway_url','scale_cues_enabled',
+        'camera_facing','scale_enabled','scale_gateway_url','scale_cues_enabled','startup_sound_enabled',
         'meal_plan_enabled','tts_enabled','tts_url','tts_token',
         'tts_method','tts_auth_type','tts_content_type','tts_payload_key',
         'tts_engine','tts_rate','tts_pitch','tts_auth_header_name','tts_auth_header_value','tts_extra_fields',
@@ -7829,7 +7829,7 @@ async function loadSettingsUI() {
             'custom_locations',
             'ai_provider','ai_enabled','openai_base_url','openai_model','llama_base_url','llama_model',
             'opencode_base_url','opencode_model',
-            'camera_facing','scale_enabled','scale_gateway_url','scale_cues_enabled',
+            'camera_facing','scale_enabled','scale_gateway_url','scale_cues_enabled','startup_sound_enabled',
             'meal_plan_enabled',
             'tts_enabled','tts_url','tts_token','tts_method','tts_auth_type',
             'tts_content_type','tts_payload_key',
@@ -7955,6 +7955,9 @@ async function loadSettingsUI() {
     if (scaleEnabledUiEl) scaleEnabledUiEl.checked = !!s.scale_enabled;
     const scaleCuesUiEl = document.getElementById('setting-scale-cues-enabled');
     if (scaleCuesUiEl) scaleCuesUiEl.checked = s.scale_cues_enabled !== false;
+    // Startup chime (Settings → Aspetto): ON unless the household turned it off.
+    const startupSoundUiEl = document.getElementById('setting-startup-sound-enabled');
+    if (startupSoundUiEl) startupSoundUiEl.checked = s.startup_sound_enabled !== false;
     if (scaleUrlUiEl) scaleUrlUiEl.value = s.scale_gateway_url || '';
     // Backup settings pre-fill (populated fully when _loadBackupTab() is called)
     const bkEnUiEl = document.getElementById('setting-backup-enabled');
@@ -8907,6 +8910,9 @@ async function _saveSettingsInner(opts = {}) {
     if (scaleEnabledEl) s.scale_enabled = scaleEnabledEl.checked;
     const scaleCuesEl = document.getElementById('setting-scale-cues-enabled');
     if (scaleCuesEl) s.scale_cues_enabled = scaleCuesEl.checked;
+    // Startup chime switch (Settings → Aspetto)
+    const startupSoundEl = document.getElementById('setting-startup-sound-enabled');
+    if (startupSoundEl) s.startup_sound_enabled = startupSoundEl.checked;
     const scaleUrlEl = document.getElementById('setting-scale-url');
     if (scaleUrlEl) s.scale_gateway_url = scaleUrlEl.value.trim();
     // Price settings
@@ -9025,6 +9031,8 @@ async function _saveSettingsInner(opts = {}) {
             // Quantity cue sounds (approaching / reached / exceeded). Default ON, so the
             // value always travels: a switched-off cue must stay off after the reload.
             scale_cues_enabled: s.scale_cues_enabled !== false,
+            // Welcome chime at app start. Default ON, so the value always travels too.
+            startup_sound_enabled: s.startup_sound_enabled !== false,
             meal_plan_enabled: s.meal_plan_enabled,
             screensaver_enabled: s.screensaver_enabled,
             screensaver_timeout: s.screensaver_timeout || 5,
@@ -23800,7 +23808,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261225d';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261225e';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23810,7 +23818,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261225d';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261225e';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -45445,6 +45453,124 @@ function _ensureAudioUnlocked() {
     } catch (_) { /* ignore */ }
 }
 
+// ===== STARTUP CHIME =====
+// Three soft rising notes when EverShelf opens: the same asset-free WebAudio notes as the
+// cooking timer and the scale cues, on the same shared AudioContext. The on/off switch is
+// the server setting `STARTUP_SOUND_ENABLED` (Settings → Aspetto).
+//
+// WebAudio refuses to make a sound before the page has had a user gesture. So the chime is
+// tried the moment the splash lifts; if the browser says no, it is held for the first tap
+// or key — but for a short window only, because a chime that arrives in the middle of a
+// task is a surprise, not a welcome. One chime per page load.
+const _STARTUP_CHIME_NOTES = [
+    // [frequency Hz, duration s, offset s, peak gain] — C5, E5, G5: a major chord played
+    // upwards, in the same league as the cooking-timer beep (0.12) and no louder.
+    [523.25, 0.12, 0.00, 0.10],
+    [659.25, 0.12, 0.12, 0.10],
+    [783.99, 0.24, 0.24, 0.11],
+];
+const _STARTUP_CHIME_GESTURE_MS = 15000;
+let _startupChimeDone = false;      // one welcome chime per page load
+let _startupChimeArmedAt = 0;       // when the chime started waiting for a gesture
+let _startupChimeGestureFn = null;  // the pending listener (so it can be cancelled)
+
+/** Is the welcome chime switched on? The answer is the server setting (Settings → Aspetto). */
+function _startupChimeEnabled() {
+    try { return getSettings().startup_sound_enabled !== false; } catch (_) { return true; }
+}
+
+/**
+ * Play the welcome chime now, no gate: the boot and the «Prova il suono» button both come
+ * here. Optional by design — a device without WebAudio simply stays silent.
+ */
+function _playStartupChimeNow() {
+    _startupChimeDone = true;
+    try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (typeof _ensureAudioUnlocked === 'function') _ensureAudioUnlocked();
+        const ctx = (_sharedAudioCtx && _sharedAudioCtx.state !== 'closed') ? _sharedAudioCtx : null;
+        if (!ctx) return;
+        const play = () => {
+            const t0 = ctx.currentTime;
+            for (const [f, d, o, g] of _STARTUP_CHIME_NOTES) {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = f;
+                gain.gain.setValueAtTime(0.0001, t0 + o);
+                gain.gain.exponentialRampToValueAtTime(g, t0 + o + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + o + d);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t0 + o);
+                osc.stop(t0 + o + d + 0.02);
+            }
+        };
+        if (ctx.state === 'suspended') ctx.resume().then(play).catch(() => {});
+        else play();
+    } catch (_) { /* the chime is optional: never break the boot for it */ }
+}
+
+/**
+ * The welcome chime when the app opens: once per page load, and only with the switch on.
+ * If the autoplay rule stops it (no gesture yet on this page), the first tap or key within
+ * `_STARTUP_CHIME_GESTURE_MS` plays it instead; after that window it is dropped.
+ */
+function _maybeStartupChime() {
+    if (_startupChimeDone) return;            // already played (or already waiting)
+    _startupChimeDone = true;
+    if (!_startupChimeEnabled()) return;
+    if (typeof _ensureAudioUnlocked === 'function') _ensureAudioUnlocked();
+    let running = false;
+    try { running = !!(_sharedAudioCtx && _sharedAudioCtx.state === 'running'); } catch (_) {}
+    if (running) { _playStartupChimeNow(); return; }
+    _armStartupChimeOnGesture();
+}
+
+/** Hold the chime for the first tap / key, for a short window only, then let it go. */
+function _armStartupChimeOnGesture() {
+    if (_startupChimeGestureFn) return;       // already waiting
+    _startupChimeArmedAt = Date.now();
+    const fire = (ev) => {
+        // The «Prova il suono» button plays its own chime on click: two in a row is a stutter.
+        if (ev && ev.target && ev.target.closest && ev.target.closest('#btn-startup-sound-test')) return;
+        const armedAt = _startupChimeArmedAt;
+        _cancelStartupChimeGesture();
+        if (!armedAt || Date.now() - armedAt > _STARTUP_CHIME_GESTURE_MS) return;   // too late: let it go
+        if (!_startupChimeEnabled()) return;
+        if (typeof _ensureAudioUnlocked === 'function') _ensureAudioUnlocked();
+        _playStartupChimeNow();
+    };
+    _startupChimeGestureFn = fire;
+    document.addEventListener('pointerdown', fire, true);
+    document.addEventListener('keydown', fire, true);
+    setTimeout(_cancelStartupChimeGesture, _STARTUP_CHIME_GESTURE_MS + 100);
+}
+
+/** Stop waiting for a gesture (window over, or the test button took over). */
+function _cancelStartupChimeGesture() {
+    if (_startupChimeGestureFn) {
+        document.removeEventListener('pointerdown', _startupChimeGestureFn, true);
+        document.removeEventListener('keydown', _startupChimeGestureFn, true);
+    }
+    _startupChimeGestureFn = null;
+    _startupChimeArmedAt = 0;
+}
+
+/**
+ * Settings → Aspetto → «Prova il suono»: the same chime, from a real tap. THIS tap is the
+ * user gesture the browser asks for, so silence during the test means the device (volume
+ * down, the iPhone side switch), never a missing sound. Runs with the switch off too: you
+ * want to hear it before deciding.
+ */
+function testStartupSound() {
+    _startupChimeDone = true;       // a tap settles the boot chime: it is not owed any more
+    _cancelStartupChimeGesture();
+    if (typeof _ensureAudioUnlocked === 'function') _ensureAudioUnlocked();
+    _playStartupChimeNow();
+}
+
 function _playCookingTimerSound(type = 'done') {
     try {
         const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -50588,6 +50714,10 @@ async function _initApp() {
     } else {
         document.body.classList.remove('is-booting', 'is-revealing');
     }
+
+    // The welcome chime rides the moment the splash lifts (a note under the preloader would
+    // be a noise from nowhere). The autoplay rule may hold it for the first tap instead.
+    _maybeStartupChime();
 
     // Defer update check: fire 6 s after app is ready so it doesn't compete
     // with initial API calls and the PHP worker isn't blocked during startup.

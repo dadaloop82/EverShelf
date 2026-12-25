@@ -2038,6 +2038,13 @@
       "views_hint": "Ogni vista legge i tuoi dati: il pasto con una ricetta vera, le scadenze, i grafici della dispensa e un'idea presa dal magazzino.",
       "interval_label": "⏭️ Ogni quanto cambia"
     },
+    "startup_sound": {
+      "card_title": "🔊 Suono all'avvio",
+      "card_hint": "Tre note leggere quando EverShelf si apre, come un saluto della dispensa.",
+      "label": "Suona all'apertura",
+      "hint": "Si sente quando l'app si apre, appena finisce la schermata di avvio. Se non senti nulla controlla il volume del dispositivo; su iPhone/iPad il tasto laterale del silenzioso blocca anche questi suoni.",
+      "test": "🔊 Prova il suono"
+    },
     "scale": {
       "title": "⚖️ Bilancia Smart",
       "hint": "Collega una bilancia Bluetooth tramite il gateway Android per leggere il peso automaticamente.",

@@ -1933,6 +1933,13 @@
       "views_hint": "Cada tarjeta lee tus datos: la comida con una receta real, las fechas, los gráficos de la despensa y una idea de las estanterías.",
       "interval_label": "⏭️ Cada cuánto cambia"
     },
+    "startup_sound": {
+      "card_title": "🔊 Sonido de inicio",
+      "card_hint": "Tres notas suaves al abrir EverShelf: la despensa te saluda.",
+      "label": "Reproducir un sonido al abrir la app",
+      "hint": "Suena al abrir la aplicación, justo después de la pantalla de inicio. Si no oyes nada, revisa el volumen del dispositivo; en iPhone/iPad el interruptor lateral de silencio también silencia estos sonidos.",
+      "test": "🔊 Probar el sonido"
+    },
     "scale": {
       "title": "⚖️ Báscula inteligente",
       "hint": "Conecta una báscula Bluetooth mediante la pasarela Android para leer el peso automáticamente.",

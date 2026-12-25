@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.3.19-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.4.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,12 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.4.0 — EverShelf says hello when it opens.** Three soft rising notes (C5 → E5 → G5) when
+the app opens, right as the splash lifts — no audio file: the same WebAudio notes as the cooking
+timer. If the browser asks for a tap first, the chime waits up to 15 s for it. Settings → Aspetto
+→ «🔊 Suono all'avvio» switches it off (or on) for the whole household, and «🔊 Prova il suono»
+plays it from a real tap, so silence means the device, not the app.
 
 **v2.3.19 — the weighing cues are heard, and you can try them.** The three quantity notes
 (approaching, reached, over) were played at 0.05 gain for 80 ms — inaudible over a running tap,

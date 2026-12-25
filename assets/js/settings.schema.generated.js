@@ -75,6 +75,18 @@ window.EVERSHELF_SETTINGS_SCHEMA = {
             "type": "bool"
         },
         {
+            "id": "setting-startup-sound-enabled",
+            "env": "STARTUP_SOUND_ENABLED",
+            "tab": "tab-general",
+            "group": "general",
+            "label": "settings.startup_sound.label",
+            "hint": "settings.startup_sound.hint",
+            "card": "settings.startup_sound.card_title",
+            "card_hint": "settings.startup_sound.card_hint",
+            "keywords": "",
+            "type": "bool"
+        },
+        {
             "id": "setting-screensaver-enabled",
             "env": "SCREENSAVER_ENABLED",
             "tab": "tab-general",

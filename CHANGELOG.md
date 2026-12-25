@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.4.0] - 2026-12-25
+
+### EverShelf says hello when it opens
+
+Request: «mi puoi fare un effetto sonoro all'avvio di Evershelf?». Three soft rising notes when
+the app opens — no audio file, no request: the same WebAudio notes the cooking timer and the
+weighing cues already use, on the same shared AudioContext.
+
+- **The chime** (`assets/js/app.js`, `_maybeStartupChime` / `_playStartupChimeNow`): C5 → E5 → G5,
+  peak gain 0.10-0.11 and 0.12-0.24 s per note with a 20 ms attack — the cooking-timer beep is
+  0.12, so the welcome is in the same league and never an alarm. It rides the moment the splash
+  lifts (a note under the preloader would be a noise from nowhere) and sounds once per page load.
+- **Autoplay**: WebAudio refuses a sound before the page has had a user gesture, so when the
+  browser says no the chime waits for the first tap or key — for 15 s only, because a chime that
+  arrives in the middle of a task is a surprise, not a welcome.
+- **The switch is the household's**: new server setting `STARTUP_SOUND_ENABLED` (default on),
+  Settings → Aspetto → «🔊 Suono all'avvio», with «🔊 Prova il suono» (`testStartupSound`) that
+  plays the real chime from a tap even with the switch off: that tap is also the gesture that
+  unlocks the audio, so silence during the test is the device (volume, the iPhone side switch).
+- **i18n**: five new keys (`settings.startup_sound.card_title`, `card_hint`, `label`, `hint`,
+  `test`) in all seven locales; the settings registry is regenerated (one new control).
+- **Test**: `scripts/check-startup-sound.mjs` locks the notes (gain ≥ 0.09, ≥ 0.10 s, rising),
+  the once-per-boot rule, the off switch, the 15 s gesture window and the test button.
+
 ## [2.3.19] - 2026-12-25
 
 ### The weighing cues are heard (and can be tried)
