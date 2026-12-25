@@ -512,6 +512,10 @@ function evershelfDemoReadOnlyActions(): array {
         // quietly blank — `med_status` did, and it is the boot's medicine switch.
         'med_status', 'med_lookup', 'med_symptom_search',
         'shopping_dismissed', 'audit_state', 'tags_list', 'pao_get',
+        // `get_ics_settings` answers here only because it blanks ics_token / ics_url while a
+        // demo is requested (getIcsSettings): the status is the demo's to draw its card with,
+        // the feed secret is the hosting instance's. A read added here must be audited for
+        // `.env` values the same way (see scripts/check-demo-ics-redaction.php).
         'families_list', 'family_sibling_suggest', 'free_apis', 'get_ics_settings',
         'consumption_predictions', 'inventory_anomalies', 'inventory_duplicate_loss_checks',
         'recent_popular_products', 'expiry_history', 'food_facts', 'opened_shelf_life',
