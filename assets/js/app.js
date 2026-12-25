@@ -1146,8 +1146,8 @@ function _scaleOnMessage(msg) {
         if (liveMsg.stable && _currentPageId === 'add') {
             _scaleAutoFillAdd(liveMsg);
         }
-        // Recipe-use sheet: the compare — and with it the sound cue ladder — follows EVERY
-        // reading, so the X / Y box moves while you pour and the «approaching» note is heard
+        // Recipe-use sheet: the compare — and with it the sound cues — follows EVERY
+        // reading, so the X / Y box moves and the proximity beeps are heard while you pour,
         // before the scale settles. The auto-fill only ever listens to a stable reading.
         if (document.getElementById('ruse-quantity') && !_scaleRecipeAutoFillPaused) {
             if (liveMsg.stable) _scaleAutoFillRecipeUse(liveMsg);
@@ -1536,101 +1536,272 @@ function _fmtRecipeUseQty(n) {
     return String(Math.round(n * 10) / 10);
 }
 
-// ===== SCALE QUANTITY CUES (approaching / reached / exceeded) =====
-// Three soft WebAudio notes while weighing an ingredient toward the recipe amount. They
-// reuse the one shared AudioContext (no asset, no request): sine waves at a low level and
-// a short envelope, so a kitchen tablet sounds like a small scale and never like an alarm.
-// Only FORWARD steps sound (far → near → reached → over): taking food back off is silent, a
-// band that already sounded does not repeat until the plate is cleared, and a reading that
-// bounces on a threshold is debounced — «non fastidioso» is the whole point. The on/off
-// switch is the server setting `SCALE_CUES_ENABLED` (Settings → Bilancia): an answer stays
-// an answer across reloads and devices until somebody turns it back on.
-let _scaleCueState = { key: '', zone: 'far', played: {}, lastAt: 0 };
+// ===== SCALE QUANTITY CUES (proximity beeps, parking-sensor style) =====
+// While weighing an ingredient toward the recipe amount the scale sounds like the parking
+// sensors of a car — only lower and far softer: silent while the food is still far from the
+// dose, then short low beeps that get FASTER as the dose gets closer (one every ~0.9 s at the
+// edge of the approach band, ~0.2 s just before the target), a steady low tone while the
+// reading is on target («stop pouring»), and a low double thump once the amount is exceeded.
+// Every note is a sine wave on the one shared AudioContext (no asset, no request) with a
+// 20-50 ms attack and a low peak gain (0.07-0.10, the cooking-timer beep is 0.12), so a
+// kitchen tablet sounds like a small instrument and never like an alarm.
+//
+// The beeps follow the POUR: they run while the weight is moving, so a bowl sitting in the
+// approach band does not beep for a minute; taking food back off simply slows the rate down
+// again, and everything falls silent when the plate stops (SCALE_CUE_STILL_MS) or the scale
+// stops reporting (SCALE_CUE_IDLE_MS). The
+// on/off switch is the server setting `SCALE_CUES_ENABLED` (Settings → Bilancia): an answer
+// stays an answer across reloads and devices until somebody turns it back on.
+let _scaleCueState = {
+    key: '', zone: 'far', closeness: 0, lastVal: null,
+    lastMoveAt: 0, lastReadingAt: 0, timer: null, hold: null,
+};
+
+const SCALE_CUE_SLOW_MS = 900;   // approach: pause between beeps at the edge of the band
+const SCALE_CUE_FAST_MS = 200;   // approach: pause between beeps just before the dose
+const SCALE_CUE_OVER_MS = 800;   // over: pause between the «too much» warnings
+const SCALE_CUE_STILL_MS = 1200; // the weight has not moved for this long → silence
+const SCALE_CUE_IDLE_MS = 1800;  // no reading at all for this long → silence
+const SCALE_CUE_MOVE_G = 1;      // a reading that moves less than 1 unit is jitter, not a pour
 
 function _scaleCuesEnabled() {
     try { return getSettings().scale_cues_enabled !== false; } catch (_) { return true; }
 }
 
-/** Forget the ladder: new target, modal closed, or the cues switched off. */
-function _scaleCueReset() {
-    _scaleCueState = { key: '', zone: 'far', played: {}, lastAt: 0 };
-}
-
-/**
- * Play one cue: 'near' (one soft note), 'reached' (two rising notes), 'over' (two falling,
- * lower). Optional by design — a device without WebAudio simply stays silent.
- */
-function _scaleCuePlay(kind) {
+/** The shared AudioContext (unlocked on a user gesture), or null when WebAudio is missing. */
+function _scaleCueCtx() {
     try {
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
+        if (!Ctx) return null;
         if (typeof _ensureAudioUnlocked === 'function') _ensureAudioUnlocked();
-        const ctx = (_sharedAudioCtx && _sharedAudioCtx.state !== 'closed') ? _sharedAudioCtx : null;
-        if (!ctx) return;
-        // [frequency Hz, duration s, offset s, peak gain]
-        // The first levels (0.05-0.07 for 80 ms) were inaudible over a running tap on a
-        // tablet speaker: these sit in the same league as the cooking-timer beep (0.12) and
-        // hold a little longer, still with a 20 ms attack so they stay soft, never an alarm.
-        const pattern = kind === 'near'
-            ? [[659.3, 0.12, 0.00, 0.10]]
-            : kind === 'reached'
-                ? [[880.0, 0.12, 0.00, 0.12], [1174.7, 0.18, 0.14, 0.12]]
-                : [[392.0, 0.13, 0.00, 0.11], [329.6, 0.20, 0.16, 0.11]];
-        const play = () => {
-            const t0 = ctx.currentTime;
-            for (const [f, d, o, g] of pattern) {
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.value = f;
-                gain.gain.setValueAtTime(0.0001, t0 + o);
-                gain.gain.exponentialRampToValueAtTime(g, t0 + o + 0.02);
-                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + o + d);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start(t0 + o);
-                osc.stop(t0 + o + d + 0.02);
-            }
-        };
-        if (ctx.state === 'suspended') ctx.resume().then(play).catch(() => {});
-        else play();
-    } catch (_) { /* the sound is optional: never break a weighing for it */ }
+        return (_sharedAudioCtx && _sharedAudioCtx.state !== 'closed') ? _sharedAudioCtx : null;
+    } catch (_) { return null; }
+}
+
+/** Silence the sustained tone (soft release) and forget it. */
+function _scaleCueHoldStop() {
+    const hold = _scaleCueState.hold;
+    if (!hold) return;
+    _scaleCueState.hold = null;
+    if (!hold.osc) return;          // still waiting for the context to resume: nothing to stop
+    try {
+        const t = hold.ctx.currentTime;
+        hold.gain.gain.cancelScheduledValues(t);
+        hold.gain.gain.setValueAtTime(Math.max(0.0001, hold.gain.gain.value || 0.0001), t);
+        hold.gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+        hold.osc.stop(t + 0.16);
+    } catch (_) { /* already stopped */ }
+}
+
+/** Stop everything that is sounding: the beep loop and the sustained tone. */
+function _scaleCueStop() {
+    const st = _scaleCueState;
+    if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+    _scaleCueHoldStop();
+}
+
+/** Forget the weighing: new target, modal closed, reading cleared or the cues switched off. */
+function _scaleCueReset() {
+    _scaleCueStop();
+    const st = _scaleCueState;
+    st.key = '';
+    st.zone = 'far';
+    st.closeness = 0;
+    st.lastVal = null;
+    st.lastMoveAt = 0;
+    st.lastReadingAt = 0;
+    st.timer = null;
+    st.hold = null;
 }
 
 /**
- * Follow the zone of a reading and sound the cue of a new, further step.
+ * One soft sine note. Optional by design — a device without WebAudio simply stays silent.
  *
- * @param {string} key   the weighing the reading belongs to (target + unit)
- * @param {'far'|'near'|'ok'|'over'} zone
+ * @param {number} freq   Hz — kept low (196-440): clear on a tablet speaker, never shrill
+ * @param {number} dur    seconds the note is held
+ * @param {number} gain   peak gain (0.07-0.10; the cooking-timer beep is 0.12)
+ * @param {number} [offset] seconds from now (the «too much» double thump uses it)
  */
-function _scaleCueUpdate(key, zone) {
+function _scaleCueTone(freq, dur, gain, offset) {
+    const ctx = _scaleCueCtx();
+    if (!ctx) return;
+    const play = () => {
+        try {
+            const t0 = ctx.currentTime + (Number(offset) || 0);
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(gain, t0 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + dur + 0.03);
+        } catch (_) { /* the sound is optional: never break a weighing for it */ }
+    };
+    if (ctx.state === 'suspended') ctx.resume().then(play).catch(() => {});
+    else play();
+}
+
+/**
+ * The steady «on target» tone: low, soft, held until the plate stops or the zone changes
+ * (`_scaleCueHoldStop`). One tone, not a repeating beep — it is the «stop pouring» answer.
+ */
+function _scaleCueHoldStart() {
     const st = _scaleCueState;
+    if (st.hold) return;
+    const ctx = _scaleCueCtx();
+    if (!ctx) return;
+    const hold = { osc: null };
+    st.hold = hold;
+    const start = () => {
+        if (st.hold !== hold) return;   // stopped while the context was resuming
+        try {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = 330;  // E4: under the approach beep, over the «over» thump
+            const t0 = ctx.currentTime;
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(0.08, t0 + 0.05);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t0);
+            hold.osc = osc;
+            hold.gain = g;
+            hold.ctx = ctx;
+        } catch (_) { if (st.hold === hold) st.hold = null; }
+    };
+    if (ctx.state === 'suspended') ctx.resume().then(start).catch(() => { if (st.hold === hold) st.hold = null; });
+    else start();
+}
+
+/**
+ * One characteristic cue: 'near' = a short low beep (the approaching tick), 'reached' = the
+ * steady tone (~0.5 s), 'over' = two falling thumps, lower, unmistakably «too much».
+ */
+function _scaleCuePlay(kind) {
+    if (kind === 'reached') {
+        _scaleCueTone(330, 0.50, 0.08);
+    } else if (kind === 'over') {
+        _scaleCueTone(277.2, 0.11, 0.10, 0.00);
+        _scaleCueTone(220.0, 0.16, 0.10, 0.14);
+    } else {
+        _scaleCueTone(440, 0.07, 0.10);
+    }
+}
+
+/** Pause between the approach beeps for a closeness in 0..1 (parking-sensor rate). */
+function _scaleCueIntervalMs(closeness) {
+    const c = Math.max(0, Math.min(1, Number(closeness) || 0));
+    return Math.round(SCALE_CUE_SLOW_MS - (SCALE_CUE_SLOW_MS - SCALE_CUE_FAST_MS) * c);
+}
+
+/** Where the reading sits inside the approach band: 0 at its edge, 1 at the tolerance. */
+function _scaleCueCloseness(remain, tol, nearBand) {
+    const span = Math.max(0.001, nearBand - tol);
+    return Math.max(0, Math.min(1, 1 - (remain - tol) / span));
+}
+
+/** May the cues sound right now? Switch on, a live reading, and a plate that is moving. */
+function _scaleCueLive(now) {
+    const st = _scaleCueState;
+    if (!_scaleCuesEnabled()) return false;
+    if (now - st.lastReadingAt > SCALE_CUE_IDLE_MS) return false;
+    if (now - st.lastMoveAt > SCALE_CUE_STILL_MS) return false;
+    return true;
+}
+
+/** The beep loop of the near / over zones: one timer, the next pause read from closeness. */
+function _scaleCueLoop() {
+    const st = _scaleCueState;
+    st.timer = null;
+    if (st.zone !== 'near' && st.zone !== 'over') return;
+    if (!_scaleCueLive(Date.now())) return;   // the pour stopped: silent until it resumes
+    _scaleCuePlay(st.zone);
+    st.timer = setTimeout(_scaleCueLoop,
+        st.zone === 'near' ? _scaleCueIntervalMs(st.closeness) : SCALE_CUE_OVER_MS);
+}
+
+/** Watchdog for the sustained tone: silence it when the pour or the scale stops. */
+function _scaleCueHoldWatch() {
+    const st = _scaleCueState;
+    st.timer = null;
+    if (st.zone !== 'ok' || !st.hold) return;
+    if (_scaleCueLive(Date.now())) {
+        st.timer = setTimeout(_scaleCueHoldWatch, 200);
+        return;
+    }
+    _scaleCueHoldStop();
+}
+
+/**
+ * Follow the weighing like a parking sensor: the closer the reading is to the dose, the
+ * faster the beeps; on target a steady tone; over it a low repeating warning.
+ *
+ * The first reading of a weighing (or of a new target) is the baseline and stays silent, so
+ * opening the sheet with food already on the plate does not beep. Only a plate that MOVES
+ * sounds (`SCALE_CUE_MOVE_G`): a bowl sitting in the band goes quiet after
+ * SCALE_CUE_STILL_MS, and that silence is what makes the rate read as "distance" — the pour
+ * is what you hear. Taking food back off is not a warning either: the same beeps simply come
+ * slower as the reading moves away.
+ *
+ * @param {string} key        the weighing the reading belongs to (target + unit)
+ * @param {'far'|'near'|'ok'|'over'} zone
+ * @param {number} [closeness] 0 at the edge of the approach band, 1 at the tolerance
+ * @param {number} [value]    the reading, in the target unit
+ */
+function _scaleCueUpdate(key, zone, closeness, value) {
+    const st = _scaleCueState;
+    const now = Date.now();
+    const num = Number(value);
+    const close = Math.max(0, Math.min(1, Number(closeness) || 0));
     if (st.key !== key) {
         // First reading of a weighing (or a new target): take it as the starting point and
-        // stay silent, so opening the sheet with food already on the plate does not chime.
+        // stay silent, so opening the sheet with food already on the plate does not beep.
+        _scaleCueStop();
         st.key = key;
         st.zone = zone;
-        st.played = {};
-        st.lastAt = 0;
+        st.closeness = close;
+        st.lastVal = isFinite(num) ? num : null;
+        st.lastMoveAt = now;
+        st.lastReadingAt = now;
         return;
     }
+    st.lastReadingAt = now;
+    // Movement, not noise: compared with the last value that MOVED, so a 0.1 g scale whose
+    // readings creep up a few tenths at a time still counts as pouring.
+    if (isFinite(num) && (st.lastVal === null || Math.abs(num - st.lastVal) >= SCALE_CUE_MOVE_G)) {
+        st.lastVal = num;
+        st.lastMoveAt = now;
+    }
+    st.closeness = close;
     const prev = st.zone || 'far';
-    if (zone === 'far') {
-        // The plate went back to (almost) empty: the ladder may start again.
-        st.zone = 'far';
-        st.played = {};
+    if (zone === 'far' || !_scaleCuesEnabled()) {
+        st.zone = zone;
+        _scaleCueStop();                        // far from the dose (or switched off): silence
         return;
     }
-    if (!_scaleCuesEnabled()) { st.zone = zone; return; }
-    const order = { far: 0, near: 1, ok: 2, over: 3 };
-    if (order[zone] <= order[prev]) return;   // taking food off is silent; the zone stays put
-    if (st.played[zone]) return;              // this band already sounded
-    const now = Date.now();
-    if (now - st.lastAt < 500) return;        // a jittery reading does not chatter (retried next reading)
     st.zone = zone;
-    st.played[zone] = true;
-    st.lastAt = now;
-    _scaleCuePlay(zone === 'near' ? 'near' : zone === 'ok' ? 'reached' : 'over');
+    if (zone === 'ok') {
+        // On target: the steady tone says «stop pouring». It is not restarted on every
+        // reading — only on entering the zone, or after the watchdog stopped it and the
+        // plate moved again.
+        if (prev !== 'ok' || !st.hold) {
+            _scaleCueStop();
+            if (_scaleCueLive(now)) {
+                _scaleCueHoldStart();
+                st.timer = setTimeout(_scaleCueHoldWatch, 200);
+            }
+        }
+        return;
+    }
+    // near / over: the looping beeps. Entering the zone (from anywhere, «over» and a step
+    // back included) restarts the loop at the current rate.
+    if (prev !== zone) _scaleCueStop();
+    if (!st.timer && _scaleCueLive(now)) _scaleCueLoop();
 }
 
 /**
@@ -1698,10 +1869,13 @@ function _updateRecipeUseScaleCompare(currentVal) {
     if (isFinite(target) && target > 0) {
         const pct = Math.min(100, (currentVal / target) * 100);
         if (bar) bar.style.width = pct + '%';
-        // The sound cue hears three moments — approaching the dose, reached, exceeded —
-        // and the stability bar is twice as slow far from the target (see _scaleStabilityWaitMs).
-        const { remain, tol, zone: cueZone } = _recipeScaleBands(target, currentVal);
-        _scaleCueUpdate(`${target}|${unit}`, cueZone);
+        // The sound cue follows the pour like a parking sensor — the closer the reading, the
+        // faster the beeps (see _scaleCueUpdate) — and the stability bar is twice as slow far
+        // from the target (see _scaleStabilityWaitMs).
+        const { remain, tol, nearBand, zone: cueZone } = _recipeScaleBands(target, currentVal);
+        const cueCloseness = cueZone === 'near' ? _scaleCueCloseness(remain, tol, nearBand)
+            : (cueZone === 'far' ? 0 : 1);
+        _scaleCueUpdate(`${target}|${unit}`, cueZone, cueCloseness, currentVal);
         box.classList.remove('is-near', 'is-over');
         if (remain < -tol) {
             box.classList.add('is-over');
@@ -1776,7 +1950,7 @@ function _recipeUseMsgAmount(msg) {
 
 /**
  * The LIVE half of the recipe-use weighing: the X / Y compare, the hint and — through
- * `_updateRecipeUseScaleCompare()` — the sound cue ladder.
+ * `_updateRecipeUseScaleCompare()` — the sound cues.
  *
  * Runs on EVERY reading, stable or not, so the box follows the pour and the «approaching»
  * note is heard while the food is still going in. The auto-fill (input value, stability
@@ -2392,7 +2566,8 @@ function onScaleCuesChange() {
 }
 
 /**
- * Play the three quantity cues one after the other — Settings → Bilancia → «Prova i suoni».
+ * Play the cues the way a pour sounds — Settings → Bilancia → «Prova i suoni»: beeps that
+ * speed up as the dose gets closer, then the steady «reached» tone and the low «over» thump.
  *
  * THIS tap is the user gesture the browser asks for: the shared AudioContext is created and
  * resumed right here, so silence during the test means the device (volume down, the iPhone
@@ -2401,9 +2576,13 @@ function onScaleCuesChange() {
  */
 function testScaleCues() {
     if (typeof _ensureAudioUnlocked === 'function') _ensureAudioUnlocked();
-    ['near', 'reached', 'over'].forEach((kind, i) => {
-        setTimeout(() => _scaleCuePlay(kind), i * 500);
-    });
+    // [offset ms, kind] — the approach first, its pauses shrinking like a real pour (900 →
+    // 350 → 250 → 150 ms), then the steady tone and the «too much» warning.
+    const steps = [
+        [0, 'near'], [900, 'near'], [1250, 'near'], [1500, 'near'],
+        [1650, 'reached'], [2500, 'over'],
+    ];
+    steps.forEach(([ms, kind]) => setTimeout(() => _scaleCuePlay(kind), ms));
     const status = document.getElementById('scale-cues-test-status');
     if (status) {
         status.style.display = '';
@@ -2492,7 +2671,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261225e'; // bump when translations change
+const _I18N_VERSION = '20261225f'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -23808,7 +23987,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261225e';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261225f';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23818,7 +23997,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261225e';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261225f';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });

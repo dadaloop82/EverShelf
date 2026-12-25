@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.4.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.4.1-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,14 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.4.1 — the weighing cues beep like a parking sensor.** No more three fixed notes: soft low
+beeps that come FASTER as the dose gets closer (every 0.9 s at the edge of the approach band,
+every 0.2 s just before the target), a steady low tone while the reading is on target, a low
+double thump when you go over. They follow the pour and stop by themselves when you stop — take
+food back off and they simply slow down again. Settings → Bilancia → «🔔 Prova i suoni» plays the
+same pattern from a real tap. Same release also closes a demo leak: `get_ics_settings` no longer
+answers with the hosting instance's ICS token.
 
 **v2.4.0 — EverShelf says hello when it opens.** Three soft rising notes (C5 → E5 → G5) when
 the app opens, right as the splash lifts — no audio file: the same WebAudio notes as the cooking

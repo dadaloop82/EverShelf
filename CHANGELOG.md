@@ -6,6 +6,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.4.1] - 2026-12-25
+
+### The weighing cues beep like a parking sensor (and a demo no longer leaks the ICS token)
+
+**Scale cues** — the three-zone ladder (one note for approaching, one for reached, one for over)
+is gone: the scale now sounds like the parking sensors of a car. Short low beeps come FASTER as
+the dose gets closer (0.9 s apart at the edge of the approach band, 0.2 s apart just before the
+target), a steady low tone holds while the reading is on target and releases when you leave it,
+and an over-dose repeats a low double thump every 0.8 s. Nothing sounds while the plate is still
+(1.2 s without movement) or the scale is quiet (1.8 s without a reading): the beeps stop by
+themselves when you stop pouring.
+
+- **The loop** (`assets/js/app.js`: `_scaleCueUpdate` / `_scaleCueLoop` / `_scaleCueHoldStart` /
+  `_scaleCueHoldStop` / `_scaleCueHoldWatch`): one `setTimeout` chain and one held oscillator,
+  both owned by `_scaleCueState`, so nothing piles up. `_scaleCueLive()` is the single gate (the
+  weight moved ≥ 1 g, a reading arrived within `SCALE_CUE_IDLE_MS`), `_scaleCueIntervalMs()` maps
+  the closeness to the pause, and the watchdog releases the tone if the scale goes quiet while
+  the reading is on target.
+- **A distance, not a ladder** (`_scaleCueCloseness()`): the compare hands the cue
+  `(zone, closeness, value)` — 0 at the edge of the band, 1 at the tolerance. Taking food back
+  off now slows the beeps down instead of locking the cue in silence, and putting it back speeds
+  them up again.
+- **The notes** (`_scaleCuePlay` / `_scaleCueTone`): 440 Hz / 70 ms beep at gain 0.10, a 0.50 s
+  E4 (330 Hz) hold at 0.08, a 277 → 220 Hz double thump over the dose — sine waves, 20-50 ms
+  attack, exponential release: clear on a tablet speaker, never an alarm.
+- **Settings → Bilancia → «🔔 Prova i suoni»** plays the real pattern from a real tap (beeps that
+  speed up, the held tone, the double thump); that tap is also the gesture that unlocks the
+  AudioContext, so silence during the test is the device (volume, the iPhone side switch).
+- **i18n**: `settings.scale.cues_hint` and `settings.scale.cues_test_hint` rewritten in all seven
+  locales (plus the it fallback in `index.html`): they describe beeps that get faster instead of
+  «three tones».
+- **Test**: `scripts/check-scale-cues.mjs` rewritten — a fake clock and fake timers drive the
+  loop (900 ms gaps at the edge, 200 ms near the dose, the still plate and the quiet scale
+  silence it, the tone is held once and released, over repeats every 0.8 s, switched off is
+  silent, a reset forgets the weighing), plus the closeness, the soft envelope bands and the
+  scripted test pour.
+
+**Security (demo)** — `?demo=1&action=get_ics_settings` answered with the hosting instance's
+`ICS_TOKEN`, and `calendar_ics` is a public action that authenticates with exactly that token: a
+visitor of a public demo could subscribe to the LIVE household's expiry feed.
+
+- `getIcsSettings()` blanks `ics_token` / `ics_url` while a demo is requested and
+  `evershelfIcsToken()` returns an empty string in demo as the last line of defence.
+- `scripts/check-demo-ics-redaction.php` runs two fresh processes (live and demo) and locks the
+  handler, the helper and the two security allow-list entries that make the bypass reachable.
+
 ## [2.4.0] - 2026-12-25
 
 ### EverShelf says hello when it opens
