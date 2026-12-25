@@ -6028,7 +6028,7 @@ function listInventory(PDO $db): void {
     EverLog::debug('listInventory');
     $location = $_GET['location'] ?? '';
     // Recipes need residual stock (e.g. 19 g butter) even when the inventory UI
-    // hides "crumb" rows via isInventoryDepleted (≤20 g / ≤20 ml).
+    // hides "crumb" rows via isInventoryDepleted (≤0.5 g / ≤0.5 ml).
     $includeDepleted = !empty($_GET['include_depleted']) || !empty($_GET['for_recipe']);
     $query = "
         SELECT i.*, p.name, p.brand, p.category, p.image_url, p.unit, p.barcode, p.default_quantity, p.package_unit,
@@ -8406,21 +8406,23 @@ function productQtyThreshold(string $unit): float {
  * A write below this is not stock, it is a trace: isInventoryDepleted() hides it from
  * the pantry the moment it lands, so the household sees the product it just added
  * disappear (reported: "2 g instead of 2 pieces" of tomatoes, gone from the list).
- * 20 g/ml — and the same amount written as kg/l — is the floor the user asked for,
- * because a pantry row that claims less than that is a typo, not a purchase. Pieces
- * and packs keep their own floor: ¼ piece is a legitimate pack a scale can still cut,
+ * 1 g/ml — and the same amount written as kg/l — is the floor: a spice jar is often
+ * under 20 g («quando inserisco le spezie spesso sono sotto i 20 g»), so the 20 g
+ * floor refused every one of them. The floor stays ONE unit above the trace threshold
+ * (EVERSHELF_TRACE_QTY, 0.5 g/ml) so a new row is never born "finished". Pieces and
+ * packs keep their own floor: ¼ piece is a legitimate pack a scale can still cut,
  * but half a pack of anything is not an "add".
  *
- * Only NEW rows are guarded: a recipe may still leave 5 g of butter behind, and
+ * Only NEW rows are guarded: a recipe may still leave 0.5 g of butter behind, and
  * decrementing an existing row to a trace stays perfectly allowed.
  */
 function inventoryMinAddQuantity(string $unit): float {
     static $floors = [
-        'g'    => 20.0,
-        'ml'   => 20.0,
-        'kg'   => 0.02,
-        'l'    => 0.02,
-        'lt'   => 0.02,
+        'g'    => 1.0,
+        'ml'   => 1.0,
+        'kg'   => 0.001,
+        'l'    => 0.001,
+        'lt'   => 0.001,
         'conf' => 0.25,
         'pz'   => 1.0,
     ];
@@ -8583,15 +8585,15 @@ function inventoryAddDuplicateAnswer(
 
 /**
  * Cookable-stock threshold for recipes.
- * Pieces/packs match the UI (¼ lettuce head = finished). Weight/volume allows
- * a bit more than a pure trace so e.g. 3–4 g butter can still cook.
+ * Pieces/packs match the UI (¼ lettuce head = finished). Weight/volume follows the
+ * pantry trace (0.5 g/ml): a spice weighed as 1 g is stock a recipe can ask for.
  */
 function productQtyThresholdForRecipe(string $unit): float {
     static $thresholds = [
-        'g' => 2,
-        'ml' => 2,
-        'kg' => 0.002,
-        'l' => 0.002,
+        'g' => 0.5,
+        'ml' => 0.5,
+        'kg' => 0.0005,
+        'l' => 0.0005,
         'conf' => 0.05,
         'pz' => 0.25,
     ];
@@ -10723,7 +10725,7 @@ function getStats(PDO $db): void {
         if ($item['days_to_expiry'] !== null && $item['days_to_expiry'] > 365) continue;
         // Hide legacy fractional items (no opened_at) with far-off expiry — not useful for home widget
         if (!$item['has_opened_at'] && ($item['days_to_expiry'] === null || $item['days_to_expiry'] > 14)) continue;
-        // Trace leftovers (≤20 g/ml etc.) are finished — don't show in Opened widget
+        // Trace leftovers (≤0.5 g/ml etc.) are finished — don't show in Opened widget
         if (isInventoryDepleted($item)) continue;
         // The deterministic post-opening clock (data/opened_shelf_life.json): the dashboard
         // needs days_open + the two thresholds, not an AI guess.

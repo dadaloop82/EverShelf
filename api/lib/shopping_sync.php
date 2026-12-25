@@ -19,9 +19,12 @@ const EVERSHELF_SYNC_MARKERS = ['⚡', '🟠', '🟡', '🔵', '🛒'];
 /**
  * A quantity at or below this is a trace, not stock (same numbers as
  * `productQtyThreshold()` in api/index.php, which now reads this table).
- * Two grams left in a jar must never hide the whole family from the shopping list.
+ * A smear left in a jar must never hide the whole family from the shopping list.
+ *
+ * Kept BELOW `inventoryMinAddQuantity()` (1 g/ml): a spice added as 1 g has to stay
+ * visible stock, not a crumb the pantry filters out as finished.
  */
-const EVERSHELF_TRACE_QTY = ['g' => 2.0, 'ml' => 2.0, 'kg' => 0.002, 'l' => 0.002, 'conf' => 0.05, 'pz' => 0.25];
+const EVERSHELF_TRACE_QTY = ['g' => 0.5, 'ml' => 0.5, 'kg' => 0.0005, 'l' => 0.0005, 'conf' => 0.05, 'pz' => 0.25];
 
 /** Markers meaning "the user deliberately declared this variant finished". */
 const EVERSHELF_FINISHED_MARKERS = ['🛒 Esaurito', '🛒 Finished'];
