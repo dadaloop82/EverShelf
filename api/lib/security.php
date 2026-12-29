@@ -215,6 +215,9 @@ function evershelfPublicActions(): array {
         // rendered content comes from .env only (the amount must be one of the
         // published ones), so it cannot be abused as a generic QR renderer.
         'support_qr',
+        // product_photo: the household's own picture of a product (#366). An <img> cannot
+        // present the token; the handler only answers to the photo's 128-bit random key.
+        'product_photo',
     ];
 }
 
@@ -504,7 +507,7 @@ function evershelfDemoReadOnlyActions(): array {
         'client_log', 'report_error',
         'ping', 'check_update', 'health_check', 'get_settings', 'gemini_usage',
         'search_barcode', 'lookup_barcode', 'resolve_barcode', 'barcode_catalog_sync', 'stock_for_name',
-        'product_get', 'products_list', 'products_search', 'inventory_search', 'ai_product_suggest',
+        'product_get', 'product_photo', 'products_list', 'products_search', 'inventory_search', 'ai_product_suggest',
         'inventory_list', 'inventory_summary', 'inventory_finished_items',
         'transactions_list', 'stats', 'monthly_stats', 'macro_stats', 'spend_stats',
         // Reads the screens issue themselves (not only the ones a payload mentions):

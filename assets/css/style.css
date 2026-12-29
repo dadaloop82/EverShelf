@@ -6224,6 +6224,37 @@ dark gradient at the bottom). The stream now holds only the barcode box, and the
     border-radius: var(--radius-sm);
 }
 
+.pf-photo-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.pf-photo-row .product-image-preview {
+    flex: none;
+    margin: 0;
+}
+
+.pf-photo-row .product-image-preview img {
+    display: block;
+    width: 96px;
+    height: 96px;
+    object-fit: cover;
+}
+
+.pf-photo-actions {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* `.btn` sets its own display, which beats the `hidden` attribute. */
+.pf-photo-actions .btn[hidden] {
+    display: none;
+}
+
 /* ===== AI PAGE ===== */
 .ai-container {
     display: flex;

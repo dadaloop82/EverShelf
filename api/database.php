@@ -991,6 +991,10 @@ function migrateDB(PDO $db): void {
     require_once __DIR__ . '/lib/tags.php';
     tagsEnsureTables($db);
 
+    // The household's own photo of a product (#366), next to the catalogue it belongs to.
+    require_once __DIR__ . '/lib/product_photo.php';
+    productPhotoEnsureTable($db);
+
     // The household's own PAO (period after opening), edited from the pantry edit sheet and
     // averaged per family + place. Empty on a fresh install: the data table keeps answering.
     require_once __DIR__ . '/lib/pao_overrides.php';

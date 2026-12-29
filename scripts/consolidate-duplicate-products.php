@@ -28,6 +28,7 @@
 define('CRON_MODE', true);
 require_once __DIR__ . '/../api/bootstrap.php';
 require_once __DIR__ . '/../api/lib/product_identity.php';
+require_once __DIR__ . '/../api/lib/product_photo.php';
 
 $args = array_slice($argv, 1);
 $options = ['dry_run' => false, 'backup' => true, 'limit' => 0];
@@ -209,6 +210,7 @@ foreach ($groups as $g) {
             $db->prepare('UPDATE inventory SET product_id = ? WHERE product_id = ?')->execute([$keep['id'], $r['id']]);
             $db->prepare('UPDATE transactions SET product_id = ? WHERE product_id = ?')->execute([$keep['id'], $r['id']]);
             $moveTags->execute([$keep['id'], $r['id']]);
+            productPhotoMoveOnMerge($db, (int)$keep['id'], (int)$r['id']);
             // An explicit variant follows its parent rather than disappearing with the row.
             $db->prepare('UPDATE products SET parent_id = ? WHERE parent_id = ?')->execute([$keep['id'], $r['id']]);
             $db->prepare('DELETE FROM products WHERE id = ?')->execute([$r['id']]);
