@@ -13837,11 +13837,22 @@ function _shelfyShowAddChoices(rows, typedName) {
 function _shelfyApplyAddAmount(ctx) {
     const c = ctx || {};
     const qtyEl = document.getElementById('add-quantity');
-    if (qtyEl && c.qty > 0) qtyEl.value = c.qty;
     const unitEl = document.getElementById('add-unit');
-    if (unitEl && c.unit) {
-        const known = Array.from(unitEl.options || []).some(o => o.value === c.unit);
-        if (known) { unitEl.value = c.unit; try { onAddUnitChange(); } catch (e) { /* older build */ } }
+    let targetQty = c.qty;
+    let targetUnit = c.unit;
+    if (targetUnit && _isImperialMode() && _isWeightVolumeUnit(targetUnit) && typeof fromCanonicalQuantity === 'function') {
+        const conv = fromCanonicalQuantity(targetQty > 0 ? targetQty : 1, targetUnit, 'imperial');
+        targetUnit = conv.unit;
+        if (targetQty > 0) targetQty = conv.value;
+    }
+    if (qtyEl && targetQty > 0) qtyEl.value = targetQty;
+    if (unitEl && targetUnit) {
+        const known = Array.from(unitEl.options || []).some(o => o.value === targetUnit);
+        if (known) {
+            unitEl.value = targetUnit;
+            unitEl.dataset.prevUnit = targetUnit;
+            try { onAddUnitChange(); } catch (e) { /* older build */ }
+        }
     }
 }
 
@@ -29196,17 +29207,30 @@ function onCategoryChange(fromAutoDetect = false) {
     const suggested = suggestCategoryUnitQty(cat, name);
     
     if (suggested) {
+        let sugUnit = suggested.unit;
+        let sugQty = suggested.qty;
+        if (_isImperialMode() && _isWeightVolumeUnit(sugUnit) && typeof fromCanonicalQuantity === 'function') {
+            const conv = fromCanonicalQuantity(sugQty, sugUnit, 'imperial');
+            sugUnit = conv.unit;
+            sugQty = conv.value;
+        }
         // Only auto-fill unit/qty if user hasn't manually touched them
         const unitManuallySet = unitSelect.dataset.manuallySet === 'true';
         if (qtyInput.dataset.manuallySet !== 'true' && !unitManuallySet) {
-            unitSelect.value = suggested.unit;
-            unitSelect.dataset.prevUnit = suggested.unit;
-            qtyInput.value = suggested.qty;
+            unitSelect.value = sugUnit;
+            unitSelect.dataset.prevUnit = sugUnit;
+            qtyInput.value = sugQty;
             const confRow = document.getElementById('pf-conf-size-row');
-            if (confRow) confRow.style.display = suggested.unit === 'conf' ? 'block' : 'none';
-        } else if (qtyInput.dataset.manuallySet !== 'true' && unitManuallySet && suggested.unit === unitSelect.value) {
-            // Never overwrite a manually-selected conf/pz quantity with a bulk g/ml default
-            qtyInput.value = suggested.qty;
+            if (confRow) confRow.style.display = sugUnit === 'conf' ? 'block' : 'none';
+        } else if (qtyInput.dataset.manuallySet !== 'true' && unitManuallySet) {
+            const selectedCanon = typeof canonicalUnitFor === 'function' ? canonicalUnitFor(unitSelect.value) : unitSelect.value;
+            if (suggested.unit === selectedCanon) {
+                if (typeof isImperialUnit === 'function' && isImperialUnit(unitSelect.value) && typeof fromCanonicalQuantity === 'function') {
+                    qtyInput.value = fromCanonicalQuantity(suggested.qty, suggested.unit, 'imperial', { preferredUnit: unitSelect.value }).value;
+                } else {
+                    qtyInput.value = suggested.qty;
+                }
+            }
         }
     }
 }
@@ -34822,15 +34846,29 @@ function _pfAiFillFields(name, brand, category, barcode, imageUrl, quantityInfo)
         const cat = document.getElementById('pf-category')?.value || mapToLocalCategory(category || '', name || '');
         const detected = detectProductUnitAndQuantity(name, cat, quantityInfo);
         const pfUnitAi = document.getElementById('pf-unit');
-        pfUnitAi.value = detected.unit;
-        pfUnitAi.dataset.prevUnit = detected.unit;
+        const imp = _isImperialMode();
         if (detected.unit === 'conf') {
+            pfUnitAi.value = 'conf';
+            pfUnitAi.dataset.prevUnit = 'conf';
             document.getElementById('pf-defqty').value = detected.confCount || 1;
             const confSizeEl = document.getElementById('pf-conf-size');
             const confUnitEl = document.getElementById('pf-conf-unit');
-            if (confSizeEl && detected.quantity) confSizeEl.value = detected.quantity;
-            if (confUnitEl && detected.packageUnit) confUnitEl.value = detected.packageUnit;
+            if (imp && detected.quantity && detected.packageUnit && _isWeightVolumeUnit(detected.packageUnit) && typeof fromCanonicalQuantity === 'function') {
+                const convPkg = fromCanonicalQuantity(detected.quantity, detected.packageUnit, 'imperial');
+                if (confSizeEl) confSizeEl.value = convPkg.value;
+                if (confUnitEl) confUnitEl.value = convPkg.unit;
+            } else {
+                if (confSizeEl && detected.quantity) confSizeEl.value = detected.quantity;
+                if (confUnitEl && detected.packageUnit) confUnitEl.value = detected.packageUnit;
+            }
+        } else if (imp && _isWeightVolumeUnit(detected.unit) && typeof fromCanonicalQuantity === 'function') {
+            const conv = fromCanonicalQuantity(detected.quantity, detected.unit, 'imperial');
+            pfUnitAi.value = conv.unit;
+            pfUnitAi.dataset.prevUnit = conv.unit;
+            document.getElementById('pf-defqty').value = conv.value;
         } else {
+            pfUnitAi.value = detected.unit;
+            pfUnitAi.dataset.prevUnit = detected.unit;
             document.getElementById('pf-defqty').value = detected.quantity;
         }
         document.getElementById('pf-defqty').dataset.manuallySet = 'true';

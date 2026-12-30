@@ -81,13 +81,25 @@ function _receiptOverlay(html) {
 
 /** Editable table: the model's rows are a draft, not an answer. */
 function _receiptReview(items) {
-    _receipt = { items: items.map(it => ({
-        name: String(it.name || ''),
-        brand: String(it.brand || ''),
-        qty: Number(it.qty) || 1,
-        unit: ['pz', 'g', 'ml', 'conf'].includes(it.unit) ? it.unit : 'pz',
-        price: Number(it.price) || 0,
-    })) };
+    const imp = typeof _isImperialMode === 'function' && _isImperialMode();
+    const allowed = imp ? ['pz', 'conf', 'oz', 'lb', 'fl_oz', 'cup'] : ['pz', 'g', 'ml', 'conf'];
+    _receipt = { items: items.map(it => {
+        let qty = Number(it.qty) || 1;
+        let unit = String(it.unit || 'pz').toLowerCase();
+        if (imp && (unit === 'g' || unit === 'ml' || unit === 'kg' || unit === 'l') && typeof fromCanonicalQuantity === 'function') {
+            const conv = fromCanonicalQuantity(qty, unit, 'imperial');
+            qty = conv.value;
+            unit = conv.unit;
+        }
+        if (!allowed.includes(unit)) unit = 'pz';
+        return {
+            name: String(it.name || ''),
+            brand: String(it.brand || ''),
+            qty,
+            unit,
+            price: Number(it.price) || 0,
+        };
+    }) };
     _receiptRender();
 }
 
@@ -125,7 +137,9 @@ function _receiptRender() {
             <td><input type="number" class="form-input receipt-qty" min="0.01" step="0.01" value="${it.qty}"
                        oninput="_receiptEdit(${i}, 'qty', this.value)"></td>
             <td><select class="form-input receipt-unit" onchange="_receiptEdit(${i}, 'unit', this.value)">
-                ${['pz', 'g', 'ml', 'conf'].map(u => `<option value="${u}"${u === it.unit ? ' selected' : ''}>${escapeHtml(u)}</option>`).join('')}
+                ${typeof _unitSelectOptionsHtml === 'function'
+                    ? _unitSelectOptionsHtml(it.unit, true, false)
+                    : ['pz', 'g', 'ml', 'conf'].map(u => `<option value="${u}"${u === it.unit ? ' selected' : ''}>${escapeHtml(u)}</option>`).join('')}
             </select></td>
             <td><input type="number" class="form-input receipt-price" min="0" step="0.01" value="${it.price}"
                        oninput="_receiptEdit(${i}, 'price', this.value)"></td>
@@ -170,14 +184,19 @@ async function _receiptConfirm() {
             continue;
         }
         try {
+            const canon = typeof toCanonicalQuantity === 'function'
+                ? toCanonicalQuantity(row.qty, row.unit)
+                : { quantity: row.qty, unit: row.unit };
+            const dispUnit = (typeof isImperialUnit === 'function' && isImperialUnit(row.unit)) ? row.unit : '';
             const saved = await api('product_save', {}, 'POST', {
                 barcode: null,
                 name,
                 brand: String(row.brand || '').trim(),
                 category: mapToLocalCategory('', name, row.brand || ''),
-                unit: row.unit,
-                default_quantity: row.qty,
+                unit: canon.unit,
+                default_quantity: canon.quantity,
                 package_unit: '',
+                display_unit: dispUnit,
                 notes: '',
                 // The user reviewed this title: a later catalogue hit must not rename it.
                 name_user_set: 1,
@@ -187,10 +206,14 @@ async function _receiptConfirm() {
                 failed++;
                 continue;
             }
+            if (typeof _setLocalProductDisplayUnit === 'function') {
+                _setLocalProductDisplayUnit(productId, dispUnit);
+            }
             const added = await api('inventory_add', {}, 'POST', {
                 product_id: productId,
-                quantity: row.qty,
+                quantity: canon.quantity,
                 location: 'dispensa',
+                display_unit: dispUnit,
             });
             if (added?.success) ok++;
             else failed++;
