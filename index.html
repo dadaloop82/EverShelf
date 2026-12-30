@@ -1578,6 +1578,16 @@
                     </div>
                 </div>
                 <div class="settings-card">
+                    <h4 data-i18n="settings.units.title">📏 Unità di misura</h4>
+                    <p class="settings-hint" data-i18n="settings.units.hint">Scegli se mostrare e inserire pesi e volumi in formato metrico (g, ml) o imperiale US (oz, lb, tazze, fl oz).</p>
+                    <div class="form-group" style="margin-top:8px">
+                        <select id="setting-unit-system" class="form-input" onchange="_setUnitSystem(this.value)" data-search-kw="settings.search_kw.units">
+                            <option value="metric" selected data-i18n="settings.units.metric">📏 Metrico (g, ml)</option>
+                            <option value="imperial" data-i18n="settings.units.imperial">🇺🇸 US / Imperiale (oz, lb, tazze, fl oz)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="settings-card">
                     <h4 data-i18n="settings.theme.title">🌙 Tema / Aspetto</h4>
                     <p class="settings-hint" data-i18n="settings.theme.hint">Scegli il tema dell'interfaccia.</p>
                     <div class="form-group">

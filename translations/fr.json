@@ -316,7 +316,12 @@
     "box": "Paquet",
     "boxes": "Paquets",
     "millilitres": "Millilitres",
-    "from": "de"
+    "from": "de",
+    "oz": "oz",
+    "lb": "lb",
+    "fl_oz": "fl oz",
+    "cup": "cup",
+    "cups": "cups"
   },
   "shopping_sections": {
     "frutta_verdura": "Fruits & Légumes",
@@ -1651,7 +1656,8 @@
       "ha": "home assistant,ha,domotique",
       "theme": "thème,apparence,sombre,clair",
       "language": "langue,italien,anglais,allemand",
-      "backup": "sauvegarde,restauration,copie,gdrive"
+      "backup": "sauvegarde,restauration,copie,gdrive",
+      "units": "unites,metrique,imperial,onces,oz,livres,lb,tasses,cups,grammes,ml"
     },
     "groups_aria": "Sections des réglages",
     "subsections_label": "Sous-sections",
@@ -2573,6 +2579,12 @@
       "vacuum_label": "Sous vide",
       "vacuum_hint": "Jours supplémentaires qu'un emballage sous vide gagne sur la durée de conservation de sa catégorie (0 = pas de prolongation).",
       "unit": "jours"
+    },
+    "units": {
+      "title": "📏 Unités de mesure",
+      "hint": "Choisissez d’afficher et de saisir les poids et volumes en métrique (g, ml) ou en unités US (oz, lb, cups, fl oz). Le stock existant est converti automatiquement.",
+      "metric": "📏 Métrique (g, ml)",
+      "imperial": "🇺🇸 US / Impérial (oz, lb, cups, fl oz)"
     }
   },
   "expiry": {

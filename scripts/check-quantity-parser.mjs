@@ -180,4 +180,93 @@ assert.deepEqual(
     { qty: null, confSize: null, confUnit: null, showConfRow: true }
 );
 
-console.log(`PASS: all ${cases.length} quantity parser cases + wiring, extensibility, spec integration, and product-form unit transition checks passed.`);
+// 6. Household unit system conversions (canonical metric <-> US customary / imperial)
+const {
+    normalizeUnitSystem,
+    toCanonicalQuantity,
+    fromCanonicalQuantity,
+    formatDisplayNumber,
+    getSelectableBulkUnits,
+    getUnitStep,
+} = ctx;
+
+assert.equal(normalizeUnitSystem('imperial'), 'imperial');
+assert.equal(normalizeUnitSystem('IMPERIAL'), 'imperial');
+assert.equal(normalizeUnitSystem('metric'), 'metric');
+assert.equal(normalizeUnitSystem(''), 'metric');
+assert.equal(normalizeUnitSystem(null), 'metric');
+
+assert.deepEqual([...getSelectableBulkUnits('metric')], ['g', 'ml']);
+assert.deepEqual([...getSelectableBulkUnits('imperial')], ['oz', 'lb', 'fl_oz', 'cup']);
+
+// toCanonicalQuantity: imperial inputs -> canonical g / ml
+assert.deepEqual({ ...toCanonicalQuantity(16, 'oz') }, { quantity: 454, unit: 'g' });
+assert.deepEqual({ ...toCanonicalQuantity(2, 'lb') }, { quantity: 907, unit: 'g' });
+assert.deepEqual({ ...toCanonicalQuantity(2.5, 'lb') }, { quantity: 1134, unit: 'g' });
+assert.deepEqual({ ...toCanonicalQuantity(1, 'cup') }, { quantity: 237, unit: 'ml' });
+assert.deepEqual({ ...toCanonicalQuantity(4, 'cup') }, { quantity: 946, unit: 'ml' });
+assert.deepEqual({ ...toCanonicalQuantity(12, 'fl_oz') }, { quantity: 355, unit: 'ml' });
+assert.deepEqual({ ...toCanonicalQuantity(0.25, 'oz') }, { quantity: 7.1, unit: 'g' });
+assert.deepEqual({ ...toCanonicalQuantity(500, 'g') }, { quantity: 500, unit: 'g' });
+assert.deepEqual({ ...toCanonicalQuantity(2, 'pz') }, { quantity: 2, unit: 'pz' });
+
+// fromCanonicalQuantity: auto-scaling in imperial mode
+// Mass: < 16 oz -> oz; >= 16 oz -> lb
+assert.deepEqual({ ...fromCanonicalQuantity(28, 'g', 'imperial') }, { value: 1, unit: 'oz', symbol: 'oz', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(206, 'g', 'imperial') }, { value: 7.25, unit: 'oz', symbol: 'oz', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(425, 'g', 'imperial') }, { value: 15, unit: 'oz', symbol: 'oz', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(454, 'g', 'imperial') }, { value: 1, unit: 'lb', symbol: 'lb', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(907, 'g', 'imperial') }, { value: 2, unit: 'lb', symbol: 'lb', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(1134, 'g', 'imperial') }, { value: 2.5, unit: 'lb', symbol: 'lb', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(2268, 'g', 'imperial') }, { value: 5, unit: 'lb', symbol: 'lb', converted: true });
+
+// Volume: < 1 cup -> fl oz; >= 1 cup -> cup(s)
+assert.deepEqual({ ...fromCanonicalQuantity(30, 'ml', 'imperial') }, { value: 1, unit: 'fl_oz', symbol: 'fl oz', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(118, 'ml', 'imperial') }, { value: 4, unit: 'fl_oz', symbol: 'fl oz', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(237, 'ml', 'imperial') }, { value: 1, unit: 'cup', symbol: 'cup', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(355, 'ml', 'imperial') }, { value: 1.5, unit: 'cup', symbol: 'cups', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(473, 'ml', 'imperial') }, { value: 2, unit: 'cup', symbol: 'cups', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(946, 'ml', 'imperial') }, { value: 4, unit: 'cup', symbol: 'cups', converted: true });
+
+// Preferred unit override (e.g. consume modal pinned to oz or fl_oz)
+assert.deepEqual({ ...fromCanonicalQuantity(907, 'g', 'imperial', { preferredUnit: 'oz' }) }, { value: 32, unit: 'oz', symbol: 'oz', converted: true });
+assert.deepEqual({ ...fromCanonicalQuantity(355, 'ml', 'imperial', { preferredUnit: 'fl_oz' }) }, { value: 12, unit: 'fl_oz', symbol: 'fl oz', converted: true });
+
+// Metric mode leaves values untouched
+assert.deepEqual({ ...fromCanonicalQuantity(500, 'g', 'metric') }, { value: 500, unit: 'g', symbol: 'g', converted: false });
+assert.deepEqual({ ...fromCanonicalQuantity(2, 'pz', 'imperial') }, { value: 2, unit: 'pz', symbol: 'pz', converted: false });
+
+// Clean number formatting & step sizes
+const { convertBetweenBulkUnits } = ctx;
+assert.equal(formatDisplayNumber(2.0), '2');
+assert.equal(formatDisplayNumber(2.5), '2.5');
+assert.equal(formatDisplayNumber(1.25), '1.25');
+assert.equal(getUnitStep('cup', 2), 0.25);
+assert.equal(getUnitStep('lb', 1), 0.25);
+assert.equal(getUnitStep('oz', 8), 1);
+assert.equal(getUnitStep('oz', 2), 0.5);
+
+// Direct bulk-unit conversions (same-family exact + cross-family water-density approx)
+assert.equal(convertBetweenBulkUnits(2, 'lb', 'oz'), 32);
+assert.equal(convertBetweenBulkUnits(32, 'oz', 'lb'), 2);
+assert.equal(convertBetweenBulkUnits(4, 'cup', 'fl_oz'), 32);
+assert.equal(convertBetweenBulkUnits(32, 'fl_oz', 'cup'), 4);
+assert.equal(convertBetweenBulkUnits(2, 'lb', 'cup'), 3.8);
+assert.equal(convertBetweenBulkUnits(2, 'lb', 'fl_oz'), 30.7);
+assert.equal(convertBetweenBulkUnits(2, 'pz', 'oz'), null);
+
+// Imperial transitions in computeProductFormUnitTransition
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'lb', nextUnit: 'conf', curQty: 2, confSize: '', confUnit: 'oz' }) },
+    { qty: 1, confSize: 2, confUnit: 'lb', showConfRow: true }
+);
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'lb', nextUnit: 'oz', curQty: 2, confSize: '', confUnit: 'oz' }) },
+    { qty: 32, confSize: null, confUnit: null, showConfRow: false }
+);
+assert.deepEqual(
+    { ...computeProductFormUnitTransition({ prevUnit: 'cup', nextUnit: 'fl_oz', curQty: 2, confSize: '', confUnit: 'cup' }) },
+    { qty: 16, confSize: null, confUnit: null, showConfRow: false }
+);
+
+console.log(`PASS: all ${cases.length} quantity parser cases + imperial unit system, wiring, extensibility, spec integration, and product-form unit transition checks passed.`);

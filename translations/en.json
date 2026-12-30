@@ -316,7 +316,12 @@
     "box": "Package",
     "boxes": "Packages",
     "millilitres": "Millilitres",
-    "from": "of"
+    "from": "of",
+    "oz": "oz",
+    "lb": "lb",
+    "fl_oz": "fl oz",
+    "cup": "cup",
+    "cups": "cups"
   },
   "shopping_sections": {
     "frutta_verdura": "Fruits & Vegetables",
@@ -1651,7 +1656,8 @@
       "ha": "home assistant,ha,smart home",
       "theme": "theme,appearance,dark,light",
       "language": "language,italian,english,deutsch",
-      "backup": "backup,restore,copy,gdrive"
+      "backup": "backup,restore,copy,gdrive",
+      "units": "units,imperial,metric,ounces,oz,pounds,lb,cups,grams,ml"
     },
     "groups_aria": "Settings sections",
     "subsections_label": "Sub-sections",
@@ -2573,6 +2579,12 @@
       "vacuum_label": "Vacuum packs",
       "vacuum_hint": "Extra days a vacuum-packed item gains over the shelf life of its category (0 = no extension).",
       "unit": "days"
+    },
+    "units": {
+      "title": "📏 Measurement units",
+      "hint": "Choose whether weights and volumes are shown and entered in Metric (g, ml) or US Customary (oz, lb, cups, fl oz). Stored stock converts automatically.",
+      "metric": "📏 Metric (g, ml)",
+      "imperial": "🇺🇸 US Customary (oz, lb, cups, fl oz)"
     }
   },
   "expiry": {

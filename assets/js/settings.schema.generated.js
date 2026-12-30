@@ -44,9 +44,21 @@ window.EVERSHELF_SETTINGS_SCHEMA = {
             "tab": "tab-general",
             "group": "general",
             "label": "settings.currency.eur",
-            "hint": "settings.theme.hint",
+            "hint": "settings.units.hint",
             "card": "settings.info.currency_title",
             "card_hint": "settings.info.currency_hint",
+            "keywords": "",
+            "type": "select"
+        },
+        {
+            "id": "setting-unit-system",
+            "env": "UNIT_SYSTEM",
+            "tab": "tab-general",
+            "group": "general",
+            "label": "settings.units.metric",
+            "hint": "settings.theme.hint",
+            "card": "settings.units.title",
+            "card_hint": "settings.units.hint",
             "keywords": "",
             "type": "select"
         },

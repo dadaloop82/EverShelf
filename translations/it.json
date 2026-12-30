@@ -316,7 +316,12 @@
     "box": "Confezione",
     "boxes": "Confezioni",
     "millilitres": "Millilitri",
-    "from": "da"
+    "from": "da",
+    "oz": "oz",
+    "lb": "lb",
+    "fl_oz": "fl oz",
+    "cup": "cup",
+    "cups": "cups"
   },
   "shopping_sections": {
     "frutta_verdura": "Frutta & Verdura",
@@ -1651,7 +1656,8 @@
       "ha": "home assistant,ha,domotica",
       "theme": "tema,aspetto,scuro,chiaro",
       "language": "lingua,italiano,english,deutsch",
-      "backup": "backup,salvataggio,copia,gdrive"
+      "backup": "backup,salvataggio,copia,gdrive",
+      "units": "unita,metrico,imperiale,once,oz,libbre,lb,tazze,cup,grammi,ml"
     },
     "groups_aria": "Sezioni delle impostazioni",
     "subsections_label": "Sottosezioni",
@@ -2573,6 +2579,12 @@
       "vacuum_label": "Sottovuoto",
       "vacuum_hint": "Giorni in più che una confezione sottovuoto guadagna rispetto alla scadenza della sua categoria (0 = nessun prolungamento).",
       "unit": "giorni"
+    },
+    "units": {
+      "title": "📏 Unità di misura",
+      "hint": "Scegli se mostrare e inserire pesi e volumi in formato metrico (g, ml) o imperiale US (oz, lb, cup, fl oz). Le scorte esistenti vengono convertite automaticamente.",
+      "metric": "📏 Metrico (g, ml)",
+      "imperial": "🇺🇸 US / Imperiale (oz, lb, cup, fl oz)"
     }
   },
   "expiry": {

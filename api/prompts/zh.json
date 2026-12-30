@@ -179,7 +179,8 @@
     "status_403": "API 密钥未授权（403）",
     "status_500": "Gemini 内部错误（500）",
     "from_ingredient_rule": "食谱必须使用“{name}”作为主要食材，并将其列为第一项食材。",
-    "free_meal_label": "一餐"
+    "free_meal_label": "一餐",
+    "imperial_units_rule": "计量单位：在 `ingredients[].qty` 和 `steps[]` 中使用美制单位（oz、lb、cups、fl oz、tbsp、tsp）表示所有可读用量，烤箱温度使用 °F。保持 `ingredients[].qty_number` 使用食品柜清单中的标准单位（g/ml/pz/conf），以确保库存扣减准确。"
   },
   "health": {
     "labels": {

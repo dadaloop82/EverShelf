@@ -316,7 +316,12 @@
     "box": "Paquete",
     "boxes": "Paquetes",
     "millilitres": "Mililitros",
-    "from": "de"
+    "from": "de",
+    "oz": "oz",
+    "lb": "lb",
+    "fl_oz": "fl oz",
+    "cup": "taza",
+    "cups": "tazas"
   },
   "shopping_sections": {
     "frutta_verdura": "Frutas y Verduras",
@@ -1651,7 +1656,8 @@
       "ha": "home assistant,ha,domótica",
       "theme": "tema,apariencia,oscuro,claro",
       "language": "idioma,italiano,inglés,alemán",
-      "backup": "copia de seguridad,restaurar,copia,gdrive"
+      "backup": "copia de seguridad,restaurar,copia,gdrive",
+      "units": "unidades,metrico,imperial,onzas,oz,libras,lb,tazas,cups,gramos,ml"
     },
     "groups_aria": "Secciones de ajustes",
     "subsections_label": "Subsecciones",
@@ -2573,6 +2579,12 @@
       "vacuum_label": "Al vacío",
       "vacuum_hint": "Días extra que gana un envase al vacío respecto a la caducidad de su categoría (0 = sin prolongación).",
       "unit": "días"
+    },
+    "units": {
+      "title": "📏 Unidades de medida",
+      "hint": "Elige si los pesos y volúmenes se muestran e introducen en métrico (g, ml) o en unidades de EE. UU. (oz, lb, tazas, fl oz). El stock existente se convierte automáticamente.",
+      "metric": "📏 Métrico (g, ml)",
+      "imperial": "🇺🇸 EE. UU. / Imperial (oz, lb, tazas, fl oz)"
     }
   },
   "expiry": {

@@ -316,7 +316,12 @@
     "box": "Packung",
     "boxes": "Packungen",
     "millilitres": "Milliliter",
-    "from": "von"
+    "from": "von",
+    "oz": "oz",
+    "lb": "lb",
+    "fl_oz": "fl oz",
+    "cup": "cup",
+    "cups": "cups"
   },
   "shopping_sections": {
     "frutta_verdura": "Obst & Gemüse",
@@ -1651,7 +1656,8 @@
       "ha": "home assistant,ha,smart home",
       "theme": "design,erscheinungsbild,dunkel,hell",
       "language": "sprache,italienisch,englisch,deutsch",
-      "backup": "sicherung,wiederherstellen,kopie,gdrive"
+      "backup": "sicherung,wiederherstellen,kopie,gdrive",
+      "units": "einheiten,metrisch,imperial,unzen,oz,pfund,lb,cups,gramm,ml"
     },
     "groups_aria": "Bereiche der Einstellungen",
     "subsections_label": "Unterabschnitte",
@@ -2573,6 +2579,12 @@
       "vacuum_label": "Vakuumverpackung",
       "vacuum_hint": "Zusätzliche Tage, die eine vakuumierte Packung gegenüber der Haltbarkeit ihrer Kategorie gewinnt (0 = keine Verlängerung).",
       "unit": "Tage"
+    },
+    "units": {
+      "title": "📏 Maßeinheiten",
+      "hint": "Wähle, ob Gewichte und Volumen metrisch (g, ml) oder im US-System (oz, lb, cups, fl oz) angezeigt und eingegeben werden. Vorhandene Bestände werden automatisch umgerechnet.",
+      "metric": "📏 Metrisch (g, ml)",
+      "imperial": "🇺🇸 US / Imperial (oz, lb, cups, fl oz)"
     }
   },
   "expiry": {

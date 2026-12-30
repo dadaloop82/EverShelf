@@ -179,7 +179,8 @@
     "status_403": "Clé API non autorisée (403)",
     "status_500": "Erreur interne Gemini (500)",
     "from_ingredient_rule": "La recette DOIT utiliser « {name} » comme ingrédient principal et l’inclure en premier ingrédient.",
-    "free_meal_label": "un repas"
+    "free_meal_label": "un repas",
+    "imperial_units_rule": "UNITÉS DE MESURE : écris toutes les quantités lisibles dans `ingredients[].qty` et `steps[]` en unités américaines (oz, lb, cups, fl oz, tbsp, tsp) et les températures du four en °F. Conserve `ingredients[].qty_number` dans l’unité canonique du GARDE-MANGER (g/ml/pz/conf) afin que la déduction du stock reste exacte."
   },
   "health": {
     "labels": {

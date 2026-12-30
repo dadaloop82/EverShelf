@@ -179,7 +179,8 @@
     "status_403": "Nicht autorisierter API-Schlüssel (403)",
     "status_500": "Interner Gemini-Fehler (500)",
     "from_ingredient_rule": "Das Rezept MUSS „{name}“ als Hauptzutat verwenden und sie als erste Zutat enthalten.",
-    "free_meal_label": "eine Mahlzeit"
+    "free_meal_label": "eine Mahlzeit",
+    "imperial_units_rule": "MASSEINHEITEN: Schreibe alle lesbaren Mengenangaben in `ingredients[].qty` und `steps[]` in US-Einheiten (oz, lb, cups, fl oz, tbsp, tsp) und Ofentemperaturen in °F. Behalte `ingredients[].qty_number` in der kanonischen Vorratseinheit aus PANTRY (g/ml/pz/conf), damit der Bestandsabzug exakt bleibt."
   },
   "health": {
     "labels": {

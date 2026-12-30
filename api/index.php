@@ -5717,6 +5717,9 @@ function saveProductFromInput(PDO $db, array $input): void {
                 $merged = true;
                 $id = $consolidated['id'];
             }
+            if (array_key_exists('display_unit', $input)) {
+                evershelfSetProductDisplayUnit($db, (int)$id, (string)$input['display_unit']);
+            }
             echo json_encode(['success' => true, 'id' => $id, 'merged' => $merged, 'unit_kept' => $unitKept]);
             return;
         }
@@ -5740,6 +5743,9 @@ function saveProductFromInput(PDO $db, array $input): void {
         if ($consolidated['merged']) {
             $merged = true;
             $id = $consolidated['id'];
+        }
+        if (array_key_exists('display_unit', $input)) {
+            evershelfSetProductDisplayUnit($db, (int)$id, (string)$input['display_unit']);
         }
         echo json_encode(['success' => true, 'id' => $id, 'merged' => $merged]);
     } catch (ProductIdentityChanged $e) {
@@ -6613,6 +6619,9 @@ function addToInventoryFromInput(PDO $db, array $input): void {
             $stmt = $db->prepare("UPDATE products SET default_quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
             $stmt->execute([$quantity, $productId]);
         }
+    }
+    if (array_key_exists('display_unit', $input)) {
+        evershelfSetProductDisplayUnit($db, (int)$productId, (string)$input['display_unit']);
     }
     
     $vacuumSealed = (int)($input['vacuum_sealed'] ?? 0);
@@ -8338,6 +8347,10 @@ function updateInventoryFromInput(PDO $db, array $input): void {
                 && trim((string)$input['package_unit']) !== '') {
                 $stmt = $db->prepare("UPDATE products SET package_unit = ?, default_quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
                 $stmt->execute([$input['package_unit'], $input['package_size'] ?? 0, $ownerId]);
+            }
+
+            if (array_key_exists('display_unit', $input)) {
+                evershelfSetProductDisplayUnit($db, (int)$ownerId, (string)$input['display_unit']);
             }
 
             dbCommit($db);
@@ -11652,6 +11665,71 @@ function screensaverTimeoutMinutes(): int {
     return max(1, min(60, $minutes));
 }
 
+/**
+ * Household measurement system: 'metric' (default) or 'imperial' (US customary).
+ * Stored stock stays canonical metric (g/ml/pz/conf); this setting controls UI
+ * display/entry units and the human-readable quantities in AI-generated recipes.
+ */
+function evershelfUnitSystem(): string {
+    return strtolower(trim((string)env('UNIT_SYSTEM', 'metric'))) === 'imperial' ? 'imperial' : 'metric';
+}
+
+/**
+ * Extra recipe-prompt instruction appended when the household prefers US customary units.
+ * Keeps `ingredients[].qty_number` in canonical pantry units so stock deduction stays exact.
+ */
+function recipeImperialUnitsRule(string $lang): string {
+    if (evershelfUnitSystem() !== 'imperial') {
+        return '';
+    }
+    $rule = trim(evershelfPromptText($lang, 'recipe_extra.imperial_units_rule'));
+    return $rule !== '' ? "\n" . $rule : '';
+}
+
+/**
+ * Per-product imperial display unit preference ('oz' | 'lb' | 'fl_oz' | 'cup')
+ * stored server-side in `app_settings` (`unit_display_prefs`), so choosing e.g.
+ * "40 oz" for a jar of peanut butter or "32 fl oz" for broth is remembered on
+ * every device instead of auto-scaling back to "2.5 lb" or "4 cups".
+ */
+function evershelfUnitDisplayPrefs(?PDO $db = null): array {
+    if ($db === null) {
+        return [];
+    }
+    try {
+        $raw = $db->query("SELECT value FROM app_settings WHERE key = 'unit_display_prefs'")->fetchColumn();
+        if (!$raw) {
+            return [];
+        }
+        $decoded = json_decode((string)$raw, true);
+        return is_array($decoded) ? $decoded : [];
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+function evershelfSetProductDisplayUnit(PDO $db, int $productId, ?string $displayUnit): void {
+    if ($productId <= 0 || $displayUnit === null) {
+        return;
+    }
+    $clean = strtolower(trim($displayUnit));
+    $allowed = ['oz', 'lb', 'fl_oz', 'cup'];
+    try {
+        $prefs = evershelfUnitDisplayPrefs($db);
+        $key = (string)$productId;
+        if (in_array($clean, $allowed, true)) {
+            $prefs[$key] = $clean;
+        } else {
+            unset($prefs[$key]);
+        }
+        $db->prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('unit_display_prefs', ?, datetime('now'))
+                      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+            ->execute([json_encode($prefs, JSON_UNESCAPED_UNICODE)]);
+    } catch (Throwable $e) {
+        // Non-fatal UI preference; never block a stock write.
+    }
+}
+
 function getServerSettings(?PDO $db = null): void {
     EverLog::debug('getServerSettings');
     $bringEmail = env('BRING_EMAIL');
@@ -11829,6 +11907,8 @@ function getServerSettings(?PDO $db = null): void {
         'auto_favorite_min_uses'      => (int)env('AUTO_FAVORITE_MIN_USES', '3'),
         'auto_favorite_top_n'         => (int)env('AUTO_FAVORITE_TOP_N', '3'),
         'dark_mode'                   => env('DARK_MODE', 'auto'),
+        'unit_system'                 => evershelfUnitSystem(),
+        'unit_display_prefs'          => (object)evershelfUnitDisplayPrefs($db),
         'barcode_ai_fallback'         => env('BARCODE_AI_FALLBACK', 'false') === 'true',
         // Telegram bot (optional household client — /lista, /scadenze)
         'telegram_token_set'          => !empty(env('TELEGRAM_BOT_TOKEN', '')),
@@ -13105,6 +13185,7 @@ function saveSettings(): void {
         'shopping_mode'      => 'SHOPPING_MODE',
         'shopping_remove_on_buy' => 'SHOPPING_REMOVE_ON_BUY',
         'dark_mode'         => 'DARK_MODE',
+        'unit_system'       => 'UNIT_SYSTEM',
         'price_source'      => 'PRICE_SOURCE',
         'telegram_bot_token' => 'TELEGRAM_BOT_TOKEN',
         'telegram_allowed_chat_ids' => 'TELEGRAM_ALLOWED_CHAT_IDS',
@@ -16784,11 +16865,12 @@ function generateRecipe(PDO $db): void {
     $promptCoerenza = recipeText($lang, 'prompt_coerenza');
     $promptFrozenRule = recipeText($lang, 'prompt_frozen_rule');
     $promptRespondJson = recipeText($lang, 'prompt_respond_json');
+    $imperialUnitsRule = recipeImperialUnitsRule($lang);
 
         $prompt = evershelfPromptFill((string)($extra['prompt_template'] ?? ''), [
         'meal_label' => $mealLabel,
         'persons' => $persons,
-        'extra_rules_text' => $extraRulesText,
+        'extra_rules_text' => $extraRulesText . $imperialUnitsRule,
         'fuel_text' => $fuelText,
         'appliances_text' => $appliancesText,
         'dietary_text' => $dietaryText,
@@ -17533,7 +17615,7 @@ function recipeFromIngredient(PDO $db): void {
     $prompt = evershelfPromptFill((string)($extra['prompt_template'] ?? ''), [
         'meal_label' => (string)($extra['free_meal_label'] ?? ''),
         'persons' => $persons,
-        'extra_rules_text' => "\n" . evershelfPromptText($lang, 'recipe_extra.from_ingredient_rule', ['name' => $safeName]),
+        'extra_rules_text' => "\n" . evershelfPromptText($lang, 'recipe_extra.from_ingredient_rule', ['name' => $safeName]) . recipeImperialUnitsRule($lang),
         'fuel_text' => '',
         'appliances_text' => '',
         'dietary_text' => householdPromptBlock($diners, $lang),
@@ -17945,11 +18027,12 @@ function generateRecipeStream(PDO $db): void {
     $promptCoerenza = recipeText($lang, 'prompt_coerenza');
     $promptFrozenRule = recipeText($lang, 'prompt_frozen_rule');
     $promptRespondJson = recipeText($lang, 'prompt_respond_json');
+    $imperialUnitsRule = recipeImperialUnitsRule($lang);
 
         $prompt = evershelfPromptFill((string)($extra['prompt_template'] ?? ''), [
         'meal_label' => $mealLabel,
         'persons' => $persons,
-        'extra_rules_text' => $extraRulesText,
+        'extra_rules_text' => $extraRulesText . $imperialUnitsRule,
         'fuel_text' => $fuelText,
         'appliances_text' => $appliancesText,
         'dietary_text' => $dietaryText,

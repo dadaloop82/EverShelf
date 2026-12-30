@@ -2423,18 +2423,23 @@ function readScaleWeight(targetInputId, getUnit) {
     _scaleWeightCallback = (msg) => {
         let val = parseFloat(msg.value);
         const srcUnit = (msg.unit || 'kg').toLowerCase();
-        // Convert to target unit
-        if (srcUnit === 'kg' && unit === 'g')   val = Math.round(val * 1000);
-        if (srcUnit === 'g'  && unit === 'kg')  val = +(val / 1000).toFixed(3);
-        if (srcUnit === 'lbs'|| srcUnit === 'lb') {
-            val = val * 453.592;
-            if (unit === 'kg') val = +(val / 1000).toFixed(2); else val = Math.round(val);
-        }
-        if (srcUnit === 'kg' && unit === 'ml')  val = Math.round(val * 1000); // approximate (water density)
+        let grams;
+        if      (srcUnit === 'kg')                      grams = val * 1000;
+        else if (srcUnit === 'lbs' || srcUnit === 'lb') grams = val * 453.59237;
+        else if (srcUnit === 'oz')                      grams = val * 28.349523125;
+        else                                            grams = val;
+        // Convert grams to target unit
+        if      (unit === 'g' || unit === 'ml') val = Math.round(grams);
+        else if (unit === 'kg')                 val = +(grams / 1000).toFixed(3);
+        else if (unit === 'oz')                 val = +(grams / 28.349523125).toFixed(2);
+        else if (unit === 'lb')                 val = +(grams / 453.59237).toFixed(2);
+        else if (unit === 'fl_oz')              val = +(grams / 29.5735295625).toFixed(2);
+        else if (unit === 'cup')                val = +(grams / 236.5882365).toFixed(2);
+        else                                    val = Math.round(grams);
         const inp = document.getElementById(targetInputId);
         if (inp) { inp.value = val; inp.dispatchEvent(new Event('input')); }
         closeModal();
-        showToast(`⚖️ ${val} ${unit}`, 'success');
+        showToast(`⚖️ ${val} ${_unitLabel(unit, val)}`, 'success');
     };
     // Weight data streams continuously via SSE; _scaleWeightCallback fires on the next stable reading
 }
@@ -2470,7 +2475,17 @@ function readScaleForEdit() {
 
         let val;
         if (isConf && confSize > 0) {
-            val = Math.round((grams / confSize) * 100) / 100;
+            const confUnit = document.getElementById('edit-conf-unit')?.value || 'g';
+            const canonConf = typeof toCanonicalQuantity === 'function' ? toCanonicalQuantity(confSize, confUnit).quantity : confSize;
+            val = canonConf > 0 ? Math.round((grams / canonConf) * 100) / 100 : Math.round(grams);
+        } else if (unit === 'oz') {
+            val = Math.round((grams / 28.349523125) * 100) / 100;
+        } else if (unit === 'lb') {
+            val = Math.round((grams / 453.59237) * 100) / 100;
+        } else if (unit === 'fl_oz') {
+            val = Math.round((grams / 29.5735295625) * 100) / 100;
+        } else if (unit === 'cup') {
+            val = Math.round((grams / 236.5882365) * 100) / 100;
         } else {
             val = Math.round(grams);
         }
@@ -2479,7 +2494,7 @@ function readScaleForEdit() {
         editQty.dispatchEvent(new Event('input'));
         if (section) section.hidden = true;
         if (btn) btn.hidden = false;
-        showToast(`⚖️ ${val} ${unit}`, 'success');
+        showToast(`⚖️ ${val} ${_unitLabel(unit, val)}`, 'success');
     };
 }
 
@@ -2933,6 +2948,131 @@ function _setThemeMode(mode) {
     const token = document.getElementById('setting-settings-token')?.value.trim() || (typeof getApiToken === 'function' ? getApiToken() : '');
     const headers = token ? { 'X-API-Token': token } : {};
     api('save_settings', {}, 'POST', { dark_mode: mode }, headers).catch(() => {});
+}
+
+// ===== HOUSEHOLD UNIT SYSTEM (metric | imperial) =====
+function getUnitSystem() {
+    const s = typeof getSettings === 'function' ? getSettings() : {};
+    const raw = s.unit_system || (typeof localStorage !== 'undefined' ? localStorage.getItem('evershelf_unit_system') : '') || 'metric';
+    return typeof normalizeUnitSystem === 'function' ? normalizeUnitSystem(raw) : (raw === 'imperial' ? 'imperial' : 'metric');
+}
+
+function _isImperialMode() {
+    return getUnitSystem() === 'imperial';
+}
+
+function _getProductDisplayUnit(productId) {
+    if (!productId) return '';
+    const s = typeof getSettings === 'function' ? getSettings() : {};
+    const prefs = s && s.unit_display_prefs && typeof s.unit_display_prefs === 'object' ? s.unit_display_prefs : {};
+    return String(prefs[String(productId)] || '').trim().toLowerCase();
+}
+
+function _setLocalProductDisplayUnit(productId, displayUnit) {
+    if (!productId) return;
+    const s = typeof getSettings === 'function' ? getSettings() : {};
+    const prefs = Object.assign({}, (s && s.unit_display_prefs && typeof s.unit_display_prefs === 'object') ? s.unit_display_prefs : {});
+    const clean = String(displayUnit || '').trim().toLowerCase();
+    if (typeof isImperialUnit === 'function' && isImperialUnit(clean)) {
+        prefs[String(productId)] = clean;
+    } else {
+        delete prefs[String(productId)];
+    }
+    s.unit_display_prefs = prefs;
+    if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage(s);
+}
+
+function _unitLabel(unit, qty) {
+    const u = String(unit || 'pz').toLowerCase();
+    if (u === 'pz') return t('units.pz') || 'pz';
+    if (u === 'conf') return t('units.conf') || 'conf';
+    if (u === 'oz') return t('units.oz') || 'oz';
+    if (u === 'lb') return t('units.lb') || 'lb';
+    if (u === 'fl_oz') return t('units.fl_oz') || 'fl oz';
+    if (u === 'cup') {
+        const plural = qty != null && Math.abs(Number(qty) - 1) > 1e-6;
+        return plural ? (t('units.cups') || 'cups') : (t('units.cup') || 'cup');
+    }
+    return u;
+}
+
+function _formatBulkValueAndUnit(qty, canonicalUnit, opts) {
+    const approx = !!(opts && opts.approx);
+    const mark = _qtyApproxMark(canonicalUnit, approx);
+    if (!approx && _isImperialMode() && typeof fromCanonicalQuantity === 'function') {
+        const conv = fromCanonicalQuantity(qty, canonicalUnit, 'imperial', opts);
+        if (conv && conv.converted) {
+            const num = typeof formatDisplayNumber === 'function' ? formatDisplayNumber(conv.value) : String(conv.value);
+            return { num: `${mark}${num}`, label: _unitLabel(conv.unit, conv.value), value: conv.value, unit: conv.unit };
+        }
+    }
+    const n = parseFloat(qty) || 0;
+    const label = _unitLabel(canonicalUnit, n);
+    let num;
+    if (n === Math.floor(n)) num = `${mark}${Math.floor(n)}`;
+    else if (approx && _isWeightVolumeUnit(canonicalUnit)) num = `${mark}${Math.round(n)}`;
+    else num = `${mark}${n.toFixed(1)}`;
+    return { num, label, value: n, unit: canonicalUnit };
+}
+
+function _unitSelectOptionsHtml(selectedUnit, includeDiscrete, longLabels) {
+    const sys = getUnitSystem();
+    const bulk = typeof getSelectableBulkUnits === 'function' ? getSelectableBulkUnits(sys) : (sys === 'imperial' ? ['oz', 'lb', 'fl_oz', 'cup'] : ['g', 'ml']);
+    const list = includeDiscrete ? ['pz', 'conf', ...bulk] : [...bulk];
+    if (selectedUnit && !list.includes(selectedUnit)) list.push(selectedUnit);
+    return list.map((u) => {
+        let label;
+        if (longLabels && u === 'pz') label = t('units.pieces') || 'Pieces';
+        else if (longLabels && u === 'conf') label = t('units.box') || 'Package';
+        else if (longLabels && u === 'g') label = t('units.grams') || 'Grams';
+        else label = _unitLabel(u, u === 'cup' ? 2 : 1);
+        return `<option value="${u}"${selectedUnit === u ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    }).join('');
+}
+
+function _syncUnitSelects() {
+    const specs = [
+        { id: 'add-unit', discrete: true, longLabels: false },
+        { id: 'add-conf-unit', discrete: false, longLabels: false },
+        { id: 'pf-unit', discrete: true, longLabels: true },
+        { id: 'pf-conf-unit', discrete: false, longLabels: false },
+    ];
+    const sys = getUnitSystem();
+    const defaultBulk = sys === 'imperial' ? 'oz' : 'g';
+    for (const cfg of specs) {
+        const el = document.getElementById(cfg.id);
+        if (!el) continue;
+        const cur = el.value || (cfg.discrete ? 'pz' : defaultBulk);
+        let mapped = cur;
+        if (sys === 'imperial') {
+            if (cur === 'g' || cur === 'kg') mapped = 'oz';
+            else if (cur === 'ml' || cur === 'l') mapped = 'fl_oz';
+        } else {
+            if (cur === 'oz' || cur === 'lb') mapped = 'g';
+            else if (cur === 'fl_oz' || cur === 'cup') mapped = 'ml';
+        }
+        el.innerHTML = _unitSelectOptionsHtml(mapped, cfg.discrete, cfg.longLabels);
+        el.value = mapped;
+    }
+}
+
+function _setUnitSystem(mode) {
+    const sys = typeof normalizeUnitSystem === 'function' ? normalizeUnitSystem(mode) : (mode === 'imperial' ? 'imperial' : 'metric');
+    const s = getSettings();
+    s.unit_system = sys;
+    saveSettingsToStorage(s);
+    try { localStorage.setItem('evershelf_unit_system', sys); } catch (_) {}
+    _syncUnitSelects();
+    const token = document.getElementById('setting-settings-token')?.value.trim() || (typeof getApiToken === 'function' ? getApiToken() : '');
+    const headers = token ? { 'X-API-Token': token } : {};
+    api('save_settings', {}, 'POST', { unit_system: sys }, headers).catch(() => {});
+    // Re-render live pantry views so existing quantities switch units immediately.
+    try {
+        if (typeof renderInventory === 'function' && (_allInventoryCache || currentInventory)) {
+            renderInventory(_allInventoryCache || currentInventory);
+        }
+        if (typeof loadDashboard === 'function') loadDashboard();
+    } catch (_) {}
 }
 
 // Listen to system theme changes (for 'auto' mode)
@@ -6906,6 +7046,8 @@ function _applySyncedSettings(serverSettings) {
         // What this instance keeps: the three numbers of Settings → Sistema → Dati.
         'recipe_retention_days','transaction_retention_days','vacuum_expiry_extension_days',
         'dark_mode',
+        'unit_system',
+        'unit_display_prefs',
         'barcode_ai_fallback',
         'recipe_source','mealie_url','mealie_offline','mealie_cache_sync_days','mealie_usable','recipe_shopping_mode',
         'weather_enabled','weather_lat','weather_lon','weather_city',
@@ -6936,6 +7078,8 @@ function _applySyncedSettings(serverSettings) {
         mergeCustomLocations(s.custom_locations || []);
         // Update localStorage hint for _earlyTheme() IIFE on next load
         try { localStorage.setItem('evershelf_dark_mode', s.dark_mode || 'auto'); } catch(_) {}
+        try { localStorage.setItem('evershelf_unit_system', s.unit_system || 'metric'); } catch(_) {}
+        if (typeof _syncUnitSelects === 'function') _syncUnitSelects();
     }
     // #122: Web Push needs the worker to hold this device's inbox token. Cheap when it
     // already does (localStorage + postMessage), self-healing when it does not.
@@ -8182,6 +8326,9 @@ async function loadSettingsUI() {
     // Dark mode setting
     const dmEl = document.getElementById('setting-dark-mode');
     if (dmEl) dmEl.value = s.dark_mode || 'auto';
+    // Household measurement unit system
+    const usEl = document.getElementById('setting-unit-system');
+    if (usEl) usEl.value = getUnitSystem();
     // Zero-waste tips setting
     const zwEl = document.getElementById('setting-zerowaste-tips');
     if (zwEl) zwEl.checked = s.zerowaste_tips_enabled === true;
@@ -9034,6 +9181,13 @@ async function _saveSettingsInner(opts = {}) {
     // Dark mode
     const dmSaveEl = document.getElementById('setting-dark-mode');
     if (dmSaveEl) { s.dark_mode = dmSaveEl.value; _applyTheme(); }
+    // Unit system
+    const usSaveEl = document.getElementById('setting-unit-system');
+    if (usSaveEl) {
+        s.unit_system = usSaveEl.value === 'imperial' ? 'imperial' : 'metric';
+        try { localStorage.setItem('evershelf_unit_system', s.unit_system); } catch (_) {}
+        _syncUnitSelects();
+    }
     // Zero-waste tips
     const zwSaveEl = document.getElementById('setting-zerowaste-tips');
     if (zwSaveEl) s.zerowaste_tips_enabled = zwSaveEl.checked;
@@ -9266,6 +9420,7 @@ async function _saveSettingsInner(opts = {}) {
             receipt_ocr_enabled:         s.receipt_ocr_enabled !== false,
             auto_favorite_min_uses:      s.auto_favorite_min_uses !== undefined ? s.auto_favorite_min_uses : 3,
             dark_mode:                   s.dark_mode || 'auto',
+            unit_system:                 getUnitSystem(),
             barcode_ai_fallback:          !!s.barcode_ai_fallback,
             // Home Assistant
             ha_enabled:         !!s.ha_enabled,
@@ -17169,6 +17324,10 @@ function _bindAlertItemsHoldOpen(container) {
 
 function formatSubRemainder(amt, pkgUnit, opts) {
     const approx = !!(opts && opts.approx);
+    if (!approx && _isImperialMode() && (pkgUnit === 'g' || pkgUnit === 'ml' || pkgUnit === 'kg' || pkgUnit === 'l')) {
+        const fmt = _formatBulkValueAndUnit(amt, pkgUnit, opts);
+        return `${fmt.num} ${fmt.label}`;
+    }
     const mark = _qtyApproxMark(pkgUnit, approx);
     const uL = { 'g': 'g', 'ml': 'ml' };
     if (pkgUnit === 'ml' || pkgUnit === 'g') return `${mark}${Math.round(amt)}${uL[pkgUnit] || pkgUnit}`;
@@ -17369,24 +17528,34 @@ function formatQuantity(qty, unit, defaultQty, packageUnit, opts) {
     const approx = !!(opts && opts.approx);
     const n = parseFloat(qty);
     const unitLabels = { 'pz': t('units.pz'), 'g': 'g', 'ml': 'ml', 'conf': t('units.conf') };
-    const label = unitLabels[unit] || unit || t('units.pz');
+    const label = unitLabels[unit] || _unitLabel(unit, n) || t('units.pz');
     const mark = _qtyApproxMark(unit, approx);
     const pkgMark = _qtyApproxMark(packageUnit, approx);
 
     // Special handling for conf with partial packages
     if (unit === 'conf' && packageUnit && defaultQty > 0) {
-        const pkgLabel = unitLabels[packageUnit] || packageUnit;
+        const pkgFmt = (!approx && _isImperialMode() && _isWeightVolumeUnit(packageUnit))
+            ? _formatBulkValueAndUnit(defaultQty, packageUnit, opts)
+            : null;
+        const pkgSizeText = pkgFmt
+            ? `${pkgFmt.num} ${pkgFmt.label}`
+            : `${pkgMark}${defaultQty}${unitLabels[packageUnit] || packageUnit}`;
         const wholeConf = Math.floor(n + 0.001);
         const fractionalConf = Math.round((n - wholeConf) * 1000) / 1000;
 
         if (fractionalConf < 0.01) {
-            return `${wholeConf} ${t('units.conf') || 'conf'} <span class="conf-size-info">(${t('units.from')} ${pkgMark}${defaultQty}${pkgLabel})</span>`;
+            return `${wholeConf} ${t('units.conf') || 'conf'} <span class="conf-size-info">(${t('units.from')} ${pkgSizeText})</span>`;
         }
-        const remainderText = formatSubRemainder(fractionalConf * defaultQty, packageUnit, { approx });
+        const remainderText = formatSubRemainder(fractionalConf * defaultQty, packageUnit, opts);
         if (wholeConf > 0) {
-            return `${wholeConf} ${t('units.conf') || 'conf'} <span class="conf-size-info">(${t('units.from')} ${pkgMark}${defaultQty}${pkgLabel})</span> + ${remainderText}`;
+            return `${wholeConf} ${t('units.conf') || 'conf'} <span class="conf-size-info">(${t('units.from')} ${pkgSizeText})</span> + ${remainderText}`;
         }
         return remainderText;
+    }
+
+    if (!approx && _isImperialMode() && _isWeightVolumeUnit(unit)) {
+        const fmt = _formatBulkValueAndUnit(n, unit, opts);
+        return `${fmt.num} ${fmt.label}`;
     }
 
     let result;
@@ -17404,8 +17573,10 @@ function formatQuantity(qty, unit, defaultQty, packageUnit, opts) {
 function formatQuantityForItem(item, qtyOverride) {
     if (!item) return '';
     const qty = qtyOverride != null ? qtyOverride : item.quantity;
+    const pref = _getProductDisplayUnit(item.product_id || item.id);
     return formatQuantity(qty, item.unit, item.default_quantity, item.package_unit, {
         approx: _isMedicalRow(item),
+        preferredUnit: pref || undefined,
     });
 }
 
@@ -17419,6 +17590,10 @@ function getUnitDisplayLabel(unit, opts) {
         conf: t('units.conf') || 'conf',
         kg: 'kg',
         l: 'l',
+        oz: t('units.oz') || 'oz',
+        lb: t('units.lb') || 'lb',
+        fl_oz: t('units.fl_oz') || 'fl oz',
+        cup: t('units.cups') || 'cups',
     };
     const label = map[u] || u;
     return _qtyApproxMark(u, !!(opts && opts.approx)) + label;
@@ -17473,8 +17648,10 @@ function syncAddQtyUnitBadge() {
 function getActiveUseUnitLabel() {
     if (_useConfMode) {
         if (_useConfMode._activeUnit === 'conf') return 'conf';
+        if (_useConfMode.subDisp) return _useConfMode.subDisp.unit;
         return _useConfMode.subLabel || _useConfMode.packageUnit || 'g';
     }
+    if (typeof _useNormalDisp !== 'undefined' && _useNormalDisp) return _useNormalDisp.unit;
     return _useNormalUnit || 'pz';
 }
 
@@ -17500,28 +17677,37 @@ function formatQuantityParts(qty, unit, defaultQty, packageUnit, opts) {
     const approx = !!(opts && opts.approx);
     const n = parseFloat(qty) || 0;
     const unitLabels = { 'pz': t('units.pz'), 'g': 'g', 'ml': 'ml', 'conf': t('units.conf') };
-    const label = unitLabels[unit] || unit || t('units.pz');
+    let label = unitLabels[unit] || _unitLabel(unit, n) || t('units.pz');
     const mark = _qtyApproxMark(unit, approx);
     const pkgMark = _qtyApproxMark(packageUnit, approx);
 
     // Special handling for conf with partial packages
     if (unit === 'conf' && packageUnit && defaultQty > 0) {
-        const pkgLabel = unitLabels[packageUnit] || packageUnit;
+        const pkgFmt = (!approx && _isImperialMode() && _isWeightVolumeUnit(packageUnit))
+            ? _formatBulkValueAndUnit(defaultQty, packageUnit, opts)
+            : null;
+        const pkgSizeText = pkgFmt
+            ? `${pkgFmt.num} ${pkgFmt.label}`
+            : `${pkgMark}${defaultQty} ${unitLabels[packageUnit] || packageUnit}`;
         const wholeConf = Math.floor(n + 0.001);
         const fractionalConf = Math.round((n - wholeConf) * 1000) / 1000;
 
         if (fractionalConf < 0.01) {
-            return { mainQty: `${wholeConf}`, unitLabel: t('units.conf') || 'conf', packageDetail: `${t('units.from')} ${pkgMark}${defaultQty} ${pkgLabel}`, fraction: '' };
+            return { mainQty: `${wholeConf}`, unitLabel: t('units.conf') || 'conf', packageDetail: `${t('units.from')} ${pkgSizeText}`, fraction: '' };
         }
-        const remainderText = formatSubRemainder(fractionalConf * defaultQty, packageUnit, { approx });
+        const remainderText = formatSubRemainder(fractionalConf * defaultQty, packageUnit, opts);
         if (wholeConf > 0) {
-            return { mainQty: `${wholeConf}`, unitLabel: t('units.conf') || 'conf', packageDetail: `${t('units.from')} ${pkgMark}${defaultQty} ${pkgLabel}`, fraction: `+ ${remainderText}` };
+            return { mainQty: `${wholeConf}`, unitLabel: t('units.conf') || 'conf', packageDetail: `${t('units.from')} ${pkgSizeText}`, fraction: `+ ${remainderText}` };
         }
         return { mainQty: remainderText, unitLabel: '', packageDetail: '', fraction: '' };
     }
 
     let mainQty;
-    if (n === Math.floor(n)) mainQty = `${mark}${Math.floor(n)}`;
+    if (!approx && _isImperialMode() && _isWeightVolumeUnit(unit)) {
+        const fmt = _formatBulkValueAndUnit(n, unit, opts);
+        mainQty = fmt.num;
+        label = fmt.label;
+    } else if (n === Math.floor(n)) mainQty = `${mark}${Math.floor(n)}`;
     else if (unit === 'pz') mainQty = _pzFractionLabel(n);
     // A medicine is not weighed: its g/ml are written whole («~14 g», never «~14.2 g»).
     else if (approx && _isWeightVolumeUnit(unit)) mainQty = `${mark}${Math.round(n)}`;
@@ -17547,8 +17733,10 @@ function formatQuantityParts(qty, unit, defaultQty, packageUnit, opts) {
 function formatQuantityPartsForItem(item, qtyOverride) {
     if (!item) return { mainQty: '', unitLabel: '', packageDetail: '', fraction: '' };
     const qty = qtyOverride != null ? qtyOverride : item.quantity;
+    const pref = _getProductDisplayUnit(item.product_id || item.id);
     return formatQuantityParts(qty, item.unit, item.default_quantity, item.package_unit, {
         approx: _isMedicalRow(item),
+        preferredUnit: pref || undefined,
     });
 }
 
@@ -19976,35 +20164,87 @@ function _itemDetailQtyInit(item, presetQty) {
     };
 }
 
+/** Display unit/factor for the product-sheet consume stepper in imperial mode (null = metric). */
+function _itemDetailDisplaySpec() {
+    const q = _itemDetailQty;
+    if (!q || q.isMedical || !_isImperialMode()) return null;
+    const pref = _getProductDisplayUnit(q.productId);
+    const _volSpec = (baseMl, unitScale) => {
+        if (pref === 'fl_oz') return { unit: 'fl_oz', factor: 29.5735295625 / unitScale, step: 1 };
+        if (pref === 'cup') return { unit: 'cup', factor: 236.5882365 / unitScale, step: 0.25 };
+        return baseMl >= 230
+            ? { unit: 'cup', factor: 236.5882365 / unitScale, step: 0.25 }
+            : { unit: 'fl_oz', factor: 29.5735295625 / unitScale, step: 1 };
+    };
+    if (_itemDetailPackEntry() && q.pack && q.pack.base > 0) {
+        if (q.pack.unit === 'g') return { unit: 'oz', factor: 28.349523125, step: q.pack.base >= 450 ? 1 : 0.5 };
+        if (q.pack.unit === 'ml') return _volSpec(q.pack.base, 1);
+        return null;
+    }
+    const u = String(q.unit || '').toLowerCase();
+    if (u === 'g' || u === 'kg') {
+        const baseG = u === 'kg' ? q.max * 1000 : q.max;
+        const unitScale = u === 'kg' ? 1000 : 1;
+        return { unit: 'oz', factor: 28.349523125 / unitScale, step: baseG >= 450 ? 1 : 0.5 };
+    }
+    if (u === 'ml' || u === 'l') {
+        const baseMl = u === 'l' ? q.max * 1000 : q.max;
+        const unitScale = u === 'l' ? 1000 : 1;
+        return _volSpec(baseMl, unitScale);
+    }
+    return null;
+}
+
 /** Is the field speaking the pack's own measure (ml/g) instead of counting packs? */
 function _itemDetailPackEntry() {
     const q = _itemDetailQty;
     return !!(q && q.entry === 'pkg' && q.pack && q.pack.base > 0);
 }
 
-/** Stepper step in the unit the field is speaking (packs, or the pack's g/ml). */
+/** Stepper step in the unit the field is speaking (packs, or the pack's g/ml/oz/cup). */
 function _itemDetailEntryStep() {
+    const disp = _itemDetailDisplaySpec();
+    if (disp) return disp.step;
     return _itemDetailPackEntry() ? getSubUnitStep(_itemDetailQty.pack.unit) : _itemDetailQty.step;
 }
 
 /** Highest amount the field accepts, in its own unit. */
 function _itemDetailEntryMax() {
     const q = _itemDetailQty;
-    return _itemDetailPackEntry() ? q.max * q.pack.base : q.max;
+    const raw = _itemDetailPackEntry() ? q.max * q.pack.base : q.max;
+    const disp = _itemDetailDisplaySpec();
+    if (disp) {
+        const v = raw / disp.factor;
+        return typeof snapImperialValue === 'function' ? snapImperialValue(v, disp.unit) : Math.round(v * 100) / 100;
+    }
+    return raw;
 }
 
 /** Conf value (what the API stores) → what the field shows. */
 function _itemDetailEntryValue(value) {
     const q = _itemDetailQty;
     const conf = Number.isFinite(value) ? value : (q.value || 0);
-    return _itemDetailPackEntry() ? conf * q.pack.base : conf;
+    const raw = _itemDetailPackEntry() ? conf * q.pack.base : conf;
+    const disp = _itemDetailDisplaySpec();
+    if (disp) {
+        return Math.round((raw / disp.factor) * 100) / 100;
+    }
+    return raw;
 }
 
-/** What was typed in the field's unit → the conf quantity the API stores. */
+/** What was typed in the field's unit → the canonical quantity the API stores. */
 function _itemDetailConfValue(amount) {
     const q = _itemDetailQty;
     const a = Number(amount);
     if (!(a > 0)) return 0;
+    const disp = _itemDetailDisplaySpec();
+    if (disp) {
+        const baseAmt = a * disp.factor;
+        if (_itemDetailPackEntry()) {
+            return Math.min(q.max, Math.round((baseAmt / q.pack.base) * 10000) / 10000);
+        }
+        return Math.min(q.max, Math.round(baseAmt * 100) / 100);
+    }
     if (!_itemDetailPackEntry()) return Math.round(a * 100) / 100;
     // 4 decimals, so one millilitre of a 1000 ml pack survives the round trip.
     return Math.round((a / q.pack.base) * 10000) / 10000;
@@ -20020,9 +20260,14 @@ function _itemDetailPackSwitchHtml() {
     if (!q.pack || !(q.pack.base > 0)) return '';
     const confOn = q.entry !== 'pkg';
     const pkgOn = q.entry === 'pkg';
+    let pkgBtnLabel = q.pack.unit;
+    if (!q.isMedical && _isImperialMode()) {
+        if (q.pack.unit === 'g') pkgBtnLabel = _unitLabel('oz', 2);
+        else if (q.pack.unit === 'ml') pkgBtnLabel = q.pack.base >= 230 ? _unitLabel('cup', 2) : _unitLabel('fl_oz', 2);
+    }
     return `<div class="item-detail-unit-switch" role="group" aria-label="${escapeAttr(t('inventory.detail_measure_switch'))}">
         <button type="button" class="item-detail-unit-btn${confOn ? ' is-on' : ''}" data-entry="conf" aria-pressed="${confOn}" onclick="_itemDetailSetEntryUnit('conf')">${escapeHtml(t('units.boxes'))}</button>
-        <button type="button" class="item-detail-unit-btn${pkgOn ? ' is-on' : ''}" data-entry="pkg" aria-pressed="${pkgOn}" onclick="_itemDetailSetEntryUnit('pkg')">${escapeHtml(q.pack.unit)}</button>
+        <button type="button" class="item-detail-unit-btn${pkgOn ? ' is-on' : ''}" data-entry="pkg" aria-pressed="${pkgOn}" onclick="_itemDetailSetEntryUnit('pkg')">${escapeHtml(pkgBtnLabel)}</button>
     </div>`;
 }
 
@@ -20066,6 +20311,8 @@ function _itemDetailApplyEntryAmount(amount) {
 
 function _itemDetailUnitLabel() {
     const q = _itemDetailQty;
+    const disp = _itemDetailDisplaySpec();
+    if (disp) return _unitLabel(disp.unit, _itemDetailEntryValue());
     // The pack's own measure: "ml" reads exactly like the pantry row ("750 ml").
     if (_itemDetailPackEntry()) return q.pack.unit;
     if (q.unit === 'conf') return t('units.conf');
@@ -20101,8 +20348,12 @@ function _itemDetailQtyLabel() {
     return `${mark}${_itemDetailQtyNumber()} ${_itemDetailUnitLabel()}`;
 }
 
-/** Scale strip: always "101,5 g" (space + locale decimal), never "101.5g". */
+/** Scale strip: always "101,5 g" (or converted oz/cups in imperial mode). */
 function _itemDetailScaleWeightText(grams, unit) {
+    if (_isImperialMode() && _isWeightVolumeUnit(unit)) {
+        const fmt = _formatBulkValueAndUnit(grams, unit);
+        return `${fmt.num} ${fmt.label}`;
+    }
     return `${_itemDetailFmtQty(grams)} ${unit}`;
 }
 
@@ -20487,10 +20738,28 @@ function _fractionChipOptions(spec) {
         // (1 g · 2 g · 4 g + the whole pack); without one the old grocery steps stay, so the
         // product sheet is unchanged.
         const ref = Number(spec.refQty) || 0;
+        const dispU = String(spec.displayUnit || '');
         if (ref > 0) {
             add(ref / 2, `${format(ref / 2)} ${u}`);
             add(ref, `${format(ref)} ${u}`);
             add(ref * 2, `${format(ref * 2)} ${u}`);
+        } else if (dispU === 'cup') {
+            add(0.25, `¼ ${_unitLabel('cup', 1)}`);
+            add(0.5, `½ ${_unitLabel('cup', 1)}`);
+            add(1, `1 ${_unitLabel('cup', 1)}`);
+        } else if (dispU === 'oz') {
+            add(1, `1 ${u}`);
+            add(2, `2 ${u}`);
+            add(4, `4 ${u}`);
+            add(8, `8 ${u}`);
+        } else if (dispU === 'fl_oz') {
+            add(1, `1 ${u}`);
+            add(2, `2 ${u}`);
+            add(4, `4 ${u}`);
+        } else if (dispU === 'lb') {
+            add(0.25, `¼ ${u}`);
+            add(0.5, `½ ${u}`);
+            add(1, `1 ${u}`);
         } else {
             add(10, `10 ${u}`);
             add(25, `25 ${u}`);
@@ -20511,15 +20780,23 @@ function _fractionChipOptions(spec) {
 function _itemDetailFractionOptions(item) {
     const q = _itemDetailQty;
     const packEntry = _itemDetailPackEntry();
+    const disp = _itemDetailDisplaySpec();
     // A medicine's g/ml are an estimate: the tilde goes on the NUMBER, with one space before the
     // unit — the chips printed «10 ~g» because the mark lived on the unit label.
     const approxMark = (!packEntry && _qtyApproxMark(q.unit, !!q.isMedical)) || '';
     const fmtQty = (n) => `${approxMark}${_itemDetailFmtQty(n)}`;
+    const packBaseDisp = packEntry
+        ? (disp ? Math.round((q.pack.base / disp.factor) * 100) / 100 : q.pack.base)
+        : 0;
+    const packUnitLabel = packEntry
+        ? (disp ? _unitLabel(disp.unit, packBaseDisp) : q.pack.unit)
+        : '';
     return _fractionChipOptions({
         unit: q.unit,
+        displayUnit: disp ? disp.unit : '',
         maxEntry: _itemDetailEntryMax(),
-        packBase: packEntry ? q.pack.base : 0,
-        packUnit: packEntry ? q.pack.unit : '',
+        packBase: packBaseDisp,
+        packUnit: packUnitLabel,
         measureLabel: _itemDetailUnitLabel(),
         format: fmtQty,
         allLabel: (n, label, kind) => (kind === 'count'
@@ -22867,8 +23144,23 @@ function editInventoryItem(id, _retried) {
     }
     
     const isConf = (item.unit || 'pz') === 'conf';
-    const confSizeVal = (isConf && item.default_quantity > 0) ? item.default_quantity : '';
-    const confUnitVal = (isConf && item.package_unit) ? item.package_unit : 'g';
+    const rawUnit = item.unit || 'pz';
+    const imp = _isImperialMode();
+    const prefDispUnit = _getProductDisplayUnit(item.product_id || item.id);
+    let displayQtyVal = item.quantity;
+    let displayUnitVal = rawUnit;
+    if (!isConf && imp && _isWeightVolumeUnit(rawUnit) && typeof fromCanonicalQuantity === 'function') {
+        const conv = fromCanonicalQuantity(item.quantity, rawUnit, 'imperial', { preferredUnit: prefDispUnit || undefined });
+        displayQtyVal = conv.value;
+        displayUnitVal = conv.unit;
+    }
+    let confSizeVal = (isConf && item.default_quantity > 0) ? item.default_quantity : '';
+    let confUnitVal = (isConf && item.package_unit) ? item.package_unit : (imp ? 'oz' : 'g');
+    if (isConf && imp && confSizeVal > 0 && _isWeightVolumeUnit(confUnitVal) && typeof fromCanonicalQuantity === 'function') {
+        const convPkg = fromCanonicalQuantity(confSizeVal, confUnitVal, 'imperial', { preferredUnit: prefDispUnit || undefined });
+        confSizeVal = convPkg.value;
+        confUnitVal = convPkg.unit;
+    }
     
     // Determine if scale is available for this item's unit
     const s = getSettings();
@@ -22890,10 +23182,8 @@ function editInventoryItem(id, _retried) {
     // The places the edit may offer: a medicine only its cabinet, food never the cabinet.
     const editLocs = _locationsForEdit(_editDomainIsMedical(item), item.location);
     const showVacuum = !!(item.vacuum_sealed || _storageActionsForCategory(currentCat, item.name, item.brand).vacuum);
-    const unitOpts = ['pz', 'g', 'ml', 'conf'].map((u) => {
-        const label = u === 'pz' ? t('units.pz') : u === 'conf' ? t('units.conf') : u;
-        return `<option value="${u}" ${(item.unit || 'pz') === u ? 'selected' : ''}>${escapeHtml(label)}</option>`;
-    }).join('');
+    const unitOpts = _unitSelectOptionsHtml(displayUnitVal, true, false);
+    const confUnitOpts = _unitSelectOptionsHtml(confUnitVal, false, false);
     const catOpts = Object.keys(CATEGORY_ICONS).map((k) =>
         `<option value="${escapeAttr(k)}" ${k === currentCat ? 'selected' : ''}>${escapeHtml(categoryText(k))}</option>`
     ).join('');
@@ -22956,10 +23246,10 @@ function editInventoryItem(id, _retried) {
                     <div class="edit-qty-row">
                         <div class="qty-control edit-qty-stepper">
                             <button type="button" class="qty-btn" onclick="adjustQty('edit-qty', -1)" aria-label="${escapeAttr(t('inventory.detail_less'))}">−</button>
-                            <input type="number" id="edit-qty" value="${item.quantity}" min="0" step="any" class="qty-input" inputmode="decimal">
+                            <input type="number" id="edit-qty" value="${displayQtyVal}" min="0" step="any" class="qty-input" inputmode="decimal">
                             <button type="button" class="qty-btn" onclick="adjustQty('edit-qty', 1)" aria-label="${escapeAttr(t('inventory.detail_more_qty'))}">+</button>
                         </div>
-                        <select id="edit-unit" class="edit-unit-select" onchange="onEditUnitChange()" aria-label="${escapeAttr(t('product.unit_label'))}">
+                        <select id="edit-unit" class="edit-unit-select" data-prev-unit="${escapeAttr(displayUnitVal)}" onchange="onEditUnitChange()" aria-label="${escapeAttr(t('product.unit_label'))}">
                             ${unitOpts}
                         </select>
                         ${scaleEditReady
@@ -22976,7 +23266,7 @@ function editInventoryItem(id, _retried) {
                     <div class="conf-size-inputs">
                         <input type="number" id="edit-conf-size" class="form-input conf-size-input" min="1" step="any" value="${confSizeVal}" placeholder="${escapeAttr(t('product.conf_size_placeholder'))}">
                         <select id="edit-conf-unit" class="form-input conf-size-unit">
-                            ${['g', 'ml'].map((u) => `<option value="${u}" ${confUnitVal === u ? 'selected' : ''}>${u}</option>`).join('')}
+                            ${confUnitOpts}
                         </select>
                     </div>
                 </div>
@@ -23410,7 +23700,20 @@ function finishEditProductTitle(cancel = false) {
 }
 
 function onEditUnitChange() {
-    const unit = document.getElementById('edit-unit').value;
+    const unitEl = document.getElementById('edit-unit');
+    const unit = unitEl.value;
+    const prevUnit = unitEl.dataset.prevUnit || '';
+    unitEl.dataset.prevUnit = unit;
+
+    const qtyInput = document.getElementById('edit-qty');
+    if (qtyInput && prevUnit && prevUnit !== unit && typeof convertBetweenBulkUnits === 'function') {
+        const curQty = parseFloat(qtyInput.value);
+        const converted = convertBetweenBulkUnits(curQty, prevUnit, unit);
+        if (converted !== null) {
+            qtyInput.value = converted;
+        }
+    }
+
     // No unit badge here: the select beside the stepper already says the unit, and
     // `ensureQtyUnitBadge()` would add a second "pz" pill next to it.
     const confGroup = document.getElementById('edit-conf-size-group');
@@ -23424,11 +23727,23 @@ function onEditUnitChange() {
             const pkgUnit = ep.package_unit || '';
             const prevUnit = ep._prevUnit || '';
             if (defQty > 0 && pkgUnit) {
-                sizeInput.value = defQty;
-                if (confUnitSel) confUnitSel.value = pkgUnit;
+                if (_isImperialMode() && _isWeightVolumeUnit(pkgUnit) && typeof fromCanonicalQuantity === 'function') {
+                    const conv = fromCanonicalQuantity(defQty, pkgUnit, 'imperial');
+                    sizeInput.value = conv.value;
+                    if (confUnitSel) confUnitSel.value = conv.unit;
+                } else {
+                    sizeInput.value = defQty;
+                    if (confUnitSel) confUnitSel.value = pkgUnit;
+                }
             } else if (defQty > 0 && ['g', 'ml'].includes(prevUnit)) {
-                sizeInput.value = defQty;
-                if (confUnitSel) confUnitSel.value = prevUnit;
+                if (_isImperialMode() && typeof fromCanonicalQuantity === 'function') {
+                    const conv = fromCanonicalQuantity(defQty, prevUnit, 'imperial');
+                    sizeInput.value = conv.value;
+                    if (confUnitSel) confUnitSel.value = conv.unit;
+                } else {
+                    sizeInput.value = defQty;
+                    if (confUnitSel) confUnitSel.value = prevUnit;
+                }
             }
         }
     }
@@ -23465,7 +23780,7 @@ async function submitEditInventory(e, id, productId) {
     const category = catEl
         ? String(catEl.value || '').trim() || 'altro'
         : (mapToLocalCategory(prev.category || '', name, brand) || 'altro');
-    const qty = parseFloat(document.getElementById('edit-qty').value);
+    const rawQty = parseFloat(document.getElementById('edit-qty').value);
     const loc = document.getElementById('edit-loc').value;
     // Medicine expiry is month+year → last day of month (same as insert).
     if (isMedEdit && document.getElementById('edit-med-expiry-month')) {
@@ -23474,7 +23789,7 @@ async function submitEditInventory(e, id, productId) {
         if (hidden && iso) hidden.value = iso;
     }
     const expiry = document.getElementById('edit-expiry').value || null;
-    const unit = document.getElementById('edit-unit').value;
+    const rawUnit = document.getElementById('edit-unit').value;
 
     if (!name) {
         showToast(t('product.name_required') || t('error.generic'), 'error');
@@ -23482,12 +23797,12 @@ async function submitEditInventory(e, id, productId) {
         return;
     }
 
-    if (isNaN(qty) || qty < 0) {
+    if (isNaN(rawQty) || rawQty < 0) {
         showToast(t('error.generic'), 'error');
         return;
     }
 
-    if (!isMedEdit && unit === 'conf') {
+    if (!isMedEdit && rawUnit === 'conf') {
         const confSize = parseFloat(document.getElementById('edit-conf-size')?.value);
         if (!confSize || confSize <= 0) {
             showToast(t('product.conf_size_required'), 'error');
@@ -23497,11 +23812,22 @@ async function submitEditInventory(e, id, productId) {
     }
 
     // Safety guard: warn if quantity is unreasonably large to prevent unit-confusion errors
-    const _largeQtyLimits = { conf: 50, pz: 200, g: 10000, ml: 10000 };
-    const _largeQtyLimit = _largeQtyLimits[unit] ?? 500;
-    if (qty > _largeQtyLimit) {
-        if (!confirm(t('edit.confirm_large_qty').replace('{qty}', qty).replace('{unit}', unit))) return;
+    const _largeQtyLimit = typeof getLargeQtyLimitForUnit === 'function' ? getLargeQtyLimitForUnit(rawUnit) : 500;
+    if (rawQty > _largeQtyLimit) {
+        if (!confirm(t('edit.confirm_large_qty').replace('{qty}', rawQty).replace('{unit}', _unitLabel(rawUnit, rawQty)))) return;
     }
+
+    const canonEdit = (!isMedEdit && typeof toCanonicalQuantity === 'function')
+        ? toCanonicalQuantity(rawQty, rawUnit)
+        : { quantity: rawQty, unit: rawUnit };
+    const qty = canonEdit.quantity;
+    const unit = canonEdit.unit;
+
+    const editDisplayUnit = isMedEdit ? '' : (
+        rawUnit === 'conf'
+            ? (typeof isImperialUnit === 'function' && isImperialUnit(document.getElementById('edit-conf-unit')?.value || '') ? document.getElementById('edit-conf-unit').value : '')
+            : (typeof isImperialUnit === 'function' && isImperialUnit(rawUnit) ? rawUnit : '')
+    );
 
     const vacuumEl = document.getElementById('edit-vacuum');
     const payload = {
@@ -23510,14 +23836,26 @@ async function submitEditInventory(e, id, productId) {
         location: loc,
         expiry_date: expiry,
         unit,
+        display_unit: editDisplayUnit,
         product_id: parseInt(productId, 10) || productId,
         vacuum_sealed: isMedEdit ? 0 : (vacuumEl && vacuumEl.type === 'checkbox' ? (vacuumEl.checked ? 1 : 0) : 0),
         expiry_user_set: isMedEdit ? 1 : _expiryUserSetPayload('edit-expiry'),
     };
+    if (!isMedEdit && payload.product_id) {
+        _setLocalProductDisplayUnit(payload.product_id, editDisplayUnit);
+    }
     
     if (!isMedEdit && unit === 'conf') {
-        payload.package_unit = document.getElementById('edit-conf-unit')?.value || '';
-        payload.package_size = parseFloat(document.getElementById('edit-conf-size')?.value) || 0;
+        const rawPkgUnit = document.getElementById('edit-conf-unit')?.value || '';
+        const rawPkgSize = parseFloat(document.getElementById('edit-conf-size')?.value) || 0;
+        if (rawPkgSize > 0 && rawPkgUnit && typeof toCanonicalQuantity === 'function') {
+            const canonPkg = toCanonicalQuantity(rawPkgSize, rawPkgUnit);
+            payload.package_unit = canonPkg.unit;
+            payload.package_size = canonPkg.quantity;
+        } else {
+            payload.package_unit = rawPkgUnit;
+            payload.package_size = rawPkgSize;
+        }
     }
     if (isMedEdit) {
         const pack = parseFloat(document.getElementById('edit-med-pack')?.value);
@@ -28737,6 +29075,7 @@ function startManualEntry(barcode = '') {
     document.getElementById('pf-name').value = '';
     document.getElementById('pf-brand').value = '';
     document.getElementById('pf-category').value = '';
+    _syncUnitSelects();
     const pfUnitNew = document.getElementById('pf-unit');
     pfUnitNew.value = 'pz';
     pfUnitNew.dataset.prevUnit = 'pz';
@@ -28771,7 +29110,7 @@ function startManualEntry(barcode = '') {
     const pfConfRow = document.getElementById('pf-conf-size-row');
     if (pfConfRow) pfConfRow.style.display = 'none';
     document.getElementById('pf-conf-size').value = '';
-    document.getElementById('pf-conf-unit').value = 'g';
+    document.getElementById('pf-conf-unit').value = _isImperialMode() ? 'oz' : 'g';
     
     // Reset manual-edit tracking flags
     document.getElementById('pf-category').dataset.manuallySet = 'false';
@@ -28886,12 +29225,18 @@ function onPfUnitChange() {
     const confUnitEl = document.getElementById('pf-conf-unit');
 
     let fallbackBulkQty = null;
-    if ((nextUnit === 'g' || nextUnit === 'ml') && typeof suggestCategoryUnitQty === 'function') {
+    const isBulkTarget = typeof isWeightOrVolumeUnit === 'function' ? isWeightOrVolumeUnit(nextUnit) : (nextUnit === 'g' || nextUnit === 'ml');
+    if (isBulkTarget && typeof suggestCategoryUnitQty === 'function') {
         const cat = document.getElementById('pf-category')?.value || '';
         const name = document.getElementById('pf-name')?.value || '';
         const suggested = suggestCategoryUnitQty(cat, name);
-        if (suggested && suggested.unit === nextUnit) {
-            fallbackBulkQty = suggested.qty;
+        const targetCanon = typeof canonicalUnitFor === 'function' ? canonicalUnitFor(nextUnit) : nextUnit;
+        if (suggested && suggested.unit === targetCanon) {
+            if (typeof isImperialUnit === 'function' && isImperialUnit(nextUnit) && typeof fromCanonicalQuantity === 'function') {
+                fallbackBulkQty = fromCanonicalQuantity(suggested.qty, suggested.unit, 'imperial', { preferredUnit: nextUnit }).value;
+            } else {
+                fallbackBulkQty = suggested.qty;
+            }
         }
     }
 
@@ -29238,21 +29583,37 @@ async function submitProduct(e) {
     }
     showLoading(true);
     
-    const pfUnit = document.getElementById('pf-unit').value;
+    const pfUnitRaw = document.getElementById('pf-unit').value;
+    const pfDefQtyRaw = parseFloat(document.getElementById('pf-defqty').value) || 1;
+    const pfConfSizeRaw = parseFloat(document.getElementById('pf-conf-size')?.value) || 1;
+    const pfConfUnitRaw = document.getElementById('pf-conf-unit')?.value || '';
+    const canonPf = (!isMedicine && pfUnitRaw !== 'conf' && typeof toCanonicalQuantity === 'function')
+        ? toCanonicalQuantity(pfDefQtyRaw, pfUnitRaw)
+        : { quantity: pfDefQtyRaw, unit: pfUnitRaw };
+    const canonPfConf = (!isMedicine && pfUnitRaw === 'conf' && pfConfUnitRaw && typeof toCanonicalQuantity === 'function')
+        ? toCanonicalQuantity(pfConfSizeRaw, pfConfUnitRaw)
+        : { quantity: pfConfSizeRaw, unit: pfConfUnitRaw };
+    const pfUnit = canonPf.unit;
     // The code this article had before the form opened: when the household changes or clears
     // it, the device's resolve table must forget the old one instead of pointing at this row
     // through a code that is no longer its own.
     const previousBarcode = pfId && currentProduct && String(currentProduct.id) === pfId
         ? String(currentProduct.barcode || '')
         : '';
+    const pfDisplayUnit = isMedicine ? '' : (
+        pfUnitRaw === 'conf'
+            ? (typeof isImperialUnit === 'function' && isImperialUnit(pfConfUnitRaw) ? pfConfUnitRaw : '')
+            : (typeof isImperialUnit === 'function' && isImperialUnit(pfUnitRaw) ? pfUnitRaw : '')
+    );
     const productData = {
         id: document.getElementById('pf-id').value || null,
         name: document.getElementById('pf-name').value,
         brand: document.getElementById('pf-brand').value,
         category: isMedicine ? 'altro' : document.getElementById('pf-category').value,
         unit: medStock ? medStock.unit : (isMedicine ? 'pz' : pfUnit),
-        default_quantity: medStock ? medStock.pack : (isMedicine ? 1 : (pfUnit === 'conf' ? (parseFloat(document.getElementById('pf-conf-size')?.value) || 1) : (parseFloat(document.getElementById('pf-defqty').value) || 1))),
-        package_unit: isMedicine ? '' : (pfUnit === 'conf' ? (document.getElementById('pf-conf-unit')?.value || '') : ''),
+        default_quantity: medStock ? medStock.pack : (isMedicine ? 1 : (pfUnit === 'conf' ? canonPfConf.quantity : canonPf.quantity)),
+        package_unit: isMedicine ? '' : (pfUnit === 'conf' ? canonPfConf.unit : ''),
+        display_unit: pfDisplayUnit,
         notes: document.getElementById('pf-notes').value,
         barcode: document.getElementById('pf-barcode').value || null,
         image_url: document.getElementById('pf-image').value || '',
@@ -29289,6 +29650,9 @@ async function submitProduct(e) {
             return;
         }
         if (result.success) {
+            if (result.id && !isMedicine) {
+                _setLocalProductDisplayUnit(result.id, pfDisplayUnit);
+            }
             // Tags are catalogue data: save them right after the product, so a
             // reused or merged row still receives the labels the user typed.
             await _saveProductTags(result.id, document.getElementById('pf-tags')?.value || '');
@@ -29744,11 +30108,21 @@ function editProductFromAction() {
     if (pfTagsEdit) pfTagsEdit.value = Array.isArray(currentProduct.tags) ? currentProduct.tags.join(', ') : '';
     const pfParentEdit = document.getElementById('pf-parent');
     if (pfParentEdit) pfParentEdit.value = currentProduct.parent_name || '';
+    _syncUnitSelects();
     const pfUnitEdit = document.getElementById('pf-unit');
-    pfUnitEdit.value = currentProduct.unit || 'pz';
+    const rawEditUnit = currentProduct.unit || 'pz';
+    const rawEditDefQty = currentProduct.default_quantity || 1;
+    const pfPrefUnit = _getProductDisplayUnit(currentProduct.id);
+    if (_isImperialMode() && !_isMedicalRow(currentProduct) && rawEditUnit !== 'conf' && _isWeightVolumeUnit(rawEditUnit) && typeof fromCanonicalQuantity === 'function') {
+        const conv = fromCanonicalQuantity(rawEditDefQty, rawEditUnit, 'imperial', { preferredUnit: pfPrefUnit || undefined });
+        pfUnitEdit.value = conv.unit;
+        document.getElementById('pf-defqty').value = conv.value;
+    } else {
+        pfUnitEdit.value = rawEditUnit;
+        document.getElementById('pf-defqty').value = rawEditDefQty;
+    }
     pfUnitEdit.dataset.prevUnit = pfUnitEdit.value;
     pfUnitEdit.dataset.manuallySet = 'true';
-    document.getElementById('pf-defqty').value = currentProduct.default_quantity || 1;
     document.getElementById('product-form-title').textContent = t('product.title_edit');
     _syncProductMedicalUi(currentProduct);
     const pfAiRow = document.getElementById('pf-ai-fill-row');
@@ -29775,8 +30149,16 @@ function editProductFromAction() {
     const pfConfRow = document.getElementById('pf-conf-size-row');
     if (currentProduct.unit === 'conf' && pfConfRow) {
         pfConfRow.style.display = 'block';
-        document.getElementById('pf-conf-size').value = currentProduct.default_quantity || '';
-        document.getElementById('pf-conf-unit').value = currentProduct.package_unit || 'g';
+        const rawPkgUnit = currentProduct.package_unit || 'g';
+        const rawPkgSize = currentProduct.default_quantity || '';
+        if (_isImperialMode() && !_isMedicalRow(currentProduct) && rawPkgSize > 0 && _isWeightVolumeUnit(rawPkgUnit) && typeof fromCanonicalQuantity === 'function') {
+            const conv = fromCanonicalQuantity(rawPkgSize, rawPkgUnit, 'imperial');
+            document.getElementById('pf-conf-size').value = conv.value;
+            document.getElementById('pf-conf-unit').value = conv.unit;
+        } else {
+            document.getElementById('pf-conf-size').value = rawPkgSize;
+            document.getElementById('pf-conf-unit').value = _isImperialMode() && !_isMedicalRow(currentProduct) ? 'oz' : rawPkgUnit;
+        }
     } else if (pfConfRow) {
         pfConfRow.style.display = 'none';
     }
@@ -30431,11 +30813,21 @@ function showAddForm() {
     if (pageAdd) pageAdd.classList.toggle('is-medical-add', _isMedicalRow(currentProduct));
     
     // Set unit selector
-    const unit = currentProduct.unit || 'pz';
+    _syncUnitSelects();
+    const rawUnit = currentProduct.unit || 'pz';
+    const imp = _isImperialMode() && !_isMedicalRow(currentProduct);
+    const addPrefUnit = _getProductDisplayUnit(currentProduct.id);
     const unitSelect = document.getElementById('add-unit');
-    unitSelect.value = unit;
-    
-    document.getElementById('add-quantity').value = unit === 'conf' ? (currentProduct._confCount || currentProduct.last_qty || 1) : (currentProduct.default_quantity || 1);
+    let initUnit = rawUnit;
+    let initQty = rawUnit === 'conf' ? (currentProduct._confCount || currentProduct.last_qty || 1) : (currentProduct.default_quantity || 1);
+    if (imp && rawUnit !== 'conf' && _isWeightVolumeUnit(rawUnit) && typeof fromCanonicalQuantity === 'function') {
+        const conv = fromCanonicalQuantity(initQty, rawUnit, 'imperial', { preferredUnit: addPrefUnit || undefined });
+        initUnit = conv.unit;
+        initQty = conv.value;
+    }
+    unitSelect.value = initUnit;
+    unitSelect.dataset.prevUnit = initUnit;
+    document.getElementById('add-quantity').value = initQty;
     document.getElementById('add-quantity').dataset.manuallySet = 'false';
 
     if (_spesaScanTarget?.buyQty) {
@@ -30443,26 +30835,45 @@ function showAddForm() {
         if (bq.unit === 'conf') {
             unitSelect.value = 'conf';
             document.getElementById('add-quantity').value = bq.qty;
-        } else if (bq.unit === 'pz' || bq.unit === unit) {
-            unitSelect.value = bq.unit;
-            document.getElementById('add-quantity').value = bq.qty;
+        } else if (bq.unit === 'pz' || bq.unit === rawUnit) {
+            if (imp && _isWeightVolumeUnit(bq.unit) && typeof fromCanonicalQuantity === 'function') {
+                const conv = fromCanonicalQuantity(bq.qty, bq.unit, 'imperial');
+                unitSelect.value = conv.unit;
+                document.getElementById('add-quantity').value = conv.value;
+            } else {
+                unitSelect.value = bq.unit;
+                document.getElementById('add-quantity').value = bq.qty;
+            }
         }
     }
     
     // Show/hide conf size row and pre-fill
     const confRow = document.getElementById('add-conf-size-row');
     if (confRow) {
-        confRow.style.display = unit === 'conf' ? 'block' : 'none';
-        if (unit === 'conf' && currentProduct.package_unit && currentProduct.default_quantity > 0) {
-            document.getElementById('add-conf-size').value = currentProduct.default_quantity;
-            document.getElementById('add-conf-unit').value = currentProduct.package_unit;
-        } else if (unit === 'conf' && ['g', 'ml', 'kg', 'l'].includes(currentProduct.unit) && currentProduct.default_quantity > 0) {
+        const isConfSelected = unitSelect.value === 'conf';
+        confRow.style.display = isConfSelected ? 'block' : 'none';
+        if (isConfSelected && currentProduct.package_unit && currentProduct.default_quantity > 0) {
+            if (imp && _isWeightVolumeUnit(currentProduct.package_unit) && typeof fromCanonicalQuantity === 'function') {
+                const conv = fromCanonicalQuantity(currentProduct.default_quantity, currentProduct.package_unit, 'imperial');
+                document.getElementById('add-conf-size').value = conv.value;
+                document.getElementById('add-conf-unit').value = conv.unit;
+            } else {
+                document.getElementById('add-conf-size').value = currentProduct.default_quantity;
+                document.getElementById('add-conf-unit').value = currentProduct.package_unit;
+            }
+        } else if (isConfSelected && ['g', 'ml', 'kg', 'l'].includes(currentProduct.unit) && currentProduct.default_quantity > 0) {
             // Product was defined in weight/volume — that quantity IS the package size
-            document.getElementById('add-conf-size').value = currentProduct.default_quantity;
-            document.getElementById('add-conf-unit').value = currentProduct.unit;
-        } else if (unit === 'conf') {
+            if (imp && typeof fromCanonicalQuantity === 'function') {
+                const conv = fromCanonicalQuantity(currentProduct.default_quantity, currentProduct.unit, 'imperial');
+                document.getElementById('add-conf-size').value = conv.value;
+                document.getElementById('add-conf-unit').value = conv.unit;
+            } else {
+                document.getElementById('add-conf-size').value = currentProduct.default_quantity;
+                document.getElementById('add-conf-unit').value = currentProduct.unit;
+            }
+        } else if (isConfSelected) {
             document.getElementById('add-conf-size').value = '';
-            document.getElementById('add-conf-unit').value = 'g';
+            document.getElementById('add-conf-unit').value = imp ? 'oz' : 'g';
         }
     }
     
@@ -30843,8 +31254,19 @@ function getVacuumExpiryDays(baseDays) {
 
 function onAddUnitChange() {
     updateAddQtyStep();
-    const unit = document.getElementById('add-unit').value;
+    const unitEl = document.getElementById('add-unit');
+    const unit = unitEl.value;
+    const prevUnit = unitEl.dataset.prevUnit || '';
+    unitEl.dataset.prevUnit = unit;
     const qtyInput = document.getElementById('add-quantity');
+
+    if (qtyInput && prevUnit && prevUnit !== unit && typeof convertBetweenBulkUnits === 'function') {
+        const curQty = parseFloat(qtyInput.value);
+        const converted = convertBetweenBulkUnits(curQty, prevUnit, unit);
+        if (converted !== null) {
+            qtyInput.value = converted;
+        }
+    }
     
     // Show/hide conf size row
     const confRow = document.getElementById('add-conf-size-row');
@@ -30855,16 +31277,29 @@ function onAddUnitChange() {
         if (isConf && currentProduct) {
             const sizeInput = document.getElementById('add-conf-size');
             const unitSelect = document.getElementById('add-conf-unit');
+            const imp = _isImperialMode() && !_isMedicalRow(currentProduct);
             if (currentProduct.package_unit && currentProduct.default_quantity > 1) {
-                sizeInput.value = currentProduct.default_quantity;
-                unitSelect.value = currentProduct.package_unit;
+                if (imp && _isWeightVolumeUnit(currentProduct.package_unit) && typeof fromCanonicalQuantity === 'function') {
+                    const conv = fromCanonicalQuantity(currentProduct.default_quantity, currentProduct.package_unit, 'imperial');
+                    sizeInput.value = conv.value;
+                    unitSelect.value = conv.unit;
+                } else {
+                    sizeInput.value = currentProduct.default_quantity;
+                    unitSelect.value = currentProduct.package_unit;
+                }
             } else if (['g', 'ml', 'kg', 'l'].includes(currentProduct.unit) && currentProduct.default_quantity > 0) {
                 // Product was defined in weight/volume — that quantity IS the package size
-                sizeInput.value = currentProduct.default_quantity;
-                unitSelect.value = currentProduct.unit;
+                if (imp && typeof fromCanonicalQuantity === 'function') {
+                    const conv = fromCanonicalQuantity(currentProduct.default_quantity, currentProduct.unit, 'imperial');
+                    sizeInput.value = conv.value;
+                    unitSelect.value = conv.unit;
+                } else {
+                    sizeInput.value = currentProduct.default_quantity;
+                    unitSelect.value = currentProduct.unit;
+                }
             } else {
                 sizeInput.value = '';
-                unitSelect.value = 'g';
+                unitSelect.value = imp ? 'oz' : 'g';
             }
         }
         // Scroll into view so the user sees the new field
@@ -30884,6 +31319,8 @@ function onAddUnitChange() {
     // Convert between related units if logical
     if (unit === 'g' && currentQty <= 10) qtyInput.value = currentProduct.weight_info ? parseFloat(currentProduct.weight_info) || 250 : 250;
     if (unit === 'ml' && currentQty <= 10) qtyInput.value = 500;
+    if ((unit === 'oz' || unit === 'fl_oz') && currentQty <= 2) qtyInput.value = 8;
+    if ((unit === 'lb' || unit === 'cup') && currentQty > 20) qtyInput.value = 1;
     if (unit === 'pz' && currentQty > 100) qtyInput.value = 1;
     if (unit === 'conf' && currentQty > 10) qtyInput.value = 1;
 
@@ -30906,18 +31343,17 @@ function onAddUnitChange() {
  * spice jar is often under 20 g), still above the 0.5 g/ml trace threshold. `pz`/`conf`
  * keep the floor the add form always had (1 piece, ¼ pack).
  */
-const _ADD_MIN_QTY_BY_UNIT = { g: 1, ml: 1, kg: 0.001, l: 0.001, lt: 0.001, pz: 1, conf: 0.25 };
+const _ADD_MIN_QTY_BY_UNIT = { g: 1, ml: 1, kg: 0.001, l: 0.001, lt: 0.001, oz: 0.05, lb: 0.01, fl_oz: 0.05, cup: 0.01, pz: 1, conf: 0.25 };
 
 function _addMinQtyForUnit(unit) {
+    if (typeof getMinQtyForUnit === 'function') return getMinQtyForUnit(unit);
     const u = String(unit || '').toLowerCase();
     return Object.prototype.hasOwnProperty.call(_ADD_MIN_QTY_BY_UNIT, u) ? _ADD_MIN_QTY_BY_UNIT[u] : 0.25;
 }
 
 /** Label of a unit for the user: translations where they exist, the symbol otherwise. */
 function _addUnitLabel(unit) {
-    if (unit === 'pz') return t('units.pz');
-    if (unit === 'conf') return t('units.conf');
-    return String(unit || '');
+    return _unitLabel(unit, 2);
 }
 
 function updateAddQtyStep() {
@@ -30938,16 +31374,13 @@ function adjustAddQty(delta) {
     qtyInput.dataset.manuallySet = 'true'; // +/- buttons count as manual edit
     const unit = document.getElementById('add-unit').value;
     let val = parseFloat(qtyInput.value) || 0;
-    let step;
-    if (unit === 'g' || unit === 'ml') {
-        step = val < 50 ? 1 : (val < 500 ? 10 : 50);
-    } else {
-        step = 1;
-    }
-    val = Math.max(parseFloat(qtyInput.min) || 0.1, val + delta * step);
+    const step = typeof getUnitStep === 'function'
+        ? getUnitStep(unit, val)
+        : ((unit === 'g' || unit === 'ml') ? (val < 50 ? 1 : (val < 500 ? 10 : 50)) : 1);
+    val = Math.max(parseFloat(qtyInput.min) || 0.05, val + delta * step);
     // Round nicely
     if (step >= 1) val = Math.round(val);
-    else val = Math.round(val * 10) / 10;
+    else val = Math.round(val * 100) / 100;
     qtyInput.value = val;
 }
 
@@ -31038,11 +31471,17 @@ function selectPurchaseType(btn, type) {
 function setRemainingPct(pct) {
     document.querySelectorAll('.remaining-btn').forEach(b => b.classList.remove('active'));
     event.target.classList.add('active');
-    const baseQty = currentProduct.default_quantity || 1;
-    const unit = currentProduct.unit || 'pz';
+    const selectedUnit = document.getElementById('add-unit')?.value || currentProduct.unit || 'pz';
+    let baseQty = currentProduct.default_quantity || 1;
+    const prodUnit = currentProduct.unit || 'pz';
+    if (typeof isImperialUnit === 'function' && isImperialUnit(selectedUnit) && _isWeightVolumeUnit(prodUnit) && typeof fromCanonicalQuantity === 'function') {
+        baseQty = fromCanonicalQuantity(baseQty, prodUnit, 'imperial', { preferredUnit: selectedUnit }).value || baseQty;
+    }
     let adjustedQty;
-    if (unit === 'pz' || unit === 'conf') {
+    if (selectedUnit === 'pz' || selectedUnit === 'conf') {
         adjustedQty = Math.max(1, Math.round(baseQty * pct));
+    } else if (typeof isImperialUnit === 'function' && isImperialUnit(selectedUnit)) {
+        adjustedQty = Math.round(baseQty * pct * 100) / 100;
     } else {
         adjustedQty = Math.round(baseQty * pct * 10) / 10;
     }
@@ -31409,10 +31848,10 @@ async function submitAdd(e) {
         }
     }
 
-    const selectedUnit = document.getElementById('add-unit').value;
+    const rawSelectedUnit = document.getElementById('add-unit').value;
     const productUnit = currentProduct.unit || 'pz';
 
-    if (selectedUnit === 'conf') {
+    if (rawSelectedUnit === 'conf') {
         const confSize = parseFloat(document.getElementById('add-conf-size')?.value);
         if (!confSize || confSize <= 0) {
             showToast(t('product.conf_size_required'), 'error');
@@ -31436,9 +31875,19 @@ async function submitAdd(e) {
         return;
     }
     const location = document.getElementById('add-location').value;
-    const addQty = parseFloat(document.getElementById('add-quantity').value) || 1;
-    const pkgUnit = selectedUnit === 'conf' ? (document.getElementById('add-conf-unit')?.value || null) : null;
-    const pkgSize = selectedUnit === 'conf' ? (parseFloat(document.getElementById('add-conf-size')?.value) || null) : null;
+    const rawAddQty = parseFloat(document.getElementById('add-quantity').value) || 1;
+    const canonAdd = (rawSelectedUnit !== 'conf' && typeof toCanonicalQuantity === 'function')
+        ? toCanonicalQuantity(rawAddQty, rawSelectedUnit)
+        : { quantity: rawAddQty, unit: rawSelectedUnit };
+    const selectedUnit = canonAdd.unit;
+    const addQty = canonAdd.quantity;
+    const rawPkgUnit = rawSelectedUnit === 'conf' ? (document.getElementById('add-conf-unit')?.value || null) : null;
+    const rawPkgSize = rawSelectedUnit === 'conf' ? (parseFloat(document.getElementById('add-conf-size')?.value) || null) : null;
+    const canonPkg = (rawSelectedUnit === 'conf' && rawPkgSize > 0 && rawPkgUnit && typeof toCanonicalQuantity === 'function')
+        ? toCanonicalQuantity(rawPkgSize, rawPkgUnit)
+        : { quantity: rawPkgSize, unit: rawPkgUnit };
+    const pkgUnit = rawSelectedUnit === 'conf' ? canonPkg.unit : null;
+    const pkgSize = rawSelectedUnit === 'conf' ? canonPkg.quantity : null;
     const unitForAdd = selectedUnit !== productUnit ? selectedUnit : productUnit;
 
     // Below the floor the row would be born "finished": isInventoryDepleted() hides it
@@ -31523,15 +31972,24 @@ async function submitAdd(e) {
     showLoading(true);
 
     try {
+        const addDisplayUnit = _isMedicalRow(currentProduct) ? '' : (
+            rawSelectedUnit === 'conf'
+                ? (typeof isImperialUnit === 'function' && isImperialUnit(rawPkgUnit || '') ? rawPkgUnit : '')
+                : (typeof isImperialUnit === 'function' && isImperialUnit(rawSelectedUnit) ? rawSelectedUnit : '')
+        );
+        if (currentProduct.id && !_isMedicalRow(currentProduct)) {
+            _setLocalProductDisplayUnit(currentProduct.id, addDisplayUnit);
+        }
         const addPayload = {
             product_id: currentProduct.id,
-            quantity: parseFloat(document.getElementById('add-quantity').value) || 1,
+            quantity: addQty,
             location: document.getElementById('add-location').value,
             expiry_date: document.getElementById('add-expiry').value || null,
             expiry_user_set: _expiryUserSetPayload('add-expiry'),
             unit: selectedUnit !== productUnit ? selectedUnit : null,
-            package_unit: selectedUnit === 'conf' ? (document.getElementById('add-conf-unit')?.value || null) : null,
-            package_size: selectedUnit === 'conf' ? (parseFloat(document.getElementById('add-conf-size')?.value) || null) : null,
+            display_unit: addDisplayUnit,
+            package_unit: selectedUnit === 'conf' ? pkgUnit : null,
+            package_size: selectedUnit === 'conf' ? pkgSize : null,
             vacuum_sealed: document.getElementById('add-vacuum-sealed')?.checked ? 1 : 0,
             // Set only when the household answered «sì, aggiungilo comunque» — it tells the
             // server this identical add is wanted, not a replay of a lost response.
@@ -31592,15 +32050,8 @@ async function submitAdd(e) {
             // Build quantity info for toast
             let qtyInfo = '';
             if (result.total_qty) {
-                const u = result.unit || 'pz';
-                const unitLabels = { 'pz': t('units.pz'), 'g': 'g', 'ml': 'ml', 'conf': t('units.conf') };
-                const uLabel = unitLabels[u] || u;
-                if (u === 'conf' && result.package_unit && result.default_quantity > 0) {
-                    const pkgLabel = unitLabels[result.package_unit] || result.package_unit;
-                    qtyInfo = ` (totale: ${result.total_qty} ${uLabel} da ${result.default_quantity}${pkgLabel})`;
-                } else {
-                    qtyInfo = ` (totale: ${result.total_qty} ${uLabel})`;
-                }
+                const formattedTotal = _formatQtyPlain(result.total_qty, result.unit || 'pz', result.default_quantity, result.package_unit);
+                qtyInfo = formattedTotal ? ` (${formattedTotal})` : '';
             }
             const mergedNote = result.catalog_merged ? ` — ${t('scan.ai_match_merged_existing')}` : '';
             showToast(t('add.product_added').replace('{name}', currentProduct.name).replace('{qty}', qtyInfo) + mergedNote, result.catalog_merged ? 'info' : 'success');
@@ -31650,10 +32101,6 @@ async function submitAdd(e) {
             // Submit extra batches (different expiry dates) in the background, silently
             if ((window._addExtraBatches || []).length > 0) {
                 const loc = document.getElementById('add-location')?.value || result.location || _existingLocationFor('dispensa');
-                const selectedUnit = document.getElementById('add-unit').value;
-                const productUnit = currentProduct.unit || 'pz';
-                const confUnit = document.getElementById('add-conf-unit')?.value || null;
-                const confSize = parseFloat(document.getElementById('add-conf-size')?.value) || null;
                 for (const batch of window._addExtraBatches) {
                     if (!batch.qty || batch.qty <= 0) continue;
                     api('inventory_add', {}, 'POST', {
@@ -31662,8 +32109,8 @@ async function submitAdd(e) {
                         location: loc,
                         expiry_date: batch.expiry || null,
                         unit: selectedUnit !== productUnit ? selectedUnit : null,
-                        package_unit: selectedUnit === 'conf' ? confUnit : null,
-                        package_size: selectedUnit === 'conf' ? confSize : null,
+                        package_unit: selectedUnit === 'conf' ? pkgUnit : null,
+                        package_size: selectedUnit === 'conf' ? pkgSize : null,
                     }).catch(() => {});
                 }
                 window._addExtraBatches = [];
@@ -32021,22 +32468,38 @@ async function loadUseInventoryInfo() {
         const pkgSize = parseFloat(items[0].default_quantity) || 0;
         const pkgUnit = items[0].package_unit || '';
         const isConf = unit === 'conf' && pkgSize > 0 && pkgUnit;
+        const _makeUseDisp = (u, totalBase) => {
+            if (!_isImperialMode() || _isMedicalRow(currentProduct)) return null;
+            if (u === 'g') return { unit: 'oz', factor: 28.349523125, step: totalBase >= 450 ? 1 : 0.5 };
+            if (u === 'ml') {
+                return totalBase >= 230
+                    ? { unit: 'cup', factor: 236.5882365, step: 0.25 }
+                    : { unit: 'fl_oz', factor: 29.5735295625, step: 1 };
+            }
+            return null;
+        };
 
         if (isConf) {
             // --- CONF MODE: show sub-unit controls ---
+            window._useNormalDisp = null;
             const totalConf = items.reduce((s, i) => s + parseFloat(i.quantity), 0);
             const totalSub = totalConf * pkgSize;
+            const subDisp = _makeUseDisp(pkgUnit, totalSub);
             const unitLabels = { 'ml': 'ml', 'g': 'g', 'pz': 'pz' };
-            const subLabel = unitLabels[pkgUnit] || pkgUnit;
+            const subLabel = subDisp ? _unitLabel(subDisp.unit, 2) : (unitLabels[pkgUnit] || pkgUnit);
 
-            _useConfMode = { packageSize: pkgSize, packageUnit: pkgUnit, totalSub, totalConf, subLabel };
+            _useConfMode = { packageSize: pkgSize, packageUnit: pkgUnit, totalSub, totalConf, subLabel, subDisp };
 
             // Show inventory info with sub-unit total
             infoEl.innerHTML = `<strong>${t('use.available')}</strong> ` + items.map(i => {
                 const loc = LOCATIONS[normalizeLocationKey(i.location)] || { icon: '📦', label: i.location };
                 const confQty = parseFloat(i.quantity);
-                const subQty = Math.round(confQty * pkgSize);
                 const confDisplay = confQty === Math.floor(confQty) ? Math.floor(confQty) : confQty.toFixed(1);
+                if (subDisp) {
+                    const fmt = _formatBulkValueAndUnit(confQty * pkgSize, pkgUnit);
+                    return `${loc.icon} ${loc.label}: ${confDisplay} ${t('units.conf') || 'conf'} (${fmt.num} ${fmt.label})`;
+                }
+                const subQty = Math.round(confQty * pkgSize);
                 return `${loc.icon} ${loc.label}: ${confDisplay} conf (${subQty}${subLabel})`;
             }).join(' · ');
 
@@ -32073,6 +32536,8 @@ async function loadUseInventoryInfo() {
             // --- NORMAL MODE ---
             _useConfMode = null;
             _useNormalUnit = unit;
+            const activeLocQty = items.filter(i => i.location === activeLoc).reduce((s, i) => s + parseFloat(i.quantity || 0), 0);
+            window._useNormalDisp = _makeUseDisp(unit, activeLocQty);
             unitSwitch.style.display = 'none';
             // Trigger a live-box refresh with the latest reading if on scale
             if (_scaleLatestWeight) _scaleAutoFillUse(_scaleLatestWeight);
@@ -32084,9 +32549,8 @@ async function loadUseInventoryInfo() {
             }).join(' · ');
             
             const qtyInput = document.getElementById('use-quantity');
-            const activeLocQty = items.filter(i => i.location === activeLoc).reduce((s, i) => s + parseFloat(i.quantity || 0), 0);
             qtyInput.step = 'any';
-            qtyInput.min = unit === 'pz' ? '0.25' : (unit === 'conf' ? '0.25' : '0.1');
+            qtyInput.min = unit === 'pz' ? '0.25' : (unit === 'conf' ? '0.25' : (window._useNormalDisp ? '0.05' : '0.1'));
             if (unit === 'g' || unit === 'ml') {
                 qtyInput.value = '';
                 qtyInput.placeholder = t('use.qty_placeholder');
@@ -32141,11 +32605,15 @@ function switchUseUnit(mode) {
         subBtn.classList.add('active');
         confBtn.classList.remove('active');
         _useConfMode._activeUnit = 'sub';
-        const step = getSubUnitStep(_useConfMode.packageUnit);
+        const subDisp = _useConfMode.subDisp;
+        const step = subDisp ? subDisp.step : getSubUnitStep(_useConfMode.packageUnit);
         qtyInput.value = step;
         qtyInput.step = 'any';
-        qtyInput.min = 1;
-        hint.textContent = t('recipes.quantity_in_total', { unit: _useConfMode.subLabel, total: `${Math.round(_useConfMode.totalSub)}${_useConfMode.subLabel}` });
+        qtyInput.min = subDisp ? 0.05 : 1;
+        const totalStr = subDisp
+            ? (() => { const f = _formatBulkValueAndUnit(_useConfMode.totalSub, _useConfMode.packageUnit); return `${f.num} ${f.label}`; })()
+            : `${Math.round(_useConfMode.totalSub)}${_useConfMode.subLabel}`;
+        hint.textContent = t('recipes.quantity_in_total', { unit: _useConfMode.subLabel, total: totalStr });
         if (confFracBtns) confFracBtns.style.display = 'none';
         clearUseFormIdleCountdown();
     } else {
@@ -32155,7 +32623,10 @@ function switchUseUnit(mode) {
         qtyInput.value = Math.min(1, _useConfMode.totalConf);
         qtyInput.step = 'any';
         qtyInput.min = 0.25;
-        hint.textContent = t('recipes.packs_of_have', { size: `${_useConfMode.packageSize}${_useConfMode.subLabel}`, count: _useConfMode.totalConf.toFixed(1) });
+        const pkgSizeStr = _useConfMode.subDisp
+            ? (() => { const f = _formatBulkValueAndUnit(_useConfMode.packageSize, _useConfMode.packageUnit); return `${f.num} ${f.label}`; })()
+            : `${_useConfMode.packageSize}${_useConfMode.subLabel}`;
+        hint.textContent = t('recipes.packs_of_have', { size: pkgSizeStr, count: _useConfMode.totalConf.toFixed(1) });
         if (confFracBtns) confFracBtns.style.display = '';
         _maybeStartUseFormIdleCountdown();
     }
@@ -32188,9 +32659,11 @@ function adjustUseQty(direction) {
     let val = parseFloat(input.value) || 0;
     let step;
     if (_useConfMode && _useConfMode._activeUnit === 'sub') {
-        step = getSubUnitStep(_useConfMode.packageUnit);
+        step = _useConfMode.subDisp ? _useConfMode.subDisp.step : getSubUnitStep(_useConfMode.packageUnit);
     } else if (_useConfMode && _useConfMode._activeUnit === 'conf') {
         step = 0.5;
+    } else if (window._useNormalDisp) {
+        step = window._useNormalDisp.step;
     } else {
         // Unit-aware step for normal mode
         const u = _useNormalUnit || 'pz';
@@ -32209,11 +32682,17 @@ function adjustUseQty(direction) {
         const locItems = _useCurrentItems.filter(i => i.location === selectedLoc);
         const maxQtyAtLoc = locItems.reduce((s, i) => s + parseFloat(i.quantity || 0), 0);
         if (maxQtyAtLoc > 0) {
-            // Convert to sub-unit for comparison if needed
-            const maxInCurrentUnit = (_useConfMode && _useConfMode._activeUnit === 'sub')
-                ? maxQtyAtLoc * _useConfMode.packageSize
-                : maxQtyAtLoc;
-            val = Math.min(val, Math.round(maxInCurrentUnit * 1000) / 1000);
+            // Convert to sub-unit or display unit for comparison if needed
+            let maxInCurrentUnit;
+            if (_useConfMode && _useConfMode._activeUnit === 'sub') {
+                const subBase = maxQtyAtLoc * _useConfMode.packageSize;
+                maxInCurrentUnit = _useConfMode.subDisp ? (subBase / _useConfMode.subDisp.factor) : subBase;
+            } else if (window._useNormalDisp) {
+                maxInCurrentUnit = maxQtyAtLoc / window._useNormalDisp.factor;
+            } else {
+                maxInCurrentUnit = maxQtyAtLoc;
+            }
+            val = Math.min(val, Math.round(maxInCurrentUnit * 100) / 100);
         }
     }
 
@@ -32238,8 +32717,17 @@ function setUseWeightFraction(frac) {
     if (!input) return;
     const stock = _useQtyAtSelectedLocation();
     if (stock <= 0) return;
-    const val = frac >= 1 ? stock : Math.max(1, Math.round(stock * frac));
-    input.value = Math.min(Math.round(val * 1000) / 1000, stock);
+    const disp = window._useNormalDisp;
+    if (disp) {
+        const stockDisp = typeof snapImperialValue === 'function'
+            ? snapImperialValue(stock / disp.factor, disp.unit)
+            : Math.round((stock / disp.factor) * 100) / 100;
+        const val = frac >= 1 ? stockDisp : Math.max(0.05, Math.round(stockDisp * frac * 100) / 100);
+        input.value = Math.min(val, stockDisp);
+    } else {
+        const val = frac >= 1 ? stock : Math.max(1, Math.round(stock * frac));
+        input.value = Math.min(Math.round(val * 1000) / 1000, stock);
+    }
     _scaleUserDismissed = true;
     _cancelScaleTimersOnly();
     document.querySelectorAll('#weight-fraction-btns .frac-btn, #pz-fraction-btns .frac-btn').forEach(b =>
@@ -32254,13 +32742,24 @@ function _appendUseWeightFractionButtons(stock, unit) {
     const fracDiv = document.createElement('div');
     fracDiv.id = 'weight-fraction-btns';
     fracDiv.className = 'pz-fraction-btns';
-    const uLabel = unit;
+    const disp = window._useNormalDisp;
     fracDiv.innerHTML = `<p class="form-hint">${t('use.partial_piece_hint')}</p>
         <div class="fraction-btn-row">${
         [0.25, 0.5, 0.75, 1].map(f => {
             const label = f === 0.25 ? '¼' : f === 0.5 ? '½' : f === 0.75 ? '¾' : t('use.one_whole');
-            const amt = f >= 1 ? Math.round(stock) : Math.max(1, Math.round(stock * f));
-            return `<button type="button" class="frac-btn${f === 0.5 ? ' active' : ''}" data-frac="${f}" onclick="setUseWeightFraction(${f})">${label} (${amt}${uLabel})</button>`;
+            let amtText;
+            if (disp) {
+                const stockDisp = typeof snapImperialValue === 'function'
+                    ? snapImperialValue(stock / disp.factor, disp.unit)
+                    : Math.round((stock / disp.factor) * 100) / 100;
+                const amt = f >= 1 ? stockDisp : Math.max(0.05, Math.round(stockDisp * f * 100) / 100);
+                const numStr = typeof formatDisplayNumber === 'function' ? formatDisplayNumber(amt) : String(amt);
+                amtText = `${numStr} ${_unitLabel(disp.unit, amt)}`;
+            } else {
+                const amt = f >= 1 ? Math.round(stock) : Math.max(1, Math.round(stock * f));
+                amtText = `${amt}${unit}`;
+            }
+            return `<button type="button" class="frac-btn${f === 0.5 ? ' active' : ''}" data-frac="${f}" onclick="setUseWeightFraction(${f})">${label} (${amtText})</button>`;
         }).join('')
     }</div>`;
     document.querySelector('#page-use .use-partial').appendChild(fracDiv);
@@ -32275,7 +32774,14 @@ function selectUseLocation(btn, loc) {
         const stock = _useQtyAtSelectedLocation();
         _appendUseWeightFractionButtons(stock, unit);
         const input = document.getElementById('use-quantity');
-        if (input && stock > 0) input.value = Math.max(1, Math.round(stock / 2));
+        if (input && stock > 0) {
+            if (window._useNormalDisp) {
+                const stockDisp = stock / window._useNormalDisp.factor;
+                input.value = Math.max(0.05, Math.round((stockDisp / 2) * 100) / 100);
+            } else {
+                input.value = Math.max(1, Math.round(stock / 2));
+            }
+        }
     }
 }
 
@@ -33715,19 +34221,29 @@ async function submitUse(e) {
         let displayQty = qty;
         let displayUnit = '';
         
-        // Convert sub-unit to conf if needed
+        // Convert sub-unit or imperial display unit to canonical API unit
         if (_useConfMode && _useConfMode._activeUnit === 'sub') {
-            displayUnit = _useConfMode.subLabel;
-            qty = qty / _useConfMode.packageSize; // convert to conf
+            if (_useConfMode.subDisp) {
+                displayUnit = ' ' + _unitLabel(_useConfMode.subDisp.unit, displayQty);
+                qty = (qty * _useConfMode.subDisp.factor) / _useConfMode.packageSize;
+            } else {
+                displayUnit = _useConfMode.subLabel;
+                qty = qty / _useConfMode.packageSize; // convert to conf
+            }
         } else if (_useConfMode && _useConfMode._activeUnit === 'conf') {
-            displayUnit = 'conf';
+            displayUnit = ' ' + (t('units.conf') || 'conf');
+        } else if (window._useNormalDisp) {
+            displayUnit = ' ' + _unitLabel(window._useNormalDisp.unit, displayQty);
+            qty = Math.round(qty * window._useNormalDisp.factor * 100) / 100;
         }
 
         // ── Validate: cannot use more than available at selected location ─────────
         const selectedLoc = document.getElementById('use-location').value;
         const locItems = _useCurrentItems.filter(i => i.location === selectedLoc);
         const maxQtyAtLoc = locItems.reduce((s, i) => s + parseFloat(i.quantity || 0), 0);
-        if (maxQtyAtLoc > 0 && qty > maxQtyAtLoc + 0.001) {
+        // Allow small imperial rounding tolerance (~1%) when consuming "all"
+        const tol = window._useNormalDisp || (_useConfMode && _useConfMode.subDisp) ? Math.max(0.5, maxQtyAtLoc * 0.015) : 0.001;
+        if (maxQtyAtLoc > 0 && qty > maxQtyAtLoc + tol) {
             showLoading(false);
             _useSubmitting = false;
             showToast(t('use.error_exceeds_stock'), 'error');
@@ -33737,6 +34253,7 @@ async function submitUse(e) {
             setTimeout(() => inp.classList.remove('input-shake'), 600);
             return;
         }
+        if (maxQtyAtLoc > 0 && qty > maxQtyAtLoc) qty = maxQtyAtLoc;
         // ─────────────────────────────────────────────────────────────────────────
         
         const result = await api('inventory_use', {}, 'POST', {
@@ -35374,7 +35891,7 @@ function _buildPricePayload() {
     });
 }
 
-/** Format inventory qty for human-readable pantry hints (conf → grams/ml when known). */
+/** Format inventory qty for human-readable pantry hints (conf → grams/ml or imperial when known). */
 function _formatInvQtyDisplay(qty, unit, defaultQty = 0, packageUnit = '') {
     const q = parseFloat(qty) || 0;
     if (q <= 0) return '';
@@ -35382,10 +35899,23 @@ function _formatInvQtyDisplay(qty, unit, defaultQty = 0, packageUnit = '') {
     const pkg = (packageUnit || '').toLowerCase();
     const def = parseFloat(defaultQty) || 0;
     if (u === 'conf' && def > 0 && (pkg === 'g' || pkg === 'ml')) {
+        if (_isImperialMode()) {
+            const fmt = _formatBulkValueAndUnit(q * def, pkg);
+            return `${fmt.num} ${fmt.label}`;
+        }
         return `${Math.round(q * def)} ${pkg}`;
     }
     if (u === 'conf' && def > 0) {
-        return `${Math.round(q * 10) / 10} conf (${Math.round(q * def)} ${pkg || 'g'})`;
+        const pkgUnit = pkg || 'g';
+        if (_isImperialMode() && _isWeightVolumeUnit(pkgUnit)) {
+            const fmt = _formatBulkValueAndUnit(q * def, pkgUnit);
+            return `${Math.round(q * 10) / 10} ${t('units.conf') || 'conf'} (${fmt.num} ${fmt.label})`;
+        }
+        return `${Math.round(q * 10) / 10} conf (${Math.round(q * def)} ${pkgUnit})`;
+    }
+    if (_isImperialMode() && _isWeightVolumeUnit(u)) {
+        const fmt = _formatBulkValueAndUnit(q, u);
+        return `${fmt.num} ${fmt.label}`;
     }
     return `${Math.round(q * 10) / 10} ${u}`;
 }
@@ -41234,6 +41764,10 @@ function _computeRecipeIngStockHint(ing, totalStockQty, primaryPackQty = null) {
 
 function _formatRecipeStockQty(n, dispUnit, ing) {
     if (dispUnit === 'g' || dispUnit === 'ml') {
+        if (_isImperialMode()) {
+            const fmt = _formatBulkValueAndUnit(n, dispUnit);
+            return `${fmt.num} ${fmt.label}`;
+        }
         const rounded = n < 10 ? Math.round(n * 10) / 10 : Math.round(n);
         return rounded + ' ' + dispUnit;
     }

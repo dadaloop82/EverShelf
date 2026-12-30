@@ -316,7 +316,12 @@
     "box": "盒",
     "boxes": "盒",
     "millilitres": "毫升",
-    "from": "每包"
+    "from": "每包",
+    "oz": "oz",
+    "lb": "lb",
+    "fl_oz": "fl oz",
+    "cup": "杯",
+    "cups": "杯"
   },
   "shopping_sections": {
     "frutta_verdura": "水果与蔬菜",
@@ -1651,7 +1656,8 @@
       "ha": "home assistant,ha,智能家居",
       "theme": "主题,外观,深色,浅色",
       "language": "语言,意大利语,英语,德语",
-      "backup": "备份,恢复,副本,gdrive"
+      "backup": "备份,恢复,副本,gdrive",
+      "units": "单位,公制,美制,英制,盎司,oz,磅,lb,杯,cup,克,毫升"
     },
     "groups_aria": "设置分区",
     "subsections_label": "子分区",
@@ -2573,6 +2579,12 @@
       "vacuum_label": "真空包装",
       "vacuum_hint": "真空包装在其类别保质期之外额外获得的保质天数（0 = 不延长）。",
       "unit": "天"
+    },
+    "units": {
+      "title": "📏 计量单位",
+      "hint": "选择以公制（g、ml）还是美制（oz、lb、杯、fl oz）显示和输入重量与体积。现有库存会自动换算。",
+      "metric": "📏 公制 (g, ml)",
+      "imperial": "🇺🇸 美制 / 英制 (oz, lb, 杯, fl oz)"
     }
   },
   "expiry": {

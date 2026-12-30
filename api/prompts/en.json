@@ -179,7 +179,8 @@
     "status_403": "Unauthorized API key (403)",
     "status_500": "Internal Gemini error (500)",
     "from_ingredient_rule": "The recipe MUST use \"{name}\" as the main ingredient and must include it as the first ingredient.",
-    "free_meal_label": "a meal"
+    "free_meal_label": "a meal",
+    "imperial_units_rule": "MEASUREMENT UNITS: write all human-readable quantities in `ingredients[].qty` and `steps[]` using US customary units (oz, lb, cups, fl oz, tbsp, tsp) and oven temperatures in °F. Keep `ingredients[].qty_number` in the exact canonical pantry unit from PANTRY (g/ml/pz/conf) so stock deduction stays accurate."
   },
   "health": {
     "labels": {

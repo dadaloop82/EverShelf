@@ -179,7 +179,8 @@
     "status_403": "Chave de API não autorizada (403)",
     "status_500": "Erro interno do Gemini (500)",
     "from_ingredient_rule": "A receita DEVE usar \"{name}\" como ingrediente principal e incluí-lo como primeiro ingrediente.",
-    "free_meal_label": "uma refeição"
+    "free_meal_label": "uma refeição",
+    "imperial_units_rule": "UNIDADES DE MEDIDA: escreva todas as quantidades legíveis em `ingredients[].qty` e `steps[]` usando unidades americanas (oz, lb, xícaras/cups, fl oz, tbsp, tsp) e temperaturas do forno em °F. Mantenha `ingredients[].qty_number` na unidade canônica da DESPENSA (g/ml/pz/conf) para que a baixa de estoque permaneça exata."
   },
   "health": {
     "labels": {

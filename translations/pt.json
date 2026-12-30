@@ -316,7 +316,12 @@
     "box": "Embalagem",
     "boxes": "Embalagens",
     "millilitres": "Mililitros",
-    "from": "de"
+    "from": "de",
+    "oz": "oz",
+    "lb": "lb",
+    "fl_oz": "fl oz",
+    "cup": "xícara",
+    "cups": "xícaras"
   },
   "shopping_sections": {
     "frutta_verdura": "Frutas e verduras",
@@ -1651,7 +1656,8 @@
       "ha": "home assistant,ha,casa inteligente",
       "theme": "tema,aparência,escuro,claro",
       "language": "idioma,italiano,inglês,deutsch",
-      "backup": "backup,restaurar,cópia,gdrive"
+      "backup": "backup,restaurar,cópia,gdrive",
+      "units": "unidades,metrico,imperial,oncas,oz,libras,lb,xicaras,cups,gramas,ml"
     },
     "groups_aria": "Seções das configurações",
     "subsections_label": "Subseções",
@@ -2573,6 +2579,12 @@
       "model_placeholder": "kimi-k3",
       "key_label": "Chave de API",
       "key_placeholder": "Chave de API do OpenCode"
+    },
+    "units": {
+      "title": "📏 Unidades de medida",
+      "hint": "Escolha se pesos e volumes são exibidos e inseridos em métrico (g, ml) ou no sistema dos EUA (oz, lb, xícaras, fl oz). O estoque existente é convertido automaticamente.",
+      "metric": "📏 Métrico (g, ml)",
+      "imperial": "🇺🇸 EUA / Imperial (oz, lb, xícaras, fl oz)"
     }
   },
   "expiry": {
