@@ -21,6 +21,21 @@ on:
         description: 'JSON array of ABIs to build'
         required: false
         default: '["arm64-v8a","x86_64"]'
+  # Reusable: build-standalone.yml calls this workflow to get the runtime it packs
+  # into the APK (P2-T6), so the APK and the runtime can never come from two
+  # different runs of different code.
+  workflow_call:
+    inputs:
+      php_version:
+        description: 'PHP version to cross-compile (D6: keep the Dockerfile major.minor)'
+        required: false
+        type: string
+        default: '8.6.1'
+      abis:
+        description: 'JSON array of ABIs to build'
+        required: false
+        type: string
+        default: '["arm64-v8a","x86_64"]'
   push:
     branches: [main]
     paths:
@@ -42,9 +57,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        abi: ${{ fromJSON(github.event.inputs.abis || '["arm64-v8a","x86_64"]') }}
+        abi: ${{ fromJSON(inputs.abis) }}
     env:
-      PHP_VERSION: ${{ github.event.inputs.php_version || '8.6.1' }}
+      PHP_VERSION: ${{ inputs.php_version }}
       ANDROID_API: '28'
       NDK_VERSION: '28.2.13676358'
       # NB: no BUILD_ROOT here — the `runner` context is not available in job-level
