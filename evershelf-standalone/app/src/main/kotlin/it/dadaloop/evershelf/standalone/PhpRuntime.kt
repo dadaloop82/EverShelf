@@ -281,6 +281,11 @@ internal class PhpRuntime(private val context: Context) {
             "-d", "error_log=${File(logsDir, "php_error.log").absolutePath}",
             "-d", "upload_tmp_dir=${uploads.absolutePath}",
             "-d", "sys_temp_dir=${temps.absolutePath}",
+            // opcache.enable is on for the cli-server SAPI, and its shared allocator needs a
+            // lock file: memfd_create() (API 30+), O_TMPFILE, or mkstemp() in this dir — the
+            // default /tmp is not writable on Android ("Unable to create opcache lock file in
+            // /tmp: Permission denied" kills the server before it binds the port).
+            "-d", "opcache.lockfile_path=${temps.absolutePath}",
             "-S", "127.0.0.1:$port",
             "-t", runtimeDir.absolutePath,
             File(runtimeDir, "router.php").absolutePath,
