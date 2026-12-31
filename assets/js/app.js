@@ -2671,7 +2671,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261231c'; // bump when translations change
+const _I18N_VERSION = '20261231d'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -6702,10 +6702,22 @@ function isFrontCamera() {
 
 async function enumerateCameras() {
     try {
-        // Need a temporary stream to get device labels
-        const tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        // A temporary stream is only needed for the *labels*. Opening one unconditionally is
+        // what popped the camera permission dialog the moment Settings was opened (both in a
+        // browser and in the standalone app, where the WebView asked and then denied). Ask
+        // only when the camera is already granted: `enumerateDevices()` alone lists the
+        // cameras anyway (deviceId is always there, the label may be empty).
+        let cameraGranted = true;
+        try {
+            const status = await navigator.permissions.query({ name: 'camera' });
+            cameraGranted = status.state === 'granted';
+        } catch (_) { /* Safari / Firefox: no 'camera' name — keep the old path */ }
+        let tempStream = null;
+        if (cameraGranted) {
+            tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        }
         const devices = await navigator.mediaDevices.enumerateDevices();
-        tempStream.getTracks().forEach(t => t.stop());
+        if (tempStream) tempStream.getTracks().forEach(t => t.stop());
         return devices.filter(d => d.kind === 'videoinput');
     } catch(e) {
         return [];
@@ -10473,6 +10485,28 @@ let _pageHistory = [{ pageId: 'dashboard', param: null }];
 // and releases the watcher at the root page so Back exits the app normally.
 let _scanCloseWatcher = null;
 
+/**
+ * Put away the topmost dismissible surface: screesaver, scan lookup, pack picker, dialog,
+ * SHELFY sheet, name search, or the sub-page on the stack. One place for two callers — the
+ * platform close request below (`CloseWatcher`, i.e. the browser/Android back gesture) and
+ * the hardware back button of the standalone Android shell
+ * (`window.__evershelfStandaloneBack`).
+ *
+ * Returns `false` when nothing was open: the caller decides what "back" means then (leave
+ * the app). The first-run wizard is NOT dismissible (`_closeTopOverlay()` skips it), so back
+ * during setup leaves the app instead of leaving the instance half-configured.
+ */
+function _dismissTopSurface() {
+    if (typeof _screensaverActive !== 'undefined' && _screensaverActive) { dismissScreensaver(); return true; }
+    if (typeof _scanLookup !== 'undefined' && _scanLookup?.pending) { cancelScanLookup(); return true; }
+    if (typeof _medFamilyOpen !== 'undefined' && _medFamilyOpen) { _medHideFamilyPicker(); return true; }
+    if (typeof _topOverlay === 'function' && _topOverlay()) return _closeTopOverlay();
+    if (typeof _chatSheetIsOpen === 'function' && _chatSheetIsOpen()) { _closeChatSheet(); return true; }
+    if (document.getElementById('scan-search-sheet')?.hidden === false) { closeScanNameSearch(); return true; }
+    if (_pageHistory.length >= 2) { goBack(); return true; }
+    return false;
+}
+
 function _syncScanCloseWatcher() {
     const topOverlay = typeof _topOverlay === 'function' ? _topOverlay() : null;
     const hasDismissibleSurface =
@@ -10503,13 +10537,7 @@ function _syncScanCloseWatcher() {
         if (_scanCloseWatcher !== watcher) return;
         _scanCloseWatcher = null;
         try {
-            if (_screensaverActive) dismissScreensaver();
-            else if (_scanLookup?.pending) cancelScanLookup();
-            else if (_medFamilyOpen) _medHideFamilyPicker();
-            else if (_topOverlay()) _closeTopOverlay();
-            else if (_chatSheetIsOpen()) _closeChatSheet();
-            else if (document.getElementById('scan-search-sheet')?.hidden === false) closeScanNameSearch();
-            else if (_pageHistory.length >= 2) goBack();
+            _dismissTopSurface();
         } finally {
             // Close watchers are single-use. Re-arm if another surface or sub-page remains.
             _syncScanCloseWatcher();
@@ -10538,6 +10566,20 @@ function _goBackNow(fallbackPage = 'dashboard') {
         return;
     }
     showPage(fallbackPage, null, { skipHistory: true });
+}
+
+/**
+ * The hardware back button of the standalone Android app
+ * (StandaloneActivity.onBackPressed → evaluateJavascript). The WebView has no history of its
+ * own — the SPA changes screens without pushState — so the shell asks the page first:
+ * `true` = a dialog/sheet/sub-page was closed, `false` = nothing is open and the shell leaves
+ * the app. Without it a back press did nothing and there was no way out of EverShelf.
+ */
+function _standaloneBack() {
+    try { return _dismissTopSurface() ? 'true' : 'false'; } catch (e) { return 'false'; }
+}
+if (typeof _standaloneBridge !== 'undefined') {
+    window.__evershelfStandaloneBack = _standaloneBack;
 }
 
 // Refresh current page data without full navigation
@@ -23987,7 +24029,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261231c';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261231d';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -23997,7 +24039,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261231c';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261231d';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });

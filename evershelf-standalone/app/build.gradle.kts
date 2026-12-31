@@ -65,6 +65,15 @@ android {
         }
     }
 
+    sourceSets {
+        // The P0-T2 probe (PhpProbe + ProbeActivity) is a debug-only component, see
+        // app/src/debug/AndroidManifest.xml: a release APK must not ship it. AGP already
+        // maps src/debug/kotlin, this keeps the intent explicit if the convention changes.
+        getByName("debug") {
+            java.srcDir("src/debug/kotlin")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

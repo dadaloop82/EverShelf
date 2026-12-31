@@ -21,9 +21,15 @@ internal class StandaloneBridge(
     private val runtime: PhpRuntime,
 ) {
 
-    /** D11/D13: the token of the on-device server. It never leaves the app process. */
+    /**
+     * D11/D13: the token of the on-device server. It never leaves the app process, and only
+     * the loopback page can read it: the WebView never navigates elsewhere, so a request from
+     * any other document means something got in that should not have (an injected iframe, a
+     * remote script) — the answer is the empty string, not the secret.
+     */
     @JavascriptInterface
-    fun getApiToken(): String = runtime.apiToken
+    fun getApiToken(): String =
+        if (activity.currentPageIsLoopback) runtime.apiToken else ""
 
     /** The EverShelf version the payload carries (D19: same number as the APK). */
     @JavascriptInterface

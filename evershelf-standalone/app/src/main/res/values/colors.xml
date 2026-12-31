@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The EverShelf brand emerald, the same launcher background the kiosk APK uses: the
+         two apps are one product and must be recognisable as such on the home screen. -->
+    <color name="ic_launcher_background">#10B981</color>
+</resources>

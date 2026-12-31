@@ -244,9 +244,15 @@ internal class PhpRuntime(private val context: Context) {
 
     // ── server ─────────────────────────────────────────────────────────────────
 
-    /** D22: reuse the persisted port while it is free, else the first free in the range. */
+    /**
+     * D22: reuse the persisted port while it is free, else the first free in the range.
+     *
+     * The read is guarded: on the very first boot `port.txt` does not exist yet, and an
+     * unguarded `readText()` threw `FileNotFoundException` before the server ever started —
+     * the app could not boot at all on a fresh install (found on a real device, 2026-12-31).
+     */
     private fun pickPort(): Int {
-        val previous = portFile.readText().trim().toIntOrNull()
+        val previous = if (portFile.isFile) portFile.readText().trim().toIntOrNull() else null
         if (previous != null && previous in PORT_RANGE && isFree(previous)) return previous
         for (candidate in PORT_RANGE) {
             if (isFree(candidate)) {
@@ -286,6 +292,15 @@ internal class PhpRuntime(private val context: Context) {
             // default /tmp is not writable on Android ("Unable to create opcache lock file in
             // /tmp: Permission denied" kills the server before it binds the port).
             "-d", "opcache.lockfile_path=${temps.absolutePath}",
+            // Measure the cache: without it api/index.php (1.2 MB) is recompiled on every
+            // request (ping 148 ms on the emulator, the biggest single cost of the app).
+            // validate_timestamps=0 is safe here: the runtime dir is per payload version
+            // (D21), so a shipped file never changes under the same path.
+            "-d", "opcache.enable=1",
+            "-d", "opcache.enable_cli=1",
+            "-d", "opcache.memory_consumption=64",
+            "-d", "opcache.max_accelerated_files=20000",
+            "-d", "opcache.validate_timestamps=0",
             "-S", "127.0.0.1:$port",
             "-t", runtimeDir.absolutePath,
             File(runtimeDir, "router.php").absolutePath,
@@ -295,7 +310,10 @@ internal class PhpRuntime(private val context: Context) {
             .redirectErrorStream(true)
         builder.environment().apply {
             put("EVERSHELF_ENV_FILE", File(dataDir, ".env").absolutePath)
-            put("PHP_CLI_SERVER_WORKERS", "4")
+            // Two workers, not four: every worker is a forked PHP process with the full
+            // 256M limit available to it, and a small phone's LMK kills the whole app
+            // (the SPA is single-user — it never has more than two requests in flight).
+            put("PHP_CLI_SERVER_WORKERS", "2")
             put("TMPDIR", context.cacheDir.absolutePath)
             put("HOME", filesDir.absolutePath)
         }
@@ -318,14 +336,24 @@ internal class PhpRuntime(private val context: Context) {
         drainThread = drain
     }
 
-    /** D8: the gate — `api/ping` is a public action, so it answers without the token. */
+    /**
+     * D8: the gate — `api/ping` is a public action, so it answers without the token.
+     *
+     * The wait backs off (150 ms doubling to 1 s) instead of a fixed 200 ms: `ping` shares the
+     * `boot_probe` rate-limit bucket with `health_check` and `app_bootstrap` (60/min, 120 when
+     * paired, api/index.php:198). A flat 5 req/s spent the whole bucket during a slow first
+     * boot, and the SPA's own health_check then got a 429 — the app looked like a fresh
+     * install with a dead splash screen.
+     */
     private fun awaitPing() {
         val deadline = System.currentTimeMillis() + PING_TIMEOUT_MS
+        var wait = PING_FIRST_DELAY_MS
         while (System.currentTimeMillis() < deadline) {
             if (process?.isAlive == false) break
             val body = httpGet("$baseUrl/api/ping")
             if (body != null && body.contains("\"ok\":true")) return
-            Thread.sleep(200)
+            Thread.sleep(wait)
+            wait = minOf(wait * 2, PING_MAX_DELAY_MS)
         }
         val tail = logTail()
         stop()
@@ -353,5 +381,8 @@ internal class PhpRuntime(private val context: Context) {
         /** D22: the fixed range; the port is not a secret, the token is. */
         private val PORT_RANGE = 47800..47899
         private const val PING_TIMEOUT_MS = 30_000L
+        /** First ping delay and the ceiling of the backoff (see awaitPing). */
+        private const val PING_FIRST_DELAY_MS = 150L
+        private const val PING_MAX_DELAY_MS = 1_000L
     }
 }

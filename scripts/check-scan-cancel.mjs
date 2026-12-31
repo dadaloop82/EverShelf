@@ -7,7 +7,7 @@ const src = readFileSync(new URL('../assets/js/app.js', import.meta.url), 'utf8'
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 assert.match(html, /id="scan-lookup-cancel" onclick="cancelScanLookup\(\)"/);
 const functions = [
-    '_syncScanCloseWatcher', '_apiFetchJson', '_scanNotFoundCooling', '_barcodeCacheKey',
+    '_dismissTopSurface', '_syncScanCloseWatcher', '_apiFetchJson', '_scanNotFoundCooling', '_barcodeCacheKey',
     '_beginScanLookup', '_resolveBarcodeLookup', '_scanLookupPrompt', '_setScanLookupTitle',
     'cancelScanLookup', 'onBarcodeDetected', '_tryConfirmBarcode', '_scheduleSpeculativeBarcodePrefetch'
 ].map(name => {

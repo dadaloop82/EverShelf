@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The launcher label. "EverShelf" is the product name in every locale. -->
+    <!-- The launcher label. "EverShelf" is the product name in every locale. The debug build
+         overrides it in src/debug/res/values/strings.xml ("EverShelf dev", D2). -->
     <string name="app_name">EverShelf</string>
-    <string name="app_name_debug">EverShelf dev</string>
+
+    <!-- The boot surface (hidden as soon as the payload's page has loaded). -->
+    <string name="status_starting">Starting EverShelf…</string>
+
+    <!-- Failure surface: one human sentence, then Retry / Details. The exception itself is
+         never the message (the first alpha showed a path and "ENOENT"); it lives in Details
+         and in logcat under the tag EverShelfStandalone. -->
+    <string name="error_start">EverShelf could not start.\n\n%s</string>
+    <string name="error_unsupported_abi">This build of EverShelf runs on 64-bit ARM phones only.\n\nThis device reports: %s</string>
+    <string name="error_load">Cannot load the EverShelf page.\n\n%s\n%s</string>
+    <string name="error_no_details">No details available — see the logcat tag EverShelfStandalone.</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_details">Details</string>
 </resources>

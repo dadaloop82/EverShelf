@@ -6,6 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.5.2] - 2026-12-31
+
+### The standalone app starts, and you can leave it
+
+The first standalone APK that reached a real phone could not boot at all, and once it did there
+was no way out of it. Both are fixed, together with the surface that covered the loaded app.
+
+- **First boot** (`evershelf-standalone` `PhpRuntime.pickPort()`): the port file was read before
+  it existed, so a fresh install died on `FileNotFoundException` with a path on screen and
+  nothing in logcat. Now the read is guarded, and the first free port is written as before.
+- **«Starting EverShelf…» stayed on top of the loaded app**: the boot surface was never hidden
+  (nothing implemented `onPageFinished`). It is now dismissed as soon as the page has loaded,
+  and kept only when the main frame really failed — with a human message, a **Try again**
+  button and a **Details** dialog (the exception plus the tail of the PHP log).
+- **A way out**: the WebView has no history of its own, so `canGoBack()` was always false and
+  the back button did nothing. Back now asks the page first (`_dismissTopSurface()`: closes a
+  dialog, a sheet, the scanner, or goes back a page) and only then leaves the app.
+- **Android 15 edge-to-edge**: the header no longer sits under the clock and the tab bar is no
+  longer under the gesture bar — the web content is padded by the system bars and the keyboard.
+- **Launcher icon**: the app had none (`android:icon` was never set). It now wears the same
+  emerald house as the kiosk APK, adaptive on every supported version.
+- **Microphone**: `RECORD_AUDIO` was missing and every WebView permission except the camera was
+  denied, so SHELFY's voice input answered «Microphone not allowed». Both camera and microphone
+  are now granted (each only when the page asks for it).
+- **The camera prompt opens on the scanner, not on Settings**: listing camera labels opened a
+  throw-away stream, which asked for the camera permission the moment Settings was opened.
+  `enumerateCameras()` now only opens a stream when the permission is already granted.
+- **Faster requests**: OPcache is now really enabled for the embedded PHP server (its cache is
+  per payload version, so script timestamps need no re-validation) and the CLI server runs two
+  workers instead of four.
+- **No 429 during boot**: the boot gate pinged five times a second and spent the shared
+  `boot_probe` rate-limit bucket, so the app's own startup check could get a `429` and look like
+  a fresh install. The wait now backs off (150 ms doubling to 1 s).
+- **Hardening**: the debug-only probe activity is no longer part of a release APK (it was an
+  exported «EverShelf PoC» any app could start); `getApiToken()` answers only to the loopback
+  page; a document or script served from outside the loopback origin is refused; `/api/lib/*`
+  answers `403` instead of an empty `200`, and a bare `/api/v1/` reaches the v1 router.
+
 ## [2.5.1] - 2026-12-31
 
 ### The Finish & Deduct check runs again, and a local build leaves git clean

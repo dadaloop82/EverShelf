@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-only manifest (merged into the debug variant).
+
+  The P0-T2 probe (PhpProbe + ProbeActivity) is the D5 gate: it proves that libphp.so can be
+  exec'd out of nativeLibraryDir. CI starts it with `am start -n <pkg>/.ProbeActivity`
+  (scripts/standalone-poc-emulator.sh), which needs the activity exported.
+
+  It lives here and not in src/main: the release alpha shipped an exported "EverShelf PoC"
+  activity that any app on the phone could start (it spawns a temporary PHP server and
+  writes files/probe-result.txt). Release builds must not carry it at all.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name=".ProbeActivity"
+            android:exported="true"
+            android:label="EverShelf PoC" />
+    </application>
+
+</manifest>
