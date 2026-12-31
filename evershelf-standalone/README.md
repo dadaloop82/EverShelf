@@ -1,0 +1,37 @@
+# EverShelf Standalone (Android)
+
+The Android shell of the standalone app: the same EverShelf (same `api/`, same SQLite
+schema) running **on the phone**, with a PHP runtime shipped inside the APK. Plan:
+`todo/STANDALONE-APP-PLAN.md`.
+
+**Right now this module holds only the P0-T2 probe** — the go/no-go question of decision D5:
+can an Android app `exec()` the PHP binary that ships inside its own APK?
+
+```
+app/src/main/kotlin/it/dadaloop/evershelf/standalone/
+  ProbeActivity.kt   the probe is the whole activity; it logs and finishes
+  PhpProbe.kt        -v, -m, PDO writes SQLite, then `-S 127.0.0.1:<port>` answers HTTP
+```
+
+Everything is built in CI (D4 — no JDK/NDK on the dev box):
+
+| what | where |
+|---|---|
+| the PHP runtime `libphp.so` | `.github/workflows/php-android.yml` → artifact `libphp-<abi>` |
+| this module on an emulator | `.github/workflows/standalone-poc.yml` → `scripts/standalone-poc-emulator.sh` |
+
+The APK ships `app/src/main/jniLibs/<abi>/libphp.so`, which is **a CI artifact, never
+committed** (git-ignored). It is not a library: it is the PHP CLI with `lib/…/libphp.so` as
+its file name, because `nativeLibraryDir` is the only place Android 10+ lets an app execute
+(W^X) — and the installer only unpacks it there when the APK uses legacy jniLibs packaging.
+
+Read the probe transcript on a device:
+
+```
+adb logcat -s EvershelfProbe:I
+adb shell run-as it.dadaloop.evershelf.standalone.dev cat files/probe-result.txt
+```
+
+Toolchain: identical to `evershelf-kiosk/` (AGP 8.5.2, Kotlin 2.4.21, Gradle 8.14.x,
+compileSdk 35, JDK 17), `minSdk 28` (D3), package `it.dadaloop.evershelf.standalone`
+(debug builds get the `.dev` suffix so they can live next to the real app).

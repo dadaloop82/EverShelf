@@ -1,0 +1,223 @@
+package it.dadaloop.evershelf.standalone
+
+import android.content.Context
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.ServerSocket
+import java.net.URL
+import java.util.concurrent.TimeUnit
+
+/**
+ * P0-T2 probe — the go/no-go question of the standalone app (todo/STANDALONE-APP-PLAN.md, D5):
+ * can an Android app exec() the PHP binary that ships inside its own APK?
+ *
+ * Android 10+ refuses exec() on files in the app home directory (W^X). The one executable,
+ * read-only place we control is `applicationInfo.nativeLibraryDir`, which the installer
+ * populates only when the APK is packaged with legacy jniLibs packaging (see
+ * app/build.gradle.kts). The runtime is therefore named `libphp.so` and executed by absolute
+ * path from that directory.
+ *
+ * Every step prints one `EVPHPPROBE ...` line: the CI harness
+ * (scripts/standalone-poc-emulator.sh) greps them and nothing else, so the app owns the verdict.
+ *
+ *   1. -v   the binary runs at all
+ *   2. -m   the D7 extension set is really in it (and zip/intl really are not)
+ *   3. -r   PDO creates a table and inserts a row into SQLite inside the app sandbox
+ *   4. -S   the CLI server answers HTTP, and the answer is built by *another process*
+ *           reading the same database through PDO
+ */
+internal class PhpProbe(
+    private val context: Context,
+    private val log: (String) -> Unit,
+) {
+    private val binary = File(context.applicationInfo.nativeLibraryDir, "libphp.so")
+    private val filesDir = context.filesDir
+    private val dbFile = File(filesDir, "probe.sqlite")
+    private val docRoot = File(filesDir, "probe-www")
+
+    /** What the Android build must have (D7; D30 links all of it into the one binary). */
+    private val requiredModules = listOf(
+        "pdo_sqlite", "sqlite3", "curl", "openssl", "mbstring", "gd", "iconv", "fileinfo",
+        "zlib", "json", "ctype", "filter", "session", "pcre",
+    )
+
+    /** Left out on purpose: scripts/check-php-extension-usage.php fails the build if used. */
+    private val forbiddenModules = listOf("zip", "intl", "xdebug")
+
+    /** How long the server stays up so the harness can curl it through `adb forward`. */
+    private val shellWindowSeconds = 30L
+
+    fun run(): Boolean {
+        log("EVPHPPROBE binary:${binary.absolutePath}")
+        if (!binary.isFile || !binary.canExecute()) {
+            log("EVPHPPROBE step-failed:binary-missing-or-not-executable")
+            return false
+        }
+        log("EVPHPPROBE binary-bytes:${binary.length()}")
+
+        if (!probeCliVersion()) return false
+        if (!probeModules()) return false
+        if (!probeSqlite()) return false
+        if (!probeHttpServer()) return false
+        return true
+    }
+
+    /** `libphp.so -v` — does the ELF start at all? */
+    private fun probeCliVersion(): Boolean {
+        val result = exec(listOf(binary.absolutePath, "-v"))
+        val first = result.output.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        log("EVPHPPROBE cli-version:$first")
+        if (result.exit != 0 || !first.startsWith("PHP ")) {
+            log("EVPHPPROBE step-failed:cli-v exit=${result.exit} output=${result.output.take(200)}")
+            return false
+        }
+        return true
+    }
+
+    /** `libphp.so -n -m` — the extension list of D7, present and absent. */
+    private fun probeModules(): Boolean {
+        val result = exec(listOf(binary.absolutePath, "-n", "-m"))
+        if (result.exit != 0) {
+            log("EVPHPPROBE step-failed:modules exit=${result.exit} output=${result.output.take(200)}")
+            return false
+        }
+        val loaded = result.output.lineSequence()
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() && !it.startsWith("[") }
+            .toSet()
+        val missing = requiredModules.filter { it !in loaded }
+        val unexpected = forbiddenModules.filter { it in loaded }
+        log("EVPHPPROBE modules-count:${loaded.size}")
+        if (missing.isNotEmpty()) {
+            log("EVPHPPROBE modules-missing:${missing.joinToString(",")}")
+            return false
+        }
+        if (unexpected.isNotEmpty()) {
+            log("EVPHPPROBE modules-unexpected:${unexpected.joinToString(",")}")
+            return false
+        }
+        log("EVPHPPROBE modules:ok")
+        return true
+    }
+
+    /** `libphp.so -n -r '…'` — PDO writes a row into SQLite in the app sandbox. */
+    private fun probeSqlite(): Boolean {
+        dbFile.delete()
+        val dbPath = dbFile.absolutePath.replace("'", "\\'")
+        val code = "\$p=new PDO('sqlite:$dbPath');" +
+            "\$p->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);" +
+            "\$p->exec('CREATE TABLE IF NOT EXISTS probe(id INTEGER PRIMARY KEY,note TEXT)');" +
+            "\$s=\$p->prepare('INSERT INTO probe(note) VALUES(?)');" +
+            "\$s->execute(['p0-t2']);" +
+            "echo 'driver=',\$p->getAttribute(PDO::ATTR_DRIVER_NAME),' rows='," +
+            "\$p->query('SELECT COUNT(*) FROM probe')->fetchColumn(),PHP_EOL;"
+        val result = exec(listOf(binary.absolutePath, "-n", "-r", code))
+        val line = result.output.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        log("EVPHPPROBE pdo:$line exit=${result.exit} db-bytes=${dbFile.length()}")
+        if (result.exit != 0 || !line.contains("driver=sqlite") || !dbFile.isFile) {
+            log("EVPHPPROBE step-failed:pdo output=${result.output.take(200)}")
+            return false
+        }
+        return true
+    }
+
+    /**
+     * `libphp.so -n -S 127.0.0.1:<port> -t <docroot>` — the CLI server answers a real HTTP
+     * request, and the page it serves is produced by PHP reading the database the *other*
+     * process wrote (so both halves of the runtime are proven at once).
+     */
+    private fun probeHttpServer(): Boolean {
+        docRoot.mkdirs()
+        File(docRoot, "index.php").writeText(
+            """
+            <?php
+            // Served by `libphp.so -S`: reads the database the CLI process just wrote.
+            ${'$'}db = new PDO('sqlite:' . dirname(__DIR__) . '/probe.sqlite');
+            ${'$'}rows = (int) ${'$'}db->query('SELECT COUNT(*) FROM probe')->fetchColumn();
+            header('Content-Type: text/plain');
+            echo 'php-ok ', PHP_VERSION, ' sapi=', PHP_SAPI, ' rows=', ${'$'}rows, PHP_EOL;
+            """.trimIndent() + "\n",
+        )
+
+        val port = ServerSocket(0).use { it.localPort }
+        val process = ProcessBuilder(
+            binary.absolutePath, "-n", "-S", "127.0.0.1:$port", "-t", docRoot.absolutePath,
+        ).directory(filesDir).redirectErrorStream(true).start()
+
+        val serverLog = StringBuilder()
+        val drain = Thread {
+            process.inputStream.bufferedReader().forEachLine { line ->
+                synchronized(serverLog) { serverLog.appendLine(line) }
+            }
+        }.also { it.start() }
+
+        var status = -1
+        var body = ""
+        val deadline = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < deadline) {
+            val answer = httpGet("http://127.0.0.1:$port/")
+            if (answer != null) {
+                status = answer.first
+                body = answer.second
+                break
+            }
+            Thread.sleep(250)
+        }
+        val firstServerLine = serverLog.toString().lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+        log("EVPHPPROBE http-status:$status")
+        log("EVPHPPROBE http-body:${body.trim()}")
+        log("EVPHPPROBE server-log:$firstServerLine")
+
+        val served = status == 200 && body.contains("php-ok") && body.contains("rows=1")
+        if (served) {
+            // The harness now has the port: it forwards it and curls from the host.
+            log("EVPHPPROBE listening:$port")
+            Thread.sleep(shellWindowSeconds * 1000)
+        } else {
+            log("EVPHPPROBE step-failed:http port=$port")
+        }
+
+        process.destroy()
+        if (!process.waitFor(5, TimeUnit.SECONDS)) process.destroyForcibly()
+        drain.join(1_000)
+        return served
+    }
+
+    private fun httpGet(url: String): Pair<Int, String>? = try {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 2_000
+            readTimeout = 5_000
+            requestMethod = "GET"
+        }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        connection.disconnect()
+        code to text
+    } catch (e: Exception) {
+        null
+    }
+
+    private data class ExecResult(val exit: Int, val output: String)
+
+    /** Runs the binary and collects stdout+stderr; never throws on a non-zero exit. */
+    private fun exec(command: List<String>, timeoutSeconds: Long = 60): ExecResult {
+        val builder = ProcessBuilder(command)
+            .redirectErrorStream(true)
+            .directory(filesDir)
+        // Keep temp files inside the sandbox: /tmp does not exist for an app.
+        builder.environment()["TMPDIR"] = context.cacheDir.absolutePath
+        builder.environment()["HOME"] = filesDir.absolutePath
+        val process = builder.start()
+        val out = StringBuilder()
+        val drain = Thread {
+            process.inputStream.bufferedReader().forEachLine { line ->
+                synchronized(out) { out.appendLine(line) }
+            }
+        }.also { it.start() }
+        val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+        if (!finished) process.destroyForcibly()
+        drain.join(2_000)
+        return ExecResult(if (finished) process.exitValue() else -1, out.toString())
+    }
+}

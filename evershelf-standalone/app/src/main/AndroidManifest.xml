@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  P0-T2 probe manifest — the minimum that lets the app start and talk to its own loopback
+  server. The hardened manifest (network_security_config, dataExtractionRules, SAF,
+  FileProvider, …) is P2-T1 of todo/STANDALONE-APP-PLAN.md.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- the PHP CLI server binds 127.0.0.1 and the WebView will connect to it -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:label="EverShelf PoC"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <!-- The probe is the launcher activity: `adb shell am start -n` and a tap do the same. -->
+        <activity
+            android:name=".ProbeActivity"
+            android:exported="true"
+            android:label="EverShelf PoC">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

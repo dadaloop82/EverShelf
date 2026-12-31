@@ -14281,8 +14281,8 @@ function getOpenedShelfLifeAction(): void {
  */
 function tesseractReadExpiry(string $imageBase64): ?array {
     EverLog::info('tesseractReadExpiry');
-    // Require both the binary and the GD extension
-    if (!function_exists('imagecreatefromstring')) return null;
+    // Require the GD extension, the binary and a usable shell_exec (disable_functions).
+    if (!function_exists('imagecreatefromstring') || !function_exists('shell_exec')) return null;
     $tesseract = trim(shell_exec('which tesseract 2>/dev/null') ?? '');
     if (empty($tesseract)) return null;
 

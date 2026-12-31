@@ -1,6 +1,6 @@
 name: Android dependency check
 
-# Build-only verification for the two Android projects.
+# Build-only verification for the three Android projects.
 #
 # Why it exists: `build-kiosk.yml` / `build-health-bridge.yml` only run on `main`
 # and they *publish* (keystore secrets, release tag, OTA commit). So until now a
@@ -16,12 +16,15 @@ name: Android dependency check
 #   * the kiosk has **no** Gradle wrapper (its CI uses the pinned Gradle) → `gradle`
 #   * the Health Bridge ships a wrapper (jar + gradlew)                  → `./gradlew`
 #     so a wrapper upgrade is really exercised, not bypassed by the pinned version.
+#   * the standalone app (P0-T2 scaffold, todo/STANDALONE-APP-PLAN.md) has neither a
+#     wrapper script nor dependencies yet                                 → `gradle`
 
 on:
   pull_request:
     paths:
       - 'evershelf-kiosk/**'
       - 'evershelf-health-bridge/**'
+      - 'evershelf-standalone/**'
       - '.github/workflows/android-deps-check.yml'
   workflow_dispatch:
 
@@ -42,6 +45,9 @@ jobs:
           - project: health-bridge
             dir: evershelf-health-bridge
             wrapper: 'true'
+          - project: standalone
+            dir: evershelf-standalone
+            wrapper: 'false'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

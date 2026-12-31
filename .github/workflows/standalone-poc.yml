@@ -1,0 +1,141 @@
+name: Standalone PHP PoC (P0-T2)
+
+# P0-T2 of todo/STANDALONE-APP-PLAN.md — the go/no-go of decision D5: can an app exec() the
+# PHP runtime it ships? The build of that runtime is php-android.yml; this workflow takes its
+# artifact, puts it in jniLibs/, assembles the probe APK and runs it on an x86_64 emulator.
+#
+# Triggered automatically when "PHP for Android (libphp.so)" succeeds, or by hand (pick a run).
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+on:
+  workflow_run:
+    workflows: ["PHP for Android (libphp.so)"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'php-android run id to take libphp-x86_64 from (empty = latest successful)'
+        required: false
+        default: ''
+      api_level:
+        description: 'Emulator API level (D3 floor is 28; 35 is the strictest)'
+        required: false
+        default: '35'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  poc:
+    name: exec() libphp.so on an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    env:
+      API_LEVEL: ${{ github.event.inputs.api_level || '35' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Resolve the run that built libphp.so
+        id: run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            ID="${{ github.event.workflow_run.id }}"
+          else
+            ID="${{ github.event.inputs.run_id }}"
+          fi
+          if [ -z "$ID" ]; then
+            ID=$(gh run list --repo "${{ github.repository }}" --workflow php-android.yml \
+                   --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          if [ -z "$ID" ] || [ "$ID" = "null" ]; then
+            echo "::error::no successful PHP-for-Android run found — run it first"
+            exit 1
+          fi
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "Taking libphp-x86_64 from run $ID"
+
+      - name: Download libphp-x86_64
+        uses: actions/download-artifact@v4
+        with:
+          name: libphp-x86_64
+          path: phplib
+          run-id: ${{ steps.run.outputs.id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check the binary before it enters the APK
+        # Second gate on the same artifact: the ELF gate ran in the build job, this one makes
+        # sure the artifact we download is still that exact file (sha256 from build-info.json).
+        run: |
+          set -euo pipefail
+          ls -l phplib
+          file phplib/libphp.so
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          info = json.loads(pathlib.Path('phplib/build-info.json').read_text())
+          digest = hashlib.sha256(pathlib.Path('phplib/libphp.so').read_bytes()).hexdigest()
+          want = info.get('sha256', '')
+          print('build-info:', json.dumps(info, sort_keys=True))
+          assert digest == want, f'sha256 mismatch: artifact {digest} != build-info {want}'
+          assert info.get('statically_linked') is True, 'build-info does not say statically_linked'
+          print('sha256 ok:', digest)
+          PY
+          install -D -m 0644 phplib/libphp.so \
+            evershelf-standalone/app/src/main/jniLibs/x86_64/libphp.so
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          # Same pairing the kiosk CI builds with (AGP 8.5.2 + Kotlin 2.4.21); the wrapper
+          # file in evershelf-standalone/ pins 8.14.8, as the kiosk does.
+          gradle-version: '8.14.6'
+
+      - name: Assemble the probe APK
+        working-directory: evershelf-standalone
+        run: |
+          set -euo pipefail
+          gradle assembleDebug --no-daemon --stacktrace
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          ls -l "$APK"
+          unzip -l "$APK" | grep 'lib/x86_64/libphp.so' \
+            || { echo "::error::the APK does not ship lib/x86_64/libphp.so"; exit 1; }
+
+      - name: Emulator probe
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: default
+          arch: x86_64
+          disable-animations: true
+          emulator-options: >-
+            -no-window -no-audio -no-boot-anim -no-snapshot
+            -gpu swiftshader_indirect -camera-back none -camera-front none
+          script: >-
+            bash scripts/standalone-poc-emulator.sh
+            evershelf-standalone/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Probe transcript
+        if: always()
+        run: |
+          LOG="${TMPDIR:-/tmp}/standalone-poc-logcat.txt"
+          {
+            echo "### P0-T2 probe transcript (API $API_LEVEL)"
+            echo '```'
+            cat "$LOG" 2>/dev/null || echo '(no transcript)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
