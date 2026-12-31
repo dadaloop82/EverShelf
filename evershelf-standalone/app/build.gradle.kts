@@ -43,7 +43,7 @@ android {
     signingConfigs {
         create("release") {
             if (releaseStoreFile != null) {
-                storeFile = file(releaseStoreFile)
+                storeFile = rootProject.file(releaseStoreFile)
                 storePassword = signingValue("storePassword", "STANDALONE_STORE_PASSWORD")
                 keyAlias = signingValue("keyAlias", "STANDALONE_KEY_ALIAS")
                 keyPassword = signingValue("keyPassword", "STANDALONE_KEY_PASSWORD")
