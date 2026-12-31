@@ -61,6 +61,11 @@ Thumbs.db
 node_modules/
 mcp-server/node_modules/
 
+# Local minify output (`npm run build`, appended to `?v=` in index.html): a dev-only
+# artefact — production serves the plain app.js / style.css, so it is never committed.
+assets/js/*.min.js
+assets/css/*.min.css
+
 # Python bytecode
 __pycache__/
 *.pyc

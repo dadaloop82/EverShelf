@@ -3,6 +3,29 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const src = fs.readFileSync(new URL('../assets/js/recipes/detail.js', import.meta.url), 'utf8');
+
+// The screen was localized after this harness was written: rowStatusHint() now answers
+// `root.t(key, params)` like app.js does. The stub resolves the key against the real English
+// pack and substitutes `{name}` placeholders with the same rule as `t()` in assets/js/app.js,
+// so a renamed key or a dropped placeholder fails here instead of passing silently.
+const en = JSON.parse(fs.readFileSync(new URL('../translations/en.json', import.meta.url), 'utf8'));
+const flatten = (tree, prefix = '') => Object.entries(tree).reduce((acc, [key, value]) => {
+    const full = prefix ? `${prefix}.${key}` : key;
+    if (value && typeof value === 'object' && !Array.isArray(value)) Object.assign(acc, flatten(value, full));
+    else acc[full] = value;
+    return acc;
+}, {});
+const strings = flatten(en);
+const t = (key, params) => {
+    let str = Object.prototype.hasOwnProperty.call(strings, key) ? String(strings[key]) : key;
+    if (params) {
+        for (const [name, value] of Object.entries(params)) {
+            str = str.replace(new RegExp(`\\{${name}\\}`, 'g'), value);
+        }
+    }
+    return str;
+};
+
 const ctx = {
     window: {},
     document: { getElementById: () => null },
@@ -16,6 +39,7 @@ const ctx = {
     Date,
     parseFloat,
     isFinite: Number.isFinite,
+    t,
 };
 ctx.globalThis = ctx;
 vm.runInNewContext(src, ctx);
@@ -35,7 +59,8 @@ assert.equal(typeof hintFn, 'function', '_rcRowStatusHint should be exposed');
     assert.equal(plans[0].requestedQty, 350);
     const hint = hintFn(rows[0], rows);
     assert.equal(hint.warn, true);
-    assert.match(hint.text, /Exceeds listed stock/);
+    // The real English copy, with {qty} and {unit} already filled in.
+    assert.match(hint.text, /^Exceeds the stock on hand \(200 g\)/);
 }
 
 // 2. Exact stock -> clearAll without overStock warning
@@ -47,7 +72,7 @@ assert.equal(typeof hintFn, 'function', '_rcRowStatusHint should be exposed');
     assert.equal(plans[0].overStock, false);
     const hint = hintFn(rows[0], rows);
     assert.equal(hint.warn, false);
-    assert.match(hint.text, /Will clear all remaining stock/);
+    assert.match(hint.text, /^Will clear all remaining stock \(250 ml\)/);
 }
 
 // 3. Fractional stock with All button (0.3333 rounded to 0.33) -> still clearAll so zero crumbs remain

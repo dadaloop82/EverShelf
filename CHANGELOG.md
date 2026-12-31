@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.5.1] - 2026-12-31
+
+### The Finish & Deduct check runs again, and a local build leaves git clean
+
+`scripts/check-recipe-deduct.mjs` had been red for a while, on any branch: the recipe detail
+screen was localized after that harness was written, so `rowStatusHint()` calling
+`root.t('recipes.rc_exceeds_stock', …)` met a stubbed global with no translator
+(`TypeError: root.t is not a function`) and the two assertions matched copy that no longer
+existed.
+
+- The harness now resolves keys against `translations/en.json` and substitutes `{name}`
+  placeholders with the same rule as `t()` in `assets/js/app.js`. The assertions compare the
+  rendered text with the real English pack — a renamed key or a dropped placeholder fails the
+  check instead of passing silently.
+- `assets/js/*.min.js` and `assets/css/*.min.css` (the output of the optional `npm run build`,
+  dev only: production serves the plain files) are ignored, so `git status` stays clean after
+  a local build.
+
 ## [2.5.0] - 2026-12-31
 
 ### A product can carry your own photo
