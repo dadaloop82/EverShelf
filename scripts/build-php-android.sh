@@ -318,6 +318,12 @@ main() {
     NDK_REVISION=$(sed -n 's/^Pkg\.Revision *= *//p' "$NDK/source.properties" 2>/dev/null || true)
     export NDK NDK_REVISION
 
+    # OpenSSL's own Android config (Configurations/15-android.conf) ignores $CC and probes
+    # `clang` on $PATH, accepting it only when it resolves inside $ANDROID_NDK_ROOT/...
+    # /prebuilt/<host>/. Without the NDK's llvm bin dir on PATH it falls through to the
+    # NDK-r10-era gcc branch and dies with "no NDK <triple>-gcc on $PATH".
+    export PATH="$TOOLCHAIN/bin:$PATH"
+
     export CC="$TOOLCHAIN/bin/${TRIPLE}${ANDROID_API}-clang"
     export CXX="$CC++"
     export AR="$TOOLCHAIN/bin/llvm-ar"
