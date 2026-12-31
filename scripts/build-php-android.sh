@@ -237,8 +237,11 @@ build_php() {
     # Cache variables a cross build cannot measure by running a test program
     # (every AC_RUN_IFELSE in php-src has a cross-compiling fallback — verified — so
     # these only make the outcome deterministic instead of guessed).
+    # php_cv_lib_onig_invalid_koi8=yes: our oniguruma has no OnigEncodingKOI8 symbol, and
+    # with "no" PHP keeps that entry in the mbstring encoding table → undefined symbol at
+    # link time. "yes" is the upstream knob for exactly this (PHP_ONIG_BAD_KOI8_ENTRY).
     dep_step php env \
-        php_cv_lib_onig_invalid_koi8=no \
+        php_cv_lib_onig_invalid_koi8=yes \
         php_cv_iconv_implementation='GNU libiconv' \
         ./configure --host="$TRIPLE" --prefix="$PREFIX" \
             --with-config-file-path="$PREFIX/etc" \
@@ -253,19 +256,30 @@ build_php() {
             --with-iconv="$PREFIX" \
             --without-sodium --without-readline --without-libedit
 
-    # bionic exports the *compat* symbols __res_nsearch and __dn_skipname, so PHP's
-    # PHP_CHECK_FUNC grants HAVE_RES_NSEARCH / HAVE_DN_SKIPNAME — but resolv.h declares
-    # neither, and `struct __res_state` does not exist: ext/standard/dns.c cannot compile
-    # ("call to undeclared function 'res_nsearch'"). The payload only ever calls
-    # gethostbyname()/gethostbynamel() (getaddrinfo), so both defines are turned off after
-    # configure: PHP falls back to res_search()/res_init(), which bionic does declare
-    # (resolv.h:58-61). The only loss is dns_get_record()/checkdnsrr(), unused in api/.
+    # bionic exports the *compat* symbol __res_nsearch, so PHP's PHP_CHECK_FUNC grants
+    # HAVE_RES_NSEARCH — but resolv.h has no res_n* declaration and no `struct __res_state`:
+    # ext/standard/dns.c would not compile. Switching it off after configure makes PHP use
+    # res_search()/res_init() (resolv.h:58-61, both declared by bionic) and drops nothing:
+    # HAVE_FULL_DNS_FUNCS only needs HAVE_DN_SKIPNAME, which is handled right below.
     sed -i -E \
-        -e 's|^#define HAVE_RES_NSEARCH 1$|/* #undef HAVE_RES_NSEARCH — bionic header has no res_n* */|' \
-        -e 's|^#define HAVE_DN_SKIPNAME 1$|/* #undef HAVE_DN_SKIPNAME — bionic header has no dn_skipname */|' \
+        -e 's|^#define HAVE_RES_NSEARCH 1$|/* #undef HAVE_RES_NSEARCH — bionic resolv.h has no res_n* */|' \
         main/php_config.h
-    if grep -qE '^#define (HAVE_RES_NSEARCH|HAVE_DN_SKIPNAME) 1' main/php_config.h; then
-        die 'HAVE_RES_NSEARCH/HAVE_DN_SKIPNAME are still defined in main/php_config.h'
+    if grep -qE '^#define HAVE_RES_NSEARCH 1' main/php_config.h; then
+        die 'HAVE_RES_NSEARCH is still defined in main/php_config.h'
+    fi
+
+    # bionic resolves __dn_skipname at link time, so configure defines HAVE_DN_SKIPNAME and
+    # therefore HAVE_FULL_DNS_FUNCS (dns_get_record/dns_get_mx) — but resolv.h declares
+    # neither spelling, so the call is an implicit declaration (error in C99 clang). The
+    # Haiku block a few lines above does the same trick for res_ndestroy: declare the compat
+    # symbol and point the BIND8 name at it. Without this, dns.c loses those two functions
+    # while the generated function table still references zif_dns_get_record/zif_dns_get_mx
+    # and the link fails on undefined symbols.
+    if ! grep -q '__dn_skipname' ext/standard/dns.c; then
+        sed -i 's|^#include "php_dns.h"$|#if defined(__ANDROID__)\nextern int __dn_skipname(const unsigned char *comp_dn, const unsigned char *eom);\n#define dn_skipname __dn_skipname\n#endif\n#include "php_dns.h"|' \
+            ext/standard/dns.c
+        grep -q '__dn_skipname' ext/standard/dns.c \
+            || die 'failed to patch dns.c (dn_skipname)'
     fi
 
     # Upstream guards `dtablesize = getdtablesize()` with HAVE_UNISTD_H (php_fopen_wrapper.c),
