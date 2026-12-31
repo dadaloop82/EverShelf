@@ -85,10 +85,10 @@ jobs:
           echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
           sed -n 's/^Pkg\.Revision *= */NDK revision: /p' "$NDK_DIR/source.properties"
 
-      - name: Cache static dependency prefix
+      - name: Restore static dependency prefix
         # Keyed on the recipe: any change to build-php-android.sh rebuilds the deps.
         id: deps-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/php-android/${{ matrix.abi }}/prefix
           key: php-android-deps-${{ matrix.abi }}-${{ env.PHP_VERSION }}-${{ hashFiles('scripts/build-php-android.sh') }}
@@ -102,6 +102,26 @@ jobs:
           set -euo pipefail
           mkdir -p "$WORK_DIR"
           scripts/build-php-android.sh "${{ matrix.abi }}"
+
+      - name: Is the dependency prefix complete?
+        # The recipe touches $PREFIX/.deps-complete right after the last dependency, so a
+        # failure inside PHP (the slow, fiddly part) still leaves a cacheable prefix and
+        # the next run skips 20 minutes of OpenSSL/curl/freetype.
+        id: deps-marker
+        if: always()
+        run: |
+          if [ -f "${{ runner.temp }}/php-android/${{ matrix.abi }}/prefix/.deps-complete" ]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save static dependency prefix
+        if: always() && steps.deps-cache.outputs.cache-hit != 'true' && steps.deps-marker.outputs.complete == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/php-android/${{ matrix.abi }}/prefix
+          key: php-android-deps-${{ matrix.abi }}-${{ env.PHP_VERSION }}-${{ hashFiles('scripts/build-php-android.sh') }}
 
       - name: Summary
         run: |

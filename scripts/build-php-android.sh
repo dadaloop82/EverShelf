@@ -238,7 +238,6 @@ build_php() {
     # (every AC_RUN_IFELSE in php-src has a cross-compiling fallback — verified — so
     # these only make the outcome deterministic instead of guessed).
     dep_step php env \
-        ac_cv_func_res_nsearch=no \
         php_cv_lib_onig_invalid_koi8=no \
         php_cv_iconv_implementation='GNU libiconv' \
         ./configure --host="$TRIPLE" --prefix="$PREFIX" \
@@ -253,6 +252,21 @@ build_php() {
             --without-webp --without-avif --without-xpm --without-tiff --without-heif \
             --with-iconv="$PREFIX" \
             --without-sodium --without-readline --without-libedit
+
+    # bionic exports the *compat* symbols __res_nsearch and __dn_skipname, so PHP's
+    # PHP_CHECK_FUNC grants HAVE_RES_NSEARCH / HAVE_DN_SKIPNAME — but resolv.h declares
+    # neither, and `struct __res_state` does not exist: ext/standard/dns.c cannot compile
+    # ("call to undeclared function 'res_nsearch'"). The payload only ever calls
+    # gethostbyname()/gethostbynamel() (getaddrinfo), so both defines are turned off after
+    # configure: PHP falls back to res_search()/res_init(), which bionic does declare
+    # (resolv.h:58-61). The only loss is dns_get_record()/checkdnsrr(), unused in api/.
+    sed -i -E \
+        -e 's|^#define HAVE_RES_NSEARCH 1$|/* #undef HAVE_RES_NSEARCH — bionic header has no res_n* */|' \
+        -e 's|^#define HAVE_DN_SKIPNAME 1$|/* #undef HAVE_DN_SKIPNAME — bionic header has no dn_skipname */|' \
+        main/php_config.h
+    if grep -qE '^#define (HAVE_RES_NSEARCH|HAVE_DN_SKIPNAME) 1' main/php_config.h; then
+        die 'HAVE_RES_NSEARCH/HAVE_DN_SKIPNAME are still defined in main/php_config.h'
+    fi
 
     # `make` builds every SAPI; only sapi/cli/php is linked (and renamed to libphp.so).
     dep_step php make -j"$JOBS"
@@ -384,6 +398,9 @@ main() {
         build_freetype
         build_libiconv
         build_sqlite3
+        # Marker the CI cache step looks for: a prefix that reached this line is complete,
+        # so a PHP-only failure further down never poisons the dependency cache.
+        : > "$PREFIX/.deps-complete"
     fi
 
     PHP_BINARY=''
