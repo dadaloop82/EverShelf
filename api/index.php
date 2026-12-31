@@ -960,7 +960,6 @@ if (($_GET['action'] ?? '') === 'health_check') {
         curl_exec($ch);
         $httpCode   = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlErrNo  = curl_errno($ch);
-        curl_close($ch);
         $internetOk = $httpCode > 0 || $curlErrNo === 0;
         $checks['internet'] = ['ok' => $internetOk, 'optional' => true,
             'hint_key' => !$internetOk ? 'startup.hint_internet' : null];
@@ -1976,7 +1975,6 @@ try {
             ]);
             $gdriveExResp = curl_exec($ch);
             $gdriveExErr  = curl_error($ch);
-            curl_close($ch);
             if (!$gdriveExResp) {
                 echo json_encode(['success' => false, 'error' => 'cURL error: ' . $gdriveExErr]);
                 break;
@@ -3223,7 +3221,6 @@ function ttsProxy() {
     $response = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $curlErr  = curl_error($ch);
-    curl_close($ch);
 
     if ($curlErr) {
         EverLog::error('ttsProxy: curl error (502)', ['err' => $curlErr]);
@@ -3350,7 +3347,6 @@ function _fireHaWebhook(string $event, array $data): void {
     $resp = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err  = curl_error($ch);
-    curl_close($ch);
 
     if ($err) {
         EverLog::warn("_fireHaWebhook[$event]: cURL error – $err");
@@ -4374,7 +4370,6 @@ function haTestConnection(): void {
     $raw  = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err  = curl_error($ch);
-    curl_close($ch);
     if ($err) {
         echo json_encode(['ok' => false, 'error' => $err, 'http_code' => 0]);
         return;
@@ -4913,9 +4908,7 @@ function barcodeHttpParallel(array $requests, int $timeoutSec = 4, ?array $early
             }
         }
         curl_multi_remove_handle($mh, $ch);
-        curl_close($ch);
     }
-    curl_multi_close($mh);
     return $out;
 }
 
@@ -13933,7 +13926,6 @@ function callGemini(string $url, array $payload, int $timeout = 60): array {
 
         $body     = curl_exec($ch);
         $lastCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         if ($body !== false) $lastBody = $body;
 
@@ -18153,7 +18145,6 @@ function generateRecipeStream(PDO $db): void {
                 $curlErrMsg = curl_error($ch);
                 $body = '';
             }
-            curl_close($ch);
 
             $result = [
                 'http_code' => $httpCode,
@@ -19419,7 +19410,6 @@ function _gdriveGetTokenOAuth(): array {
     ]);
     $response = curl_exec($ch);
     $curlErr  = curl_error($ch);
-    curl_close($ch);
     if (!$response) return ['error' => 'cURL failed: ' . $curlErr];
     $data = json_decode($response, true);
     if (!empty($data['access_token'])) return ['token' => $data['access_token']];
@@ -19472,7 +19462,6 @@ function _gdriveHandleOAuthCallback(): void {
         CURLOPT_SSL_VERIFYPEER => true,
     ]);
     $response = curl_exec($ch);
-    curl_close($ch);
     $data = json_decode($response, true);
     header('Content-Type: text/html; charset=utf-8');
     if (!empty($data['refresh_token'])) {
@@ -19531,7 +19520,6 @@ function _gdriveUploadFile(string $token, string $folderId, string $filePath, st
     ]);
     $response = curl_exec($ch);
     $curlErr  = curl_error($ch);
-    curl_close($ch);
     if (!$response) return ['error' => 'cURL upload failed: ' . $curlErr];
     $data = json_decode($response, true);
     if (!empty($data['id'])) return ['id' => $data['id']];
@@ -19557,7 +19545,6 @@ function _gdrivePurgeOld(string $token, string $folderId, int $retentionDays): i
         CURLOPT_TIMEOUT        => 30,
     ]);
     $response = curl_exec($ch);
-    curl_close($ch);
     if (!$response) return 0;
     $data    = json_decode($response, true);
     $deleted = 0;
@@ -19572,7 +19559,6 @@ function _gdrivePurgeOld(string $token, string $folderId, int $retentionDays): i
             ]);
             curl_exec($ch);
             $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
             if ($code === 204) $deleted++;
         }
     }
@@ -20225,7 +20211,6 @@ function bringPutRemove(string $listUUID, string $rawRemoveName): bool {
     ]);
     curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     return $code >= 200 && $code < 300;
 }
 
@@ -26672,7 +26657,6 @@ function _githubRequest(string $token, string $method, string $url, array $paylo
     }
     $raw  = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     return ['http_code' => $code, 'body' => json_decode($raw ?: '{}', true) ?: []];
 }
 

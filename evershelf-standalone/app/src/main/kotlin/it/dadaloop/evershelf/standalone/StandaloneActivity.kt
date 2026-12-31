@@ -85,10 +85,15 @@ class StandaloneActivity : Activity() {
         // D13: no remote debugging on a release build.
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         WebView.setWebContentsDebuggingEnabled(debuggable)
-        goEdgeToEdge()
 
         runtime = PhpRuntime(applicationContext)
         buildUi()
+        // Only now: `window.insetsController` dereferences the DecorView, which PhoneWindow
+        // creates inside installDecor() — i.e. when setContentView() runs. Asking for it
+        // before that threw a NullPointerException in onCreate and killed the app on every
+        // Android 11…15 (v2.5.2, found on the emulator). buildUi() has just installed the
+        // content view, so the decor and its controller are there.
+        goEdgeToEdge()
         boot()
     }
 
@@ -101,8 +106,12 @@ class StandaloneActivity : Activity() {
     private fun goEdgeToEdge() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         window.setDecorFitsSystemWindows(false)
+        // The DecorView's own controller, never `window.insetsController`: that one goes
+        // through PhoneWindow.mDecor and throws a NullPointerException (not a null result)
+        // when the decor has not been installed yet.
+        val controller = window.decorView.windowInsetsController ?: return
         // White payload on a light theme: dark clock/battery icons, or they disappear.
-        window.insetsController?.setSystemBarsAppearance(
+        controller.setSystemBarsAppearance(
             WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                 WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
             WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or

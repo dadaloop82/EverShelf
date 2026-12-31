@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.5.2-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.5.3-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,14 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.5.3 — the standalone app starts again on Android 11+.** 2.5.2 fixed the fresh-install
+crash and died one step earlier: the edge-to-edge call asked the window for its insets
+controller before any content view existed, which is a null pointer on API 30+ (every Android
+11…15 device). Also fixed: the camera permission dialog that still opened with Settings (the
+WebView rejects the permission query the guard relied on), the room filter that covered the
+«Pharmacy» tab on the List page, the «already on» badge of the donation dialog, and 33
+`curl_close()` deprecation notices on PHP 8.6.
 
 **v2.5.2 — the standalone app boots, and you can leave it.** The first APK that reached a real
 phone could not start at all on a fresh install (it read its port file before writing it) and,

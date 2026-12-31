@@ -303,7 +303,6 @@ function evershelfWebPushFanout(PDO $db): array
         ]);
         curl_exec($ch);
         $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
         if (in_array($http, [200, 201, 204], true)) {
             $ok++;
         } elseif (in_array($http, [404, 410], true)) {

@@ -2671,7 +2671,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20261231d'; // bump when translations change
+const _I18N_VERSION = '20261231e'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -6707,11 +6707,15 @@ async function enumerateCameras() {
         // browser and in the standalone app, where the WebView asked and then denied). Ask
         // only when the camera is already granted: `enumerateDevices()` alone lists the
         // cameras anyway (deviceId is always there, the label may be empty).
-        let cameraGranted = true;
+        // "Already granted" must be proven, never assumed: Android WebView (and Safari /
+        // Firefox) reject `permissions.query({name:'camera'})`, and the old `catch` left
+        // the flag true — i.e. it asked for the camera on every Settings render exactly
+        // like before the fix (found on the emulator, 2.5.2). Unknown = not granted.
+        let cameraGranted = false;
         try {
             const status = await navigator.permissions.query({ name: 'camera' });
             cameraGranted = status.state === 'granted';
-        } catch (_) { /* Safari / Firefox: no 'camera' name — keep the old path */ }
+        } catch (_) { /* no 'camera' name here: labels stay generic, no prompt */ }
         let tempStream = null;
         if (cameraGranted) {
             tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -24029,7 +24033,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261231d';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20261231e';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24039,7 +24043,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20261231d';
+        s1.src = 'assets/vendor/zbar/index.js?v=20261231e';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });

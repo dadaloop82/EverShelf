@@ -297,7 +297,6 @@ function aiOpenAiChatCompletions(array $geminiPayload, int $timeout = 60): array
         $raw = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = curl_error($ch);
-        curl_close($ch);
 
         if ($raw === false) {
             $raw = json_encode(['error' => ['message' => $err ?: 'curl_failed']]);
