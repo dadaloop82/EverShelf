@@ -21,6 +21,7 @@ APK="${1:?usage: standalone-poc-emulator.sh <path-to-app-debug.apk>}"
 PKG="it.dadaloop.evershelf.standalone.dev"
 ACTIVITY="$PKG/it.dadaloop.evershelf.standalone.ProbeActivity"
 TAG="EvershelfProbe"
+RESULT_FILE="probe-result.txt"   # files/probe-result.txt inside the app sandbox
 LOG="${TMPDIR:-/tmp}/standalone-poc-logcat.txt"
 HTTP_OUT="${TMPDIR:-/tmp}/standalone-poc-http.txt"
 PORT=""
@@ -42,8 +43,23 @@ echo "device: Android $(adb shell getprop ro.build.version.release | tr -d '\r')
      "$(adb shell getprop ro.product.cpu.abi | tr -d '\r'))"
 
 adb install -r -t "$APK"
+
+# Wake and unlock first. The headless emulator boots to the keyguard, and an activity started
+# behind it is never visible: Android marks the app cached, the cached-app freezer suspends its
+# threads and netd tears its sockets down. PoC run #9 lost its `RESULT:` line exactly this way —
+# every functional assertion had passed, then the 30 s sleep in PhpProbe never woke up.
+adb shell svc power stayon true || true
+adb shell settings put system screen_off_timeout 1800000 || true
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
+adb shell input keyevent 82 || true
+
 adb logcat -c
 adb shell am start -W -n "$ACTIVITY" >/dev/null
+sleep 2
+# Whatever is on top proves the probe really is the foreground app (not frozen, not covered).
+echo "foreground: $(adb shell dumpsys activity activities 2>/dev/null \
+    | grep -m1 -o 'ResumedActivity.*' || echo '(unknown)')"
 
 # The app picks a free port and logs it as soon as the CLI server answers it.
 for _ in $(seq 1 90); do
@@ -84,6 +100,15 @@ check 'EVPHPPROBE RESULT:PASS'          'the probe reported FAIL'
 grep -q 'php-ok' "$HTTP_OUT" || { echo "::error::the curl body is not the PHP response"; fail=1; }
 
 if [ "$fail" -ne 0 ]; then
+    # The transcript is flushed on disk after every line (ProbeActivity), so even a frozen or
+    # killed app leaves the evidence behind.
+    echo "--- probe transcript on disk ---"
+    adb shell run-as "$PKG" cat "files/$RESULT_FILE" 2>/dev/null || echo '(unreadable)'
+    echo "--- app process ---"
+    echo "pid: $(adb shell pidof "$PKG" 2>/dev/null || echo 'not running')"
+    echo "--- probe / app / crash logcat ---"
+    adb logcat -d 2>/dev/null \
+        | grep -iE 'EvershelfProbe|dadaloop|AndroidRuntime|FATAL|freez' | tail -80 || true
     echo "--- last 120 logcat lines ---"
     adb logcat -d | tail -120
     exit 1
