@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.4.1-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.5.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,13 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.5.0 — a product can carry your own photo.** The picture came from Open Food Facts only, so
+a home-made jar or a market vegetable had none and a wrong catalogue picture could not be
+changed. The product form now has **Photo**: take one or choose one, change it, remove it —
+scaled down on the device to 800 px, stored in the database so the existing backups carry it.
+Your photo wins: a later scan or import never replaces it, merging two rows keeps it, and
+removing it brings the catalogue picture back. Contributed by [@Aeriss99](https://github.com/Aeriss99).
 
 **v2.4.1 — the weighing cues beep like a parking sensor.** No more three fixed notes: soft low
 beeps that come FASTER as the dose gets closer (every 0.9 s at the edge of the approach band,
