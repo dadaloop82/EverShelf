@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- D2: the debug build installs beside the real app, so it needs its own label. -->
+    <string name="app_name">EverShelf dev</string>
+</resources>
