@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.5.3] - 2026-12-31
+
+### The standalone app starts again on Android 11 and newer
+
+2.5.2 fixed the fresh-install crash and ran into a second one, earlier: before the WebView
+existed. `goEdgeToEdge()` asked `window.insetsController` for the system bar appearance while
+`onCreate` had not installed a content view yet, and on API 30+ that call goes through the
+DecorView — a `NullPointerException` that killed the app on every launch (every Android 11…15
+phone and emulator, while Android 9/10 were fine because the function exits early there). The
+call now runs after `buildUi()` and reads the DecorView's own controller, so the edge-to-edge
+layout 2.5.2 introduced is the one you actually get.
+
+- **Camera prompt on Settings**: the Android WebView (like Safari and Firefox) rejects
+  `permissions.query({name: 'camera'})`, and the fallback left the flag at «granted», so
+  `enumerateCameras()` opened a stream — and the permission dialog — every time Settings was
+  shown. Unknown now means not granted: the camera is asked for by the scanner, and only there.
+- **«All locations» no longer covers «Pharmacy»**: the two world tabs sat in a flex box allowed
+  to shrink below its nowrap content, so the second tab slid out and the room filter was drawn
+  over it. The box keeps its content width now and the filter wraps to its own line when there
+  is no room beside the tabs.
+- **The donation dialog stops claiming to be already answered**: the «already on» badge marks the
+  default answer and is now only shown while the household has not decided. (Closing the dialog
+  with ✕ has never been an answer, by design: pick «Later» and it stays away for a month and a
+  half and then only comes back on one start in four.)
+- **No more `curl_close()` deprecation notices** on PHP 8.6: the 33 calls (a no-op since PHP 8.0,
+  the handle is released with its variable) are gone from the router and ten library files.
+
 ## [2.5.2] - 2026-12-31
 
 ### The standalone app starts, and you can leave it

@@ -112,7 +112,6 @@ function weatherFetchCurrent(float $lat, float $lon, string $city = '', int $cac
     $body = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err = curl_error($ch);
-    curl_close($ch);
 
     if ($body === false || $code !== 200) {
         return ['ok' => false, 'error' => $err !== '' ? $err : "http_$code"];
@@ -173,7 +172,6 @@ function weatherGeocode(string $query, string $lang = 'en', int $count = 6): arr
     ]);
     $body = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     if ($body === false || $code !== 200) {
         return ['ok' => false, 'error' => "http_$code"];
     }

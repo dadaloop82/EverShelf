@@ -205,13 +205,17 @@ function _supportOptionCardsHtml() {
     // What the app is doing right now: the stored answer, or the default ("later").
     const current = _supportEffectiveMode() || _supportDefaultMode();
     const defaultMode = _supportDefaultMode();
+    // "Already on" describes the default answer, so it only means something while the
+    // household has not decided: next to an answered dialog the highlighted card is the
+    // answer and the badge read like the app had already been told (it had not).
+    const answered = _supportAnswered();
     let html = '';
     for (const key of Object.keys(SUPPORT_MODE_ICONS)) {
         const label = SUPPORT_MODE_LABELS[key];
         const disabled = _supportModeDisabled(key);
         const active = !disabled && current === key;
         const chip = disabled ? t('support.chip_unavailable')
-            : (key === defaultMode ? t('support.chip_default') : '');
+            : (key === defaultMode && !answered ? t('support.chip_default') : '');
         html += `<button type="button" class="support-option${active ? ' is-active' : ''}${disabled ? ' is-disabled' : ''}"`
             + ` data-support-mode="${key}"`
             + (disabled ? ' disabled aria-disabled="true"' : '')

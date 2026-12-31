@@ -844,7 +844,13 @@ html:not(.is-kiosk):not(.is-touch-tablet) .inventory-item .inv-row-content .inv-
     align-items: stretch;
     gap: 8px;
     flex: 1 1 auto;
-    min-width: 0;
+    /* `min-width: 0` let this box shrink below its two nowrap tabs: the second one
+       ("Pharmacy") slid out of the box and the level-2 pill ("All locations") was drawn
+       on top of it (seen on the List page on a phone, still in 2.5.2). The tabs carry
+       fixed labels, so max-content is a safe floor; when they do not fit beside the
+       room filter, `.loc-macro` wraps it onto the next line (margin-left: auto keeps it
+       right-aligned). */
+    min-width: max-content;
 }
 /* Level 2: the only room filter — hidden while Pharmacy is the active world. */
 .loc-macro-level2 {

@@ -410,7 +410,6 @@ function telegramApiSend(string $token, string $chatId, string $text, ?array $re
         CURLOPT_TIMEOUT => 8,
     ]);
     curl_exec($ch);
-    curl_close($ch);
 }
 
 function telegramApiAnswerCallback(string $token, string $callbackId): void
@@ -427,7 +426,6 @@ function telegramApiAnswerCallback(string $token, string $callbackId): void
         CURLOPT_TIMEOUT => 5,
     ]);
     curl_exec($ch);
-    curl_close($ch);
 }
 
 /**

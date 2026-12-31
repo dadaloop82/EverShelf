@@ -58,7 +58,6 @@ function evershelfOpenPricesLookup(string $barcode, string $preferCurrency = 'EU
     ]);
     $raw = curl_exec($ch);
     $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     if ($raw === false || $http >= 400) {
         EverLog::debug('Open Prices lookup miss', ['event' => 'open_prices_miss', 'http' => $http, 'barcode' => $code]);
         return null;

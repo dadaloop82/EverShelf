@@ -102,7 +102,6 @@ function medicinesFetchUrl(string $url, int $maxBytes = 41943040, int $timeout =
         $body = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $size = (int)curl_getinfo($ch, CURLINFO_SIZE_DOWNLOAD);
-        curl_close($ch);
         if ($body === false || $status < 200 || $status >= 300 || $size > $maxBytes) {
             return null;
         }
@@ -142,7 +141,6 @@ function medicinesFetchUrlWithHeaders(string $url, array $headers = [], int $max
     ]);
     $body = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     if ($body === false || $status < 200 || $status >= 300 || strlen((string)$body) > $maxBytes) {
         return null;
     }
@@ -179,7 +177,6 @@ function medicinesDownloadToFile(string $url, string $path, int $maxBytes = 1572
     ]);
     $ok = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     fclose($fh);
     $size = (int)@filesize($path);
     if ($ok === false || $status < 200 || $status >= 300 || $size <= 0 || $size > $maxBytes) {
