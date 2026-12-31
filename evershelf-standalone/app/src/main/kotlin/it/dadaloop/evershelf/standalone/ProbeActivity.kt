@@ -22,8 +22,19 @@ class ProbeActivity : Activity() {
         super.onCreate(savedInstanceState)
         Thread {
             val transcript = StringBuilder()
+            val resultFile = File(filesDir, RESULT_FILE)
+            // Start clean: a transcript left over from an earlier run must never be read as this
+            // run's verdict.
+            resultFile.writeText("")
             val log: (String) -> Unit = { line ->
-                synchronized(transcript) { transcript.appendLine(line) }
+                synchronized(transcript) {
+                    transcript.appendLine(line)
+                    // Flushed on every line. The CLI-server step sleeps for 30 s with no
+                    // visible UI, and Android freezes/kills cached processes: if that happens
+                    // the transcript is still on disk, readable with `adb shell run-as <pkg>
+                    // cat files/probe-result.txt` (PoC run #9 lost its last line this way).
+                    resultFile.writeText(transcript.toString())
+                }
                 Log.i(TAG, line)
             }
             val ok = try {
@@ -35,7 +46,6 @@ class ProbeActivity : Activity() {
                 false
             }
             log("EVPHPPROBE RESULT:" + if (ok) "PASS" else "FAIL")
-            File(filesDir, RESULT_FILE).writeText(transcript.toString())
             runOnUiThread { finish() }
         }.start()
     }
