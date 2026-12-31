@@ -96,6 +96,8 @@ jobs:
       - name: Build libphp.so (${{ matrix.abi }})
         env:
           WORK_DIR: ${{ runner.temp }}/php-android/${{ matrix.abi }}
+          # Must equal the cache path above, otherwise the deps are built every run.
+          PREFIX: ${{ runner.temp }}/php-android/${{ matrix.abi }}/prefix
           OUT_DIR: ${{ github.workspace }}/dist/php-android
           SKIP_DEPS: ${{ steps.deps-cache.outputs.cache-hit == 'true' && '1' || '0' }}
         run: |
@@ -105,8 +107,8 @@ jobs:
 
       - name: Is the dependency prefix complete?
         # The recipe touches $PREFIX/.deps-complete right after the last dependency, so a
-        # failure inside PHP (the slow, fiddly part) still leaves a cacheable prefix and
-        # the next run skips 20 minutes of OpenSSL/curl/freetype.
+        # failure inside PHP still leaves a cacheable prefix and the next run skips
+        # OpenSSL/curl/freetype/libpng/jpeg/sqlite.
         id: deps-marker
         if: always()
         run: |
