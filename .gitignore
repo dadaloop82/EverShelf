@@ -90,6 +90,13 @@ evershelf-kiosk/build/
 evershelf-scale-gateway/app/build/
 evershelf-scale-gateway/build/
 evershelf-kiosk/local.properties
+# Android standalone (P0-T2/P2): the PHP runtime is a CI artifact, never committed
+evershelf-standalone/.gradle/
+evershelf-standalone/build/
+evershelf-standalone/app/build/
+evershelf-standalone/local.properties
+evershelf-standalone/keystore.properties
+evershelf-standalone/app/src/main/jniLibs/
 data/error_reports.log
 data/latest_release_cache.json
 data/food_facts_cache.json
@@ -136,3 +143,6 @@ todo/
 
 # TEMPORARY medicine-read diagnostic (frames + events of the OCR reader)
 data/mealie_pushed.json
+
+# ── Standalone payload build output (scripts/build-standalone-payload.sh) ──
+dist/

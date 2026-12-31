@@ -146,12 +146,45 @@ jobs:
         # the keys the code actually uses.
         run: python3 scripts/i18n-audit.py
 
+  # ── Standalone Android payload ───────────────────────────────────────────
+  # todo/STANDALONE-APP-PLAN.md (P1-T4, P1-T5). The zip is what the phone ships, so it
+  # is built and gated here: no database / .env / transformers / min.js, the manifests
+  # must agree with the archive, the size budget, and a PHP file that calls a dropped
+  # extension (zip, intl, opcache, gd webp/avif, shell-out) fails the build instead of
+  # failing with "Call to undefined function" on a device.
+  standalone:
+    name: Standalone Payload
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, sqlite3, curl, mbstring
+
+      - name: Ensure zip and unzip
+        run: command -v zip >/dev/null && command -v unzip >/dev/null || sudo apt-get install -y zip unzip
+
+      - name: PHP extension guard
+        run: php scripts/check-php-extension-usage.php
+
+      - name: Build the payload
+        run: bash scripts/build-standalone-payload.sh
+
+      - name: Payload gate (forbidden entries, manifests, size budget)
+        run: bash scripts/check-standalone-payload.sh
+
+      - name: Loopback gate (the device layout boots and answers)
+        run: bash scripts/check-standalone-loopback.sh
+
   # ── Auto-merge develop → main ────────────────────────────────────────────
   # Runs automatically after ALL checks pass on develop.
   # You never need to merge manually again — just push to develop.
   auto-merge-to-main:
     name: Auto-merge develop → main
-    needs: [lint-php, lint-js, shellcheck, generated-files, docker-build, validate-translations]
+    needs: [lint-php, lint-js, shellcheck, generated-files, docker-build, validate-translations, standalone]
     if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     permissions:

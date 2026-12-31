@@ -54,6 +54,20 @@ function _authDemoQuery() {
 /** Fetch API token from server when loading the UI from the same origin. */
 async function ensureApiToken() {
     if (getApiToken()) return true;
+    // The standalone Android app runs PHP on the phone's own loopback; the shell mints the
+    // token and hands it over here (todo/STANDALONE-APP-PLAN.md D12). This must NOT go
+    // through _kioskBridge: that name alone switches the whole UI into the kiosk layout
+    // (_isKioskDevice(), assets/js/app.js).
+    try {
+        if (typeof _standaloneBridge !== 'undefined' && typeof _standaloneBridge.getApiToken === 'function') {
+            const ownTok = String(_standaloneBridge.getApiToken() || '').trim();
+            if (ownTok) {
+                setApiToken(ownTok);
+                window._pairingRequired = false;
+                return true;
+            }
+        }
+    } catch (_) { /* bridge unavailable */ }
     // Android kiosk may already have paired natively during SetupActivity.
     try {
         if (typeof _kioskBridge !== 'undefined' && typeof _kioskBridge.getApiToken === 'function') {
