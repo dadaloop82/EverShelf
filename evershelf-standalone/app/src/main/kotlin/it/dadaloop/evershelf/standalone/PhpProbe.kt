@@ -2,6 +2,7 @@ package it.dadaloop.evershelf.standalone
 
 import android.content.Context
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URL
@@ -158,11 +159,7 @@ internal class PhpProbe(
         ).directory(filesDir).redirectErrorStream(true).start()
 
         val serverLog = StringBuilder()
-        val drain = Thread {
-            process.inputStream.bufferedReader().forEachLine { line ->
-                synchronized(serverLog) { serverLog.appendLine(line) }
-            }
-        }.also { it.start() }
+        val drain = drainAsync(process, serverLog)
 
         var status = -1
         var body = ""
@@ -223,14 +220,33 @@ internal class PhpProbe(
         builder.environment()["HOME"] = filesDir.absolutePath
         val process = builder.start()
         val out = StringBuilder()
-        val drain = Thread {
-            process.inputStream.bufferedReader().forEachLine { line ->
-                synchronized(out) { out.appendLine(line) }
-            }
-        }.also { it.start() }
+        val drain = drainAsync(process, out)
         val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
         if (!finished) process.destroyForcibly()
         drain.join(2_000)
         return ExecResult(if (finished) process.exitValue() else -1, out.toString())
     }
+
+    /**
+     * Copies a child's stdout+stderr into [sink] on a daemon thread, and never lets the reader
+     * escape: `Process.destroy()` closes the pipe under the blocked `readLine()`, and Android's
+     * libcore answers with `InterruptedIOException: read interrupted by close() on another
+     * thread` instead of a clean EOF. Uncaught in a bare Thread that is a FATAL EXCEPTION and
+     * takes the whole app down — it killed the probe after its server window had already
+     * succeeded, swallowing the `RESULT:PASS` line (PoC run #10), and it would kill the real
+     * app every time it stops its server.
+     */
+    private fun drainAsync(process: Process, sink: StringBuilder): Thread =
+        Thread {
+            try {
+                process.inputStream.bufferedReader().forEachLine { line ->
+                    synchronized(sink) { sink.appendLine(line) }
+                }
+            } catch (e: IOException) {
+                // Expected: we closed this process ourselves.
+            }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 }

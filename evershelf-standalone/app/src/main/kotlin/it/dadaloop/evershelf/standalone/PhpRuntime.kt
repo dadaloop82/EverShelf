@@ -302,8 +302,15 @@ internal class PhpRuntime(private val context: Context) {
         val started = builder.start()
         process = started
         val drain = Thread {
-            started.inputStream.bufferedReader().forEachLine { line ->
-                synchronized(serverLog) { serverLog.appendLine(line) }
+            try {
+                started.inputStream.bufferedReader().forEachLine { line ->
+                    synchronized(serverLog) { serverLog.appendLine(line) }
+                }
+            } catch (e: IOException) {
+                // Expected: stop() destroys the process, and Android's libcore answers a read
+                // that is blocked on a closed pipe with `InterruptedIOException: read interrupted
+                // by close() on another thread` instead of a clean EOF. Uncaught, that is a
+                // FATAL EXCEPTION and takes the app down when it stops its own server.
             }
         }
         drain.isDaemon = true
