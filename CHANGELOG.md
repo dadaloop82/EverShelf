@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [Unreleased]
+
+### A product can carry your own photo
+
+The picture of a product came from Open Food Facts only, so a home-made jar or a market vegetable
+had none, and a wrong catalogue picture could not be changed (#366). The product form, for a new
+product and for an existing one, now has **Photo**: take one or choose one, change it, remove it.
+
+- **On the device**: the picture is scaled down to 800 px and sent as JPEG when the product is
+  saved. Leaving the form without saving changes nothing.
+- **Storage** (`api/lib/product_photo.php`): a `product_photos` table in the database, so the
+  existing backups include the photos. `products.image_url` holds a short URL, and every place
+  that shows a product picture shows the photo without further changes.
+- **Your photo wins**: a later scan or import never replaces it, two merged rows keep it, and
+  removing it brings the catalogue picture back.
+- **Actions**: `product_photo_set` and `product_photo_remove` (household token), `product_photo`
+  (read). An `<img>` cannot send the token, so the read action answers to a random 128-bit key
+  that changes with every upload.
+- **i18n**: six new `product.photo_*` strings in all seven locales.
+- **Test**: `scripts/check-product-photo.php` (27 checks).
+
 ## [2.4.1] - 2026-12-25
 
 ### The weighing cues beep like a parking sensor (and a demo no longer leaks the ICS token)

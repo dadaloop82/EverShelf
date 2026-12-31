@@ -11,6 +11,7 @@
 // ── Core bootstrap (env, security, database, logger) ─────────────────────────
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/tags.php';
+require_once __DIR__ . '/lib/product_photo.php';
 require_once __DIR__ . '/lib/product_family.php';
 require_once __DIR__ . '/lib/product_identity.php';
 require_once __DIR__ . '/lib/receipt_ocr.php';
@@ -197,8 +198,8 @@ function checkRateLimit(string $action): void {
         $limit = $paired ? 120 : 60;
         $window = 60;
         $bucket = 'boot_probe';
-    } elseif ($action === 'mealie_image') {
-        // Recipe thumbnails have their own bucket so scrolling photo grids never
+    } elseif ($action === 'mealie_image' || $action === 'product_photo') {
+        // Recipe thumbnails and product photos have their own bucket so scrolling photo grids never
         // consumes the household's general pantry read/write quota.
         $limit = $paired ? 600 : 180;
         $window = 60;
@@ -1057,6 +1058,15 @@ try {
             break;
         case 'product_barcode_set':
             setProductBarcode($db);
+            break;
+        case 'product_photo':
+            serveProductPhoto($db);
+            break;
+        case 'product_photo_set':
+            setProductPhoto($db);
+            break;
+        case 'product_photo_remove':
+            removeProductPhoto($db);
             break;
         case 'products_toggle_favorite':
             productToggleFavorite($db);
@@ -5622,6 +5632,72 @@ function setProductBarcode(PDO $db): void {
     echo json_encode(['success' => true, 'id' => $id, 'barcode' => $barcode]);
 }
 
+/**
+ * GET product_photo ?k=<key> — the household's own photo of a product (#366).
+ *
+ * A public action: an `<img>` cannot send the API token, the 128-bit key is the proof. It
+ * changes with every upload, so the picture at one address never changes.
+ */
+function serveProductPhoto(PDO $db): void {
+    $jpeg = productPhotoLoad($db, (string)($_GET['k'] ?? ''));
+    if ($jpeg === null) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'image_not_found']);
+        return;
+    }
+    header('Content-Type: image/jpeg');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, max-age=31536000, immutable');
+    header('Content-Length: ' . strlen($jpeg));
+    echo $jpeg;
+}
+
+/** The existing product a photo action points at, or 0 after answering with the error. */
+function productPhotoTargetId(PDO $db, array $input): int {
+    $id = (int)($input['id'] ?? 0);
+    if ($id > 0 && loadProductRow($db, $id)) {
+        return $id;
+    }
+    http_response_code(404);
+    echo json_encode(['success' => false, 'error' => 'product_not_found']);
+    return 0;
+}
+
+/** POST product_photo_set { id, image: "data:image/jpeg;base64,…" } */
+function setProductPhoto(PDO $db): void {
+    $input = json_decode(file_get_contents('php://input'), true);
+    $input = is_array($input) ? $input : [];
+    $id = productPhotoTargetId($db, $input);
+    if (!$id) {
+        return;
+    }
+    $jpeg = productPhotoDecode(is_string($input['image'] ?? null) ? $input['image'] : '');
+    if ($jpeg === null) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'invalid_image', 'error_key' => 'product.photo_read_error']);
+        return;
+    }
+    $url = productPhotoStore($db, $id, $jpeg);
+    EverLog::info('Product photo set', [
+        'event'      => 'api_product_photo_set',
+        'product_id' => $id,
+        'bytes'      => strlen($jpeg),
+    ]);
+    echo json_encode(['success' => true, 'id' => $id, 'image_url' => $url]);
+}
+
+/** POST product_photo_remove { id } — the catalogue picture, if there was one, comes back. */
+function removeProductPhoto(PDO $db): void {
+    $input = json_decode(file_get_contents('php://input'), true);
+    $id = productPhotoTargetId($db, is_array($input) ? $input : []);
+    if (!$id) {
+        return;
+    }
+    $url = productPhotoRemove($db, $id);
+    EverLog::info('Product photo removed', ['event' => 'api_product_photo_removed', 'product_id' => $id]);
+    echo json_encode(['success' => true, 'id' => $id, 'image_url' => $url]);
+}
+
 function saveProduct(PDO $db): void {
     $input = json_decode(file_get_contents('php://input'), true);
     saveProductFromInput($db, is_array($input) ? $input : []);
@@ -8977,7 +9053,10 @@ function mergeIncomingProductFields(?array $existing, array $input, ?string $bar
         $category = !empty($input['category_user_set'])
             ? $incomingCategory
             : pickBetterCategory((string)($existing['category'] ?? ''), $incomingCategory, $name, $brand);
-        $imageUrl = pickBetterString((string)($existing['image_url'] ?? ''), (string)($input['image_url'] ?? ''));
+        // The household's own photo is never traded for a catalogue picture (#366).
+        $imageUrl = productPhotoIsOwnUrl($existing['image_url'] ?? '')
+            ? (string)$existing['image_url']
+            : pickBetterString((string)($existing['image_url'] ?? ''), (string)($input['image_url'] ?? ''));
         $notes = !empty($input['notes_user_set'])
             ? trim((string)($input['notes'] ?? ''))
             : pickBetterNotes((string)($existing['notes'] ?? ''), (string)($input['notes'] ?? ''));
@@ -9386,6 +9465,7 @@ function getProductLedgerBalance(PDO $db, int $productId): array {
 function moveMergedProductRows(PDO $db, int $keepId, int $dropId): void {
     $db->prepare("UPDATE inventory SET product_id = ? WHERE product_id = ?")->execute([$keepId, $dropId]);
     $db->prepare("UPDATE transactions SET product_id = ? WHERE product_id = ?")->execute([$keepId, $dropId]);
+    productPhotoMoveOnMerge($db, $keepId, $dropId);
     $db->prepare("DELETE FROM products WHERE id = ?")->execute([$dropId]);
 }
 

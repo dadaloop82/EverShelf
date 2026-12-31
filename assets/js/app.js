@@ -10607,7 +10607,7 @@ const _PANTRY_WRITE_ACTIONS = new Set([
     'transaction_undo', 'import_inventory',
     // the article a row is drawn from
     'product_save', 'product_delete', 'product_set_parent', 'product_tags_set',
-    'product_barcode_set', 'products_apply_auto_rules', 'products_toggle_favorite',
+    'product_barcode_set', 'product_photo_set', 'product_photo_remove', 'products_apply_auto_rules', 'products_toggle_favorite',
     // the medicine module writes on the same rows
     'med_classify', 'med_open',
     // a place: renaming/deleting it moves or hides rows
@@ -28745,7 +28745,7 @@ function startManualEntry(barcode = '') {
     document.getElementById('pf-notes').value = '';
     document.getElementById('pf-barcode').value = barcode || '';
     document.getElementById('pf-image').value = '';
-    document.getElementById('pf-image-preview').style.display = 'none';
+    _pfPhotoReset('');
     document.getElementById('product-form-title').textContent = t('product.title_new');
     _syncProductMedicalUi(null);
     // A new product starts as FOOD unless the scanner says otherwise (_medArmProductForm()
@@ -29150,6 +29150,95 @@ async function _medStockAddDirect(productId, stock) {
     return true;
 }
 
+// ===== PRODUCT PHOTO (#366) =====
+// The form holds the photo until the product is saved: a new product has no id yet, and a
+// form that is left without saving must not have changed anything.
+
+/** Longest side of the photo we store: sharp enough for the full-screen view, about 100 kB. */
+const _PF_PHOTO_MAX_SIDE = 800;
+
+/** `current`: the picture the product shows now; `data`: the new photo; `remove`: take the own photo away. */
+let _pfPhoto = { current: '', data: '', remove: false };
+
+/** Is this a photo of the household, not a catalogue picture? (productPhotoIsOwnUrl in PHP) */
+function _isOwnProductPhoto(url) {
+    return String(url || '').includes('action=product_photo&k=');
+}
+
+function _pfPhotoReset(url) {
+    _pfPhoto = { current: String(url || ''), data: '', remove: false };
+    const file = document.getElementById('pf-photo-file');
+    if (file) file.value = '';
+    _pfPhotoRender();
+}
+
+function _pfPhotoRender() {
+    const src = _pfPhoto.data || (_pfPhoto.remove ? '' : _pfPhoto.current);
+    const visible = _validProductImageUrl(src);
+    const img = document.getElementById('pf-image-img');
+    if (visible) img.src = src;
+    else img.removeAttribute('src');
+    document.getElementById('pf-image-preview').style.display = visible ? 'block' : 'none';
+    // A catalogue picture can be replaced, not removed: the next scan would bring it back.
+    document.getElementById('pf-photo-remove').hidden = !visible || !(_pfPhoto.data || _isOwnProductPhoto(src));
+    document.getElementById('pf-photo-btn').textContent = t(visible ? 'product.photo_change' : 'product.photo_choose');
+}
+
+/** Scale an image file down to a JPEG data URL. Rejects when the browser cannot read it. */
+async function _pfPhotoScale(file) {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+        const img = new Image();
+        img.src = objectUrl;
+        await img.decode();
+        const scale = Math.min(1, _PF_PHOTO_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const ctx = canvas.getContext('2d');
+        // JPEG has no transparency: a cut-out PNG would come out on black.
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', 0.82);
+    } finally {
+        URL.revokeObjectURL(objectUrl);
+    }
+}
+
+async function pfPhotoPicked(input) {
+    const file = input.files && input.files[0];
+    input.value = '';     // the same file can be picked again after a removal
+    if (!file) return;
+    const form = _pfPhoto;
+    try {
+        const data = await _pfPhotoScale(file);
+        if (_pfPhoto !== form) return;      // the form was opened for another product meanwhile
+        form.data = data;
+        form.remove = false;
+        _pfPhotoRender();
+    } catch (_e) {
+        showToast(t('product.photo_read_error'), 'error', 5000);
+    }
+}
+
+function pfPhotoRemove() {
+    if (_pfPhoto.data) _pfPhoto.data = '';      // back to what the product has now
+    else _pfPhoto.remove = true;
+    _pfPhotoRender();
+}
+
+/** Send what the form holds, right after the product is saved. */
+async function _pfPhotoSave(productId) {
+    const { data, remove } = _pfPhoto;
+    if (!productId || (!data && !remove)) return { url: '', removed: false, failed: false };
+    const res = await (data
+        ? api('product_photo_set', {}, 'POST', { id: productId, image: data })
+        : api('product_photo_remove', {}, 'POST', { id: productId })).catch(() => null);
+    if (!res || res.success !== true || res._queued) return { url: '', removed: false, failed: true };
+    return { url: res.image_url || '', removed: remove, failed: false };
+}
+
 async function submitProduct(e) {
     e.preventDefault();
 
@@ -29293,6 +29382,8 @@ async function submitProduct(e) {
             // reused or merged row still receives the labels the user typed.
             await _saveProductTags(result.id, document.getElementById('pf-tags')?.value || '');
             await _saveProductFamily(result.id, document.getElementById('pf-parent')?.value || '');
+            const photo = await _pfPhotoSave(result.id);
+            productData.image_url = photo.url || productData.image_url || (_pfPrevProduct && !photo.removed ? _pfPrevProduct.image_url : '') || '';
             // The DB flag is what makes the pantry treat the box as a medicine (`_isMedicalRow`,
             // the location domain, the add step): the call is mandatory in medicine mode, and a
             // failure is said out loud instead of swallowed.
@@ -29360,6 +29451,8 @@ async function submitProduct(e) {
                 showToast(result.merged ? t('scan.ai_match_merged_existing') : t('toast.product_saved'), result.merged ? 'info' : 'success');
                 showProductAction();
             }
+            // Last, so it is the message that stays: the product IS saved, its photo is not.
+            if (photo.failed) showToast(t('product.photo_save_error'), 'error', 7000);
         } else if (result.error === 'barcode_already_used' && result.existing_id) {
             const full = await api('product_get', { id: result.existing_id }).catch(() => null);
             if (full?.product) {
@@ -29767,9 +29860,8 @@ function editProductFromAction() {
     document.getElementById('pf-category').dataset.manuallySet = 'true';
     document.getElementById('pf-defqty').dataset.manuallySet = 'true';
 
-    // Image preview - not shown in edit mode
-    const preview = document.getElementById('pf-image-preview');
-    preview.style.display = 'none';
+    // The picture the product has now, own photo or catalogue
+    _pfPhotoReset(currentProduct.image_url);
 
     // Conf size row
     const pfConfRow = document.getElementById('pf-conf-size-row');
@@ -34297,9 +34389,9 @@ function _pfAiFillFields(name, brand, category, barcode, imageUrl, quantityInfo)
     if (barcode) document.getElementById('pf-barcode').value = barcode;
     if (imageUrl) {
         document.getElementById('pf-image').value = imageUrl;
-        const preview = document.getElementById('pf-image-preview');
-        document.getElementById('pf-image-img').src = imageUrl;
-        preview.style.display = 'block';
+        // A photo the household already picked in this form stays the one shown and saved.
+        _pfPhoto.current = imageUrl;
+        _pfPhotoRender();
     }
     if (quantityInfo) {
         const cat = document.getElementById('pf-category')?.value || mapToLocalCategory(category || '', name || '');

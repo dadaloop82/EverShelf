@@ -165,6 +165,13 @@ self.addEventListener('fetch', (event) => {
         return;
     }
     if (url.origin !== self.location.origin) return;
+    // The household's own product photos (#366): served by the API, but as immutable as the
+    // remote ones — every upload gets a new key.
+    if (event.request.method === 'GET' && url.pathname.includes('/api/')
+        && url.searchParams.get('action') === 'product_photo') {
+        event.respondWith(imageCacheFirst(event.request));
+        return;
+    }
     if (url.pathname.includes('/api/')) return;
     if (event.request.method !== 'GET') return;
     event.respondWith(networkFirst(event.request));

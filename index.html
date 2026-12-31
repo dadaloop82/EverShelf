@@ -1099,8 +1099,21 @@
                 <p class="form-hint" id="pf-barcode-hint" style="display:none" data-i18n="product.barcode_hint">⚠️ Aggiungi il barcode così al prossimo acquisto basta scansionarlo!</p>
             </div>
             <input type="hidden" id="pf-image">
-            <div class="product-image-preview" id="pf-image-preview" style="display:none">
-                <img id="pf-image-img" src="" alt="Product">
+            <!-- The household's own photo (#366). No `capture`: the OS chooser offers both the
+                 camera and the gallery. The file never leaves the device as it is: it is scaled
+                 down first and sent when the product is saved. -->
+            <div class="form-group" id="pf-photo-group">
+                <label for="pf-photo-btn" data-i18n="product.photo_label">🖼️ Foto</label>
+                <div class="pf-photo-row">
+                    <div class="product-image-preview" id="pf-image-preview" style="display:none">
+                        <img id="pf-image-img" src="" alt="">
+                    </div>
+                    <div class="pf-photo-actions">
+                        <button type="button" class="btn btn-secondary" id="pf-photo-btn" onclick="document.getElementById('pf-photo-file').click()" data-i18n="product.photo_choose">Scatta o scegli una foto</button>
+                        <button type="button" class="btn btn-secondary" id="pf-photo-remove" onclick="pfPhotoRemove()" hidden data-i18n="product.photo_remove">Rimuovi foto</button>
+                    </div>
+                </div>
+                <input type="file" id="pf-photo-file" accept="image/*" hidden onchange="pfPhotoPicked(this)">
             </div>
             <button type="submit" id="pf-submit-btn" class="btn btn-large btn-primary full-width" data-i18n="btn.save_product">💾 Salva Prodotto</button>
         </form>
