@@ -84,7 +84,8 @@ dep_step() {
 
 # ── dependencies ────────────────────────────────────────────────────────────────
 # Order matters (D30): zlib first (openssl, curl, libpng, freetype all want it),
-# openssl before curl, libpng before freetype, everything before PHP.
+# openssl before curl, libpng before freetype, sqlite3 before PHP (pdo_sqlite and
+# sqlite3 go through pkg-config), everything before PHP.
 # All of them are built static: PHP links them into libphp.so.
 
 build_zlib() {
@@ -208,6 +209,22 @@ build_libiconv() {
     dep_step libiconv make install
 }
 
+build_sqlite3() {
+    log 'sqlite3 3.55.0'
+    fetch sqlite3 sqlite-autoconf-3550000 \
+        'https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz' \
+        '1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8'
+    cd "$DEP_DIR"
+    # php-src no longer ships its own copy of SQLite: ext/sqlite3 and ext/pdo_sqlite both
+    # go through pkg-config ("sqlite3 >= 3.7.17", configure dies without it) and link the
+    # external library. Building it here also pins the SQLite version the phone runs, so
+    # the DB file is the same engine as on the server.
+    dep_step sqlite3 ./configure --host="$TRIPLE" --prefix="$PREFIX" \
+        --disable-shared --enable-static --disable-readline --disable-editline
+    dep_step sqlite3 make -j"$JOBS"
+    dep_step sqlite3 make install
+}
+
 # ── PHP ─────────────────────────────────────────────────────────────────────────
 # Extension set = D7 (pdo_sqlite/sqlite3 bundled, curl, openssl, mbstring, gd,
 # iconv, fileinfo, zlib). No zip/intl (D7); no XML (nothing in api/ parses XML).
@@ -231,6 +248,7 @@ build_php() {
             --without-libxml --disable-dom --disable-simplexml --disable-xml \
             --disable-xmlreader --disable-xmlwriter \
             --with-zlib --with-curl --with-openssl \
+            --with-pdo-sqlite --with-sqlite3 \
             --enable-mbstring --enable-gd --with-jpeg --with-freetype \
             --without-webp --without-avif --without-xpm --without-tiff --without-heif \
             --with-iconv="$PREFIX" \
@@ -365,6 +383,7 @@ main() {
         build_libjpeg_turbo
         build_freetype
         build_libiconv
+        build_sqlite3
     fi
 
     PHP_BINARY=''
