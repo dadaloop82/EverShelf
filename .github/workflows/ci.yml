@@ -234,7 +234,13 @@ jobs:
             if [ -n "$WF" ]; then
               echo "::warning::WORKFLOW_PAT not set — stripping workflow changes from merge commit:"
               echo "$WF"
-              git checkout origin/main -- .github/workflows/
+              # A plain `git checkout origin/main -- .github/workflows/` is not enough:
+              # it restores main's files but leaves the workflow files that exist only
+              # on develop (brand-new files) staged, and the push is refused again for
+              # exactly those. Clear the path from the index, then restore main's copy.
+              git rm -r -q --cached --ignore-unmatch .github/workflows >/dev/null
+              rm -rf .github/workflows
+              git checkout origin/main -- .github/workflows
               git diff --cached --quiet || git commit --amend --no-edit
             fi
             PUSH_TOKEN="${{ github.token }}"
