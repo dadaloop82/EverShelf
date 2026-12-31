@@ -1,0 +1,120 @@
+name: PHP for Android (libphp.so)
+
+# P0-T1 of todo/STANDALONE-APP-PLAN.md: the cross-compiled PHP runtime the standalone
+# Android app ships (decision D5/D6/D7/D30). The recipe lives in
+# scripts/build-php-android.sh — this workflow only provides the toolchain and caches.
+#
+# The artifact is what P0-T2 (the emulator PoC) puts into jniLibs/ and executes from
+# nativeLibraryDir; it is also the input of the release pipeline (P4).
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+on:
+  workflow_dispatch:
+    inputs:
+      php_version:
+        description: 'PHP version to cross-compile (D6: keep the Dockerfile major.minor)'
+        required: false
+        default: '8.6.1'
+      abis:
+        description: 'JSON array of ABIs to build'
+        required: false
+        default: '["arm64-v8a","x86_64"]'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build-php-android.sh'
+      - '.github/workflows/php-android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: php-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: libphp.so (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: ${{ fromJSON(github.event.inputs.abis || '["arm64-v8a","x86_64"]') }}
+    env:
+      PHP_VERSION: ${{ github.event.inputs.php_version || '8.6.1' }}
+      ANDROID_API: '28'
+      NDK_VERSION: '28.2.13676358'
+      BUILD_ROOT: ${{ runner.temp }}/php-android
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up host PHP
+        # php-src's configure runs PHP_PROG_PHP (>= 8.1) for build/gen_stub.php.
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: none
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config unzip
+
+      - name: Install NDK ${{ env.NDK_VERSION }}
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          NDK_DIR="$SDK/ndk/$NDK_VERSION"
+          if [ ! -d "$NDK_DIR" ]; then
+            SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            [ -x "$SM" ] || SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager | head -1)
+            [ -x "$SM" ] || { echo "::error::sdkmanager not found under $SDK"; exit 1; }
+            yes | "$SM" --licenses >/dev/null 2>&1 || true
+            "$SM" --install "ndk;$NDK_VERSION" >/dev/null
+          fi
+          test -d "$NDK_DIR/toolchains/llvm/prebuilt"
+          echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
+          sed -n 's/^Pkg\.Revision *= */NDK revision: /p' "$NDK_DIR/source.properties"
+
+      - name: Cache static dependency prefix
+        # Keyed on the recipe: any change to build-php-android.sh rebuilds the deps.
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.BUILD_ROOT }}/${{ matrix.abi }}/prefix
+          key: php-android-deps-${{ matrix.abi }}-${{ env.PHP_VERSION }}-${{ hashFiles('scripts/build-php-android.sh') }}
+
+      - name: Build libphp.so (${{ matrix.abi }})
+        env:
+          WORK_DIR: ${{ env.BUILD_ROOT }}/${{ matrix.abi }}
+          OUT_DIR: ${{ github.workspace }}/dist/php-android
+          SKIP_DEPS: ${{ steps.deps-cache.outputs.cache-hit == 'true' && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$WORK_DIR"
+          scripts/build-php-android.sh "${{ matrix.abi }}"
+
+      - name: Summary
+        run: |
+          set -euo pipefail
+          {
+            echo "### libphp.so (${{ matrix.abi }})"
+            echo '```json'
+            cat "dist/php-android/${{ matrix.abi }}/build-info.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: libphp-${{ matrix.abi }}
+          path: dist/php-android/${{ matrix.abi }}/
+          if-no-files-found: error
+          retention-days: 90
