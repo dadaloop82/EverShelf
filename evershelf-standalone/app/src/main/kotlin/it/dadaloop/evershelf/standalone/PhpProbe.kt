@@ -35,6 +35,15 @@ internal class PhpProbe(
     private val dbFile = File(filesDir, "probe.sqlite")
     private val docRoot = File(filesDir, "probe-www")
 
+    /**
+     * PHP's temp dir. `opcache.enable` is on by default for the cli-server SAPI (it is off
+     * only for the plain cli SAPI, `opcache.enable_cli=0`), and opcache's shared allocator
+     * creates a lock file — memfd_create() at API 30+, O_TMPFILE, otherwise `mkstemp()` in
+     * `opcache.lockfile_path`, which defaults to /tmp. Android has no writable /tmp, so the
+     * server died at startup: `Unable to create opcache lock file in /tmp: Permission denied`.
+     */
+    private val tmpDir = File(context.cacheDir, "tmp").apply { mkdirs() }
+
     /** What the Android build must have (D7; D30 links all of it into the one binary). */
     private val requiredModules = listOf(
         "pdo_sqlite", "sqlite3", "curl", "openssl", "mbstring", "gd", "iconv", "fileinfo",
@@ -141,7 +150,11 @@ internal class PhpProbe(
 
         val port = ServerSocket(0).use { it.localPort }
         val process = ProcessBuilder(
-            binary.absolutePath, "-n", "-S", "127.0.0.1:$port", "-t", docRoot.absolutePath,
+            binary.absolutePath, "-n",
+            "-d", "opcache.lockfile_path=${tmpDir.absolutePath}",
+            "-d", "sys_temp_dir=${tmpDir.absolutePath}",
+            "-d", "upload_tmp_dir=${tmpDir.absolutePath}",
+            "-S", "127.0.0.1:$port", "-t", docRoot.absolutePath,
         ).directory(filesDir).redirectErrorStream(true).start()
 
         val serverLog = StringBuilder()
