@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.5.1-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.5.2-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,15 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.5.2 — the standalone app boots, and you can leave it.** The first APK that reached a real
+phone could not start at all on a fresh install (it read its port file before writing it) and,
+once past that, there was no way out: the back button did nothing. Fixed, with the «Starting
+EverShelf…» that stayed on top of the loaded app, an Android 15 layout that put the header under
+the clock and the tab bar under the gesture bar, the missing launcher icon, the microphone
+refused to SHELFY, the camera prompt that opened with Settings, OPcache really on for the
+embedded PHP server, and a boot ping that could burn the rate-limit bucket the app's own
+startup check needs.
 
 **v2.5.1 — the Finish & Deduct check is green again.** The harness behind the recipe «Finish &
 Deduct» screen (`scripts/check-recipe-deduct.mjs`) had stopped running after the screen was

@@ -103,6 +103,10 @@ if ($evershelfPath === null) {
 $evershelfDeniedDirs = [
     '/data', '/logs', '/docker', '/scripts', '/tests', '/node_modules', '/standalone',
     '/mcp-server', '/evershelf-kiosk', '/evershelf-health-bridge', '/evershelf-standalone',
+    // Library code: every file here is an include, never an endpoint. Apache happily
+    // answered 200-with-an-empty-body for `/api/lib/env.php` (measured on the alpha APK);
+    // a device that *is* the server has no reason to hand out that surface at all.
+    '/api/lib',
 ];
 foreach ($evershelfDeniedDirs as $evershelfDir) {
     if (evershelfStandaloneUnder($evershelfPath, $evershelfDir)) {
@@ -140,7 +144,12 @@ if ($evershelfPath === '/') {
     return false; // the built-in server answers with index.html
 }
 if (is_dir($evershelfAbs)) {
-    evershelfStandaloneRefuse(404, "Not Found\n");
+    // `/api/v1/` is a directory too, but it is an API mount: it belongs to the rewrite
+    // below (`api/v1/index.php` answers it, exactly like mod_rewrite's `!-d` guard would
+    // if the mount were a file). Answering 404 here made a bare `/api/v1/` unreachable.
+    if (!str_starts_with($evershelfPath, '/api/')) {
+        evershelfStandaloneRefuse(404, "Not Found\n");
+    }
 }
 
 // ── 4. The API rewrites (`.htaccess:81-88`) ──────────────────────────────────

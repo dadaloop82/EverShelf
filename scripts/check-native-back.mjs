@@ -71,7 +71,9 @@ const ctx = {
     document: { getElementById: () => null },
 };
 
-runInNewContext([extractFn('_syncScanCloseWatcher'), extractFn('_syncCloseWatcher')].join('\n'), ctx);
+runInNewContext([
+    extractFn('_dismissTopSurface'), extractFn('_syncScanCloseWatcher'), extractFn('_syncCloseWatcher'),
+].join('\n'), ctx);
 
 // 1. At root dashboard with no overlay, no watcher should be armed (Back exits app).
 ctx._syncCloseWatcher();
@@ -122,4 +124,24 @@ ctx._syncCloseWatcher();
 assert.equal(ctx._scanCloseWatcher, null, 'setup-wizard must not be dismissed by CloseWatcher');
 
 assert.ok(created >= 4);
+
+// 6. The standalone Android shell's hardware back button (window.__evershelfStandaloneBack)
+//    asks the same cascade: 'true' when a surface was closed, 'false' at the root page so
+//    the shell leaves the app.
+overlay = null;
+ctx._pageHistory = [{ pageId: 'dashboard', param: null }];
+ctx._currentPageId = 'dashboard';
+runInNewContext([
+    extractFn('_dismissTopSurface'), extractFn('_standaloneBack'),
+].join('\n'), ctx);
+assert.equal(ctx._standaloneBack(), 'false', 'root dashboard with nothing open must let the shell exit');
+overlay = { id: 'modal-overlay' };
+assert.equal(ctx._standaloneBack(), 'true', 'an open dialog must be closed by the back button');
+assert.equal(overlay, null);
+assert.equal(ctx._standaloneBack(), 'false', 'after the dialog there is nothing left to dismiss');
+ctx._pageHistory = [{ pageId: 'dashboard' }, { pageId: 'inventory' }];
+ctx._currentPageId = 'inventory';
+assert.equal(ctx._standaloneBack(), 'true', 'a sub-page goes back to the previous page');
+assert.equal(ctx._currentPageId, 'dashboard');
+
 console.log('PASS: all native-back CloseWatcher checks passed.');
