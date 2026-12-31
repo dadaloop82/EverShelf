@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.5.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.5.1-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,12 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.5.1 — the Finish & Deduct check is green again.** The harness behind the recipe «Finish &
+Deduct» screen (`scripts/check-recipe-deduct.mjs`) had stopped running after the screen was
+localized: it now resolves its strings from the real English pack, the same way the app does,
+so a renamed key or a dropped placeholder breaks the check instead of passing quietly. Also a
+local `npm run build` no longer dirties `git status`: the minified files are dev-only.
 
 **v2.5.0 — a product can carry your own photo.** The picture came from Open Food Facts only, so
 a home-made jar or a market vegetable had none and a wrong catalogue picture could not be
