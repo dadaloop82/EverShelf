@@ -47,7 +47,9 @@ jobs:
       PHP_VERSION: ${{ github.event.inputs.php_version || '8.6.1' }}
       ANDROID_API: '28'
       NDK_VERSION: '28.2.13676358'
-      BUILD_ROOT: ${{ runner.temp }}/php-android
+      # NB: no BUILD_ROOT here — the `runner` context is not available in job-level
+      # env (both expression and GitHub's parser reject it: the run dies with 0 jobs).
+      # Steps use ${{ runner.temp }}/php-android inline.
 
     steps:
       - name: Checkout repository
@@ -88,12 +90,12 @@ jobs:
         id: deps-cache
         uses: actions/cache@v4
         with:
-          path: ${{ env.BUILD_ROOT }}/${{ matrix.abi }}/prefix
+          path: ${{ runner.temp }}/php-android/${{ matrix.abi }}/prefix
           key: php-android-deps-${{ matrix.abi }}-${{ env.PHP_VERSION }}-${{ hashFiles('scripts/build-php-android.sh') }}
 
       - name: Build libphp.so (${{ matrix.abi }})
         env:
-          WORK_DIR: ${{ env.BUILD_ROOT }}/${{ matrix.abi }}
+          WORK_DIR: ${{ runner.temp }}/php-android/${{ matrix.abi }}
           OUT_DIR: ${{ github.workspace }}/dist/php-android
           SKIP_DEPS: ${{ steps.deps-cache.outputs.cache-hit == 'true' && '1' || '0' }}
         run: |
