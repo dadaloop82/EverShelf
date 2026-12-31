@@ -1,0 +1,345 @@
+package it.dadaloop.evershelf.standalone
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.URL
+import java.nio.file.Files
+import java.nio.file.Paths
+import java.security.SecureRandom
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
+
+/**
+ * The on-device PHP server (todo/STANDALONE-APP-PLAN.md P2-T2).
+ *
+ * It owns everything between "the APK is installed" and "the WebView can load a page":
+ * the payload extraction into `filesDir/runtime/<version>/`, the two D9 symlinks that
+ * redirect the server's `…/data/…` references onto `filesDir/data/`, the D10 seed copy,
+ * the D11 `.env` on first boot, the D22 stable port and the libphp.so child process.
+ *
+ * Nothing here knows about the UI: [StandaloneActivity] calls [start] on a worker thread
+ * and loads [baseUrl] once it returns.
+ */
+internal class PhpRuntime(private val context: Context) {
+
+    private val filesDir: File = context.filesDir
+    private val runtimeRoot = File(filesDir, "runtime")
+    private val dataDir = File(filesDir, "data")
+    private val logsDir = File(dataDir, "logs")
+    private val backupsDir = File(dataDir, "backups")
+    private val portFile = File(filesDir, "port.txt")
+
+    /** D5: the only executable location Android still allows. */
+    private val binary = File(context.applicationInfo.nativeLibraryDir, "libphp.so")
+
+    private var process: Process? = null
+    private var drainThread: Thread? = null
+
+    /** D22: stable across launches — localStorage/IndexedDB are per-origin. */
+    var port: Int = 0
+        private set
+
+    var payloadVersion: String = ""
+        private set
+
+    /** D11/D13: the secret of the install. Never logged, never put in a URL. */
+    var apiToken: String = ""
+        private set
+
+    val baseUrl: String
+        get() = "http://127.0.0.1:$port"
+
+    /** Last lines the PHP server wrote to stdout/stderr (for the error screen only). */
+    private val serverLog = StringBuilder()
+
+    fun logTail(maxChars: Int = 2_000): String = synchronized(serverLog) {
+        val text = serverLog.toString()
+        if (text.length <= maxChars) text else text.takeLast(maxChars)
+    }
+
+    /**
+     * Prepare the runtime and start the server. Blocking — call it off the main thread.
+     * Returns the base URL the WebView has to load. Throws [IOException] with a
+     * human-readable reason; the caller shows it instead of a white screen.
+     */
+    fun start(): String {
+        if (!binary.isFile) {
+            throw IOException("libphp.so is missing from the APK (nativeLibraryDir=${binary.parent})")
+        }
+        payloadVersion = readAssetText("payload-version.json")
+            .let { JSONObject(it).getString("version") }
+        val runtimeDir = File(runtimeRoot, payloadVersion)
+        val freshPayload = !File(runtimeDir, "payload-version.json").isFile
+
+        dataDir.mkdirs()
+        logsDir.mkdirs()
+        backupsDir.mkdirs()
+
+        // D18 / P2-T5: the database of the *previous* payload is copied aside before a
+        // new payload ever boots. A migration that goes wrong is then one file away.
+        if (freshPayload) backupDatabaseBeforeUpgrade()
+
+        if (freshPayload) extractPayload(runtimeDir)
+        copySeeds(runtimeDir)
+        linkState(runtimeDir)
+        ensureEnv(runtimeDir)
+        apiToken = readTokenFromEnv()
+        purgeOldPayloads(keep = payloadVersion)
+
+        port = pickPort()
+        startServer(runtimeDir)
+        awaitPing()
+        return baseUrl
+    }
+
+    /** D15: called when the activity has been in the background long enough. */
+    fun stop() {
+        process?.let { p ->
+            p.destroy()
+            if (!p.waitFor(3, TimeUnit.SECONDS)) p.destroyForcibly()
+        }
+        process = null
+        drainThread?.join(1_000)
+        drainThread = null
+    }
+
+    // ── payload ────────────────────────────────────────────────────────────────
+
+    private fun readAssetText(name: String): String =
+        context.assets.open(name).bufferedReader().use { it.readText().trim() }
+
+    /** Expands assets/payload.zip into filesDir/runtime/<version>/ (D21). */
+    private fun extractPayload(runtimeDir: File) {
+        if (runtimeDir.exists()) runtimeDir.deleteRecursively()
+        runtimeDir.mkdirs()
+        ZipInputStream(context.assets.open("payload.zip").buffered()).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                val name = entry.name.trimStart('/')
+                if (name.isEmpty() || name.contains("..")) {
+                    entry = zip.nextEntry
+                    continue
+                }
+                val target = File(runtimeDir, name)
+                if (entry.isDirectory) {
+                    target.mkdirs()
+                } else {
+                    target.parentFile?.mkdirs()
+                    target.outputStream().buffered().use { out -> zip.copyTo(out) }
+                }
+                entry = zip.nextEntry
+            }
+        }
+        if (!File(runtimeDir, "payload-version.json").isFile) {
+            throw IOException("payload.zip did not contain payload-version.json")
+        }
+    }
+
+    /** D10: code-like data, so overwriting on every payload update is correct. */
+    private fun copySeeds(runtimeDir: File) {
+        val manifestFile = File(runtimeDir, "payload-seed-manifest.json")
+        if (!manifestFile.isFile) return
+        val manifest = JSONObject(manifestFile.readText())
+        val seedDir = File(runtimeDir, manifest.optString("dir", "payload-seeds"))
+        val seeds = manifest.optJSONArray("seeds") ?: return
+        for (i in 0 until seeds.length()) {
+            val relative = seeds.getJSONObject(i).getString("path")
+            val source = File(seedDir, relative)
+            if (!source.isFile) continue
+            val target = File(dataDir, relative)
+            target.parentFile?.mkdirs()
+            source.copyTo(target, overwrite = true)
+        }
+    }
+
+    /**
+     * D9: `runtime/<v>/data → ../../data` and `runtime/<v>/logs → ../../data/logs`.
+     * ~100 references in the server code say `EVERSHELF_ROOT . '/data/...'` or
+     * `dirname(__DIR__) . '/logs'`: the symlinks redirect all of them with no code change.
+     */
+    private fun linkState(runtimeDir: File) {
+        mapOf(
+            "data" to "../../data",
+            "logs" to "../../data/logs",
+        ).forEach { (name, target) ->
+            val link = File(runtimeDir, name)
+            // A payload never ships data/ (D25), but a real directory here would make
+            // the symlink impossible — clear it instead of crashing on boot.
+            if (link.exists() && !Files.isSymbolicLink(link.toPath())) link.deleteRecursively()
+            Files.deleteIfExists(link.toPath())
+            Files.createSymbolicLink(link.toPath(), Paths.get(target))
+        }
+    }
+
+    /** D11: first boot only. After that the file belongs to the household. */
+    private fun ensureEnv(runtimeDir: File) {
+        val envFile = File(dataDir, ".env")
+        if (envFile.isFile && envFile.length() > 0) return
+        val template = File(runtimeDir, "env.template")
+        val text = if (template.isFile) template.readText() else
+            "API_TOKEN=__API_TOKEN__\nALLOWED_HOSTS=127.0.0.1,localhost\nAPP_LANG=__APP_LANG__\nEVERSHELF_STANDALONE=1\n"
+        val token = randomToken()
+        val rendered = text
+            .replace("__API_TOKEN__", token)
+            .replace("__APP_LANG__", deviceLanguage())
+        envFile.writeText(rendered)
+        // The only secret of the install: owner-only, like the server's .env.
+        envFile.setReadable(false, false)
+        envFile.setReadable(true, true)
+        envFile.setWritable(false, false)
+        envFile.setWritable(true, true)
+    }
+
+    private fun randomToken(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+    }
+
+    /** D11: the household's language, if the device speaks one of the seven. */
+    private fun deviceLanguage(): String {
+        val supported = setOf("it", "en", "de", "fr", "es", "zh", "pt")
+        val language = Locale.getDefault().language.lowercase(Locale.ROOT)
+        return if (language in supported) language else "en"
+    }
+
+    private fun readTokenFromEnv(): String {
+        val envFile = File(dataDir, ".env")
+        if (!envFile.isFile) return ""
+        return envFile.readLines()
+            .firstOrNull { it.trimStart().startsWith("API_TOKEN=") }
+            ?.substringAfter("API_TOKEN=")
+            ?.trim()
+            ?.trim('"', '\'')
+            .orEmpty()
+    }
+
+    /** P2-T5: filesDir/data/backups/pre-upgrade-<version>.db, written once per payload. */
+    private fun backupDatabaseBeforeUpgrade() {
+        val db = File(dataDir, "evershelf.db")
+        if (!db.isFile || db.length() == 0L) return
+        val target = File(backupsDir, "pre-upgrade-$payloadVersion.db")
+        if (target.isFile) return
+        target.parentFile?.mkdirs()
+        db.copyTo(target, overwrite = true)
+        // The -wal/-shm siblings belong to the same snapshot while the server is down.
+        listOf("-wal", "-shm").forEach { suffix ->
+            val sidecar = File(dataDir, "evershelf.db$suffix")
+            if (sidecar.isFile) sidecar.copyTo(File(backupsDir, "pre-upgrade-$payloadVersion.db$suffix"), overwrite = true)
+        }
+    }
+
+    /** Old payloads are 25 MB each: keep only the one we are running. */
+    private fun purgeOldPayloads(keep: String) {
+        runtimeRoot.listFiles()?.forEach { dir ->
+            if (dir.isDirectory && dir.name != keep) dir.deleteRecursively()
+        }
+    }
+
+    // ── server ─────────────────────────────────────────────────────────────────
+
+    /** D22: reuse the persisted port while it is free, else the first free in the range. */
+    private fun pickPort(): Int {
+        val previous = portFile.readText().trim().toIntOrNull()
+        if (previous != null && previous in PORT_RANGE && isFree(previous)) return previous
+        for (candidate in PORT_RANGE) {
+            if (isFree(candidate)) {
+                portFile.writeText(candidate.toString())
+                return candidate
+            }
+        }
+        throw IOException("no free port in $PORT_RANGE")
+    }
+
+    private fun isFree(candidate: Int): Boolean = try {
+        ServerSocket().use { socket ->
+            socket.reuseAddress = true
+            socket.bind(InetSocketAddress("127.0.0.1", candidate))
+        }
+        true
+    } catch (e: IOException) {
+        false
+    }
+
+    /** D8/D14: the CLI server, with the router and the sandbox paths. */
+    private fun startServer(runtimeDir: File) {
+        val uploads = File(context.cacheDir, "uploads").apply { mkdirs() }
+        val temps = File(context.cacheDir, "tmp").apply { mkdirs() }
+        val command = listOf(
+            binary.absolutePath,
+            "-n",
+            "-d", "memory_limit=256M",
+            "-d", "max_execution_time=300",
+            "-d", "display_errors=0",
+            "-d", "log_errors=1",
+            "-d", "error_log=${File(logsDir, "php_error.log").absolutePath}",
+            "-d", "upload_tmp_dir=${uploads.absolutePath}",
+            "-d", "sys_temp_dir=${temps.absolutePath}",
+            "-S", "127.0.0.1:$port",
+            "-t", runtimeDir.absolutePath,
+            File(runtimeDir, "router.php").absolutePath,
+        )
+        val builder = ProcessBuilder(command)
+            .directory(runtimeDir)
+            .redirectErrorStream(true)
+        builder.environment().apply {
+            put("EVERSHELF_ENV_FILE", File(dataDir, ".env").absolutePath)
+            put("PHP_CLI_SERVER_WORKERS", "4")
+            put("TMPDIR", context.cacheDir.absolutePath)
+            put("HOME", filesDir.absolutePath)
+        }
+        val started = builder.start()
+        process = started
+        val drain = Thread {
+            started.inputStream.bufferedReader().forEachLine { line ->
+                synchronized(serverLog) { serverLog.appendLine(line) }
+            }
+        }
+        drain.isDaemon = true
+        drain.start()
+        drainThread = drain
+    }
+
+    /** D8: the gate — `api/ping` is a public action, so it answers without the token. */
+    private fun awaitPing() {
+        val deadline = System.currentTimeMillis() + PING_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline) {
+            if (process?.isAlive == false) break
+            val body = httpGet("$baseUrl/api/ping")
+            if (body != null && body.contains("\"ok\":true")) return
+            Thread.sleep(200)
+        }
+        val tail = logTail()
+        stop()
+        throw IOException("the PHP server never answered on $baseUrl" + if (tail.isBlank()) "" else "\n$tail")
+    }
+
+    private fun httpGet(url: String): String? = try {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 2_000
+            readTimeout = 5_000
+            requestMethod = "GET"
+        }
+        try {
+            if (connection.responseCode in 200..299) {
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } else null
+        } finally {
+            connection.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    companion object {
+        /** D22: the fixed range; the port is not a secret, the token is. */
+        private val PORT_RANGE = 47800..47899
+        private const val PING_TIMEOUT_MS = 30_000L
+    }
+}

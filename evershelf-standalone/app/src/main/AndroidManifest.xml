@@ -1,31 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  P0-T2 probe manifest — the minimum that lets the app start and talk to its own loopback
-  server. The hardened manifest (network_security_config, dataExtractionRules, SAF,
-  FileProvider, …) is P2-T1 of todo/STANDALONE-APP-PLAN.md.
+  EverShelf standalone — the pantry manager running entirely on the phone: a WebView over a
+  cross-compiled PHP runtime (libphp.so) serving the same payload the server ships
+  (todo/STANDALONE-APP-PLAN.md P2-T1).
+
+  allowBackup=false + dataExtractionRules: nothing leaves the device on its own (D18).
+  extractNativeLibs=true / useLegacyPackaging: the only place Android still lets us
+  exec() a binary (D5).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- the PHP CLI server binds 127.0.0.1 and the WebView will connect to it -->
+    <!-- the PHP CLI server binds 127.0.0.1 and the WebView connects to it -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- barcode / expiry scanning: the WebView asks for the camera (P3) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:extractNativeLibs="true"
-        android:label="EverShelf PoC"
+        android:fullBackupContent="@xml/backup_rules"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <!-- The probe is the launcher activity: `adb shell am start -n` and a tap do the same. -->
+        <!-- D15: one activity, the app dies with it. -->
         <activity
-            android:name=".ProbeActivity"
+            android:name=".StandaloneActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="true"
-            android:label="EverShelf PoC">
+            android:label="@string/app_name"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- P0-T2 probe: no launcher icon, only an explicit `am start -n` from CI
+             (scripts/standalone-poc-emulator.sh). Kept so the D5 gate stays runnable. -->
+        <activity
+            android:name=".ProbeActivity"
+            android:exported="true"
+            android:label="EverShelf PoC" />
 
     </application>
 

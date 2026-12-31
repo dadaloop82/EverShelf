@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher label. "EverShelf" is the product name in every locale. -->
+    <string name="app_name">EverShelf</string>
+    <string name="app_name_debug">EverShelf dev</string>
+</resources>

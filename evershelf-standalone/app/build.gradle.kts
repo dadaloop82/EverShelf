@@ -1,9 +1,31 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// D19: versionName is the EverShelf version and versionCode is derived from it
+// (major*10_000_000 + minor*100_000 + patch*1_000 + 900), never typed by hand.
+// CI passes both from dist/payload.zip's payload-version.json:
+//   gradle assembleRelease -PstandaloneVersionName=2.5.1 -PstandaloneVersionCode=20501900
+val standaloneVersionName: String = (findProperty("standaloneVersionName") as String?) ?: "0.0.0-dev"
+val standaloneVersionCode: Int = (findProperty("standaloneVersionCode") as String?)?.toIntOrNull() ?: 1
+
+// Same signing convention as evershelf-kiosk: a git-ignored keystore.properties at the
+// project root, or the matching environment variables (CI, from GitHub Secrets). D32:
+// the alpha is signed with the *kiosk* keystore — one household keystore, and a
+// different applicationId, so kiosk and standalone install side by side.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.isFile) f.inputStream().use { load(it) }
+}
+
+fun signingValue(propKey: String, envKey: String): String? =
+    keystoreProps.getProperty(propKey) ?: System.getenv(envKey)
+
+val releaseStoreFile = signingValue("storeFile", "STANDALONE_STORE_FILE")
 
 android {
     namespace = "it.dadaloop.evershelf.standalone"
@@ -14,8 +36,19 @@ android {
         // D3: Android 9+. Health Connect needs 9+, and 32-bit phones are not a target.
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-poc"
+        versionCode = standaloneVersionCode
+        versionName = standaloneVersionName
+    }
+
+    signingConfigs {
+        create("release") {
+            if (releaseStoreFile != null) {
+                storeFile = file(releaseStoreFile)
+                storePassword = signingValue("storePassword", "STANDALONE_STORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "STANDALONE_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "STANDALONE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -26,6 +59,9 @@ android {
         }
         release {
             isMinifyEnabled = false
+            if (releaseStoreFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -51,8 +87,8 @@ kotlin {
     }
 }
 
-// P0-T2 ships no dependency on purpose: the probe is framework-only so that the only
-// unknown in the build is the PHP binary itself. P2-T1 brings the kiosk stack
-// (appcompat / material / webkit / viewBinding).
+// Framework-only on purpose: the PHP runtime is a ProcessBuilder child, the UI is a
+// WebView and the bridge is @JavascriptInterface. No appcompat / material / kiosk
+// stack — every dependency would be one more thing the APK carries.
 dependencies {
 }
