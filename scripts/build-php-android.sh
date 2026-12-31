@@ -268,6 +268,19 @@ build_php() {
         die 'HAVE_RES_NSEARCH/HAVE_DN_SKIPNAME are still defined in main/php_config.h'
     fi
 
+    # Upstream guards `dtablesize = getdtablesize()` with HAVE_UNISTD_H (php_fopen_wrapper.c),
+    # a header bionic does have — while getdtablesize() itself does not exist there and
+    # configure correctly leaves HAVE_GETDTABLESIZE undefined. clang turns the implicit
+    # declaration into an error, so the php://fd/ sanity check uses sysconf() instead.
+    if grep -q 'dtablesize = getdtablesize();' ext/standard/php_fopen_wrapper.c; then
+        sed -i 's|dtablesize = getdtablesize();|dtablesize = (int) sysconf(_SC_OPEN_MAX); if (dtablesize <= 0) { dtablesize = INT_MAX; }|' \
+            ext/standard/php_fopen_wrapper.c
+        grep -q 'sysconf(_SC_OPEN_MAX)' ext/standard/php_fopen_wrapper.c \
+            || die 'failed to patch php_fopen_wrapper.c (getdtablesize)'
+    else
+        note 'php_fopen_wrapper.c: getdtablesize() not found — nothing to patch'
+    fi
+
     # `make` builds every SAPI; only sapi/cli/php is linked (and renamed to libphp.so).
     dep_step php make -j"$JOBS"
     [ -x sapi/cli/php ] || die 'sapi/cli/php was not built'
