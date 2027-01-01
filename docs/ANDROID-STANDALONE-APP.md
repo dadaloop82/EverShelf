@@ -235,6 +235,34 @@ Key constraints to design around:
 | Google Drive backup / local backup | Google Drive OAuth still works via outbound HTTPS; local backup to `filesDir` + SAF export | OAuth redirect URI needs Android-compatible flow (custom scheme/loopback) — evaluate in phase 2 |
 | Kiosk mode/screensaver | PWA screensaver works in WebView; kiosk Android app remains separate | Standalone app is a normal phone/tablet app; not a kiosk launcher |
 
+### 6.2.1 What the phone does not have (the `EVERSHELF_STANDALONE` gate)
+
+Implemented in v2.6.1. The shell writes `EVERSHELF_STANDALONE=1` into the device `.env`
+(`standalone/env.template`), so the *same* payload can tell the two installs apart without a
+second build. Where the flag is on:
+
+- **The router refuses the integrations** — `evershelfStandaloneBlocksAction()`
+  (`api/lib/standalone.php`) covers `ha_*`, `mealie_*`, notifications (ntfy/webhook/web push/
+  Telegram), the ICS calendar feed, `gdrive_*`, the Health Connect bridge, `bring_*`,
+  `pairing_code`, `api_manifest`, the automation batch/event endpoints, the LAN discovery
+  beacon and `check_update` (the shell updates itself, `UpdateChecker.kt`). They answer
+  `{"success":true,"standalone":true,"ignored":true}` — the same honest no-op shape the demo
+  gate uses — instead of hanging on a network timeout.
+- **The interface hides them** — the elements carry `data-server-only` in `index.html` and one
+  CSS rule (`html.is-standalone [data-server-only]`) removes them: the whole «Avvisi e
+  integrazioni» group, the Security tab, the Mealie and Google Drive cards, the Bring!
+  provider switch, the Health Bridge block and the pairing card in Info. The settings
+  checklist, the setup wizard and the settings search drop the same rows
+  (`_SERVER_ONLY_SETTINGS_TABS`, `serverOnly` on the Drive row).
+- **The AI is untouched**: provider key, recipe generation, SHELFY chat, receipt OCR, product
+  hints. A phone has internet; the model is the one online service the app still needs.
+- Kept on purpose because none of them needs a server of ours: the built-in shopping list, the
+  local backup/export, the expiry calendar inside the app, the weather lookup and the open
+  barcode/price catalogues.
+- The gate is guarded by `scripts/check-standalone-gate.php` (every blocked name is a real
+  route, no AI action is listed, the hidden tabs match `index.html`) and exercised end to end
+  by `scripts/check-standalone-loopback.sh` on the booted payload.
+
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run
 the PHP/SQLite logic, AI server routes, cron, imports and file APIs. The standalone app needs
