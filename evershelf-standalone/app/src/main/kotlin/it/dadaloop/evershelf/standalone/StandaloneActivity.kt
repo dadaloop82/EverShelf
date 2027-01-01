@@ -8,13 +8,17 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
 import android.util.TypedValue
@@ -34,15 +38,20 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The one screen of the standalone app (todo/STANDALONE-APP-PLAN.md P2-T3).
@@ -50,6 +59,11 @@ import java.io.File
  * A hardened WebView over the PHP runtime on 127.0.0.1. No appcompat, no material, no
  * layout XML: the UI is the payload, the activity only gives it a window and the D12
  * bridge.
+ *
+ * Before the first frame of that payload there is the boot surface (2.6.0): a branded
+ * emerald screen that names what the app is doing — requirements of this device, app
+ * update, EverShelf update, PHP engine, interface — with the version, the build date and
+ * the project link. It covers the WebView, so it MUST be hidden when the page is in.
  */
 class StandaloneActivity : Activity() {
 
@@ -57,10 +71,26 @@ class StandaloneActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var root: FrameLayout
     /** The boot/error surface. It covers the WebView, so it MUST be hidden on page load. */
-    private lateinit var status: LinearLayout
-    private lateinit var statusProgress: ProgressBar
-    private lateinit var statusMessage: TextView
-    private lateinit var statusButtons: LinearLayout
+    private lateinit var splash: ScrollView
+    /** The five rows of the boot checklist (hidden while a failure is on screen). */
+    private lateinit var stepsBox: LinearLayout
+    private lateinit var errorBox: LinearLayout
+    private lateinit var errorMessage: TextView
+    private lateinit var errorButtons: LinearLayout
+
+    private lateinit var stepRequirements: SplashStep
+    private lateinit var stepAppUpdate: SplashStep
+    private lateinit var stepEvershelf: SplashStep
+    private lateinit var stepRuntime: SplashStep
+    private lateinit var stepUi: SplashStep
+
+    /** When the splash appeared: the payload's own preloader needs a beat, not a flash. */
+    private var splashShownAt = 0L
+    /** The boot dialog on screen, if any (dismissed in onDestroy so it cannot leak). */
+    private var bootDialog: AlertDialog? = null
+    /** An APK that is verified and only waits for the «install unknown apps» grant. */
+    private var pendingInstall: File? = null
+    private var pendingInstallVersion: String = ""
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingPermissionRequest: PermissionRequest? = null
@@ -104,25 +134,41 @@ class StandaloneActivity : Activity() {
      * and the padding below would be applied twice.
      */
     private fun goEdgeToEdge() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        window.setDecorFitsSystemWindows(false)
-        // The DecorView's own controller, never `window.insetsController`: that one goes
-        // through PhoneWindow.mDecor and throws a NullPointerException (not a null result)
-        // when the decor has not been installed yet.
-        val controller = window.decorView.windowInsetsController ?: return
-        // White payload on a light theme: dark clock/battery icons, or they disappear.
-        controller.setSystemBarsAppearance(
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        }
+        // The splash is emerald with white text: light icons until the page is in.
+        applySystemBarAppearance(lightPage = false)
+    }
+
+    /**
+     * White icons while the emerald splash is up, dark ones once the payload (a light page)
+     * is on screen — from 2.6.0 the two surfaces live in the same window.
+     */
+    private fun applySystemBarAppearance(lightPage: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // The DecorView's own controller, never `window.insetsController`: that one goes
+            // through PhoneWindow.mDecor and throws a NullPointerException (not a null
+            // result) when the decor has not been installed yet (v2.5.3).
+            val controller = window.decorView.windowInsetsController ?: return
+            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            controller.setSystemBarsAppearance(if (lightPage) mask else 0, mask)
+            return
+        }
+        // API 28/29: the window still fits the system bars, so their colour is ours to set.
+        window.statusBarColor = getColor(if (lightPage) R.color.page_background else R.color.splash_mid)
+        window.navigationBarColor = getColor(if (lightPage) R.color.page_background else R.color.splash_bottom)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility =
+            if (lightPage) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0
     }
 
     // ── UI ─────────────────────────────────────────────────────────────────────
 
     private fun buildUi() {
         root = FrameLayout(this).apply {
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(getColor(R.color.page_background))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
@@ -131,47 +177,288 @@ class StandaloneActivity : Activity() {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
-        status = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(64, 64, 64, 64)
-            visibility = View.GONE
-            // Swallow taps while it is up: a boot or error surface must not let a touch
-            // reach the WebView behind it.
-            setOnClickListener { /* the surface is the only thing on screen */ }
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        }
-        statusProgress = ProgressBar(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        statusMessage = TextView(this).apply {
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#1f2937"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setPadding(0, 48, 0, 48)
-        }
-        statusButtons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-            addView(Button(this@StandaloneActivity).apply {
-                text = getString(R.string.action_retry)
-                setOnClickListener { boot() }
-            })
-            addView(Button(this@StandaloneActivity).apply {
-                text = getString(R.string.action_details)
-                setOnClickListener { showErrorDetailsDialog() }
-            })
-        }
-        status.addView(statusProgress)
-        status.addView(statusMessage)
-        status.addView(statusButtons)
+        splash = buildSplash()
         root.addView(webView)
-        root.addView(status)
+        root.addView(splash)
         setContentView(root)
         hardenWebView()
+    }
+
+    // ── the boot surface ───────────────────────────────────────────────────────
+
+    /**
+     * The emerald screen of 2.6.0: brand, version and build date, the five steps the app
+     * goes through, the project link — and, when something fails, the error with its two
+     * buttons in the same place (no second screen, no white flash).
+     *
+     * A ScrollView because a phone in landscape is shorter than this content, and because
+     * an error message is a paragraph.
+     */
+    private fun buildSplash(): ScrollView {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(28), dp(30), dp(28), dp(22))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        // The badge: the launcher icon in a white rounded square — the same green-on-white
+        // pair the phone shows on its home screen.
+        val badge = FrameLayout(this).apply {
+            background = rounded(Color.WHITE, 30)
+            elevation = dp(6).toFloat()
+            layoutParams = LinearLayout.LayoutParams(dp(100), dp(100))
+        }
+        badge.addView(ImageView(this).apply {
+            setImageResource(R.drawable.splash_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(dp(84), dp(84), Gravity.CENTER)
+        })
+        content.addView(badge)
+
+        content.addView(label(getString(R.string.app_name), 30f, getColor(R.color.splash_text), Typeface.BOLD).apply {
+            letterSpacing = 0.03f
+            setPadding(0, dp(14), 0, 0)
+        })
+        content.addView(label(getString(R.string.splash_tagline), 13f, getColor(R.color.splash_text_soft)).apply {
+            setPadding(0, dp(2), 0, 0)
+        })
+
+        // Version + build date: the two things a bug report always needs and nobody finds
+        // on a phone.
+        val payload = AppInfo.payload(this)
+        content.addView(TextView(this).apply {
+            text = getString(R.string.splash_version_chip,
+                AppInfo.versionName(this@StandaloneActivity), AppInfo.versionCode(this@StandaloneActivity))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextColor(getColor(R.color.splash_text))
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(14), dp(5), dp(14), dp(5))
+            background = rounded(getColor(R.color.splash_pill), 999)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(16) }
+        })
+        val buildDate = AppInfo.formatBuildDate(payload?.builtAt)
+        content.addView(label(
+            if (buildDate != null) getString(R.string.splash_build_date, buildDate)
+            else getString(R.string.splash_build_date_unknown),
+            11.5f, getColor(R.color.splash_text_faint)).apply { setPadding(0, dp(7), 0, 0) })
+        if (!payload?.commit.isNullOrEmpty()) {
+            content.addView(label(
+                getString(R.string.splash_build_commit, payload?.commit.orEmpty().take(8)),
+                11f, getColor(R.color.splash_text_faint)).apply { setPadding(0, dp(2), 0, 0) })
+        }
+
+        // The checklist: five rows that fill in as the boot goes on.
+        stepsBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(24) }
+        }
+        stepRequirements = SplashStep(R.string.splash_step_requirements)
+        stepAppUpdate = SplashStep(R.string.splash_step_app_update)
+        stepEvershelf = SplashStep(R.string.splash_step_evershelf_update)
+        stepRuntime = SplashStep(R.string.splash_step_runtime)
+        stepUi = SplashStep(R.string.splash_step_ui)
+        listOf(stepRequirements, stepAppUpdate, stepEvershelf, stepRuntime, stepUi)
+            .forEach { stepsBox.addView(it.row) }
+        content.addView(stepsBox)
+
+        // The failure surface lives in the same place as the checklist: it replaces it.
+        errorBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(28) }
+        }
+        errorMessage = label("", 14f, getColor(R.color.splash_text)).apply {
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        errorButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(18), 0, 0)
+        }
+        errorButtons.addView(pill(getString(R.string.action_retry), primary = true) { boot() })
+        errorButtons.addView(pill(getString(R.string.action_details), primary = false) { showErrorDetailsDialog() }
+            .apply {
+                // A View's layoutParams is null until it is attached: set them here, not after.
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { leftMargin = dp(10) }
+            })
+        errorBox.addView(errorMessage)
+        errorBox.addView(errorButtons)
+        content.addView(errorBox)
+
+        // The footer: where the project lives, who writes it, what it costs.
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(24) }
+        }
+        footer.addView(label(getString(R.string.splash_repo_link), 12.5f, getColor(R.color.splash_text)).apply {
+            paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+            setOnClickListener { openExternally(Uri.parse(AppInfo.REPO_URL)) }
+        })
+        footer.addView(label(getString(R.string.splash_author, AppInfo.AUTHOR), 11.5f,
+            getColor(R.color.splash_text_soft)).apply { setPadding(0, dp(4), 0, 0) })
+        footer.addView(label(getString(R.string.splash_free), 11f,
+            getColor(R.color.splash_text_faint)).apply { setPadding(0, dp(2), 0, 0) })
+        footer.addView(label(getString(R.string.splash_powered), 11f,
+            getColor(R.color.splash_text_faint)).apply { setPadding(0, dp(2), 0, 0) })
+        content.addView(footer)
+
+        return ScrollView(this).apply {
+            isFillViewport = true
+            // Swallow taps while it is up: the boot surface must not let a touch through to
+            // the WebView behind it.
+            setOnClickListener { /* the surface is the only thing on screen */ }
+            isVerticalScrollBarEnabled = false
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
+                getColor(R.color.splash_top), getColor(R.color.splash_mid), getColor(R.color.splash_bottom)))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            addView(content)
+        }
+    }
+
+    // ── small view helpers (this app has no layout XML) ────────────────────────
+
+    /** dp → px. */
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /** A rounded rectangle: the version pill, the badge, the buttons. */
+    private fun rounded(fill: Int, radiusDp: Int, strokeColor: Int? = null, strokeDp: Int = 1): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(fill)
+            cornerRadius = dp(radiusDp).toFloat()
+            if (strokeColor != null) setStroke(dp(strokeDp), strokeColor)
+        }
+
+    /** A one-line text view on the splash. */
+    private fun label(text: String, sizeSp: Float, color: Int, style: Int = Typeface.NORMAL): TextView =
+        TextView(this).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            setTextColor(color)
+            setTypeface(typeface, style)
+        }
+
+    /** Retry / Details: a white pill and an outlined one, the only two buttons of the splash. */
+    private fun pill(caption: String, primary: Boolean, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = caption
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(if (primary) getColor(R.color.splash_cta_text) else Color.WHITE)
+            setPadding(dp(20), dp(11), dp(20), dp(11))
+            background = if (primary) rounded(Color.WHITE, 999)
+            else rounded(Color.TRANSPARENT, 999, strokeColor = Color.WHITE, strokeDp = 2)
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    /**
+     * One row of the boot checklist: a mark in a fixed 22dp slot, the label, and the outcome
+     * on the right. The height never changes — the slot swaps the dot for a spinner in
+     * place, so the list does not jump while it fills in.
+     *
+     * Every state function posts itself to the main thread: the boot runs on a worker and
+     * the call sites stay readable.
+     */
+    private inner class SplashStep(labelRes: Int) {
+        val row: LinearLayout = LinearLayout(this@StandaloneActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(7), 0, dp(7))
+        }
+        private val mark: TextView
+        private val spinner: ProgressBar
+        private val detail: TextView
+
+        init {
+            val slot = FrameLayout(this@StandaloneActivity).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
+            }
+            mark = TextView(this@StandaloneActivity).apply {
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                text = "•"
+                setTextColor(getColor(R.color.splash_text_faint))
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+            spinner = ProgressBar(this@StandaloneActivity, null, android.R.attr.progressBarStyleSmall).apply {
+                visibility = View.GONE
+                indeterminateTintList = ColorStateList.valueOf(Color.WHITE)
+                layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+            }
+            slot.addView(mark)
+            slot.addView(spinner)
+            detail = label("", 12f, getColor(R.color.splash_text_soft)).apply {
+                gravity = Gravity.END
+                setPadding(dp(8), 0, 0, 0)
+            }
+            row.addView(slot)
+            row.addView(label(getString(labelRes), 14f, getColor(R.color.splash_text)).apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { leftMargin = dp(10) }
+            })
+            row.addView(detail)
+        }
+
+        /** Not reached yet: a dim dot. */
+        fun pending(text: String = "") = state("•", getColor(R.color.splash_text_faint),
+            spinning = false, text, getColor(R.color.splash_text_soft), null)
+
+        /** Running: the spinner in the slot — this is where the boot is waiting. */
+        fun active(text: String = "") = state(null, 0,
+            spinning = true, text, getColor(R.color.splash_text), null)
+
+        /** Done: the tick and, on the right, what came of it. */
+        fun done(text: String = "") = state("✓", getColor(R.color.splash_ok),
+            spinning = false, text, getColor(R.color.splash_text_soft), null)
+
+        /** A fact, not a pass — «up to date», «no connection». [onClick] opens the changelog. */
+        fun note(text: String, onClick: (() -> Unit)? = null) = state("•", getColor(R.color.splash_text),
+            spinning = false, text, getColor(R.color.splash_text), onClick)
+
+        /** A step that could not complete: red cross and the reason. */
+        fun failed(text: String) = state("✕", getColor(R.color.splash_fail),
+            spinning = false, text, getColor(R.color.splash_fail), null)
+
+        private fun state(
+            markText: String?,
+            markColor: Int,
+            spinning: Boolean,
+            detailText: String,
+            detailColor: Int,
+            onClick: (() -> Unit)?,
+        ) = runOnUiThread {
+            if (markText != null) {
+                mark.text = markText
+                mark.setTextColor(markColor)
+                mark.visibility = View.VISIBLE
+            } else {
+                mark.visibility = View.GONE
+            }
+            spinner.visibility = if (spinning) View.VISIBLE else View.GONE
+            detail.text = detailText
+            detail.setTextColor(detailColor)
+            row.isClickable = onClick != null
+            row.setOnClickListener(onClick)
+        }
     }
 
     /** D13: the WebView rules, in one place. */
@@ -217,10 +504,10 @@ class StandaloneActivity : Activity() {
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                // The status surface covers the WebView: when nothing hid it, «Starting
+                // The boot surface covers the WebView: when nothing hid it, «Starting
                 // EverShelf…» stayed on screen above the loaded app forever (first real
                 // device run). A main-frame failure keeps it — the error is the message.
-                if (!mainFrameFailed) hideStatus()
+                if (!mainFrameFailed) hideSplash()
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
@@ -348,14 +635,13 @@ class StandaloneActivity : Activity() {
 
     private fun boot() {
         mainFrameFailed = false
-        showBootStatus(getString(R.string.status_starting))
+        lastErrorDetails = ""
+        splashShownAt = SystemClock.uptimeMillis()
+        resetSplash()
+        applySystemBarAppearance(lightPage = false)
         Thread {
             try {
-                val url = runtime.start()
-                runOnUiThread {
-                    invalidateWebViewCacheIfPayloadChanged()
-                    webView.loadUrl(url)
-                }
+                runBootSequence()
             } catch (e: Exception) {
                 // The first alpha showed the raw exception (a path and `ENOENT`) with
                 // nothing in logcat: one real phone report later this is a human message,
@@ -385,6 +671,100 @@ class StandaloneActivity : Activity() {
         }.start()
     }
 
+    /**
+     * The boot, in the order the splash lists it: can this device run EverShelf, is there a
+     * newer APK, is there a newer EverShelf, then the PHP runtime and the page.
+     *
+     * Runs on a worker thread. The two update checks are the only blocking network calls the
+     * app makes outside the WebView, and each carries its own timeout (see UpdateChecker).
+     */
+    private fun runBootSequence() {
+        // 1 — the device.
+        val checks = BootChecks.run(applicationContext)
+        val failed = checks.filter { !it.ok && it.blocking }
+        if (failed.isNotEmpty()) {
+            val details = checks.joinToString("\n") { r ->
+                (if (r.ok) "ok   " else "FAIL ") + getString(r.label) +
+                    (if (r.detail.isBlank()) "" else " " + r.detail)
+            }
+            Log.e(TAG, "boot checks failed:\n$details")
+            val lines = failed.joinToString("\n") { "• " + getString(it.label) +
+                (if (it.detail.isBlank()) "" else " — " + it.detail) }
+            showError(getString(R.string.splash_requirements_title) + "\n\n" + lines, details)
+            return
+        }
+        stepRequirements.done(getString(R.string.splash_checks_ok, checks.size))
+
+        val online = BootChecks.isOnline(applicationContext)
+        val versionName = AppInfo.versionName(applicationContext)
+        val versionCode = AppInfo.versionCode(applicationContext)
+        val payloadVersion = AppInfo.payload(applicationContext)?.version.orEmpty()
+
+        // 2 — a newer APK on GitHub (it carries the payload with it, D19).
+        val release = if (online) {
+            stepAppUpdate.active()
+            try { UpdateChecker.checkApp(versionName, versionCode) } catch (e: Exception) { null }
+        } else {
+            null
+        }
+        if (!online) {
+            stepAppUpdate.note(getString(R.string.splash_offline))
+        } else if (release == null) {
+            stepAppUpdate.done(getString(R.string.splash_up_to_date))
+        } else {
+            stepAppUpdate.note(getString(R.string.splash_update_available, release.version))
+            val message = buildString {
+                append(getString(R.string.update_current, versionName, versionCode,
+                    release.version, release.versionCode))
+                append("\n\n")
+                append(release.changelog.ifBlank { getString(R.string.update_no_changelog) })
+            }
+            val install = askOnUi(
+                getString(R.string.update_title, release.version), message,
+                getString(R.string.update_install), getString(R.string.update_later))
+            if (install) applyUpdate(release)
+        }
+
+        // 3 — a newer EverShelf than the payload inside this APK: the phone cannot install
+        // it on its own, but «your app is old» must not be a silent dead end.
+        val webRelease = if (online && payloadVersion.isNotEmpty()) {
+            stepEvershelf.active()
+            try { UpdateChecker.checkWeb(payloadVersion) } catch (e: Exception) { null }
+        } else {
+            null
+        }
+        if (!online) {
+            stepEvershelf.note(getString(R.string.splash_offline))
+        } else if (webRelease == null) {
+            stepEvershelf.done(getString(R.string.splash_up_to_date))
+        } else if (release != null) {
+            stepEvershelf.done(getString(R.string.splash_web_pending_apk, webRelease.version))
+        } else {
+            stepEvershelf.note(getString(R.string.splash_web_pending, webRelease.version)) {
+                showChangelog(webRelease)
+            }
+        }
+
+        // 4 — the PHP runtime: unpack the payload, serve it, wait for the first answer.
+        stepRuntime.active(getString(R.string.splash_runtime_prepare))
+        val url = runtime.start { step ->
+            stepRuntime.active(when (step) {
+                PhpRuntime.BootStep.PREPARE -> getString(R.string.splash_runtime_prepare)
+                PhpRuntime.BootStep.EXTRACT -> getString(R.string.splash_runtime_extract)
+                PhpRuntime.BootStep.SERVER -> getString(R.string.splash_runtime_server)
+                PhpRuntime.BootStep.PING -> getString(R.string.splash_runtime_wait)
+            })
+        }
+        stepRuntime.done(getString(R.string.splash_runtime_ready))
+
+        // 5 — the payload's own preloader takes over from here (hideSplash on load).
+        stepUi.active(getString(R.string.splash_ui_loading))
+        runOnUiThread {
+            invalidateWebViewCacheIfPayloadChanged()
+            webView.loadUrl(url)
+        }
+    }
+
     /** D23: a new payload ships new `?v=` URLs, but the WebView cache is cleared anyway. */
     private fun invalidateWebViewCacheIfPayloadChanged() {
         val prefs = getSharedPreferences("standalone", MODE_PRIVATE)
@@ -405,25 +785,50 @@ class StandaloneActivity : Activity() {
         }.start()
     }
 
-    /** The boot surface: spinner + one line. Hidden the moment the page has loaded. */
-    private fun showBootStatus(message: String) {
-        statusMessage.text = message
-        statusProgress.visibility = View.VISIBLE
-        statusButtons.visibility = View.GONE
-        status.visibility = View.VISIBLE
+    /** Back to the top of the checklist: every step pending, the failure box hidden. */
+    private fun resetSplash() = runOnUiThread {
+        splash.animate().cancel()
+        splash.alpha = 1f
+        splash.visibility = View.VISIBLE
+        splash.scrollTo(0, 0)
+        stepsBox.visibility = View.VISIBLE
+        errorBox.visibility = View.GONE
+        listOf(stepRequirements, stepAppUpdate, stepEvershelf, stepRuntime, stepUi)
+            .forEach { it.pending() }
     }
 
-    private fun hideStatus() {
-        status.visibility = View.GONE
+    /**
+     * The payload's first frame is in: fade the boot surface out. `MIN_SPLASH_MS` is a floor
+     * (a splash that blinks for 200 ms reads as a glitch), the fade is long enough that the
+     * payload's own preloader — the same emerald — takes over without a flash of white.
+     */
+    private fun hideSplash() {
+        if (splash.visibility != View.VISIBLE) return
+        val shown = SystemClock.uptimeMillis() - splashShownAt
+        main.postDelayed({
+            if (mainFrameFailed || splash.visibility != View.VISIBLE) return@postDelayed
+            stepUi.done(getString(R.string.splash_ready))
+            splash.animate()
+                .alpha(0f)
+                .setDuration(SPLASH_FADE_MS)
+                .withEndAction {
+                    splash.visibility = View.GONE
+                    applySystemBarAppearance(lightPage = true)
+                }
+                .start()
+        }, (MIN_SPLASH_MS - shown).coerceAtLeast(0L))
     }
 
     /** A failure the user can act on: message, Retry, Details (message + log tail). */
-    private fun showError(message: String, details: String) {
+    private fun showError(message: String, details: String) = runOnUiThread {
         lastErrorDetails = details
-        statusMessage.text = message
-        statusProgress.visibility = View.GONE
-        statusButtons.visibility = View.VISIBLE
-        status.visibility = View.VISIBLE
+        splash.animate().cancel()
+        splash.alpha = 1f
+        splash.visibility = View.VISIBLE
+        stepsBox.visibility = View.GONE
+        errorBox.visibility = View.VISIBLE
+        errorMessage.text = message
+        applySystemBarAppearance(lightPage = false)
     }
 
     private fun showErrorDetailsDialog() {
@@ -432,6 +837,95 @@ class StandaloneActivity : Activity() {
             .setMessage(lastErrorDetails.ifBlank { getString(R.string.error_no_details) })
             .setPositiveButton(android.R.string.ok, null)
             .show()
+    }
+
+    /** What changed upstream, as a dialog: the changelog section, plain text. */
+    private fun showChangelog(release: UpdateChecker.WebRelease) = runOnUiThread {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.update_changelog_title, release.version))
+            .setMessage(release.changelog.ifBlank { getString(R.string.update_no_changelog) })
+            .setPositiveButton(R.string.update_close, null)
+            .show()
+    }
+
+    /**
+     * A two-answer question asked from a worker thread: blocks it until the user answers, or
+     * until [DIALOG_TIMEOUT_MS] (a boot hanging on a dialog nobody sees is worse than a boot
+     * that goes on). The dialog is dismissed in onDestroy, so it cannot leak a window.
+     */
+    private fun askOnUi(title: String, message: String, yes: String, no: String): Boolean {
+        val lock = CountDownLatch(1)
+        val answer = AtomicBoolean(false)
+        val dialog = AtomicReference<AlertDialog?>(null)
+        runOnUiThread {
+            if (isFinishing || isDestroyed) {
+                lock.countDown()
+                return@runOnUiThread
+            }
+            val d = AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setCancelable(false)
+                .setPositiveButton(yes) { _, _ -> answer.set(true); lock.countDown() }
+                .setNegativeButton(no) { _, _ -> lock.countDown() }
+                .create()
+            dialog.set(d)
+            bootDialog = d
+            d.show()
+        }
+        val answered = lock.await(DIALOG_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        if (!answered) runOnUiThread { dialog.get()?.dismiss() }
+        return answer.get()
+    }
+
+    /**
+     * Download, verify and install the APK the splash just found. Blocking — the boot is
+     * waiting on this thread anyway, and the row on screen shows the percentage.
+     */
+    private fun applyUpdate(release: UpdateChecker.AppRelease) {
+        stepAppUpdate.active(getString(R.string.update_downloading, 0))
+        val apk = ApkInstaller.download(applicationContext, release.apkUrl) { percent ->
+            stepAppUpdate.active(getString(R.string.update_downloading, percent))
+        }
+        if (apk == null) {
+            Log.e(TAG, "update download failed: ${release.apkUrl}")
+            stepAppUpdate.failed(getString(R.string.update_failed, "download"))
+            return
+        }
+        stepAppUpdate.active(getString(R.string.update_verifying))
+        val rejected = ApkInstaller.verify(applicationContext, apk, release.sha256)
+        if (rejected != null) {
+            // Every reason ApkInstaller answers is a refusal of a file that claimed to be our
+            // update: the log keeps the cause, the phone only needs to know it did not install.
+            Log.e(TAG, "update refused: $rejected")
+            stepAppUpdate.failed(getString(R.string.update_failed, rejected))
+            return
+        }
+        if (!ApkInstaller.canInstall(applicationContext)) {
+            // Android's own permission (Settings → install unknown apps): the APK waits in
+            // filesDir/updates and onResume finishes the job when the user comes back.
+            pendingInstall = apk
+            pendingInstallVersion = release.version
+            val open = askOnUi(getString(R.string.update_permission_title),
+                getString(R.string.update_permission_message),
+                getString(R.string.update_permission_open), getString(R.string.update_later))
+            if (open) ApkInstaller.openInstallPermission(applicationContext)
+            stepAppUpdate.note(getString(R.string.splash_update_available, release.version))
+            return
+        }
+        installNow(apk, release.version)
+    }
+
+    /** Hand a verified APK to PackageInstaller; the system dialog does the rest. */
+    private fun installNow(apk: File, version: String) {
+        stepAppUpdate.active(getString(R.string.update_installing))
+        val refused = ApkInstaller.install(applicationContext, apk)
+        if (refused != null) {
+            Log.e(TAG, "PackageInstaller refused the update: $refused")
+            stepAppUpdate.failed(getString(R.string.update_failed, refused))
+        } else {
+            stepAppUpdate.note(getString(R.string.splash_update_available, version))
+        }
     }
 
     /**
@@ -471,6 +965,20 @@ class StandaloneActivity : Activity() {
         }
     }
 
+    /**
+     * The user comes back from «install unknown apps»: finish the install that was waiting
+     * for the grant (2.6.0). One row on the splash carries the outcome.
+     */
+    override fun onResume() {
+        super.onResume()
+        val apk = pendingInstall ?: return
+        if (!ApkInstaller.canInstall(applicationContext)) return
+        pendingInstall = null
+        val version = pendingInstallVersion
+        // Off the UI thread: the session copies the APK into PackageInstaller.
+        Thread { installNow(apk, version) }.start()
+    }
+
     private fun isServerAlive(): Boolean = try {
         val connection = java.net.URL("${runtime.baseUrl}/api/ping").openConnection() as java.net.HttpURLConnection
         connection.connectTimeout = 1_000
@@ -486,6 +994,9 @@ class StandaloneActivity : Activity() {
 
     override fun onDestroy() {
         main.removeCallbacks(stopRunnable)
+        // A boot dialog still up (a worker is waiting on it) would leak the window.
+        runCatching { bootDialog?.dismiss() }
+        bootDialog = null
         stopRuntime()
         webView.destroy()
         super.onDestroy()
@@ -563,6 +1074,12 @@ class StandaloneActivity : Activity() {
         private const val FILE_CHOOSER_REQUEST = 4101
         private const val MEDIA_PERMISSION_REQUEST = 4102
         private const val SERVER_STOP_DELAY_MS = 60_000L
+        /** The boot surface never flashes: a splash that lasts 200 ms reads as a glitch. */
+        private const val MIN_SPLASH_MS = 900L
+        /** Long enough that the payload's own preloader takes over without a white flash. */
+        private const val SPLASH_FADE_MS = 320L
+        /** A boot waiting on a dialog the user does not answer must not stay stuck. */
+        private const val DIALOG_TIMEOUT_MS = 120_000L
         /**
          * Requests from outside the loopback origin that would be able to read the API token
          * through the bridge (a document or a script). Images, stylesheets and fonts stay

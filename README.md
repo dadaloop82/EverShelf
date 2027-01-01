@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.5.3-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.6.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,15 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.6.0 — the standalone app opens on an emerald splash.** No more white screen with
+«Starting EverShelf…»: the boot is a branded surface with the launcher icon, the version, the
+build date and the commit, the project link and five steps that fill in as it goes — start-up
+requirements of the device, app update, EverShelf update, PHP engine, interface. A missing
+requirement now says which one it is and offers Retry / Details instead of dying; a newer APK
+is found on GitHub, its changelog shown, and the download verified (SHA-256, package name,
+versionCode, signing certificate) before Android's own installer asks. The window carries the
+same emerald, so even the first frame before the app exists is no longer white.
 
 **v2.5.3 — the standalone app starts again on Android 11+.** 2.5.2 fixed the fresh-install
 crash and died one step earlier: the edge-to-edge call asked the window for its insets

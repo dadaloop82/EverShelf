@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German. Same keys as res/values/strings.xml. -->
+<resources>
+    <string name="splash_tagline">Deine Vorratskammer, im Griff</string>
+    <string name="splash_version_chip">v%1$s (%2$d)</string>
+    <string name="splash_build_date">Erstellt am %1$s</string>
+    <string name="splash_build_date_unknown">Build-Datum nicht verfügbar</string>
+    <string name="splash_build_commit">Commit %1$s</string>
+    <string name="splash_powered">Powered by Open Food Facts &amp; Open Data</string>
+    <string name="splash_free">Freies Open-Source-Projekt · keine Werbung</string>
+    <string name="splash_author">von %1$s</string>
+
+    <string name="splash_step_requirements">Startvoraussetzungen</string>
+    <string name="splash_step_app_update">App-Updates</string>
+    <string name="splash_step_evershelf_update">EverShelf-Updates</string>
+    <string name="splash_step_runtime">PHP-Engine</string>
+    <string name="splash_step_ui">Oberfläche</string>
+    <string name="splash_checks_ok">%1$d Prüfungen bestanden</string>
+    <string name="splash_offline">keine Verbindung</string>
+    <string name="splash_up_to_date">aktuell</string>
+    <string name="splash_update_available">%1$s verfügbar</string>
+    <string name="splash_web_pending">%1$s ist da — tippen für die Neuerungen</string>
+    <string name="splash_web_pending_apk">%1$s ist da — das App-Update bringt sie mit</string>
+    <string name="splash_runtime_prepare">Server wird vorbereitet…</string>
+    <string name="splash_runtime_extract">App-Dateien werden entpackt…</string>
+    <string name="splash_runtime_server">Lokaler Server startet…</string>
+    <string name="splash_runtime_wait">Warten auf den Server…</string>
+    <string name="splash_runtime_ready">Server bereit</string>
+    <string name="splash_ui_loading">Oberfläche wird geladen…</string>
+    <string name="splash_ready">bereit</string>
+
+    <string name="check_android">Android-Version</string>
+    <string name="check_abi">64-Bit-ARM-Prozessor</string>
+    <string name="check_runtime">PHP-Laufzeit</string>
+    <string name="check_payload">Anwendungsdateien</string>
+    <string name="check_storage">Freier Speicher</string>
+    <string name="check_write">Beschreibbarer Datenordner</string>
+    <string name="splash_requirements_title">EverShelf kann auf diesem Gerät nicht starten</string>
+
+    <string name="update_title">EverShelf %1$s ist verfügbar</string>
+    <string name="update_current">Installiert v%1$s (%2$d) → neu v%3$s (%4$d)</string>
+    <string name="update_changelog_title">Neu in %1$s</string>
+    <string name="update_install">Jetzt installieren</string>
+    <string name="update_later">Später</string>
+    <string name="update_close">Schließen</string>
+    <string name="update_downloading">Download… %1$d%%</string>
+    <string name="update_verifying">Download wird geprüft…</string>
+    <string name="update_installing">Installer wird geöffnet…</string>
+    <string name="update_failed">Update fehlgeschlagen: %1$s</string>
+    <string name="update_no_changelog">Kein Changelog für diese Version.</string>
+    <string name="update_permission_title">App-Installation erlauben</string>
+    <string name="update_permission_message">Android braucht deine Erlaubnis, bevor EverShelf sein eigenes Update installieren kann.</string>
+    <string name="update_permission_open">Einstellungen öffnen</string>
+
+    <string name="error_start">EverShelf konnte nicht starten.\n\n%s</string>
+    <string name="error_unsupported_abi">Diese EverShelf-Version läuft nur auf 64-Bit-ARM-Telefonen.\n\nDieses Gerät meldet: %s</string>
+    <string name="error_load">Die EverShelf-Seite kann nicht geladen werden.\n\n%s\n%s</string>
+    <string name="error_no_details">Keine Details verfügbar — siehe Logcat-Tag EverShelfStandalone.</string>
+    <string name="action_retry">Erneut versuchen</string>
+    <string name="action_details">Details</string>
+</resources>

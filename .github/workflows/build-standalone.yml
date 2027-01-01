@@ -125,6 +125,13 @@ jobs:
           # inside the APK): it decides which runtime dir to extract and which port to keep.
           cp dist/payload-version.json evershelf-standalone/app/src/main/assets/payload-version.json
           ls -l evershelf-standalone/app/src/main/assets
+          # 2.6.0: the boot surface draws the brand logo from the module's own resources —
+          # it has to still be the icon the web app ships (no stale copy, no missing file:
+          # a missing drawable fails the build here, not on a phone).
+          test -s evershelf-standalone/app/src/main/res/drawable-nodpi/splash_logo.png
+          cmp -s assets/img/logo/logo_icon_512.png \
+            evershelf-standalone/app/src/main/res/drawable-nodpi/splash_logo.png \
+            || { echo "::error::splash_logo.png drifted from assets/img/logo/logo_icon_512.png"; exit 1; }
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6.3.0

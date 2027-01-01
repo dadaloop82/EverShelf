@@ -4,8 +4,68 @@
          overrides it in src/debug/res/values/strings.xml ("EverShelf dev", D2). -->
     <string name="app_name">EverShelf</string>
 
-    <!-- The boot surface (hidden as soon as the payload's page has loaded). -->
-    <string name="status_starting">Starting EverShelf…</string>
+    <!-- ── The boot surface ────────────────────────────────────────────────────
+         The emerald screen the app shows while it checks this device, looks for an
+         update and starts the PHP runtime. Every line is the same copy the web
+         preloader shows (translations/*.json → startup.*), so the two splashes — the
+         native one and the one inside the payload — read as one product. -->
+    <string name="splash_tagline">Your pantry, under control</string>
+    <string name="splash_version_chip">v%1$s (%2$d)</string>
+    <string name="splash_build_date">Built on %1$s</string>
+    <string name="splash_build_date_unknown">Build date not available</string>
+    <string name="splash_build_commit">commit %1$s</string>
+    <!-- Not translated: it is a URL, the same in every language. -->
+    <string name="splash_repo_link" translatable="false">github.com/dadaloop82/EverShelf</string>
+    <string name="splash_powered">Powered by Open Food Facts &amp; Open Data</string>
+    <string name="splash_free">Free and open-source project · no ads</string>
+    <string name="splash_author">by %1$s</string>
+
+    <!-- The five boot steps: label (left) + outcome (right, filled as they run). -->
+    <string name="splash_step_requirements">Start-up requirements</string>
+    <string name="splash_step_app_update">App updates</string>
+    <string name="splash_step_evershelf_update">EverShelf updates</string>
+    <string name="splash_step_runtime">PHP engine</string>
+    <string name="splash_step_ui">Interface</string>
+    <string name="splash_checks_ok">%1$d checks passed</string>
+    <string name="splash_offline">no connection</string>
+    <string name="splash_up_to_date">up to date</string>
+    <string name="splash_update_available">%1$s available</string>
+    <string name="splash_web_pending">%1$s is out — tap to read what is new</string>
+    <string name="splash_web_pending_apk">%1$s is out — the app update carries it</string>
+    <!-- The single line the app showed alone until 2.6.0 is now one detail of the PHP step. -->
+    <string name="splash_runtime_prepare">Preparing the server…</string>
+    <string name="splash_runtime_extract">Unpacking the app files…</string>
+    <string name="splash_runtime_server">Starting the local server…</string>
+    <string name="splash_runtime_wait">Waiting for the server…</string>
+    <string name="splash_runtime_ready">server ready</string>
+    <string name="splash_ui_loading">Loading the interface…</string>
+    <string name="splash_ready">ready</string>
+
+    <!-- The requirement checks, by name: the failure surface lists the ones that failed. -->
+    <string name="check_android">Android version</string>
+    <string name="check_abi">64-bit ARM processor</string>
+    <string name="check_runtime">PHP runtime</string>
+    <string name="check_payload">Application files</string>
+    <string name="check_storage">Free storage</string>
+    <string name="check_write">Writable data folder</string>
+    <string name="splash_requirements_title">EverShelf cannot start on this device</string>
+
+    <!-- ── Updates ─────────────────────────────────────────────────────────────
+         The dialog the splash opens when a newer APK exists on GitHub. -->
+    <string name="update_title">EverShelf %1$s is available</string>
+    <string name="update_current">Installed v%1$s (%2$d) → new v%3$s (%4$d)</string>
+    <string name="update_changelog_title">What\'s new in %1$s</string>
+    <string name="update_install">Install now</string>
+    <string name="update_later">Later</string>
+    <string name="update_close">Close</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_verifying">Checking the download…</string>
+    <string name="update_installing">Opening the installer…</string>
+    <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_no_changelog">No changelog for this release.</string>
+    <string name="update_permission_title">Allow app installs</string>
+    <string name="update_permission_message">Android needs your permission before EverShelf can install its own update.</string>
+    <string name="update_permission_open">Open settings</string>
 
     <!-- Failure surface: one human sentence, then Retry / Details. The exception itself is
          never the message (the first alpha showed a path and "ENOENT"); it lives in Details

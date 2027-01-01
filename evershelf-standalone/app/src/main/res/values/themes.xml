@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The window the activity opens in. Android draws `android:windowBackground` BEFORE the
+  activity has created a single view: without this the first frame of the app was the white
+  of Theme.Material.Light (the «bruttissima schermata bianca» of the first alpha). Same
+  gradient as `buildSplash()`, so the hand-over from the system frame to our splash is
+  invisible.
+-->
+<resources>
+    <style name="Theme.EverShelf" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">@color/splash_mid</item>
+        <item name="android:navigationBarColor">@color/splash_bottom</item>
+        <!-- White text on emerald: the clock and the battery icons must stay light. -->
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
