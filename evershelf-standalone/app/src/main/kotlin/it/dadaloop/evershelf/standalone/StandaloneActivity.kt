@@ -1073,6 +1073,14 @@ class StandaloneActivity : Activity() {
             // Index 0: under the boot surface, which is only up while a boot is running.
             root.addView(webView, 0)
             hardenWebView()
+            // The reloaded page asks why it is here (v2.7.5): the Activity never went away, so
+            // this is the only chance to say that the page engine was the thing that died.
+            lastRestartReport = runCatching {
+                JSONObject().put("kind", "renderer").put("detail", endDetail).put("agoS", 0).toString()
+            }.getOrDefault("")
+            // This instance is alive and well: a Back from here is a normal close, not a crash.
+            endKind = ""
+            endDetail = ""
             webView.loadUrl(url)
         } catch (e: Exception) {
             Log.e(TAG, "rebuild failed: ${e.message}", e)
