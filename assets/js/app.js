@@ -2680,7 +2680,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270101e'; // bump when translations change
+const _I18N_VERSION = '20270101f'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -10122,6 +10122,9 @@ function _syncAiProviderUi() {
     if (llamaCard) llamaCard.style.display = (enabled && prov === 'llama') ? '' : 'none';
     if (opencodeCard) opencodeCard.style.display = (enabled && prov === 'opencode') ? '' : 'none';
     if (testCard) testCard.style.display = enabled ? '' : 'none';
+    // The phone's own model (standalone only) is one more provider the household can pick:
+    // its card shows the download/activation state, so it is repainted with the radios.
+    if (typeof _localAiRenderCard === 'function') _localAiRenderCard();
 }
 
 async function testAiConnection() {
@@ -24213,7 +24216,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101e';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101f';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24223,7 +24226,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270101e';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270101f';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -49891,8 +49894,9 @@ function _getMissingSetupSteps(serverSettings) {
     }
     // Steps 1..3 only show on first run (before setup is completed/skipped)
     if (!setupDone) {
-        // Step 1 — Gemini API key (check both localStorage and server .env)
-        if (!s.gemini_key && !srv.gemini_key_set) missing.push(1);
+        // Step 1 — an AI provider: a Google key, or whatever `ai_configured` says is
+        // already answering (the phone's own model on a standalone install: v2.7.0).
+        if (!s.gemini_key && !srv.gemini_key_set && !srv.ai_configured) missing.push(1);
         // Step 2 — Bring! credentials (only when SHOPPING_MODE=bring)
         const shoppingMode = srv.shopping_mode || s.shopping_mode || 'internal';
         if (shoppingMode === 'bring' && !_isStandaloneApp()
@@ -49942,6 +49946,7 @@ function _setupSteps() {
             title: iconLabel('🤖', 'settings.gemini.title'),
             desc: t('settings.gemini.hint'),
             render: () => `
+                ${_setupLocalAiBlock()}
                 <div class="form-group">
                     <label>${t('settings.gemini.key_label')}</label>
                     <input type="text" id="setup-gemini-key" class="form-input" placeholder="AIza..." value="${_setupData.gemini_key}">
@@ -51144,6 +51149,10 @@ async function _initApp() {
     // (it also waits for the first-run wizard to be out of the way — see
     // core/support.js). The banner slots it used to render are parked: no ads.
     _maybeShowSupportPrompt();
+    // The phone's own AI (standalone only): a capability check, then one question with the
+    // download size on the button. Never on a phone that cannot run the model, never when
+    // another provider already answers, and only once (core/local_ai.js).
+    if (typeof localAiOfferOnBoot === 'function') { try { localAiOfferOnBoot(); } catch (_) { /* optional */ } }
 
     // Migrate old session-based flags to time-based
     if (sessionStorage.getItem('_autoAddedCritical')) {

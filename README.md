@@ -235,8 +235,11 @@ the gate this release was developed against.
 <details open>
 <summary><b>Recent releases</b></summary>
 
-**v2.7.0 — the first launch explains itself, SHELFY stops dead-ending, the settings read on a
-phone.** An empty pantry used to draw an empty Home: now SHELFY welcomes you with one emerald
+**v2.7.0 — the phone runs the AI itself, the first launch explains itself, SHELFY stops
+dead-ending, the settings read on a phone.** In the standalone app the phone can now run a
+recipe model **on its own** (Gemma 3 1B IT int4, ~530 MB, downloaded once on consent): receipts
+and SHELFY then work with no internet, no API key and nothing leaving the device, and Google
+Gemini stays one tap away in Settings → AI. An empty pantry used to draw an empty Home: now SHELFY welcomes you with one emerald
 button («scan your first product»), and the pantry and catalogue pages say «la tua dispensa è
 ancora vuota» instead of «nessun prodotto nel database». SHELFY answers a command it cannot
 complete with the door that makes sense — «➕ Aggiungi «mela» alla dispensa», the article form

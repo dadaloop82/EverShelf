@@ -4079,5 +4079,33 @@
     "point_1": "Eu leio o código de barras e encontro o produto: você só confirma a validade.",
     "point_2": "Aviso antes de vencer e sugiro o que cozinhar para não jogar fora.",
     "point_3": "SHELFY escuta: «usei uma maçã» e a despensa é atualizada."
+  },
+  "local_ai": {
+    "title": "IA no celular",
+    "wow_title": "Sua própria IA, dentro do celular",
+    "wow_body": "O EverShelf pode ler os cupons e responder à SHELFY sem internet e sem chaves: o modelo roda no celular, suas fotos não saem dele.",
+    "size_note": "Um único download de {mb} MB; depois funciona até em modo avião.",
+    "gemini_kept": "O Google Gemini fica a um toque: você troca quando quiser.",
+    "download": "Baixar ({mb} MB)",
+    "later": "Agora não",
+    "downloading_title": "Baixando o modelo…",
+    "downloading": "{done} MB de {total} MB",
+    "cancel": "Cancelar",
+    "installed_title": "O modelo está no celular",
+    "inactive": "O modelo está pronto mas não está em uso: toque em Ativar para ele responder.",
+    "activate": "Ativar",
+    "remove": "Excluir",
+    "ready": "Pronto: a IA roda no celular",
+    "active": "Em uso: a IA responde pelo celular, sem internet.",
+    "close": "Fechar",
+    "gemini": "Usar o Google Gemini",
+    "error_title": "O download não terminou",
+    "error": "Algo deu errado: {reason}",
+    "retry": "Tentar de novo",
+    "unsupported_ram": "Este celular tem memória de menos para o modelo: continue com o Google Gemini.",
+    "unsupported_storage": "Não há espaço para o modelo agora: libere um pouco de espaço e tente de novo.",
+    "unsupported_abi": "Este celular não consegue rodar o modelo: continue com o Google Gemini.",
+    "hint": "Baixe o modelo ({mb} MB) uma única vez: a partir daí a IA responde sem internet e sem chaves.",
+    "show": "Mostrar"
   }
 }

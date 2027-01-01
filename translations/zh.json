@@ -4079,5 +4079,33 @@
     "point_1": "我读取条形码并找到商品：你只需确认保质期。",
     "point_2": "过期前我会提醒你，并建议怎么烹饪，免得扔掉。",
     "point_3": "SHELFY 会听：「我用了一个苹果」，储藏室随即更新。"
+  },
+  "local_ai": {
+    "title": "手机上的 AI",
+    "wow_title": "你自己的 AI，就在手机里",
+    "wow_body": "EverShelf 不用联网、不用密钥，就能识别小票并回答 SHELFY：模型在手机里运行，照片不会离开手机。",
+    "size_note": "只需下载一次（{mb} MB），之后在飞行模式下也能用。",
+    "gemini_kept": "Google Gemini 随时一键切换，想换就换。",
+    "download": "下载（{mb} MB）",
+    "later": "以后再说",
+    "downloading_title": "正在下载模型…",
+    "downloading": "{done} MB / {total} MB",
+    "cancel": "取消",
+    "installed_title": "模型已在手机上",
+    "inactive": "模型已就绪但未启用：点“启用”即可让它回答。",
+    "activate": "启用",
+    "remove": "删除",
+    "ready": "完成：AI 正在手机上运行",
+    "active": "已启用：AI 从手机回答，无需联网。",
+    "close": "关闭",
+    "gemini": "改用 Google Gemini",
+    "error_title": "下载未完成",
+    "error": "出现了问题：{reason}",
+    "retry": "重试",
+    "unsupported_ram": "这台手机内存不足，无法运行模型：请继续使用 Google Gemini。",
+    "unsupported_storage": "现在没有足够空间存放模型：清理一些空间后再试。",
+    "unsupported_abi": "这台手机无法运行模型：请继续使用 Google Gemini。",
+    "hint": "只需下载一次模型（{mb} MB）：之后 AI 无需联网和密钥即可回答。",
+    "show": "显示"
   }
 }

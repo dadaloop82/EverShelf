@@ -4079,5 +4079,33 @@
     "point_1": "Leo el código de barras y encuentro el producto: tú solo confirmas la caducidad.",
     "point_2": "Te aviso antes de que caduque y te propongo qué cocinar para no tirarlo.",
     "point_3": "SHELFY escucha: «he usado una manzana» y la despensa se actualiza."
+  },
+  "local_ai": {
+    "title": "IA en el teléfono",
+    "wow_title": "Tu propia IA, dentro del teléfono",
+    "wow_body": "EverShelf puede leer los tickets y responder a SHELFY sin internet y sin claves: el modelo se ejecuta en el teléfono, tus fotos no salen de él.",
+    "size_note": "Una sola descarga de {mb} MB, y después funciona incluso en modo avión.",
+    "gemini_kept": "Google Gemini sigue a un toque: cambia cuando quieras.",
+    "download": "Descargar ({mb} MB)",
+    "later": "Ahora no",
+    "downloading_title": "Descargando el modelo…",
+    "downloading": "{done} MB de {total} MB",
+    "cancel": "Cancelar",
+    "installed_title": "El modelo está en el teléfono",
+    "inactive": "El modelo está listo pero no se usa: pulsa Activar para que responda.",
+    "activate": "Activar",
+    "remove": "Eliminar",
+    "ready": "Listo: la IA se ejecuta en el teléfono",
+    "active": "En uso: la IA responde desde el teléfono, sin internet.",
+    "close": "Cerrar",
+    "gemini": "Usar Google Gemini",
+    "error_title": "La descarga no se completó",
+    "error": "Algo ha fallado: {reason}",
+    "retry": "Reintentar",
+    "unsupported_ram": "Este teléfono tiene muy poca memoria para el modelo: sigue con Google Gemini.",
+    "unsupported_storage": "Ahora mismo no hay sitio para el modelo: libera algo de espacio y vuelve a intentarlo.",
+    "unsupported_abi": "Este teléfono no puede ejecutar el modelo: sigue con Google Gemini.",
+    "hint": "Descarga el modelo ({mb} MB) una sola vez: a partir de ahí la IA responde sin internet y sin claves.",
+    "show": "Mostrar"
   }
 }

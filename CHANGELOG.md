@@ -8,6 +8,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.7.0] - 2027-01-01
 
+### The phone runs the AI itself
+
+Until today the standalone app could only ask Google, and a household without a key had no AI
+at all. v2.7.0 gives the phone a model of its own: download once, then receipts and SHELFY
+work with no internet and nothing leaving the device.
+
+- **`LocalAi.kt` (new)**: `capability()` reads the three facts that decide whether a 1B model
+  fits (arm64-v8a, ≥ 3 GB of RAM, ≥ 1.5 GB free), the download fetches **Gemma 3 1B IT int4**
+  (`gemma3-1b-it-int4.task`, ~530 MB) into `filesDir/models/` — resumed with a `Range`
+  request, checked against its SHA-256, removable — and `ensureServer()` binds an
+  **OpenAI-compatible endpoint** on `127.0.0.1` (`POST /v1/chat/completions`, `GET /v1/models`)
+  backed by MediaPipe LLM Inference (`com.google.mediapipe:tasks-genai`, the app's only
+  dependency). The Gemma 3 chat template is built from the OpenAI `messages` array (Gemma has
+  no `system` role: the server prompt folds into the first user turn) and cut to the KV cache.
+  The model is **not** in the APK: `abiFilters += "arm64-v8a"` keeps the runtime's other three
+  ABIs out.
+- **It becomes the AI the payload already knows.** `activate(true)` writes `AI_PROVIDER=llama`,
+  `LLAMA_BASE_URL=http://127.0.0.1:<port>/v1` and `LLAMA_MODEL` into the phone's `.env`, so no
+  PHP line had to learn that the “llama server” is this phone; `syncEndpoint()` re-binds the
+  ephemeral port at every boot (only when the URL is empty or already ours, so a household
+  pointing at a machine of its own keeps it) and `stop()` releases the model with the runtime.
+  Gemini stays one tap away: `activate(false)` writes `AI_PROVIDER=gemini` back.
+- **`StandaloneBridge`**: `localAiStatus()` (one JSON snapshot: `supported`, `reason`, `abi`,
+  `ramMb`, `freeMb`, `installed`, `downloading`, `progress`, `bytes`, `totalBytes`, `error`,
+  `port`, `active`, `model`, `sizeMb`), `localAiDownload(url, token)`, `localAiCancel()`,
+  `localAiRemove()`, `localAiActivate(on)` — five `@JavascriptInterface` methods, nothing else
+  crosses the bridge.
+- **`assets/js/core/local_ai.js` (new)** — the browser half, a no-op wherever there is no
+  `_standaloneBridge`: one dialog with six states (offer, downloading with the progress bar,
+  installed, active, error, unsupported *with the reason*), the Settings card `#local-ai-card`
+  (`_localAiRenderCard()`, the same six as one row) and `localAiOfferOnBoot()` — asked once,
+  only where `supported` is true, only when nothing else answers, never under the first-run
+  wizard or behind an open modal. The size is on the button: nothing is downloaded without a
+  tap.
+- **The wizard's AI step leads with it**: `_setupLocalAiBlock()` puts «il tuo telefono può
+  farlo da solo» above the Google key field, and `_getMissingSetupSteps()` now counts
+  `ai_configured` as an answered step (any provider, not only Gemini).
+- **Settings**: `[data-standalone-only]` is the mirror of `data-server-only` — hidden in a
+  browser, shown in the app — and the card repaints with the provider radios
+  (`_syncAiProviderUi()`).
+- **Translations**: 26 new keys (`local_ai.*`) in all seven locales.
+
 ### The first launch explains itself
 
 - **An empty pantry is a welcome, not a blank page.** With no rows in the inventory the Home

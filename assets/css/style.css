@@ -16859,3 +16859,55 @@ html.is-standalone [data-server-only] { display: none !important; }
    can scan this screen. On the phone running the payload there is nobody to scan it, and
    the donation is paid in the phone's own browser (assets/js/core/support.js). */
 html.is-standalone [data-standalone-hide] { display: none !important; }
+
+/* The mirror rule (v2.7.0): blocks that only exist ON the phone — the on-device AI card. */
+[data-standalone-only] { display: none !important; }
+html.is-standalone [data-standalone-only] { display: block !important; }
+
+/* ── The on-device AI (v2.7.0) ────────────────────────────────────────────────────────
+   One dialog, six states (offer · downloading · installed · active · error ·
+   unsupported) painted by assets/js/core/local_ai.js. SHELFY's face on top, the size of
+   the download on the button, one emerald action per state. */
+.local-ai-overlay { z-index: 300000; }
+.local-ai-dialog { max-width: 420px; padding: 20px; text-align: center; }
+.local-ai-hero { margin: 0 auto 6px; }
+.local-ai-hero img { width: 96px; height: 96px; object-fit: contain; display: block; margin: 0 auto; }
+.local-ai-title { margin: 0 0 8px; font-size: 1.1rem; font-weight: 800; color: var(--text-main, var(--text)); }
+.local-ai-text { margin: 0 0 10px; font-size: 0.92rem; line-height: 1.45; color: var(--text-light); }
+.local-ai-note { margin: 0 0 14px; font-size: 0.78rem; line-height: 1.4; color: var(--text-muted); }
+.local-ai-actions { display: flex; flex-direction: column; gap: 8px; }
+.local-ai-actions .btn { width: 100%; min-height: 46px; justify-content: center; }
+.local-ai-progress {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+    margin: 0 0 10px;
+}
+.local-ai-progress span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary), var(--primary-light));
+    transition: width 0.3s ease;
+}
+.local-ai-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+@media (min-width: 560px) {
+    .local-ai-actions { flex-direction: row; }
+    .local-ai-actions .btn { flex: 1; }
+}
+
+/* The first-run wizard's AI step on the phone: the local model leads, the Google key
+   stays underneath as the other way. */
+.setup-local-ai {
+    margin: 0 0 16px;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
+    background: color-mix(in srgb, var(--primary) 8%, var(--bg-card));
+    text-align: center;
+}
+.setup-local-ai-title { margin: 0 0 6px; font-size: 0.98rem; font-weight: 800; color: var(--text-main, var(--text)); }
+.setup-local-ai-text { margin: 0 0 12px; font-size: 0.86rem; line-height: 1.45; color: var(--text-light); }
+.setup-local-ai .btn { width: 100%; min-height: 46px; justify-content: center; }
+.setup-local-ai.is-ready .setup-local-ai-text { margin-bottom: 0; color: var(--primary-dark); font-weight: 700; }
+
