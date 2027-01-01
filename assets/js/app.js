@@ -2904,6 +2904,7 @@ function translatePage() {
     document.documentElement.lang = _currentLang;
     // Populate language selector if present
     _populateLanguageSelector();
+    _nameCurrencyOptions();
     // The add form's unit badge is owned by JS (it follows the selected unit);
     // data-i18n only paints the default before the form is opened.
     if (typeof syncAddQtyUnitBadge === 'function') syncAddQtyUnitBadge();
@@ -2924,6 +2925,16 @@ function _populateLanguageSelector() {
         if (code === _currentLang) opt.selected = true;
         sel.appendChild(opt);
     }
+}
+
+// Name the currencies in the UI language ("Kč Czech Koruna"); the markup only lists the codes
+function _nameCurrencyOptions() {
+    const sel = document.getElementById('setting-price-currency');
+    if (!sel) return;
+    try {
+        const names = new Intl.DisplayNames([_collationLocale()], { type: 'currency' });
+        for (const opt of sel.options) opt.textContent = `${_currencySymbol(opt.value)} ${names.of(opt.value)}`;
+    } catch (_) { /* an old WebView without DisplayNames keeps the codes */ }
 }
 
 // Change language and reload the page

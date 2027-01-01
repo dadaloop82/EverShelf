@@ -2487,21 +2487,6 @@
       "key_label": "API key",
       "key_placeholder": "Chiave API OpenCode"
     },
-    "currency": {
-      "eur": "€ Euro (EUR)",
-      "usd": "$ Dollaro USA (USD)",
-      "gbp": "£ Sterlina (GBP)",
-      "chf": "CHF Franco svizzero",
-      "cad": "CA$ Dollaro canadese",
-      "aud": "A$ Dollaro australiano",
-      "brl": "R$ Real brasiliano",
-      "jpy": "¥ Yen giapponese",
-      "sek": "kr Corona svedese",
-      "nok": "kr Corona norvegese",
-      "dkk": "kr Corona danese",
-      "pln": "zł Zloty polacco",
-      "czk": "Kč Corona ceca"
-    },
     "telegram": {
       "title": "✈️ Bot Telegram",
       "hint": "Per chi non installa la PWA: /lista e /scadenze nel bot. Opzionale e gratuito.",

@@ -2477,21 +2477,6 @@
       "model_label": "Modelo",
       "key_label": "Chave de API (opcional)"
     },
-    "currency": {
-      "eur": "€ Euro (EUR)",
-      "usd": "$ Dólar americano (USD)",
-      "gbp": "£ Libra esterlina (GBP)",
-      "chf": "CHF Franco suíço",
-      "cad": "CA$ Dólar canadense",
-      "aud": "A$ Dólar australiano",
-      "brl": "R$ Real brasileiro",
-      "jpy": "¥ Iene japonês",
-      "sek": "kr Coroa sueca",
-      "nok": "kr Coroa norueguesa",
-      "dkk": "kr Coroa dinamarquesa",
-      "pln": "zł Zloty polonês",
-      "czk": "Kč Coroa tcheca"
-    },
     "telegram": {
       "title": "✈️ Bot do Telegram",
       "hint": "Para moradores da casa que não vão instalar o PWA: /lista e /scadenze no bot. Opcional e gratuito.",
