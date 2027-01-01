@@ -6,6 +6,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.7.5] - 2027-01-01
+
+### The phone says why it restarted, and a dead renderer no longer reboots it
+
+2.7.4 fixed the configuration changes and the report came back unchanged: on an Oppo with the
+latest Android, tapping SHELFY still restarted the app, while the emulator was fine — clearing
+data and reinstalling made no difference. That rules the configuration list out: what is left
+(renderer killed, process killed, an exception inside the shell) leaves **no trace at all**,
+because none of them reaches `onDestroy()`, and `adb logcat` is not something a household can be
+asked for. This release makes the phone answer the question itself, and removes the worst of
+the symptom.
+
+- **The app now says why it restarted.** `RestartLedger.kt` keeps the end of the last session in
+  the shell's `SharedPreferences` — the one store that survives a process death — and
+  `StandaloneActivity` writes it down from every place that knows: `onRenderProcessGone`
+  (`renderer`), an uncaught-exception recorder that `commit()`s the exception that is killing
+  the process (`crash`), `onDestroy` with its `isChangingConfigurations`/`isFinishing`
+  (`config` / `closed`), and — when the system kills the app with no callback at all — a
+  heartbeat written every 30 s while the app is on screen, plus the `onPause()` timestamp, which
+  tell a kill in the foreground (`system`) from one right after a system dialog took the app
+  out of the foreground (`background`). `StandaloneBridge.lastRestart()` hands the record to
+  the page, `_standaloneRestartNotice()` logs it (`[RESTART] kind=…`) and paints one dismissible
+  amber strip under the header: «EverShelf si è riavviata: il motore della pagina è stato chiuso
+  dal sistema (memoria)». Seven new keys in all seven locales. It is spent once: a strip that
+  came back at every boot would be noise.
+- **A dead WebView renderer no longer restarts the app.** `onRenderProcessGone` answered with
+  `recreate()` — the wall's answer, and on a phone that is a full app restart: `onDestroy()`
+  stops the PHP server, the boot surface comes back with its checklist and its two network
+  checks, and the household reads «l'app si riavvia». The Activity, the runtime, the payload on
+  disk and the page URL all survive a dead renderer; only the WebView does not, and a WebView is
+  a view. `rebuildWebViewAfterRendererDeath()` drops the dead one, builds a fresh one in the
+  same Activity, re-applies `hardenWebView()` and reloads the same URL; `recreate()` stays as
+  the fallback when the rebuild throws, so a failure can never leave a black screen.
+- **SHELFY no longer probes the on-device speech API on the phone.** `_captureProbeLocal()` now
+  skips any home-screen app (`_isWebViewShell()`), as it already did on the wall:
+  `SpeechRecognition.available({ processLocally: true })` is the newest call of the whole SHELFY
+  path (on-device speech, Chrome 138+) and the one an Android WebView has no implementation
+  for. It fired on every SHELFY open, on the phone and not on the emulator, which is exactly
+  the shape of the report. Without the probe the recogniser still runs — it just no longer
+  claims to work offline.
+
 ## [2.7.4] - 2027-01-01
 
 ### The phone stops restarting on SHELFY, and a barcode miss says why

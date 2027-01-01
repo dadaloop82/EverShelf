@@ -934,6 +934,60 @@ function _kioskTrace(tag, msg) {
     } catch (e) { /* an older APK has no logEvent(): the server line above still exists */ }
 }
 
+/**
+ * The phone says why it restarted (v2.7.5).
+ *
+ * «Tapping SHELFY restarts the app» has three possible causes — a WebView renderer the system
+ * killed, the whole process killed by the system, or an exception inside the shell — and until
+ * now nothing on the phone could name which. The shell keeps the end of the previous session in
+ * `SharedPreferences` (`RestartLedger.kt`), which survives a process death, and hands it over
+ * as `_standaloneBridge.lastRestart()`. This prints it as one dismissible strip: the household
+ * reads it (or screenshots it) instead of being asked for a logcat, which no household has.
+ *
+ * Diagnostic only: an older APK has no `lastRestart()`, a malformed answer changes nothing.
+ */
+function _standaloneRestartNotice() {
+    try {
+        if (typeof _standaloneBridge === 'undefined' || !_standaloneBridge
+            || typeof _standaloneBridge.lastRestart !== 'function') return;
+        const raw = String(_standaloneBridge.lastRestart() || '');
+        if (!raw) return;
+        let info = null;
+        try { info = JSON.parse(raw); } catch (e) { return; }
+        const kind = String((info && info.kind) || '');
+        if (!kind) return;
+        const detail = String((info && info.detail) || '');
+        _kioskTrace('RESTART', `kind=${kind} ago=${(info && info.agoS) || '?'}s detail=${detail || '-'}`);
+        // Literal `t()` calls: `scripts/i18n-audit.py` reads the source, not a computed key.
+        const reasons = {
+            renderer:   t('diag.restart_renderer'),
+            crash:      t('diag.restart_crash'),
+            system:     t('diag.restart_system'),
+            background: t('diag.restart_background'),
+            config:     t('diag.restart_config'),
+        };
+        const reason = reasons[kind] || '';
+        const line = [t('diag.restart_title'), reason].filter(Boolean).join(' ');
+        _showRestartStrip(detail ? `${line} · ${detail}` : line);
+    } catch (e) { /* an older APK has no lastRestart(): nothing to show */ }
+}
+
+/** The one strip that carries a restart reason. Dismissed forever once closed. */
+function _showRestartStrip(message) {
+    if (!message) return;
+    if (document.getElementById('restart-strip')) return;
+    const strip = document.createElement('div');
+    strip.id = 'restart-strip';
+    strip.className = 'restart-strip';
+    strip.setAttribute('role', 'status');
+    strip.innerHTML =
+        `<span class="restart-strip-text">${escapeHtml(message)}</span>` +
+        `<button type="button" class="restart-strip-close">${escapeHtml(t('diag.restart_close'))}</button>`;
+    const close = strip.querySelector('.restart-strip-close');
+    if (close) close.onclick = () => strip.remove();
+    document.body.appendChild(strip);
+}
+
 /** Why the page is about to reload itself (empty when something outside does it). */
 let _pendingReloadReason = '';
 
@@ -2711,7 +2765,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270101j'; // bump when translations change
+const _I18N_VERSION = '20270101k'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -14013,13 +14067,19 @@ let _captureLocalOk = false;
 
 async function _captureProbeLocal(lang) {
     if (!lang || lang === _captureLocalLang) return;
-    // A KIOSK NEVER PROBES THE SPEECH STACK. `SpeechRecognition.available({ processLocally: true })`
-    // asks Android for the ON-DEVICE recognition language pack; the wall has no voice at all (its
-    // whole capture is by tap — `_openCaptureSheetInner` refuses to arm a recogniser on a kiosk), so
-    // the only thing that probe can do is wake the speech service inside the same renderer that is
-    // already the biggest process on the tablet. Every `[SHELFY] open` used to fire it, and every
-    // recorded renderer kill on the wall sits one second after such an open.
-    if (_isKioskDevice()) return;
+    // A HOME-SCREEN APP NEVER PROBES THE SPEECH STACK. `SpeechRecognition.available({ processLocally:
+    // true })` asks Android for the ON-DEVICE recognition language pack; the wall has no voice at
+    // all (its whole capture is by tap — `_openCaptureSheetInner` refuses to arm a recogniser on a
+    // kiosk), so the only thing that probe can do is wake the speech service inside the same
+    // renderer that is already the biggest process on the tablet. Every `[SHELFY] open` used to
+    // fire it, and every recorded renderer kill on the wall sits one second after such an open.
+    // The phone joins the rule in v2.7.5: it runs the same WebView, it fires the same probe on
+    // every SHELFY open, and «tapping SHELFY restarts the app» was reported there and not on the
+    // emulator. `available()` is the newest call of the whole SHELFY path (on-device speech, Chrome
+    // 138+) and the one an Android WebView has no implementation for: a renderer that dies inside
+    // it is indistinguishable, from the phone, from the app restarting. Without the probe the
+    // recogniser still runs — it just does not claim to work offline.
+    if (_isWebViewShell()) return;
     _captureLocalLang = lang;      // one probe per language, whatever the answer
     _captureLocalOk = false;
     const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -24262,7 +24322,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101j';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101k';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24272,7 +24332,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270101j';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270101k';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -51328,6 +51388,9 @@ async function _initApp() {
     // per boot in the client log says HOW this page was loaded and whether the previous
     // session had SHELFY open (`sessionStorage` survives a reload, a fresh open does not).
     _logBootDiagnostics();
+    // v2.7.5: on the standalone phone the shell also says WHY the previous session ended —
+    // painted as a strip, because the household cannot read logcat (see _standaloneRestartNotice).
+    _standaloneRestartNotice();
 
     // Sync version label in preloader (in case HTML is stale)
     const preloaderVer = document.getElementById('preloader-version');
