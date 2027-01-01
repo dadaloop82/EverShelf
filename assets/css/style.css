@@ -16864,6 +16864,31 @@ html.is-standalone [data-standalone-hide] { display: none !important; }
 [data-standalone-only] { display: none !important; }
 html.is-standalone [data-standalone-only] { display: block !important; }
 
+/* ── The phone does not blur the backdrop either (v2.7.3) ──────────────────────────────
+   The same rule the wall has (tablet.css, «A kiosk never blurs the backdrop»): a
+   `backdrop-filter` on a FULL-SCREEN overlay is re-composited on every frame, and on an
+   Android WebView it froze the page — on the wall the 6 s watchdog hid it, on the phone
+   the renderer was killed and, with no `onRenderProcessGone` in the shell, the app went
+   with it. A frosted scrim is not worth a crash: the scrim stays flat on the phone too. */
+html.is-standalone .modal-overlay,
+html.is-standalone .modal-content,
+html.is-standalone .sheet-backdrop,
+html.is-standalone .scan-search-sheet,
+html.is-standalone .scan-status-msg,
+html.is-standalone .shelfy-confirm,
+html.is-standalone #capture-sheet,
+html.is-standalone #shelfy-intro,
+html.is-standalone #shelfy-confirm,
+html.is-standalone #chat-overlay,
+html.is-standalone #chat-sheet,
+html.is-standalone #recipe-overlay,
+html.is-standalone .recipe-dialog,
+html.is-standalone .cooking-finish-card,
+html.is-standalone .cooking-voice-hint {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
 /* ── The on-device AI (v2.7.1) ────────────────────────────────────────────────────────
    One dialog, six states (offer · downloading · installed · active · error ·
    unsupported) painted by assets/js/core/local_ai.js. SHELFY's face on top, the size of

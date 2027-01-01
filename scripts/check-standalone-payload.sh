@@ -125,6 +125,7 @@ with zipfile.ZipFile(zip_path) as archive:
     REQUIRED = [
         'router.php', 'index.html', 'manifest.json', 'sw.js', 'LICENSE',
         '.env.example', 'env.template', 'payload-version.json', 'payload-seed-manifest.json',
+        'cacert.pem',
         'api/index.php', 'api/bootstrap.php', 'api/database.php', 'api/logger.php',
         'api/lib/env.php', 'api/lib/security.php', 'api/lib/prompt_pack.php',
         'assets/js/app.js', 'assets/js/core/auth.js', 'assets/css/style.css',
@@ -137,6 +138,20 @@ with zipfile.ZipFile(zip_path) as archive:
         fail('missing required entry/entries: %s' % ', '.join(missing))
     else:
         ok('all %d required entries present (router, SPA shell, api, 7 locales)' % len(REQUIRED))
+
+    # ── 2b. the HTTPS trust store of the phone's PHP (v2.7.3) ────────────────
+    # The cross-compiled libphp.so has no CA store: without this file every HTTPS call the
+    # payload makes (Open Food Facts and the barcode lookup, Gemini, the weather) fails
+    # certificate verification. A truncated bundle would be worse than none, so the count of
+    # roots is checked, not only the name.
+    if 'cacert.pem' in name_set:
+        bundle = archive.read('cacert.pem').decode('utf-8', 'replace')
+        roots = bundle.count('-----BEGIN CERTIFICATE-----')
+        if roots < 50:
+            fail('cacert.pem carries only %d root certificates (expected the full Mozilla bundle)' % roots)
+        else:
+            ok('cacert.pem: %d root certificates, %d bytes (PHP curl + OpenSSL trust store)'
+               % (roots, sizes.get('cacert.pem', 0)))
 
     # ── 3. the manifests must agree with the archive ─────────────────────────
     def load_json(name):

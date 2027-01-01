@@ -33,6 +33,7 @@ import android.webkit.DownloadListener
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -105,6 +106,8 @@ class StandaloneActivity : Activity() {
     private var lastErrorDetails: String = ""
     /** A failed main-frame load must keep the error surface instead of hiding it. */
     private var mainFrameFailed = false
+    /** Wall-clock of the renderer restarts, for the backoff below (a restart loop is worse). */
+    private val rendererRestarts = mutableListOf<Long>()
     /** D15: the server stops 60 s after the app goes to the background. */
     private val main = Handler(Looper.getMainLooper())
     private val stopRunnable = Runnable { stopRuntime() }
@@ -650,6 +653,35 @@ class StandaloneActivity : Activity() {
                 showError(getString(R.string.error_load,
                     request.url.toString(), error.description?.toString().orEmpty()), "")
             }
+
+            /**
+             * The WebView renderer died — out of memory, or a crash inside Chromium.
+             *
+             * Android **kills the whole process** when a renderer is gone and the app does not
+             * answer here: the household taps SHELFY, the phone's WebView loses its renderer
+             * (the SHELFY sheet is a full-screen `backdrop-filter` over a page of photos, the
+             * heaviest paint in the app) and the app disappears. That is the kiosk's old
+             * `renderer-killed-oom` story (KioskActivity.kt handles it since 1.7.x); the phone
+             * had no handler at all.
+             *
+             * Answering `true` keeps the process alive and rebuilds the Activity on a fresh
+             * WebView. `PhpRuntime.pickPort()` takes another free port when the old server is
+             * still bound (D22), so the reload lands on the payload the phone already carries.
+             * Three restarts in ten minutes is a loop, not a hiccup: the next one waits 20 s.
+             */
+            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                val crashed = detail?.didCrash() ?: true
+                val priority = detail?.rendererPriorityAtExit() ?: -1
+                val now = System.currentTimeMillis()
+                rendererRestarts.removeAll { now - it > 10 * 60 * 1000 }
+                rendererRestarts.add(now)
+                val throttled = rendererRestarts.size >= 3
+                val delay = if (throttled) 20_000L else 600L
+                Log.w(TAG, "renderer ${if (crashed) "crashed" else "killed (OOM)"}" +
+                    " priority=$priority restarts10min=${rendererRestarts.size} restart_in=${delay}ms")
+                main.postDelayed({ recreate() }, delay)
+                return true
+            }
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onJsAlert(view: WebView, url: String?, message: String?, result: JsResult?): Boolean {
@@ -708,7 +740,7 @@ class StandaloneActivity : Activity() {
                 val wantsVideo = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
                 val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
                 if (!wantsVideo && !wantsAudio) {
-                    request.deny()
+                    denySafely(request)
                     return
                 }
                 val needed = ArrayList<String>(2)
@@ -718,7 +750,7 @@ class StandaloneActivity : Activity() {
                     checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
                 }
                 if (missing.isEmpty()) {
-                    request.grant(grantedResources(request))
+                    grantSafely(request, grantedResources(request))
                 } else {
                     pendingPermissionRequest = request
                     requestPermissions(missing.toTypedArray(), MEDIA_PERMISSION_REQUEST)
@@ -733,6 +765,31 @@ class StandaloneActivity : Activity() {
 
     private fun isLoopback(uri: Uri): Boolean =
         uri.host.let { it == "127.0.0.1" || it == "localhost" }
+
+    /**
+     * Hand the page its answer — unless the page is gone.
+     *
+     * `grant()` and `deny()` on a `PermissionRequest` whose page has navigated or whose
+     * renderer was restarted throw `IllegalStateException` **on the main thread**, and an
+     * exception on the main thread ends the process: the app disappeared the instant SHELFY
+     * asked for the microphone. The kiosk guards the same two calls for the same reason
+     * (KioskActivity.kt, `permission-grant-stale`).
+     */
+    private fun grantSafely(request: PermissionRequest, resources: Array<String>) {
+        try {
+            request.grant(resources)
+        } catch (e: Exception) {
+            Log.w(TAG, "permission grant refused: ${e.message}")
+        }
+    }
+
+    private fun denySafely(request: PermissionRequest) {
+        try {
+            request.deny()
+        } catch (e: Exception) {
+            Log.w(TAG, "permission deny refused: ${e.message}")
+        }
+    }
 
     /** The resources of a pending page request whose Android permission is already granted. */
     private fun grantedResources(request: PermissionRequest): Array<String> {
@@ -1371,7 +1428,7 @@ class StandaloneActivity : Activity() {
                     else -> false
                 }
             }
-            if (resources.isEmpty()) pending.deny() else pending.grant(resources.toTypedArray())
+            if (resources.isEmpty()) denySafely(pending) else grantSafely(pending, resources.toTypedArray())
             return
         }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)

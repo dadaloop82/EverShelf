@@ -18,8 +18,10 @@
 # What goes in (D21): index.html, manifest.json, sw.js, LICENSE, .env.example, api/, assets/,
 # translations/, the 18 `data/` seeds (shipped under `payload-seeds/`, see D25),
 # standalone/router.php (renamed to `router.php` at the payload root, so the shell only has
-# to run `php -S … router.php` — D14) and standalone/env.template (renamed to `env.template`,
-# the file the shell renders into filesDir/data/.env on first boot — D11).
+# to run `php -S … router.php` — D14), standalone/env.template (renamed to `env.template`,
+# the file the shell renders into filesDir/data/.env on first boot — D11) and
+# standalone/cacert.pem (renamed to `cacert.pem`: Mozilla's roots, the HTTPS trust store the
+# cross-compiled PHP has no other way to find — v2.7.3).
 # What stays out: assets/vendor/transformers/** (24 MB MiniLM, downloaded on demand),
 # docs/, scripts/, screenshots/, evershelf-*/, mcp-server/, docker/, node_modules/, tests,
 # .git/ — and, by construction, everything git does not track: `data/evershelf.db*`,
@@ -43,6 +45,8 @@ ROUTER_SRC="standalone/router.php"   # shipped at the payload root (D14)
 ROUTER_DST="router.php"
 ENV_TEMPLATE_SRC="standalone/env.template"   # the .env the shell renders on first boot (D11)
 ENV_TEMPLATE_DST="env.template"
+CA_BUNDLE_SRC="standalone/cacert.pem"        # Mozilla's roots: PHP's HTTPS trust store (v2.7.3)
+CA_BUNDLE_DST="cacert.pem"
 
 die()  { echo "build-standalone-payload: $*" >&2; exit 1; }
 note() { echo "  $*"; }
@@ -52,6 +56,7 @@ for tool in git zip python3 sha256sum install; do
 done
 [ -f "$ROOT/$ROUTER_SRC" ] || die "missing $ROUTER_SRC (the payload router, D14)"
 [ -f "$ROOT/$ENV_TEMPLATE_SRC" ] || die "missing $ENV_TEMPLATE_SRC (the device .env, D11)"
+[ -f "$ROOT/$CA_BUNDLE_SRC" ] || die "missing $CA_BUNDLE_SRC (the HTTPS trust store of the phone's PHP, v2.7.3)"
 
 cd "$ROOT"
 
@@ -112,12 +117,13 @@ for path in "${files[@]}"; do
 done
 install -D -m 644 "$ROOT/$ROUTER_SRC" "$STAGE/$ROUTER_DST"
 install -D -m 644 "$ROOT/$ENV_TEMPLATE_SRC" "$STAGE/$ENV_TEMPLATE_DST"
+install -D -m 644 "$ROOT/$CA_BUNDLE_SRC" "$STAGE/$CA_BUNDLE_DST"
 for path in "${seeds[@]}"; do
     [ -f "$ROOT/$path" ] || die "tracked but missing on disk: $path"
     install -D -m 644 "$ROOT/$path" "$STAGE/payload-seeds/${path#data/}"
 done
 
-note "files: ${#files[@]} (+router, +env.template) + ${#seeds[@]} seeds · skipped: $skipped_vendor transformers, $skipped_data data/ artifacts"
+note "files: ${#files[@]} (+router, +env.template, +cacert.pem) + ${#seeds[@]} seeds · skipped: $skipped_vendor transformers, $skipped_data data/ artifacts"
 
 # ── the seed manifest (D10) ──────────────────────────────────────────────────
 python3 - "$STAGE" "$VERSION" <<'PY'
