@@ -2680,7 +2680,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270101c'; // bump when translations change
+const _I18N_VERSION = '20270101d'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -24076,7 +24076,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101c';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101d';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24086,7 +24086,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270101c';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270101d';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -34534,6 +34534,17 @@ async function _pfAiFillFromMatch(idx) {
 async function loadAllProducts() {
     try {
         const data = await api('products_list');
+        // A read that FAILED is not an empty catalogue: on a refused request the page drew
+        // «nessun prodotto» (or nothing at all) as if the pantry were empty (v2.6.2).
+        if (data && data.success === false) {
+            const container = document.getElementById('products-list');
+            if (container) {
+                container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">⚠️</div>`
+                    + `<p>${escapeHtml(t('error.connection'))}</p></div>`;
+            }
+            remoteLog('API_FAIL', 'products_list: ' + (data.error || 'failed'));
+            return;
+        }
         renderProductsList(data.products || []);
     } catch (err) {
         console.error(err);

@@ -437,6 +437,14 @@ function _supportOpenDonate() {
 function _supportShowDonate(amount) {
     const panel = document.getElementById('support-donate');
     if (!panel) return;
+    if (!_supportPayload().paypal_url) {
+        // No donation page configured (SUPPORT_PAYPAL_URL empty): the panel used to open on a
+        // «Dona ora» button with no link behind it (v2.6.2, first real-device run). Saying so
+        // is the honest answer, and the answers of the dialog stay untouched.
+        panel.style.display = 'none';
+        showToast(t('support.donate_unconfigured'), 'error');
+        return;
+    }
     panel.style.display = '';
     // No QR to scan on the phone that is showing the panel: say what the button does
     // instead of asking the household to point a second camera at itself.

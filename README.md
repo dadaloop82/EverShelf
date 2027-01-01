@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.6.2-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.6.3-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,15 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.6.3 — the standalone app stops losing its own data on update.** Purging the previous
+payload walked the `data` symlink into the household's own directory, so the 2.6.1 → 2.6.2
+update deleted the database and the `.env` with it: the pantry came back empty, the server
+minted a new token (every write answered «unauthorized») and `.env` was rebuilt without
+`APP_LANG`, so the app spoke English. The old tree is now deleted without following links
+(`Files.walkFileTree`), the shell repairs the keys it owns at every boot (token, language,
+donation link), the server never mints a token on a phone, the page trusts the shell's token
+over a stale `localStorage` copy, and «Dona ora» opens the PayPal donation page.
 
 **v2.6.2 — the standalone app speaks the phone's language and boots clean.** The first question
 of a new install is the language (the seven EverShelf speaks, the current one pre-selected):

@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.6.3] - 2027-01-01
+
+### The standalone app stops losing its own data on update
+
+The first install of 2.6.2 over 2.6.1 on a real phone. Five reports, **one cause**:
+
+- **An update no longer wipes the pantry.** `purgeOldPayloads()` deleted the old payload with
+  Kotlin's `File.deleteRecursively()`, which walks with `File.listFiles()` / `File.isDirectory()`
+  — both follow a symbolic link. `runtime/<version>/data` *is* a link into `filesDir/data`
+  (D9), so the walk went straight into the household's directory and deleted the database and
+  the `.env` with it. The old tree is now removed with `Files.walkFileTree()` (**no**
+  `FOLLOW_LINKS`): a link is one file to unlink, never a directory to walk into
+  (`PhpRuntime.deleteTreeNoFollow`). The same helper protects the extraction and the D9 links
+  themselves.
+- **…which is why the app was in English.** `.env` was rebuilt by the server from
+  `.env.example`, which has **no** `APP_LANG` at all, so `evershelfEffectiveLang()` fell back
+  to English although the picker had just stored Italian. The shell now repairs the keys it
+  owns on every boot (`PhpRuntime.repairEnv`: `API_TOKEN`, `APP_LANG`,
+  `EVERSHELF_STANDALONE`, the donation link), and `getAppLanguage()` answers the shell's own
+  preference first, then `.env`, then the device locale.
+- **…and why every write answered «unauthorized».** The token the page held was the one read
+  from the deleted `.env`; the file the server recreated had another (minted by
+  `evershelfEnsureApiToken`). Settings refused to save, the shopping list printed «⚠️
+  unauthorized», the products page stayed on its spinner. Three doors closed: the server never
+  mints a token on a standalone install (`EVERSHELF_STANDALONE=1`), the shell mints it when
+  the file has none, and `ensureApiToken()` now lets the shell's token — re-read from the
+  install at every boot — win over the stale copy in `localStorage`, which the pairing prompt
+  could never replace.
+- **«Dona ora» opens PayPal.** No shipped template ever carried `SUPPORT_PAYPAL_URL`, so the
+  button had no link behind it. The project's donation page is now in `standalone/env.template`
+  (and repaired into an existing `.env`), and a dialog with no link says so instead of
+  offering a dead button.
+- **Guarded**: `check-standalone-gate.php` fails on any `deleteRecursively()` in the shell and
+  on a donation link that drifts between the template and the shell; the loopback gate asserts
+  that the rendered `.env` really carries `API_TOKEN`, `APP_LANG` and `SUPPORT_PAYPAL_URL`.
+
 ## [2.6.2] - 2027-01-01
 
 ### The standalone app speaks the phone's language and boots clean

@@ -8,8 +8,13 @@ import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URL
+import java.nio.file.FileVisitResult
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
 import java.nio.file.Paths
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -110,7 +115,7 @@ internal class PhpRuntime(private val context: Context) {
         copySeeds(runtimeDir)
         linkState(runtimeDir)
         ensureEnv(runtimeDir)
-        upgradeEnv()
+        repairEnv()
         apiToken = readTokenFromEnv()
         purgeOldPayloads(keep = payloadVersion)
 
@@ -138,9 +143,45 @@ internal class PhpRuntime(private val context: Context) {
     private fun readAssetText(name: String): String =
         context.assets.open(name).bufferedReader().use { it.readText().trim() }
 
+    /**
+     * Delete a directory tree **without following symbolic links** (v2.6.3).
+     *
+     * Kotlin's `File.deleteRecursively()` walks with `File.listFiles()` / `File.isDirectory()`,
+     * and both follow a link: `runtime/<version>/data` points at `filesDir/data`, so purging
+     * an old payload descended into the HOUSEHOLD's own directory and deleted the database
+     * and the `.env` with it. On the first real upgrade (2.6.1 → 2.6.2) that is exactly what
+     * the phone met: the pantry came back empty, the server minted a new API token (every
+     * write answered «unauthorized»), and `.env` was rebuilt from `.env.example` with no
+     * APP_LANG, so the app spoke English although the household had chosen Italian.
+     *
+     * `Files.walkFileTree()` without `FOLLOW_LINKS` answers the question we actually meant:
+     * a symbolic link is one file to unlink, never a directory to walk into.
+     */
+    private fun deleteTreeNoFollow(dir: File) {
+        val start = dir.toPath()
+        if (!Files.exists(start, LinkOption.NOFOLLOW_LINKS)) return
+        if (Files.isSymbolicLink(start) || !Files.isDirectory(start, LinkOption.NOFOLLOW_LINKS)) {
+            Files.deleteIfExists(start)
+            return
+        }
+        Files.walkFileTree(start, object : SimpleFileVisitor<Path>() {
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                Files.deleteIfExists(file)
+                return FileVisitResult.CONTINUE
+            }
+
+            override fun postVisitDirectory(directory: Path, failure: IOException?): FileVisitResult {
+                Files.deleteIfExists(directory)
+                return FileVisitResult.CONTINUE
+            }
+        })
+    }
+
     /** Expands assets/payload.zip into filesDir/runtime/<version>/ (D21). */
     private fun extractPayload(runtimeDir: File) {
-        if (runtimeDir.exists()) runtimeDir.deleteRecursively()
+        // Never `deleteRecursively()`: the previous payload's `data`/`logs` are symlinks into
+        // filesDir/data (see deleteTreeNoFollow — v2.6.3).
+        deleteTreeNoFollow(runtimeDir)
         runtimeDir.mkdirs()
         ZipInputStream(context.assets.open("payload.zip").buffered()).use { zip ->
             var entry = zip.nextEntry
@@ -194,8 +235,9 @@ internal class PhpRuntime(private val context: Context) {
         ).forEach { (name, target) ->
             val link = File(runtimeDir, name)
             // A payload never ships data/ (D25), but a real directory here would make
-            // the symlink impossible — clear it instead of crashing on boot.
-            if (link.exists() && !Files.isSymbolicLink(link.toPath())) link.deleteRecursively()
+            // the symlink impossible — clear it instead of crashing on boot. Symlink-safe:
+            // a `data` that is itself a link must be unlinked, never walked (v2.6.3).
+            if (link.exists() && !Files.isSymbolicLink(link.toPath())) deleteTreeNoFollow(link)
             Files.deleteIfExists(link.toPath())
             Files.createSymbolicLink(link.toPath(), Paths.get(target))
         }
@@ -224,22 +266,51 @@ internal class PhpRuntime(private val context: Context) {
     }
 
     /**
-     * v2.6.1: an `.env` rendered by an older shell never learns about a key we added since —
-     * ensureEnv() runs on the first boot only, by design (D11). The one key this shell owns is
-     * `EVERSHELF_STANDALONE`: without it an upgraded install would go on offering the
-     * integrations that need a server (api/lib/standalone.php). Append it, once.
+     * Keep the keys the SHELL owns true on every boot (v2.6.1, widened in v2.6.3).
+     *
+     * [ensureEnv] runs on the first boot only, by design (D11): after that the file belongs
+     * to the household. The few keys below are not the household's, though — they are the
+     * install's identity, and a `.env` that lost them makes the app unusable in ways nobody
+     * can see from the screen. Two real cases produced this function:
+     *
+     *   * an upgraded install (v2.6.1) never learned about `EVERSHELF_STANDALONE`, so it went
+     *     on offering the integrations that need a server (api/lib/standalone.php);
+     *   * a server that recreated `.env` from `.env.example` — which has **no** `API_TOKEN`
+     *     and **no** `APP_LANG` (v2.6.2 wiped its own data dir on the 2.6.1 → 2.6.2 upgrade:
+     *     see [deleteTreeNoFollow]). The app came back in English, with a fresh token nobody
+     *     had handed to the page («unauthorized» on every write) and a donation link that led
+     *     nowhere.
+     *
+     * Only missing or empty keys are written: an existing value is always the household's.
      */
-    private fun upgradeEnv() {
+    private fun repairEnv() {
         val envFile = File(dataDir, ".env")
         if (!envFile.isFile || envFile.length() <= 0L) return
-        val text = envFile.readText()
-        if (text.lineSequence().any { it.trimStart().startsWith("EVERSHELF_STANDALONE=") }) return
-        val prefix = if (text.endsWith("\n")) "" else "\n"
-        envFile.appendText(
-            prefix +
-                "# Added by the shell on upgrade (v2.6.1): this install has no server behind it.\n" +
-                "EVERSHELF_STANDALONE=1\n"
-        )
+        // The secret of the install. Minted here, never by the server: the page receives the
+        // token the shell read (StandaloneBridge.getApiToken), and a token minted server-side
+        // would silently invalidate the one already in the page's hands.
+        if (envValue("API_TOKEN").isEmpty()) {
+            setEnvValue("API_TOKEN", randomToken())
+        }
+        if (envValue("EVERSHELF_STANDALONE").isEmpty()) {
+            setEnvValue("EVERSHELF_STANDALONE", "1")
+        }
+        // The language the SERVER answers in (evershelfEffectiveLang()). A file from
+        // .env.example has no APP_LANG at all, and the whole app fell back to English.
+        if (envValue("APP_LANG").lowercase(Locale.ROOT) !in SUPPORTED_LANGUAGES) {
+            setEnvValue("APP_LANG", preferredLanguage.ifEmpty { deviceLanguage() })
+        }
+        // The donation page («Dona ora» opens it in the phone's browser). No shipped template
+        // ever carried it, so the button had nothing to open.
+        if (envValue("SUPPORT_PAYPAL_URL").isEmpty()) {
+            setEnvValue("SUPPORT_PAYPAL_URL", DONATION_URL)
+        }
+        if (envValue("SUPPORT_PAYPAL_CURRENCY").isEmpty()) {
+            setEnvValue("SUPPORT_PAYPAL_CURRENCY", "EUR")
+        }
+        if (envValue("SUPPORT_PAYPAL_AMOUNTS").isEmpty()) {
+            setEnvValue("SUPPORT_PAYPAL_AMOUNTS", "5,10,25")
+        }
     }
 
     private fun randomToken(): String {
@@ -250,9 +321,8 @@ internal class PhpRuntime(private val context: Context) {
 
     /** D11: the household's language, if the device speaks one of the seven. */
     fun deviceLanguage(): String {
-        val supported = setOf("it", "en", "de", "fr", "es", "zh", "pt")
         val language = Locale.getDefault().language.lowercase(Locale.ROOT)
-        return if (language in supported) language else "en"
+        return if (language in SUPPORTED_LANGUAGES) language else "en"
     }
 
     private fun readTokenFromEnv(): String = envValue("API_TOKEN")
@@ -300,10 +370,17 @@ internal class PhpRuntime(private val context: Context) {
         }
     }
 
-    /** Old payloads are 25 MB each: keep only the one we are running. */
+    /**
+     * Old payloads are 25 MB each: keep only the one we are running.
+     *
+     * Symlink-safe on purpose (v2.6.3): an old payload directory holds `data` → `../../data`
+     * and `logs` → `../../data/logs`, so `deleteRecursively()` here wiped the household's
+     * database and `.env` on every update (2.6.1 → 2.6.2 was the first one that ran it, and
+     * the phone lost the pantry, the API token and the language).
+     */
     private fun purgeOldPayloads(keep: String) {
         runtimeRoot.listFiles()?.forEach { dir ->
-            if (dir.isDirectory && dir.name != keep) dir.deleteRecursively()
+            if (dir.isDirectory && dir.name != keep) deleteTreeNoFollow(dir)
         }
     }
 
@@ -449,5 +526,16 @@ internal class PhpRuntime(private val context: Context) {
         /** First ping delay and the ceiling of the backoff (see awaitPing). */
         private const val PING_FIRST_DELAY_MS = 150L
         private const val PING_MAX_DELAY_MS = 1_000L
+
+        /** The seven locales the payload ships (translations/ and api/vocab/, one file each). */
+        private val SUPPORTED_LANGUAGES = listOf("it", "en", "de", "fr", "es", "zh", "pt")
+
+        /**
+         * The project's own donation page (the ``SUPPORT_PAYPAL_URL`` of the server product).
+         * A hosted PayPal button: it ignores a pre-filled amount, which is why
+         * [repairEnv] also writes the plain currency/amounts the dialog expects.
+         */
+        private const val DONATION_URL =
+            "https://www.paypal.com/donate/?hosted_button_id=PWFJDMB8ME59L"
     }
 }

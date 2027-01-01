@@ -111,6 +111,14 @@ function evershelfEnsureApiToken(): void {
     if (evershelfEffectiveApiToken() !== '') {
         return;
     }
+    // The standalone Android app mints its own token and keeps it in the phone's `.env`
+    // (evershelf-standalone/…/PhpRuntime.ensureEnv); the page receives THAT one through the
+    // bridge. A token generated here would invalidate it and every write would answer
+    // «unauthorized» until the app was reinstalled — and there is no LAN to protect on a
+    // loopback-only install (v2.6.3).
+    if (function_exists('evershelfIsStandalone') && evershelfIsStandalone()) {
+        return;
+    }
     if (in_array(strtolower(trim((string)env('ALLOW_OPEN_LAN', ''))), ['1', 'true', 'yes', 'on'], true)) {
         return;
     }

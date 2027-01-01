@@ -89,11 +89,17 @@ chmod 600 "$FILES/data/.env"
 
 # The rendered file must be readable the way the router reads it (loadEnv() is what
 # evershelfEnvFile() feeds): proves the template's keys parse and D11's token is found.
-FLAG="$(EVERSHELF_ENV_FILE="$FILES/data/.env" \
-    php -r 'require $argv[1]; echo (loadEnv()["EVERSHELF_STANDALONE"] ?? "");' \
-    "$ROOT/api/lib/env.php")"
-[ "$FLAG" = "1" ] || { echo "EVERSHELF_STANDALONE is not readable from the rendered .env (got '$FLAG')" >&2; exit 2; }
-echo "  env:    env.template rendered into files/data/.env (EVERSHELF_STANDALONE=$FLAG)"
+# The three keys the phone cannot work without are asserted one by one (v2.6.3): without
+# API_TOKEN every write answers «unauthorized», without APP_LANG the app speaks English
+# whatever the picker said, without SUPPORT_PAYPAL_URL «Dona ora» has nothing to open.
+for KEY in EVERSHELF_STANDALONE API_TOKEN APP_LANG SUPPORT_PAYPAL_URL; do
+    VAL="$(EVERSHELF_ENV_FILE="$FILES/data/.env" \
+        php -r 'require $argv[1]; echo (loadEnv()[$argv[2]] ?? "");' \
+        "$ROOT/api/lib/env.php" "$KEY")"
+    [ -n "$VAL" ] || { echo "$KEY is empty in the rendered .env (env.template)" >&2; exit 2; }
+    if [ "$KEY" = "EVERSHELF_STANDALONE" ]; then FLAG="$VAL"; fi
+done
+echo "  env:    env.template rendered into files/data/.env (EVERSHELF_STANDALONE=$FLAG, token, APP_LANG, donation link)"
 
 # The static half of the standalone gate (blocked routes, the hidden settings tabs, the
 # AI left alone) — the runtime half is the api checks at the bottom of this script.
