@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.7.3] - 2027-01-01
+
+### The phone can look a barcode up again, and SHELFY no longer takes the app down
+
+Two reports from the phone right after 2.7.2.
+
+- **A scanned barcode found nothing.** The code was read, the lookup answered «non trovato» —
+  for every product that is not already in the local database. The bug was not in the lookup:
+  the cross-compiled `libphp.so` has **no CA store**. OpenSSL was built with
+  `OPENSSLDIR=/home/runner/work/_temp/php-android/<abi>/prefix/etc/ssl` (a CI path that does
+  not exist on a phone) and libcurl's fallback is a Debian path too, so every HTTPS call the
+  payload made failed certificate verification: Open Food Facts and Open Beauty/Products/
+  PetFood Facts, UPCitemdb, the offline barcode catalogue sync, Gemini, the weather. The
+  payload now ships `cacert.pem` (Mozilla's roots, 113 certificates, from
+  `standalone/cacert.pem`) and the shell points PHP's curl and OpenSSL at it
+  (`curl.cainfo`, `openssl.cafile`, `CURL_CA_BUNDLE`, `SSL_CERT_FILE`) — `-n` loads no
+  php.ini, so those lines are the only way in. The payload gate requires the file and counts
+  its roots.
+- **Tapping SHELFY closed the app.** Two gaps the kiosk had already closed:
+  `StandaloneActivity` had no `onRenderProcessGone` (Android kills the whole process when a
+  WebView renderer dies and the app does not answer) and `grant()` / `deny()` on a
+  `PermissionRequest` were unguarded (an `IllegalStateException` on the main thread ends the
+  process the instant SHELFY asks for the microphone). The Activity now answers
+  `onRenderProcessGone` (logcat line + `recreate()`, 600 ms, 20 s if three restarts land
+  within ten minutes) and goes through `grantSafely()` / `denySafely()`.
+- **No more blur behind the phone's sheets.** `html.is-standalone` gets the rule the wall has
+  in `tablet.css`: a `backdrop-filter` over a full-screen overlay is the heaviest frame in the
+  app, and it is what cost an Android WebView its renderer.
+
 ## [2.7.2] - 2027-01-01
 
 ### The update stops the boot, the AI question actually gets asked
