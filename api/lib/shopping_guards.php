@@ -9,6 +9,12 @@
 /** Max € for a single shopping-list line in the estimated total. */
 const SHOPPING_GUARD_MAX_LINE_EUR = 25.0;
 
+/** Approximate value of 1 EUR, used only to convert the line cap to the household's currency. */
+const SHOPPING_GUARD_EUR_RATES = [
+    'EUR' => 1.0, 'USD' => 1.09, 'GBP' => 0.86, 'CHF' => 0.98, 'CAD' => 1.48, 'AUD' => 1.67, 'BRL' => 5.65,
+    'JPY' => 168.0, 'SEK' => 11.3, 'NOK' => 11.5, 'DKK' => 7.45, 'PLN' => 4.33, 'CZK' => 25.2,
+];
+
 /** Max retail packs priced per line (one supermarket trip). */
 const SHOPPING_GUARD_MAX_PRICE_PACKS = 3;
 
@@ -338,19 +344,25 @@ function shoppingCapPriceQty(float $qty, string $unit, float $defQty, string $pk
     return ['quantity' => $qty, 'unit' => $unit];
 }
 
-/** Cap a single line € total; log when clamped. */
-function shoppingGuardLineTotal(?float $lineTotal, string $name): ?float
+/**
+ * Cap a single line total at the equivalent of SHOPPING_GUARD_MAX_LINE_EUR; log when clamped.
+ * A currency without a known rate is not capped: 25 of an unknown unit may be a few cents.
+ */
+function shoppingGuardLineTotal(?float $lineTotal, string $name, string $currency): ?float
 {
-    if ($lineTotal === null || $lineTotal <= 0) {
+    $rate = SHOPPING_GUARD_EUR_RATES[strtoupper(trim($currency))] ?? null;
+    if ($lineTotal === null || $lineTotal <= 0 || $rate === null) {
         return $lineTotal;
     }
-    if ($lineTotal > SHOPPING_GUARD_MAX_LINE_EUR) {
+    $cap = round(SHOPPING_GUARD_MAX_LINE_EUR * $rate, 2);
+    if ($lineTotal > $cap) {
         EverLog::warn('shopping_guard_line_clamped', [
-            'name'  => $name,
-            'was'   => round($lineTotal, 2),
-            'cap'   => SHOPPING_GUARD_MAX_LINE_EUR,
+            'name'     => $name,
+            'was'      => round($lineTotal, 2),
+            'cap'      => $cap,
+            'currency' => $currency,
         ]);
-        return SHOPPING_GUARD_MAX_LINE_EUR;
+        return $cap;
     }
     return $lineTotal;
 }
@@ -367,7 +379,7 @@ function shoppingGuardApplyLineTotals(array &$prices): float
         if ($est === null) {
             continue;
         }
-        $est = shoppingGuardLineTotal((float) $est, (string) $name);
+        $est = shoppingGuardLineTotal((float) $est, (string) $name, (string) ($entry['currency'] ?? 'EUR'));
         $entry['estimated_total'] = $est;
         if ($est !== null && !empty($entry['currency'])) {
             $entry['estimated_total_label'] = _formatPrice($est, $entry['currency']);
