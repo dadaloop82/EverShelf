@@ -3,4 +3,21 @@
     <!-- The EverShelf brand emerald, the same launcher background the kiosk APK uses: the
          two apps are one product and must be recognisable as such on the home screen. -->
     <color name="ic_launcher_background">#10B981</color>
+
+    <!-- The boot surface. Three emerald steps, top to bottom: the same green as the launcher
+         icon, deepened towards the bottom so the white text keeps its contrast on every
+         screen. Mirrored in code by `buildSplash()` (the GradientDrawable) — change both. -->
+    <color name="splash_top">#10B981</color>
+    <color name="splash_mid">#059669</color>
+    <color name="splash_bottom">#065F46</color>
+    <!-- Text and marks on the splash. -->
+    <color name="splash_text">#FFFFFFFF</color>
+    <color name="splash_text_soft">#CCFFFFFF</color>
+    <color name="splash_text_faint">#99FFFFFF</color>
+    <color name="splash_ok">#A7F3D0</color>
+    <color name="splash_fail">#FCA5A5</color>
+    <color name="splash_pill">#26FFFFFF</color>
+    <color name="splash_cta_text">#FF065F46</color>
+    <!-- The page behind the WebView (the SPA's preloader background, manifest colors). -->
+    <color name="page_background">#FFF0F4E8</color>
 </resources>

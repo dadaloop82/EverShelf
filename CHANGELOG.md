@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.6.0] - 2027-01-01
+
+### The standalone app opens on an emerald splash
+
+The first thing the standalone app showed was a white screen with «Starting EverShelf…» on it,
+and it stayed long enough to look broken. The boot is now a branded surface: the launcher icon
+on the EverShelf emerald, the version, the build date and the commit (read from the payload
+manifest), the project link and the author, and five steps that fill in as the boot goes on —
+start-up requirements, app update, EverShelf update, PHP engine, interface. The window itself
+carries the same gradient (`Theme.EverShelf`), so even the system frame drawn before the
+activity exists is no longer white.
+
+- **The device is checked before anything starts**: Android version, a 64-bit ARM processor,
+  `libphp.so` inside the APK, `payload.zip` and its manifest, ~40 MB of free storage, a
+  writable data folder. A failure replaces the checklist with what is missing and the Retry /
+  Details buttons, instead of a stack trace in logcat.
+- **App updates are offered on the splash.** The app reads the `standalone-alpha` pre-release
+  (the alias the download link points at), compares the `versionCode` and shows the changelog
+  before asking. «Install now» downloads the APK, proves it (the SHA-256 published with the
+  release, our package name, a higher versionCode, the same signing certificate) and hands it
+  to PackageInstaller; without the «install unknown apps» grant the splash asks for it and
+  finishes the install when you come back. A file that fails a check is deleted, never kept.
+- **EverShelf updates are named too**: when `main` is ahead of the payload inside the APK the
+  row says so and, on tap, shows what changed. Offline, both update rows say «no connection»
+  instead of pretending there is nothing new.
+- **The copy is translated** (it, de, fr, es) and the CI fails if the splash logo drifts from
+  `assets/img/logo/logo_icon_512.png`.
+
 ## [2.5.3] - 2026-12-31
 
 ### The standalone app starts again on Android 11 and newer

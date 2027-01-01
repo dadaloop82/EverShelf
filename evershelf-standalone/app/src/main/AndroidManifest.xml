@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- SHELFY's voice input: WebChromeClient.onPermissionRequest asks for AUDIO_CAPTURE -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 2.6.0: the app installs its own update (PackageInstaller); Android asks the user for
+         the «install unknown apps» grant on the first one. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -31,7 +34,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Theme.EverShelf">
 
         <!-- D15: one activity, the app dies with it. Back is handled in the activity
              (page first, app last), so the legacy dispatch stays: with the platform
@@ -49,6 +52,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 2.6.0: the verdict of PackageInstaller on a self-update (the /data/app is written
+             by the system, not by us; this is only where the answer comes back). -->
+        <receiver
+            android:name=".InstallResultReceiver"
+            android:exported="false" />
 
         <!-- The P0-T2 probe activity (P0-T2/D5 gate) lives in the debug source set only:
              app/src/debug/AndroidManifest.xml. A release APK shipped an exported

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The emerald of the boot surface, used as the window background (themes.xml) and as the
+     splash's own background: keep it identical to `buildSplash()` in StandaloneActivity. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="@color/splash_mid"
+        android:endColor="@color/splash_bottom"
+        android:startColor="@color/splash_top"
+        android:type="linear" />
+</shape>

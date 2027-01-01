@@ -64,14 +64,24 @@ internal class PhpRuntime(private val context: Context) {
     }
 
     /**
+     * The stages of [start], in order. The boot surface names the one the phone is waiting
+     * for instead of a single line of dots: unpacking the payload is the slow one (25 MB
+     * from the APK on the first boot after an update), the ping is the quick one.
+     */
+    enum class BootStep { PREPARE, EXTRACT, SERVER, PING }
+
+    /**
      * Prepare the runtime and start the server. Blocking — call it off the main thread.
      * Returns the base URL the WebView has to load. Throws [IOException] with a
      * human-readable reason; the caller shows it instead of a white screen.
+     *
+     * [onStep] is called from this thread, synchronously, between the stages.
      */
-    fun start(): String {
+    fun start(onStep: (BootStep) -> Unit = {}): String {
         if (!binary.isFile) {
             throw IOException("libphp.so is missing from the APK (nativeLibraryDir=${binary.parent})")
         }
+        onStep(BootStep.PREPARE)
         payloadVersion = readAssetText("payload-version.json")
             .let { JSONObject(it).getString("version") }
         val runtimeDir = File(runtimeRoot, payloadVersion)
@@ -85,7 +95,10 @@ internal class PhpRuntime(private val context: Context) {
         // new payload ever boots. A migration that goes wrong is then one file away.
         if (freshPayload) backupDatabaseBeforeUpgrade()
 
-        if (freshPayload) extractPayload(runtimeDir)
+        if (freshPayload) {
+            onStep(BootStep.EXTRACT)
+            extractPayload(runtimeDir)
+        }
         copySeeds(runtimeDir)
         linkState(runtimeDir)
         ensureEnv(runtimeDir)
@@ -93,7 +106,9 @@ internal class PhpRuntime(private val context: Context) {
         purgeOldPayloads(keep = payloadVersion)
 
         port = pickPort()
+        onStep(BootStep.SERVER)
         startServer(runtimeDir)
+        onStep(BootStep.PING)
         awaitPing()
         return baseUrl
     }

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French. Same keys as res/values/strings.xml. -->
+<resources>
+    <string name="splash_tagline">Votre garde-manger, sous contrôle</string>
+    <string name="splash_version_chip">v%1$s (%2$d)</string>
+    <string name="splash_build_date">Compilée le %1$s</string>
+    <string name="splash_build_date_unknown">Date de compilation indisponible</string>
+    <string name="splash_build_commit">commit %1$s</string>
+    <string name="splash_powered">Powered by Open Food Facts &amp; Open Data</string>
+    <string name="splash_free">Projet libre et open source · sans publicité</string>
+    <string name="splash_author">par %1$s</string>
+
+    <string name="splash_step_requirements">Prérequis de démarrage</string>
+    <string name="splash_step_app_update">Mises à jour de l\'app</string>
+    <string name="splash_step_evershelf_update">Mises à jour d\'EverShelf</string>
+    <string name="splash_step_runtime">Moteur PHP</string>
+    <string name="splash_step_ui">Interface</string>
+    <string name="splash_checks_ok">%1$d contrôles réussis</string>
+    <string name="splash_offline">aucune connexion</string>
+    <string name="splash_up_to_date">à jour</string>
+    <string name="splash_update_available">%1$s disponible</string>
+    <string name="splash_web_pending">%1$s est sortie — appuyez pour lire les nouveautés</string>
+    <string name="splash_web_pending_apk">%1$s est sortie — la mise à jour de l\'app l\'inclut</string>
+    <string name="splash_runtime_prepare">Préparation du serveur…</string>
+    <string name="splash_runtime_extract">Extraction des fichiers de l\'app…</string>
+    <string name="splash_runtime_server">Démarrage du serveur local…</string>
+    <string name="splash_runtime_wait">En attente du serveur…</string>
+    <string name="splash_runtime_ready">serveur prêt</string>
+    <string name="splash_ui_loading">Chargement de l\'interface…</string>
+    <string name="splash_ready">prêt</string>
+
+    <string name="check_android">Version d\'Android</string>
+    <string name="check_abi">Processeur ARM 64 bits</string>
+    <string name="check_runtime">Runtime PHP</string>
+    <string name="check_payload">Fichiers de l\'application</string>
+    <string name="check_storage">Espace libre</string>
+    <string name="check_write">Dossier de données inscriptible</string>
+    <string name="splash_requirements_title">EverShelf ne peut pas démarrer sur cet appareil</string>
+
+    <string name="update_title">EverShelf %1$s est disponible</string>
+    <string name="update_current">Installée v%1$s (%2$d) → nouvelle v%3$s (%4$d)</string>
+    <string name="update_changelog_title">Nouveautés de la %1$s</string>
+    <string name="update_install">Installer maintenant</string>
+    <string name="update_later">Plus tard</string>
+    <string name="update_close">Fermer</string>
+    <string name="update_downloading">Téléchargement… %1$d%%</string>
+    <string name="update_verifying">Vérification du téléchargement…</string>
+    <string name="update_installing">Ouverture de l\'installateur…</string>
+    <string name="update_failed">Échec de la mise à jour : %1$s</string>
+    <string name="update_no_changelog">Aucun journal de modifications pour cette version.</string>
+    <string name="update_permission_title">Autoriser l\'installation d\'apps</string>
+    <string name="update_permission_message">Android demande votre autorisation avant qu\'EverShelf puisse installer sa propre mise à jour.</string>
+    <string name="update_permission_open">Ouvrir les réglages</string>
+
+    <string name="error_start">EverShelf n\'a pas pu démarrer.\n\n%s</string>
+    <string name="error_unsupported_abi">Cette version d\'EverShelf ne fonctionne que sur les téléphones ARM 64 bits.\n\nCet appareil déclare : %s</string>
+    <string name="error_load">Impossible de charger la page d\'EverShelf.\n\n%s\n%s</string>
+    <string name="error_no_details">Aucun détail disponible — voir le tag logcat EverShelfStandalone.</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="action_details">Détails</string>
+</resources>
