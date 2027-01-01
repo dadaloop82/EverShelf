@@ -11623,11 +11623,6 @@ function _renderSpendSection(data) {
         return;
     }
 
-    // The history stores a symbol, not a currency code: an older currency keeps its own symbol.
-    const spendSymbol = data.currency_symbol || '€';
-    const formatSpend = (amount) => spendSymbol === _currencySymbol(getSettings().price_currency)
-        ? _formatPrice(amount)
-        : spendSymbol + amount.toFixed(2);
     const localeMap = { de: 'de-DE', fr: 'fr-FR', es: 'es-ES', en: 'en-GB', it: 'it-IT', zh: 'zh-CN', pt: 'pt-BR' };
     const locale = localeMap[_currentLang] || 'it-IT';
 
@@ -11673,7 +11668,7 @@ function _renderSpendSection(data) {
             </div>
 
             <div class="ms-main-row" style="margin-top:0">
-                <div class="ms-main-num" style="color:#6366f1">${escapeHtml(formatSpend(curr))}</div>
+                <div class="ms-main-num" style="color:#6366f1">${escapeHtml(_formatPrice(curr, data.currency))}</div>
                 <div class="ms-main-info">
                     <div class="ms-main-label">${escapeHtml(t('stats_spend.month_label'))}</div>
                     <div class="ms-trend">${trendHTML || '—'}</div>
@@ -47999,7 +47994,7 @@ function _handleOfflineApi(action, params, body) {
         const month = new Date().toISOString().slice(0, 7);
         return {
             success: true,
-            currency_symbol: '€',
+            currency: 'EUR',
             month,
             current_amount: 0,
             prev_amount: 0,
@@ -48892,9 +48887,9 @@ async function _spesaFinishSave() {
     closeModal();
     if (amount && amount > 0) {
         try {
-            const sym = _spesaCurrencySymbol();
-            await api('spend_add', {}, 'POST', { amount: amount, currency: sym });
-            showToast(t('shopping.spend_tracked_toast', { amount: _formatPrice(amount) }), 'info');
+            const currency = getSettings()?.price_currency || 'EUR';
+            await api('spend_add', {}, 'POST', { amount, currency });
+            showToast(t('shopping.spend_tracked_toast', { amount: _formatPrice(amount, currency) }), 'info');
         } catch (_) {
             showToast(t('shopping.spend_track_error'), 'error');
         }
