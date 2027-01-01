@@ -1476,7 +1476,7 @@
     "spend_amount_placeholder": "例如 45.50",
     "spend_skip_btn": "暂不填写",
     "spend_save_btn": "保存",
-    "spend_tracked_toast": "已记录花费：{sym}{amount}",
+    "spend_tracked_toast": "已记录花费：{amount}",
     "spend_track_error": "无法记录花费",
     "anti_waste_shelf": "防浪费：约 {days} 天内可吃完",
     "reason_out_of_stock": "已用完",

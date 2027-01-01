@@ -1495,7 +1495,7 @@
     "spend_amount_placeholder": "ex. 45,50",
     "spend_skip_btn": "Pas maintenant",
     "spend_save_btn": "Enregistrer",
-    "spend_tracked_toast": "Dépense enregistrée : {sym}{amount}",
+    "spend_tracked_toast": "Dépense enregistrée : {amount}",
     "spend_track_error": "Impossible d'enregistrer la dépense",
     "anti_waste_shelf": "Anti-gaspi : consommable en ~{days} j",
     "reason_out_of_stock": "En rupture",

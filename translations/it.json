@@ -1476,7 +1476,7 @@
     "spend_amount_placeholder": "Es. 45.50",
     "spend_skip_btn": "Non ora",
     "spend_save_btn": "Salva",
-    "spend_tracked_toast": "Tracciata spesa: {sym}{amount}",
+    "spend_tracked_toast": "Tracciata spesa: {amount}",
     "spend_track_error": "Impossibile tracciare la spesa",
     "anti_waste_shelf": "Anti-spreco: finibili in ~{days}gg",
     "reason_out_of_stock": "Esaurito",

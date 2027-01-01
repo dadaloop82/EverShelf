@@ -1476,7 +1476,7 @@
     "spend_amount_placeholder": "e.g. 45.50",
     "spend_skip_btn": "Not now",
     "spend_save_btn": "Save",
-    "spend_tracked_toast": "Spend tracked: {sym}{amount}",
+    "spend_tracked_toast": "Spend tracked: {amount}",
     "spend_track_error": "Could not track spend",
     "anti_waste_shelf": "Anti-waste: finishable in ~{days}d",
     "reason_out_of_stock": "Out of stock",

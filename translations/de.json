@@ -1476,7 +1476,7 @@
     "spend_amount_placeholder": "z. B. 45,50",
     "spend_skip_btn": "Nicht jetzt",
     "spend_save_btn": "Speichern",
-    "spend_tracked_toast": "Ausgabe erfasst: {sym}{amount}",
+    "spend_tracked_toast": "Ausgabe erfasst: {amount}",
     "spend_track_error": "Ausgabe konnte nicht erfasst werden",
     "anti_waste_shelf": "Anti-Abfall: verzehrbar in ~{days} T.",
     "reason_out_of_stock": "Nicht vorrätig",

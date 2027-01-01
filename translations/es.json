@@ -1495,7 +1495,7 @@
     "spend_amount_placeholder": "ej. 45,50",
     "spend_skip_btn": "Ahora no",
     "spend_save_btn": "Guardar",
-    "spend_tracked_toast": "Gasto registrado: {sym}{amount}",
+    "spend_tracked_toast": "Gasto registrado: {amount}",
     "spend_track_error": "No se pudo registrar el gasto",
     "anti_waste_shelf": "Anti-desperdicio: consumible en ~{days} d",
     "reason_out_of_stock": "Agotado",
