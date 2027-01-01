@@ -66,6 +66,9 @@ function _settingsBuildIndex() {
     const schema = window.EVERSHELF_SETTINGS_SCHEMA || {};
     const entries = [];
     (schema.entries || []).forEach(entry => {
+        // Standalone app: the entries of a hidden tab are not reachable — a hit would
+        // jump to a control the phone does not have (_settingsTabServerOnly, app.js).
+        if (_settingsTabServerOnly(entry.tab)) return;
         const label = entry.label ? t(entry.label) : '';
         const hint = entry.hint ? t(entry.hint) : (entry.card_hint ? t(entry.card_hint) : '');
         const card = entry.card ? t(entry.card) : '';

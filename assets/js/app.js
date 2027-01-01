@@ -90,6 +90,11 @@ function _markDeviceChrome() {
     try {
         const root = document.documentElement;
         if (typeof _kioskBridge !== 'undefined') root.classList.add('is-kiosk');
+        // The standalone Android app: no server behind the payload, so the integrations
+        // that talk to another machine are hidden by CSS (html.is-standalone
+        // [data-server-only], index.html + style.css) and answered with a no-op
+        // server-side (api/lib/standalone.php).
+        if (typeof _standaloneBridge !== 'undefined') root.classList.add('is-standalone');
         const touch = window.matchMedia
             && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
         const wideEnough = Math.max(window.innerWidth || 0, screen.width || 0) >= 600;
@@ -744,6 +749,10 @@ function _semverGt(a, b) {
 }
 
 function _checkWebappUpdate() {
+    // The standalone Android app updates itself (the shell asks GitHub for the APK and
+    // the payload, UpdateChecker.kt): a "new version" pill here would point at a web
+    // deploy this phone can never receive. `check_update` is blocked there too.
+    if (_isStandaloneApp()) return;
     const STORAGE_KEY  = '_evershelf_update_checked_at';
     const SEEN_KEY     = '_evershelf_update_seen_ts';
     const TTL_MS       = 5 * 60 * 1000;
@@ -2671,7 +2680,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270101a'; // bump when translations change
+const _I18N_VERSION = '20270101b'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -24033,7 +24042,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101a';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101b';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24043,7 +24052,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270101a';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270101b';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -49304,6 +49313,33 @@ document.addEventListener('DOMContentLoaded', () => {
  */
 const _BACKUP_STALE_DAYS = 8;
 
+/**
+ * Is this the standalone Android app?
+ *
+ * The shell injects `_standaloneBridge` (api token hand-over, back button) and runs the
+ * same PHP payload on the phone's own loopback: there is ONE device, no LAN, no second
+ * phone to pair and no machine to notify. Everything that configures a connection to
+ * another service is hidden there (`data-server-only` in index.html, CSS rule in
+ * style.css) and refused server-side (api/lib/standalone.php). The AI stays.
+ */
+function _isStandaloneApp() {
+    try {
+        return typeof _standaloneBridge !== 'undefined';
+    } catch (e) {
+        return false;
+    }
+}
+
+/** Settings tabs that only exist where there is a server to talk to. */
+const _SERVER_ONLY_SETTINGS_TABS = [
+    'tab-notify', 'tab-ha', 'tab-calendar', 'tab-scale', 'tab-security',
+];
+
+/** Is this settings tab hidden here (standalone install)? */
+function _settingsTabServerOnly(tab) {
+    return _isStandaloneApp() && _SERVER_ONLY_SETTINGS_TABS.indexOf(String(tab || '')) !== -1;
+}
+
 const SETTINGS_CHECKLIST = [
     {
         id: 'ai', tab: 'tab-api', level: 'recommended',
@@ -49379,7 +49415,7 @@ const SETTINGS_CHECKLIST = [
         },
     },
     {
-        id: 'gdrive', tab: 'tab-backup', level: 'optional',
+        id: 'gdrive', tab: 'tab-backup', level: 'optional', serverOnly: true,
         titleKey: 'settings.backup.gdrive_title', hintKey: 'settings.backup.gdrive_hint',
         // Credentials present, or Drive switched off on purpose (GDRIVE_ENABLED=false):
         // either way there is nothing left to decide (issue #301).
@@ -49397,6 +49433,19 @@ const SETTINGS_CHECKLIST = [
         state: (srv, s) => ((srv.tts_enabled || s.tts_enabled) ? 'ok' : 'todo'),
     },
 ];
+
+/**
+ * Standalone install: the rows that describe an integration with a server (its own tab
+ * is hidden, or the row is flagged `serverOnly` on a shared tab) are dropped from the
+ * registry once and for all — the checklist card, the "Da decidere" list, the section
+ * badges and the assistant all read this one array.
+ */
+if (_isStandaloneApp()) {
+    for (let i = SETTINGS_CHECKLIST.length - 1; i >= 0; i--) {
+        const item = SETTINGS_CHECKLIST[i];
+        if (item.serverOnly || _settingsTabServerOnly(item.tab)) SETTINGS_CHECKLIST.splice(i, 1);
+    }
+}
 
 /**
  * Ledger of what the assistant already asked, per item and version.
@@ -49655,13 +49704,14 @@ function _getMissingSetupSteps(serverSettings) {
         if (!s.gemini_key && !srv.gemini_key_set) missing.push(1);
         // Step 2 — Bring! credentials (only when SHOPPING_MODE=bring)
         const shoppingMode = srv.shopping_mode || s.shopping_mode || 'internal';
-        if (shoppingMode === 'bring'
+        if (shoppingMode === 'bring' && !_isStandaloneApp()
             && ((!s.bring_email && !srv.bring_email) || (!s.bring_password && !srv.bring_password_set))) {
             missing.push(2);
         }
         // Step 3 — Google Drive backup: the step *enables* the feature, so it has
         // nothing to offer on an instance that already said GDRIVE_ENABLED=false.
-        if (_gdriveWizardNeeded(srv)) missing.push(3);
+        // A standalone phone has no Drive backup to configure (the card is hidden).
+        if (!_isStandaloneApp() && _gdriveWizardNeeded(srv)) missing.push(3);
     }
     // Note: step 6 (done screen) gets appended automatically when there are missing steps.
     // Steps 4 & 5 (notifications, watchdog) come from the shared checklist registry:

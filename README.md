@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.6.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.6.1-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,13 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.6.1 — the standalone app drops the integrations that need a server.** A phone has no LAN
+server to talk to: Home Assistant, notifications (ntfy, web push, Telegram), the ICS calendar, the
+smart scale gateway, Mealie, the Google Drive backup, the Health Connect bridge, the Bring! mirror
+and the pairing card are hidden in the interface and answered with a no-op by the router
+(`EVERSHELF_STANDALONE=1`). The AI stays: provider key, recipe generation, SHELFY chat, receipt
+OCR, product hints.
 
 **v2.6.0 — the standalone app opens on an emerald splash.** No more white screen with
 «Starting EverShelf…»: the boot is a branded surface with the launcher icon, the version, the

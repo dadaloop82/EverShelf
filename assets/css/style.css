@@ -16629,3 +16629,10 @@ html.no-camera #scan-spesa-quick-btn { display: none !important; }
     .planner-day-head { align-self: center; }
 }
 
+
+/* ── Standalone Android app (html.is-standalone, set in assets/js/app.js) ──────────────
+   The phone runs the same payload on its own loopback: there is no server, no second
+   device to pair and nothing to notify. The integrations that talk to another machine
+   carry `data-server-only` in index.html and are hidden here; the router answers them
+   with a no-op too (api/lib/standalone.php). The AI is not in this list. */
+html.is-standalone [data-server-only] { display: none !important; }
