@@ -357,9 +357,9 @@ one cause.
   `check-standalone-loopback.sh` asks `get_settings` and `app_bootstrap` with **no** token
   header and fails when the rendered `.env` still carries `API_TOKEN`.
 
-### 6.2.5 The phone runs the AI itself (v2.7.0)
+### 6.2.5 The phone runs the AI itself (v2.7.1)
 
-The app could only ask Google: without a key there was no AI on the phone at all. v2.7.0 adds a
+The app could only ask Google: without a key there was no AI on the phone at all. v2.7.1 adds a
 model the phone runs by itself.
 
 - **`LocalAi.kt`** owns everything: capability (arm64-v8a, ≥ 3 GB RAM, ≥ 1.5 GB free storage —

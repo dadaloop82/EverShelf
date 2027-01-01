@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * The on-device AI (v2.7.0): a recipe model that runs on the phone, instead of Gemini.
+ * The on-device AI (v2.7.1): a recipe model that runs on the phone, instead of Gemini.
  *
  * Three jobs, one file:
  *

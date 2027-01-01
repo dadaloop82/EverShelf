@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.7.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.7.1-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -235,11 +235,15 @@ the gate this release was developed against.
 <details open>
 <summary><b>Recent releases</b></summary>
 
-**v2.7.0 — the phone runs the AI itself, the first launch explains itself, SHELFY stops
-dead-ending, the settings read on a phone.** In the standalone app the phone can now run a
+**v2.7.1 — the phone runs the AI itself.** In the standalone app the phone can now run a
 recipe model **on its own** (Gemma 3 1B IT int4, ~530 MB, downloaded once on consent): receipts
 and SHELFY then work with no internet, no API key and nothing leaving the device, and Google
-Gemini stays one tap away in Settings → AI. An empty pantry used to draw an empty Home: now SHELFY welcomes you with one emerald
+Gemini stays one tap away in Settings → AI. A new number rather than 2.7.0 because the app
+updates itself by `version_code`: the work landed after 2.7.0 was already published, and an APK
+numbered 2.7.0 again would never have offered itself.
+
+**v2.7.0 — the first launch explains itself, SHELFY stops
+dead-ending, the settings read on a phone.** An empty pantry used to draw an empty Home: now SHELFY welcomes you with one emerald
 button («scan your first product»), and the pantry and catalogue pages say «la tua dispensa è
 ancora vuota» instead of «nessun prodotto nel database». SHELFY answers a command it cannot
 complete with the door that makes sense — «➕ Aggiungi «mela» alla dispensa», the article form

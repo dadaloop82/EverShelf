@@ -1,6 +1,6 @@
 // node scripts/check-local-ai.mjs — no browser, no phone, no network needed.
 //
-// The on-device AI (v2.7.0): the standalone app can run a recipe model on the phone, and the
+// The on-device AI (v2.7.1): the standalone app can run a recipe model on the phone, and the
 // WebView asks the shell about it through `_standaloneBridge`. Two languages meet there — Kotlin
 // in `LocalAi.kt` / `StandaloneBridge.kt` and JavaScript in `assets/js/core/local_ai.js` — and
 // nothing at runtime would notice a method renamed on one side only: the call throws inside a

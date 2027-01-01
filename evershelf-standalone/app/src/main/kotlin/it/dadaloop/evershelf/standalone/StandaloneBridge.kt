@@ -24,7 +24,7 @@ internal class StandaloneBridge(
     private val localAi: LocalAi,
 ) {
 
-    // ── the on-device AI (v2.7.0) ──────────────────────────────────────────────
+    // ── the on-device AI (v2.7.1) ──────────────────────────────────────────────
 
     /**
      * What this phone can do with a local model, as JSON:

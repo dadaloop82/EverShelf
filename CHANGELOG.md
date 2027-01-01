@@ -6,13 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [2.7.0] - 2027-01-01
+## [2.7.1] - 2027-01-01
 
 ### The phone runs the AI itself
 
 Until today the standalone app could only ask Google, and a household without a key had no AI
-at all. v2.7.0 gives the phone a model of its own: download once, then receipts and SHELFY
+at all. v2.7.1 gives the phone a model of its own: download once, then receipts and SHELFY
 work with no internet and nothing leaving the device.
+
+Why a new number and not the same 2.7.0: the standalone app updates itself by comparing
+`version_code` with the `standalone-alpha` release, and the web update check compares
+`manifest.json` with the payload inside the APK. This work landed *after* 2.7.0 had already
+been published and installed, so an APK numbered 2.7.0 again would have told every phone
+«sei aggiornato» forever. The version had to move for the phone to see it.
+
 
 - **`LocalAi.kt` (new)**: `capability()` reads the three facts that decide whether a 1B model
   fits (arm64-v8a, ≥ 3 GB of RAM, ≥ 1.5 GB free), the download fetches **Gemma 3 1B IT int4**
@@ -49,6 +56,16 @@ work with no internet and nothing leaving the device.
   browser, shown in the app — and the card repaints with the provider radios
   (`_syncAiProviderUi()`).
 - **Translations**: 26 new keys (`local_ai.*`) in all seven locales.
+
+### Fixed
+
+- **The emulator probe keeps its ABI.** `abiFilters = arm64-v8a` — the filter that keeps the
+  release APK at 36 MB instead of ~120 — also stripped `lib/x86_64/libphp.so` from the P0-T2
+  probe, so `gradle assembleDebug` shipped no PHP and the emulator job failed. `x86_64` now
+  stays when the probe has staged its binary (`src/main/jniLibs/x86_64`); a release build never
+  stages it.
+
+## [2.7.0] - 2027-01-01
 
 ### The first launch explains itself
 
