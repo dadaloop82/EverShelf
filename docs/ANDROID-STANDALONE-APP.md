@@ -368,7 +368,9 @@ model the phone runs by itself.
   verified, removable), and an **OpenAI-compatible endpoint** on `127.0.0.1`
   (`POST /v1/chat/completions`, `GET /v1/models`) backed by MediaPipe LLM Inference
   (`com.google.mediapipe:tasks-genai` — the app's only dependency). The model is **not** in the
-  APK, and `abiFilters += "arm64-v8a"` keeps the other three ABIs of the AAR out of it.
+  APK, and `abiFilters += "arm64-v8a"` keeps the other three ABIs of the AAR out of it
+  (the only exception is the P0-T2 emulator probe, which stages an `x86_64` `libphp.so`
+  and gets that ABI kept — see `standalone-poc.yml`).
 - **No PHP line was touched to make it work**: `activate(true)` writes `AI_PROVIDER=llama`,
   `LLAMA_BASE_URL=http://127.0.0.1:<port>/v1` and `LLAMA_MODEL` into the phone's `.env` — the
   provider the payload already talks to, visible in Settings → AI. `syncEndpoint()` re-binds the
