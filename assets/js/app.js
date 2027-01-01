@@ -2905,6 +2905,7 @@ function translatePage() {
     // Populate language selector if present
     _populateLanguageSelector();
     _nameCurrencyOptions();
+    _nameCountryOptions();
     // The add form's unit badge is owned by JS (it follows the selected unit);
     // data-i18n only paints the default before the form is opened.
     if (typeof syncAddQtyUnitBadge === 'function') syncAddQtyUnitBadge();
@@ -2935,6 +2936,22 @@ function _nameCurrencyOptions() {
         const names = new Intl.DisplayNames([_collationLocale()], { type: 'currency' });
         for (const opt of sel.options) opt.textContent = `${_currencySymbol(opt.value)} ${names.of(opt.value)}`;
     } catch (_) { /* an old WebView without DisplayNames keeps the codes */ }
+}
+
+// Name the price countries in the UI language, with their flag ("🇨🇿 Czechia"). The option values
+// are what PRICE_COUNTRY stores, so the region code lives in data-region.
+function _nameCountryOptions() {
+    const sel = document.getElementById('setting-price-country');
+    if (!sel) return;
+    try {
+        const names = new Intl.DisplayNames([_collationLocale()], { type: 'region' });
+        for (const opt of sel.options) {
+            const region = opt.dataset.region;
+            // A flag emoji is the two letters of the code as regional indicator symbols
+            const flag = String.fromCodePoint(...[...region].map(c => 0x1F1A5 + c.charCodeAt(0)));
+            opt.textContent = `${flag} ${names.of(region)}`;
+        }
+    } catch (_) { /* an old WebView without DisplayNames keeps the English names */ }
 }
 
 // Change language and reload the page
