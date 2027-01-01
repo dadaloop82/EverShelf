@@ -98,6 +98,23 @@ internal class StandaloneBridge(
         Log.i(TAG, "[js-${(tag ?: "app").take(24)}] $safe")
     }
 
+    /**
+     * Why the previous session of the app ended, as JSON `{kind, detail, agoS}` — `""` when
+     * there is nothing to report (v2.7.5).
+     *
+     * The household's report («tapping SHELFY restarts the app») has three possible causes and
+     * the shell cannot tell which from the outside: a renderer the system killed, a process the
+     * system killed, or an exception that ended it. `RestartLedger` keeps the answer on the
+     * phone and the page prints it as a strip, so nobody has to read logcat to say what
+     * happened. `kind` is one of `renderer`, `crash`, `system`, `background`, `config`.
+     */
+    @JavascriptInterface
+    fun lastRestart(): String = try {
+        activity.restartReport()
+    } catch (e: Exception) {
+        ""
+    }
+
     /** Opens this app's system page (permissions, storage, notifications). */
     @JavascriptInterface
     fun openNativeSettings() {

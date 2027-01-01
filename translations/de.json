@@ -3598,7 +3598,14 @@
     "barcode_tls": "Die HTTPS-Aufrufe konnten das Zertifikat nicht prüfen: der Runtime fehlt ein gültiger Zertifizierungsstellen-Speicher.",
     "barcode_dns": "Der Name des Katalogs lässt sich nicht auflösen: kein DNS oder das Netz antwortet nicht.",
     "barcode_timeout": "Der Katalog hat nicht rechtzeitig geantwortet: Netz langsam oder nicht vorhanden.",
-    "barcode_offline": "Keine Verbindung zum Katalog: kein Netz oder der Host ist nicht erreichbar."
+    "barcode_offline": "Keine Verbindung zum Katalog: kein Netz oder der Host ist nicht erreichbar.",
+    "restart_title": "EverShelf wurde neu gestartet:",
+    "restart_renderer": "die Seiten-Engine wurde vom System beendet (Speicher).",
+    "restart_crash": "ein interner Fehler hat die App beendet.",
+    "restart_system": "das System hat die App beendet (Speicher oder Berechtigungen).",
+    "restart_background": "das System hat die App beendet, kurz nachdem sie in den Hintergrund ging.",
+    "restart_config": "Android hat die App wegen einer Konfigurationsänderung neu aufgebaut.",
+    "restart_close": "Schließen"
   },
   "location_altro": {
     "removed": "Der Ort „Sonstiges“ wurde entfernt: {n} Produkte sind nach „{to}“ verschoben."

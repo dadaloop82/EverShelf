@@ -492,6 +492,43 @@ Two reports from the same phone right after 2.7.3.
   `.github/workflows/standalone-poc.yml` builds the payload before the probe APK so the probe
   reads the real `cacert.pem` out of `assets/payload.zip`.
 
+### 6.2.9 The phone says why it restarted (v2.7.5)
+
+2.7.4 declared every configuration change and the report came back the same: on an Oppo with the
+latest Android, tapping SHELFY still restarted the app, on the emulator it did not, and clearing
+data or reinstalling changed nothing. That rules the configuration list out. The three causes
+that remain — a WebView renderer the system killed, the whole process killed, an exception in
+the shell — all end the process **without reaching `onDestroy()`**, so nothing was written
+anywhere, and `adb logcat` is not something a household can be asked for.
+
+- **The shell keeps the end of the last session.** `RestartLedger.kt` writes it into the shell's
+  `SharedPreferences` (the one store that survives a process death) and `StandaloneActivity`
+  feeds it from every place that knows: `onRenderProcessGone` → `renderer`; an
+  uncaught-exception recorder installed in `onCreate` → `crash` with the exception's own line
+  (`commit()`, not `apply()`: the process is dying); `onDestroy` → `config` when
+  `isChangingConfigurations`, `closed` when `isFinishing`; and when nothing was written at all,
+  a heartbeat every 30 s while the app is on screen (`foreground()`) plus the `onPause()`
+  timestamp (`background()`) tell a kill in the foreground (`system`) from one right after a
+  system dialog took the app out of the foreground. `closed` is an end we understand and is
+  never reported — an app that starts after being closed has not «restarted».
+- **The payload paints it.** `StandaloneBridge.lastRestart()` returns `{kind, detail, agoS}` (or
+  `""`, spent once); `_standaloneRestartNotice()` logs `[RESTART] kind=…` and shows one
+  dismissible amber strip under the header (`.restart-strip`), with `diag.restart_title` +
+  `diag.restart_<kind>` in all seven locales and the raw detail after the dot. A restart older
+  than ten minutes is history and is not shown.
+- **A dead renderer no longer restarts the app.** `recreate()` was the wall's answer and on a
+  phone it *is* the restart the household reported: `onDestroy()` stops the PHP server, the boot
+  surface returns with its checklist and its two network checks. The Activity, the runtime, the
+  payload and the URL all survive a dead renderer — only the WebView does not, and a WebView is a
+  view: `rebuildWebViewAfterRendererDeath()` removes it, builds a new one in the same Activity,
+  re-applies `hardenWebView()` and reloads `lastPageUrl`. Anything that throws falls back to
+  `recreate()`.
+- **No on-device speech probe on the phone.** `_captureProbeLocal()` skips every home-screen app
+  (`_isWebViewShell()`), exactly as it already did on the wall:
+  `SpeechRecognition.available({ processLocally: true })` is the newest call of the SHELFY path
+  (Chrome 138+) and the one an Android WebView has no implementation for. It ran on every SHELFY
+  open; the recogniser itself is unchanged, it just no longer claims to work offline.
+
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run
 the PHP/SQLite logic, AI server routes, cron, imports and file APIs. The standalone app needs

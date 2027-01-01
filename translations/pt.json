@@ -3598,7 +3598,14 @@
     "barcode_tls": "As chamadas HTTPS não verificaram o certificado: o runtime não tem um armazenamento de autoridades certificadoras válido.",
     "barcode_dns": "O nome do catálogo não é resolvido: sem DNS ou a rede não responde.",
     "barcode_timeout": "O catálogo não respondeu a tempo: rede lenta ou ausente.",
-    "barcode_offline": "Sem ligação ao catálogo: sem rede ou o anfitrião está inacessível."
+    "barcode_offline": "Sem ligação ao catálogo: sem rede ou o anfitrião está inacessível.",
+    "restart_title": "O EverShelf reiniciou:",
+    "restart_renderer": "o sistema encerrou o motor da página (memória).",
+    "restart_crash": "um erro interno fechou o aplicativo.",
+    "restart_system": "o sistema fechou o aplicativo (memória ou permissões).",
+    "restart_background": "o sistema fechou o aplicativo logo após ele ir para segundo plano.",
+    "restart_config": "o Android reconstruiu o aplicativo por uma mudança de configuração.",
+    "restart_close": "Fechar"
   },
   "location_altro": {
     "removed": "O local “Outros” deixou de existir: {n} produtos foram movidos para “{to}”."
