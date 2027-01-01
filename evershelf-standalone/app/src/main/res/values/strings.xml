@@ -26,10 +26,14 @@
     <string name="splash_free">Free and open-source project · no ads</string>
     <string name="splash_author">by %1$s</string>
 
-    <!-- The five boot steps: label (left) + outcome (right, filled as they run). -->
+    <!-- The six boot steps: label (left) + outcome (right, filled as they run).
+         v2.7.2 added `splash_step_local_ai`: the phone's own AI is checked here, before the
+         payload exists, and its download question is asked on this screen (see
+         `local_ai_ask_*` below). -->
     <string name="splash_step_requirements">Start-up requirements</string>
     <string name="splash_step_app_update">App updates</string>
     <string name="splash_step_evershelf_update">EverShelf updates</string>
+    <string name="splash_step_local_ai">On-device AI</string>
     <string name="splash_step_runtime">PHP engine</string>
     <string name="splash_step_ui">Interface</string>
     <string name="splash_checks_ok">%1$d checks passed</string>
@@ -38,6 +42,14 @@
     <string name="splash_update_available">%1$s available</string>
     <string name="splash_web_pending">%1$s is out — tap to read what is new</string>
     <string name="splash_web_pending_apk">%1$s is out — the app update carries it</string>
+    <string name="splash_local_ai_active">active</string>
+    <string name="splash_local_ai_installed">model downloaded</string>
+    <string name="splash_local_ai_downloading">Downloading… %1$d%%</string>
+    <string name="splash_local_ai_offered">turn it on in Settings</string>
+    <string name="splash_local_ai_unavailable">not available</string>
+    <string name="splash_local_ai_ram">%1$s GB of RAM, 3 needed</string>
+    <string name="splash_local_ai_storage">%1$d MB free, 1500 needed</string>
+    <string name="splash_local_ai_abi">needs a 64-bit ARM processor</string>
     <!-- The single line the app showed alone until 2.6.0 is now one detail of the PHP step. -->
     <string name="splash_runtime_prepare">Preparing the server…</string>
     <string name="splash_runtime_extract">Unpacking the app files…</string>
@@ -72,6 +84,19 @@
     <string name="update_permission_title">Allow app installs</string>
     <string name="update_permission_message">Android needs your permission before EverShelf can install its own update.</string>
     <string name="update_permission_open">Open settings</string>
+    <string name="update_permission_needed">The install permission is needed to update</string>
+    <!-- v2.7.2: the negative answer of the update dialog. It does not boot: the app closes. -->
+    <string name="update_exit">Close the app</string>
+    <!-- v2.7.2: the boot stopped on the update — the installer owns the app from here. -->
+    <string name="update_halted">EverShelf %1$s is installing.\n\nConfirm it in the Android window: the app closes by itself and you open it again, updated.</string>
+
+    <!-- ── The phone's own AI (v2.7.2) ─────────────────────────────────────────
+         The one question of the boot surface: the model is ~530 MB and nothing is
+         downloaded without an answer. The wording mirrors translations/*.json →
+         local_ai.*, so the native dialog and the payload's dialog read as one. -->
+    <string name="local_ai_ask_title">AI on your phone</string>
+    <string name="local_ai_ask_message">This phone can run the recipe model by itself: no key, no connection, nothing leaves the house.\n\nIt downloads once (%1$d MB) and turns off whenever you like.</string>
+    <string name="local_ai_ask_download">Download (%1$d MB)</string>
 
     <!-- Failure surface: one human sentence, then Retry / Details. The exception itself is
          never the message (the first alpha showed a path and "ENOENT"); it lives in Details
