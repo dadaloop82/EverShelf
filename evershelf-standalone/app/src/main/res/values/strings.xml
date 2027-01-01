@@ -72,7 +72,7 @@
          and in logcat under the tag EverShelfStandalone. -->
     <string name="error_start">EverShelf could not start.\n\n%s</string>
     <string name="error_unsupported_abi">This build of EverShelf runs on 64-bit ARM phones only.\n\nThis device reports: %s</string>
-    <string name="error_load">Cannot load the EverShelf page.\n\n%s\n%s</string>
+    <string name="error_load">Cannot load the EverShelf page.\n\n%1$s\n%2$s</string>
     <string name="error_no_details">No details available — see the logcat tag EverShelfStandalone.</string>
     <string name="action_retry">Try again</string>
     <string name="action_details">Details</string>
