@@ -54,7 +54,7 @@
 
     <string name="error_start">EverShelf n\'a pas pu démarrer.\n\n%s</string>
     <string name="error_unsupported_abi">Cette version d\'EverShelf ne fonctionne que sur les téléphones ARM 64 bits.\n\nCet appareil déclare : %s</string>
-    <string name="error_load">Impossible de charger la page d\'EverShelf.\n\n%s\n%s</string>
+    <string name="error_load">Impossible de charger la page d\'EverShelf.\n\n%1$s\n%2$s</string>
     <string name="error_no_details">Aucun détail disponible — voir le tag logcat EverShelfStandalone.</string>
     <string name="action_retry">Réessayer</string>
     <string name="action_details">Détails</string>
