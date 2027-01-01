@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.7.2] - 2027-01-01
+
+### The update stops the boot, the AI question actually gets asked
+
+Two reports from the phone, both about the same moment — the seconds before the page exists,
+where the shell decides what this launch is going to be.
+
+- **A newer APK ends the boot.** The standalone app downloads, verifies and hands its own
+  update to `PackageInstaller`, then went on booting: the PHP runtime unpacked, the WebView
+  loaded the payload, and the system dialog closed the app in the middle of it. Refusing the
+  update («Più tardi») was worse: the phone booted the *old* payload and forgot the update
+  until the next check. From now on the boot **halts** on the update — the install dialog is
+  the only way forward. The negative button is now `update_exit` («Chiudi l'app»): not now
+  means not this boot, nothing of the payload starts, and the next launch asks again. When
+  the install is under way the surface says so (`update_halted`) with the version, and
+  «Riprova» re-enters the boot. `ApkInstaller.cached()` re-verifies the APK a previous
+  attempt left on disk, so a retry or a round-trip through the install-permission page costs
+  no second 38 MB download. An install the system refuses is reported (`installNow()` now
+  returns the reason) instead of being lost.
+- **The on-device AI is asked on the boot surface.** The question «vuoi il modello sul
+  telefono?» shipped in 2.7.1 but was asked by the payload, after the preloader, and the
+  household never saw it. It is now **step 3b of the shell's checklist** (`splash_step_local_ai`)
+  — capability first (arm64, RAM, free storage, each with its own reason string), then the one
+  question, before the payload exists. The model downloads in parallel with the runtime
+  unpack, and an interrupted `.part` file asks again and resumes.
+- **One question, not two.** `LocalAi.status()` gained `asked` (the shell remembered its
+  answer, `local_ai_asked` in the app's preferences) and `partial` (a `.part` file is on
+  disk); `localAiOfferOnBoot()` stands down when `asked` is true, so the payload no longer
+  repeats the dialog. A dialog nobody saw (the 120 s timeout, an activity already finishing)
+  is no longer recorded as a «no»: `askOnUiOrNull()` returns `null` and the offer stays on
+  for the next boot.
+
 ## [2.7.1] - 2027-01-01
 
 ### The phone runs the AI itself

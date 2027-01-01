@@ -389,6 +389,34 @@ model the phone runs by itself.
 - **CSS**: `[data-standalone-only]` is the mirror of `data-server-only` — hidden in a browser,
   shown in the app.
 
+### 6.2.6 The update stops the boot, the AI question is asked by the shell (v2.7.2)
+
+Two things live in the same moment — the seconds before the payload exists.
+
+- **A newer APK ends the boot.** The shell downloads, verifies and hands its own update to
+  `PackageInstaller`, and then went on: the PHP runtime unpacked, the WebView loaded the
+  *old* payload, and the system dialog closed the app in the middle of it. Refusing it was
+  worse — the phone booted the old payload and forgot the update. Now `runBootSequence()`
+  **returns** after the update branch in every case: the install is the only way forward. The
+  negative answer is `update_exit` («Chiudi l'app») → `exitApp()`, nothing of the payload
+  starts and the next launch asks again; a download or verification failure and an install
+  the system refuses land on the error surface (`installNow()`/`applyUpdate()` return the
+  localized reason), and a successful hand-over to the installer shows `update_halted` until
+  the system takes over.
+- **`ApkInstaller.cached()`** re-verifies the APK a previous attempt left in
+  `filesDir/updates/`, so «Riprova» or a round-trip through the install-permission page does
+  not download 38 MB again (`verify()` deletes a file it refuses, so a bad leftover cannot
+  survive the retry).
+- **The AI question moved to the boot surface** (`splash_step_local_ai`, step 3b of the
+  checklist, before the runtime): capability first — arm64, RAM, free storage, each with its
+  own reason string — then one question, with the size on the button. The model downloads in
+  parallel with the runtime unpack; an interrupted `.part` file asks again and resumes.
+- **One question, not two**: `LocalAi.status()` carries `asked` (the shell remembered the
+  answer in its preferences, `local_ai_asked`) and `partial`; `localAiOfferOnBoot()` stands
+  down when `asked` is true. `askOnUiOrNull()` separates «nobody answered» (`null`, the
+  120 s timeout or a finishing activity) from a real «non ora», so a dialog nobody saw is not
+  recorded as an answer.
+
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run
 the PHP/SQLite logic, AI server routes, cron, imports and file APIs. The standalone app needs
