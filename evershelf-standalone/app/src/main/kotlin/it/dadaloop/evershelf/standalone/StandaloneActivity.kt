@@ -457,7 +457,8 @@ class StandaloneActivity : Activity() {
             detail.text = detailText
             detail.setTextColor(detailColor)
             row.isClickable = onClick != null
-            row.setOnClickListener(onClick)
+            // The parameter is a plain () -> Unit: setOnClickListener wants a View.
+            row.setOnClickListener(View.OnClickListener { onClick?.invoke() })
         }
     }
 
