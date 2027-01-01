@@ -13,6 +13,9 @@ if (!defined('CRON_MODE') && env('DISPLAY_ERRORS') !== '1') {
 require_once __DIR__ . '/lib/constants.php';
 require_once __DIR__ . '/lib/github.php';
 require_once __DIR__ . '/lib/security.php';
+// The standalone (single-phone) install: which integrations need a server and are
+// answered with a no-op on the Android app. Read by the router, right after the demo gate.
+require_once __DIR__ . '/lib/standalone.php';
 require_once __DIR__ . '/lib/mealie.php';
 require_once __DIR__ . '/lib/mealie_setup.php';
 require_once __DIR__ . '/lib/cron_log.php';

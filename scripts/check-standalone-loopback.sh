@@ -95,6 +95,10 @@ FLAG="$(EVERSHELF_ENV_FILE="$FILES/data/.env" \
 [ "$FLAG" = "1" ] || { echo "EVERSHELF_STANDALONE is not readable from the rendered .env (got '$FLAG')" >&2; exit 2; }
 echo "  env:    env.template rendered into files/data/.env (EVERSHELF_STANDALONE=$FLAG)"
 
+# The static half of the standalone gate (blocked routes, the hidden settings tabs, the
+# AI left alone) — the runtime half is the api checks at the bottom of this script.
+php "$ROOT/scripts/check-standalone-gate.php"
+
 # D22: a port from the fixed range, the first one that is free.
 PORT="$(python3 - <<'PY'
 import socket
@@ -185,6 +189,20 @@ expect      "api: health_check sees php + pdo_sqlite"    200 '"ext_pdo_sqlite":{
 expect      "api: save_settings writes"          200 '"success":true'           "${AUTH[@]}" -H 'Content-Type: application/json' \
                                                  -d '{"dark_mode":"dark"}' "$BASE/api/save_settings"
 expect      "api: the write is read back"        200 '"dark_mode":"dark"'       "${AUTH[@]}" "$BASE/api/get_settings"
+
+# The standalone gate (api/lib/standalone.php): an integration that talks to another
+# machine answers the honest no-op, the LAN discovery beacon is off, and the AI — the one
+# online feature a phone keeps — is NOT blocked.
+expect      "api: a server-only integration answers the standalone no-op" 200 '"standalone":true' \
+                                                 "${AUTH[@]}" -H 'X-EverShelf-Request: 1' \
+                                                 -H 'Content-Type: application/json' \
+                                                 -d '{}' "$BASE/api/notify_test"
+expect      "api: the Health Bridge beacon is off" 200 '"standalone":true'          "$BASE/api/health_bridge_hello"
+AI_BODY="$(curl -s -m 30 "${AUTH[@]}" "$BASE/api/ai_test" || true)"
+case "$AI_BODY" in
+    *'"standalone":true'*) nok "api: the AI was blocked by the standalone gate (ai_test)" ;;
+    *) ok "api: the AI is not blocked standalone (ai_test)" ;;
+esac
 
 # the state really lives in files/data, through the symlinks of D9
 if [ -s "$FILES/data/evershelf.db" ]; then

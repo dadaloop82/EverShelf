@@ -6,6 +6,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.6.1] - 2027-01-01
+
+### The standalone app drops the integrations that need a server
+
+The phone app runs this same payload on its own loopback: there is one device, no LAN, no second
+phone to pair and no machine to notify. Every screen that configured a connection to *another*
+service was still there — Home Assistant, ntfy/web push/Telegram, the ICS calendar feed, the smart
+scale gateway, Mealie, the Google Drive backup, the Health Connect bridge, the Bring! mirror, the
+pairing card and the REST manifest. They are gone on a standalone install, hidden in the interface
+(`data-server-only`) and answered with an honest no-op by the router (`api/lib/standalone.php`,
+driven by `EVERSHELF_STANDALONE=1`, which the shell already writes). **The AI is untouched**: the
+provider key, recipe generation, SHELFY chat, receipt OCR and product hints stay, because the
+model is the one online service a phone still needs.
+
+- **Hidden on the phone**: the whole «Avvisi e integrazioni» settings group (Notifiche, Home
+  Assistant, Calendario, Bilancia), the Security tab (pairing code, token, CA certificate), the
+  Mealie and Google Drive cards, the Bring! provider switch, the Health Bridge block (the health
+  profile itself stays) and the pairing card in Info. The settings checklist, the setup wizard and
+  the settings search drop the same rows instead of offering a link to a hidden tab.
+- **Refused by the router**: `ha_*`, `mealie_*`, the notification/web-push/Telegram endpoints, the
+  ICS feed, `gdrive_*`, the health-bridge endpoints, `bring_*`, `pairing_code`, `api_manifest`,
+  the automation batch/event endpoints, the LAN discovery beacon and `check_update` (the shell
+  updates itself) answer `{"success":true,"standalone":true,"ignored":true}` — a stale tab goes
+  quietly blank instead of hanging on a network timeout. The web-app update pill is not polled
+  either.
+- **Guarded**: `scripts/check-standalone-gate.php` (run by the loopback gate) proves that every
+  blocked name is a real route, that no AI action is in the list and that the tabs marked
+  `data-server-only` in `index.html` are exactly the ones `app.js` hides; the loopback gate also
+  requests a blocked action and `ai_test` against the booted payload.
+- **Kept on purpose**: the built-in shopping list, the local backup/export, the expiry calendar
+  in the app, the weather lookup, open barcode/price catalogs and the AI providers — none of them
+  needs a server of ours.
+
 ## [2.6.0] - 2027-01-01
 
 ### The standalone app opens on an emerald splash

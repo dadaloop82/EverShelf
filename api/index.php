@@ -308,6 +308,8 @@ if (($_GET['action'] ?? '') === 'ping') {
 
 // ── Health Bridge discovery hello (no token) — phone LAN scan ─────────────────
 if (($_GET['action'] ?? '') === 'health_bridge_hello') {
+    // Standalone: there is no LAN to answer on — this phone is the whole install.
+    evershelfStandaloneRefuseAction('health_bridge_hello');
     echo json_encode([
         'ok' => true,
         'service' => 'evershelf',
@@ -397,6 +399,8 @@ if (($_GET['action'] ?? '') === 'ha_info' && evershelfApiTokenRequired() && !eve
 
 // ── Google Drive OAuth callback — returns HTML, not JSON ──────────────────────
 if (($_GET['action'] ?? '') === 'gdrive_oauth_callback') {
+    // Standalone: the Drive backup does not exist on a phone (see api/lib/standalone.php).
+    evershelfStandaloneRefuseAction('gdrive_oauth_callback');
     _gdriveHandleOAuthCallback();
     exit;
 }
@@ -1034,6 +1038,13 @@ try {
         echo json_encode(['success' => true, 'demo_mode' => true, 'ignored' => true]);
         exit;
     }
+
+    // STANDALONE (the Android app runs this payload on the phone's own loopback): the
+    // integrations that talk to another machine — Home Assistant, notifications, the ICS
+    // calendar, Mealie, the Drive backup, the Health Connect bridge, Bring!, pairing —
+    // do not exist here and answer an honest no-op (api/lib/standalone.php) instead of
+    // hanging on a network timeout. The AI is NOT in that list.
+    evershelfStandaloneRefuseAction($action);
 
     switch ($action) {
         // ===== PRODUCTS =====
