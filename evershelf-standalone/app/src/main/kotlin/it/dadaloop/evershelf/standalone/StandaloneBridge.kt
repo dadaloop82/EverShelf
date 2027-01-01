@@ -75,6 +75,13 @@ internal class StandaloneBridge(
      */
     @JavascriptInterface
     fun getAppLanguage(): String {
+        // The shell's own copy first (SharedPreferences: the picker on first boot and every
+        // change made in Settings write it), then the phone's `.env`, then the device locale.
+        // A missing/empty APP_LANG in `.env` — what a file recreated from .env.example looks
+        // like — used to win over the language the household had chosen, and the whole app
+        // came up in English (v2.6.2).
+        val fromShell = activity.savedLanguage().lowercase(Locale.ROOT)
+        if (fromShell in SUPPORTED_LANGUAGES) return fromShell
         val fromEnv = runtime.envValue("APP_LANG").lowercase(Locale.ROOT)
         return if (fromEnv in SUPPORTED_LANGUAGES) fromEnv else runtime.deviceLanguage()
     }

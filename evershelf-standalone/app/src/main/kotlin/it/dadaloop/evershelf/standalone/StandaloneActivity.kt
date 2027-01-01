@@ -159,7 +159,8 @@ class StandaloneActivity : Activity() {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LANG, code).apply()
     }
 
-    private fun savedLanguage(): String =
+    /** internal: StandaloneBridge.getAppLanguage() reads it too (v2.6.3). */
+    internal fun savedLanguage(): String =
         getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LANG, "").orEmpty()
 
     /**

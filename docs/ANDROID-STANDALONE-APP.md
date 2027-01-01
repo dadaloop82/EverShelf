@@ -240,7 +240,8 @@ Key constraints to design around:
 Implemented in v2.6.1. The shell writes `EVERSHELF_STANDALONE=1` into the device `.env`
 (`standalone/env.template`), so the *same* payload can tell the two installs apart without a
 second build. An `.env` rendered by an older shell gets the line appended on the next boot
-(`PhpRuntime.upgradeEnv`, the file itself is first-boot-only by design). Where the flag is on:
+(`PhpRuntime.repairEnv`, the file itself is first-boot-only by design — v2.6.3 widened the
+repair to the token, the language and the donation link). Where the flag is on:
 
 - **The router refuses the integrations** — `evershelfStandaloneBlocksAction()`
   (`api/lib/standalone.php`) covers `ha_*`, `mealie_*`, notifications (ntfy/webhook/web push/
@@ -293,6 +294,39 @@ boot surface are the shell's.
 - **Updates stay installable**: the keystore (`KIOSK_KEYSTORE_BASE64`) has signed every
   standalone release since 2.5.1 — certificate SHA-256 `36d84a43…`, v2 scheme — and
   `versionCode` is derived from the version (2.6.2 → `20602900`).
+
+### 6.2.3 The upgrade that ate its own data (v2.6.3)
+
+The first 2.6.2 installed over 2.6.1 on a real phone. Five reports — English instead of the
+chosen language, «unauthorized» on every write, «⚠️ unauthorized» in the shopping list, the
+products page stuck on its spinner, «Donate now» opening the wrong page, an empty pantry — and
+one cause.
+
+- **`File.deleteRecursively()` follows symbolic links.** Kotlin's walk uses
+  `File.listFiles()` / `File.isDirectory`, and both follow a link; `runtime/<version>/data`
+  **is** a link into `filesDir/data` (D9). `purgeOldPayloads()` therefore deleted the
+  household's database, `.env`, logs and backups on the first payload upgrade: D11's
+  "first boot only" `.env` was gone and so was the token marker. Replacement:
+  `PhpRuntime.deleteTreeNoFollow()` — `Files.walkFileTree()` without `FOLLOW_LINKS`, used by
+  the purge, the extraction and the D9 links.
+- **The server rebuilt `.env` from `.env.example`**, which has neither `API_TOKEN` nor
+  `APP_LANG` (it is commented out there). `evershelfEnsureApiToken()` then minted a token of
+  its own, while the page still held the one the shell had read at boot → 401 on every
+  authenticated action, and `.env` answered in English because `evershelfEffectiveLang()`
+  found no `APP_LANG`.
+- Three independent guards now: the shell fills/repairs the keys it owns on **every** boot
+  (`PhpRuntime.repairEnv`: `API_TOKEN`, `APP_LANG`, `EVERSHELF_STANDALONE`,
+  `SUPPORT_PAYPAL_URL`); the server never mints a token when `EVERSHELF_STANDALONE=1`; and
+  `ensureApiToken()` lets the shell's token win over the copy in `localStorage` (the pairing
+  prompt stands aside as soon as a token is stored, so a stale one was permanent).
+- `getAppLanguage()` reads the shell's preference first, then `.env`, then the device locale:
+  the picker's answer can no longer be outvoted by a file.
+- `standalone/env.template` carries the project's PayPal page (`SUPPORT_PAYPAL_URL`,
+  `SUPPORT_PAYPAL_CURRENCY`, `SUPPORT_PAYPAL_AMOUNTS`) and `support.js` refuses to draw the
+  donation panel when no link is configured.
+- **Guarded**: `check-standalone-gate.php` fails on any `deleteRecursively()` in the shell or
+  on a donation link that drifts between template and shell; `check-standalone-loopback.sh`
+  asserts the rendered `.env` carries `API_TOKEN`, `APP_LANG` and `SUPPORT_PAYPAL_URL`.
 
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run

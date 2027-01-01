@@ -121,6 +121,38 @@ if (!preg_match('/const _SERVER_ONLY_SETTINGS_TABS = \[(.*?)\];/s', $js, $jm)) {
     }
 }
 
+// ── 5. the shell never walks a symlink into the household's data ──────────────
+// runtime/<version>/data and /logs are links into filesDir/data, so Kotlin's
+// File.deleteRecursively() (File.listFiles()/isDirectory: both follow a link) wiped the
+// database and the .env on the 2.6.1 → 2.6.2 upgrade — the pantry came back empty, every
+// write answered «unauthorized» and the app spoke English. PhpRuntime.deleteTreeNoFollow()
+// is the only door; this check keeps a plain deleteRecursively() from creeping back.
+$kotlinDir = $root . '/evershelf-standalone/app/src/main/kotlin/it/dadaloop/evershelf/standalone';
+$kotlin = '';
+foreach (glob($kotlinDir . '/*.kt') ?: [] as $file) {
+    $kotlin .= "\n// " . basename($file) . "\n" . file_get_contents($file);
+}
+if (preg_match_all('/^(?!\s*(?:\/\*|\*|\/\/)).*deleteRecursively\s*\(/m', $kotlin, $dm)) {
+    $fail('Kotlin deleteRecursively() in the shell — it follows the D9 symlinks (use deleteTreeNoFollow)');
+} else {
+    $ok('the shell deletes payloads without following the data/logs symlinks');
+}
+
+// ── 6. one donation link, two places that write it ───────────────────────────
+$template = (string)@file_get_contents($root . '/standalone/env.template');
+$runtimeKt = (string)@file_get_contents($kotlinDir . '/PhpRuntime.kt');
+preg_match('/^SUPPORT_PAYPAL_URL=(\S+)/m', $template, $tm);
+preg_match('/DONATION_URL\s*=\s*"([^"]+)"/', $runtimeKt, $km);
+if (!isset($tm[1], $km[1])) {
+    $fail('SUPPORT_PAYPAL_URL missing from standalone/env.template or DONATION_URL from PhpRuntime.kt');
+} elseif (stripos($tm[1], 'paypal.') === false) {
+    $fail('SUPPORT_PAYPAL_URL in standalone/env.template is not a PayPal link: ' . $tm[1]);
+} elseif ($tm[1] !== $km[1]) {
+    $fail('standalone/env.template and PhpRuntime.DONATION_URL disagree: ' . $tm[1] . ' vs ' . $km[1]);
+} else {
+    $ok('the phone’s donation link is one URL: ' . $tm[1]);
+}
+
 echo "\n";
 if ($fails) {
     echo "FAILED: " . count($fails) . " of $checks standalone-gate checks\n";

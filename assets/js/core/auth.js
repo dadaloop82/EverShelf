@@ -51,23 +51,34 @@ function _authDemoQuery() {
     }
 }
 
-/** Fetch API token from server when loading the UI from the same origin. */
-async function ensureApiToken() {
-    if (getApiToken()) return true;
-    // The standalone Android app runs PHP on the phone's own loopback; the shell mints the
-    // token and hands it over here (todo/STANDALONE-APP-PLAN.md D12). This must NOT go
-    // through _kioskBridge: that name alone switches the whole UI into the kiosk layout
-    // (_isKioskDevice(), assets/js/app.js).
+/** The token the standalone Android shell holds for this install ('' in a browser). */
+function _shellApiToken() {
+    // The app runs PHP on the phone's own loopback; the shell reads API_TOKEN out of the
+    // phone's `.env` at EVERY boot and hands it over here (todo/STANDALONE-APP-PLAN.md D12).
+    // This must NOT go through _kioskBridge: that name alone switches the whole UI into the
+    // kiosk layout (_isKioskDevice(), assets/js/app.js).
     try {
         if (typeof _standaloneBridge !== 'undefined' && typeof _standaloneBridge.getApiToken === 'function') {
-            const ownTok = String(_standaloneBridge.getApiToken() || '').trim();
-            if (ownTok) {
-                setApiToken(ownTok);
-                window._pairingRequired = false;
-                return true;
-            }
+            return String(_standaloneBridge.getApiToken() || '').trim();
         }
     } catch (_) { /* bridge unavailable */ }
+    return '';
+}
+
+/** Fetch API token from server when loading the UI from the same origin. */
+async function ensureApiToken() {
+    // The shell's token is the live one — it is re-read from the install at every boot — so it
+    // WINS over the copy in localStorage. That copy can outlive the token it was minted with
+    // (v2.6.2: a `.env` rebuilt from .env.example got a new token), and then every write
+    // answered «unauthorized» with no way out: the pairing prompt stands aside as soon as a
+    // token is stored. Same install, same token, nothing to lose by asking the shell first.
+    const ownTok = _shellApiToken();
+    if (ownTok) {
+        if (ownTok !== getApiToken()) setApiToken(ownTok);
+        window._pairingRequired = false;
+        return true;
+    }
+    if (getApiToken()) return true;
     // Android kiosk may already have paired natively during SetupActivity.
     try {
         if (typeof _kioskBridge !== 'undefined' && typeof _kioskBridge.getApiToken === 'function') {
