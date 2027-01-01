@@ -51,30 +51,23 @@ function _authDemoQuery() {
     }
 }
 
-/** The token the standalone Android shell holds for this install ('' in a browser). */
-function _shellApiToken() {
-    // The app runs PHP on the phone's own loopback; the shell reads API_TOKEN out of the
-    // phone's `.env` at EVERY boot and hands it over here (todo/STANDALONE-APP-PLAN.md D12).
-    // This must NOT go through _kioskBridge: that name alone switches the whole UI into the
-    // kiosk layout (_isKioskDevice(), assets/js/app.js).
+/** Is this the standalone Android shell (the payload runs on the phone's own loopback)? */
+function _standaloneShell() {
     try {
-        if (typeof _standaloneBridge !== 'undefined' && typeof _standaloneBridge.getApiToken === 'function') {
-            return String(_standaloneBridge.getApiToken() || '').trim();
-        }
-    } catch (_) { /* bridge unavailable */ }
-    return '';
+        return typeof _standaloneBridge !== 'undefined';
+    } catch (_) {
+        return false;
+    }
 }
 
 /** Fetch API token from server when loading the UI from the same origin. */
 async function ensureApiToken() {
-    // The shell's token is the live one — it is re-read from the install at every boot — so it
-    // WINS over the copy in localStorage. That copy can outlive the token it was minted with
-    // (v2.6.2: a `.env` rebuilt from .env.example got a new token), and then every write
-    // answered «unauthorized» with no way out: the pairing prompt stands aside as soon as a
-    // token is stored. Same install, same token, nothing to lose by asking the shell first.
-    const ownTok = _shellApiToken();
-    if (ownTok) {
-        if (ownTok !== getApiToken()) setApiToken(ownTok);
+    // The standalone app asks for NO token (v2.7.0): the payload answers on the phone's own
+    // loopback and the server agrees (`evershelfApiTokenRequired()` is false there), so
+    // there is nothing to fetch, no pairing code to type and no «unauthorized» to recover
+    // from. A token an older build left in localStorage is simply ignored.
+    if (_standaloneShell()) {
+        window._apiTokenRequired = false;
         window._pairingRequired = false;
         return true;
     }

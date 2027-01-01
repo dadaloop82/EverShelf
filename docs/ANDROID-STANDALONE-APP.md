@@ -38,8 +38,9 @@ inside the APK, on a private loopback server, displayed in a hardened Android We
    settings overrides). All existing relative paths (`api/`, `assets/`, `data/`) keep working,
    which is what makes “full EverShelf parity” automatic.
 3. Run an **embedded PHP 8 CLI binary** (cross-compiled for Android, with `pdo_sqlite`, `curl`,
-   `mbstring`, `gd`, `zip`, `intl`, `openssl`) as a local HTTP server bound to `127.0.0.1` with a
-   random port and a per-install token. The WebView loads `http://127.0.0.1:<port>/`.
+   `mbstring`, `gd`, `zip`, `intl`, `openssl`) as a local HTTP server bound to `127.0.0.1` on a
+   port from a fixed range (47800-47899). The WebView loads `http://127.0.0.1:<port>/`.
+   **No API token** (v2.7.0): the loopback is the boundary.
 4. A thin Kotlin shell owns the Android-specific parts: app lifecycle, permissions, local
    notifications and WorkManager (replacing cron/Web Push), file picker/backup/share/print,
    in-app APK updater, and optional native bridges for camera/voice/barcode/Health Connect.
@@ -157,8 +158,8 @@ Key constraints to design around:
      disabled, mixed content blocked, cleartext allowed only to `127.0.0.1` via
      `networkSecurityConfig`, WebView debugging off in release, `WebViewClient` restricted to the
      loopback origin + external links opened via Android intents, download/share handlers).
-   - `LocalServer` manager: extracts payload if needed, allocates free loopback port, generates a
-     per-install API token, starts PHP server, waits for health, stops/restarts with app lifecycle.
+   - `LocalServer` manager: extracts payload if needed, allocates a free loopback port (no API
+     token since v2.7.0), starts PHP server, waits for health, stops/restarts with app lifecycle.
    - `PayloadManager`: versioned extraction (`filesDir/runtime/<payloadVersion>/`), atomic swap,
      persistent `filesDir/data/` (database, backups, logs, settings), rollback to a previous
      payload if extraction/startup fails, `.env`/settings bridge using the existing
@@ -194,9 +195,10 @@ Key constraints to design around:
      OpenAI, OFF, Mealie, Tandoor, Drive endpoints.
    - Launched as `php -S 127.0.0.1:<port> -t <webroot> <router>` or equivalent; enforce
      `memory_limit`, `max_execution_time`, `upload_tmp_dir`/`sys_temp_dir` inside `filesDir`.
-     The app talks to `http://127.0.0.1:<port>/api/index.php?action=…`; the server refuses
-     requests without the per-install token (existing `API_TOKEN`/`X-API-Token` flow; token
-     minted locally and passed to the WebView bootstrap) and never binds `0.0.0.0`.
+     The app talks to `http://127.0.0.1:<port>/api/index.php?action=…`; the server binds only
+     `127.0.0.1` and never `0.0.0.0`. It asks for **no** token (v2.7.0): `evershelfApiTokenRequired()`
+     answers false on a standalone install, so there is no pairing, no secret in the WebView and
+     nothing to lose when `.env` is rebuilt.
    - Build pipeline for PHP: reproducible build script/Dockerfile producing runtime tarballs
      per ABI, cached in CI artifacts and pinned by commit/hash; SBOM + license notices (PHP
      license + extension libraries) shipped in the app.
@@ -241,7 +243,8 @@ Implemented in v2.6.1. The shell writes `EVERSHELF_STANDALONE=1` into the device
 (`standalone/env.template`), so the *same* payload can tell the two installs apart without a
 second build. An `.env` rendered by an older shell gets the line appended on the next boot
 (`PhpRuntime.repairEnv`, the file itself is first-boot-only by design — v2.6.3 widened the
-repair to the token, the language and the donation link). Where the flag is on:
+repair to the language, the standalone flag and the donation link; the token is gone since
+v2.7.0). Where the flag is on:
 
 - **The router refuses the integrations** — `evershelfStandaloneBlocksAction()`
   (`api/lib/standalone.php`) covers `ha_*`, `mealie_*`, notifications (ntfy/webhook/web push/
@@ -326,7 +329,33 @@ one cause.
   donation panel when no link is configured.
 - **Guarded**: `check-standalone-gate.php` fails on any `deleteRecursively()` in the shell or
   on a donation link that drifts between template and shell; `check-standalone-loopback.sh`
-  asserts the rendered `.env` carries `API_TOKEN`, `APP_LANG` and `SUPPORT_PAYPAL_URL`.
+  asserts the rendered `.env` carries `APP_LANG` and `SUPPORT_PAYPAL_URL` (and, since v2.7.0,
+  that it carries **no** `API_TOKEN` — see §6.2.4).
+
+### 6.2.4 No API token any more, and a first launch that explains itself (v2.7.0)
+
+- **The standalone app asks for no API token.** One phone, one loopback: the token was a
+  secret the household had to carry for nothing. `evershelfApiTokenRequired()`
+  (api/lib/security.php) answers false when `EVERSHELF_STANDALONE=1`, so the router, the log
+  viewer and `saveSettings()` — which used to read the raw value on its own and answer 403 —
+  all agree. The shell no longer mints one (`PhpRuntime` first boot + `repairEnv`),
+  `standalone/env.template` no longer renders `API_TOKEN=__API_TOKEN__`,
+  `StandaloneBridge.getApiToken()` is gone and `ensureApiToken()`
+  (assets/js/core/auth.js) resolves on the shell without a bootstrap fetch or a pairing
+  overlay. `ALLOWED_HOSTS` and the loopback bind stay: the port is still not a door to the
+  LAN. A token an older build wrote stays in `.env` and is ignored.
+- **Settings**: the token and pairing tiles carry `data-server-only`, their loaders are
+  skipped in the app, the panel's subtitle is hidden with `data-standalone-hide` and its
+  heading becomes «Stato e versione» (`settings.essentials.title_standalone`).
+- **First launch**: an empty pantry now opens on the welcome card (`#dashboard-welcome`,
+  `_renderDashboardWelcome()`) — SHELFY, one emerald *scan your first product*, two quiet
+  actions and three lines on what the app does — and SHELFY's failure card offers
+  «➕ Aggiungi «{name}» alla dispensa» instead of dead-ending on «riprova con il nome
+  esatto». The same welcome is drawn by the pantry and the catalogue pages.
+- **Gates**: `check-standalone-gate.php` fails if the token gate stops standing down for the
+  standalone install or if `saveSettings()` reads the raw token again;
+  `check-standalone-loopback.sh` asks `get_settings` and `app_bootstrap` with **no** token
+  header and fails when the rendered `.env` still carries `API_TOKEN`.
 
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run

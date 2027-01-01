@@ -2680,7 +2680,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270101d'; // bump when translations change
+const _I18N_VERSION = '20270101e'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -10014,10 +10014,37 @@ async function _essBackupNow() {
  * also owns the one-second countdown), so it is only asked to run here.
  */
 function _renderSettingsEssentials() {
-    _essRenderToken();
+    // The standalone app has no server to protect and no second device to pair: its two
+    // tiles are hidden by CSS (`data-server-only`) and there is nothing to ask for
+    // (v2.7.0 — no API token, `evershelfApiTokenRequired()` is false there).
+    _essApplyStandaloneHead();
+    if (!_isStandaloneApp()) {
+        _essRenderToken();
+        if (typeof _loadPairingCodePanel === 'function') _loadPairingCodePanel();
+    }
     _essRenderVersion();
     _essRenderBackup();
-    if (typeof _loadPairingCodePanel === 'function') _loadPairingCodePanel();
+}
+
+/**
+ * The panel's own heading, on an install that has no access to manage.
+ *
+ * «Accesso e stato» over two rows (last backup, version) is a heading about something
+ * that is not there: in the standalone app the four facts shrink to two and the title
+ * says what they are. Both the text and the `data-i18n` key are swapped, so a language
+ * change re-translates the right sentence.
+ */
+function _essApplyStandaloneHead() {
+    if (!_isStandaloneApp()) return;
+    const title = document.getElementById('ess-title');
+    if (!title) return;
+    const label = title.querySelector('[data-i18n]');
+    if (label) {
+        label.setAttribute('data-i18n', 'settings.essentials.title_standalone');
+        label.textContent = t('settings.essentials.title_standalone');
+    }
+    const icon = title.querySelector('[aria-hidden="true"]');
+    if (icon) icon.textContent = '🧩';
 }
 
 /** The CA instructions, in a dialog: half a screen of numbered steps is not a page. */
@@ -12834,8 +12861,17 @@ function _captureNotUnderstood(messageKey, params) {
     _captureStatus(messageKey || 'capture.not_understood', params);
     // A sentence SHELFY cannot turn into an action is not a closed door: the card repeats
     // what was heard and offers the chat (transcript already in it) and a new attempt. The
-    // specific reason stays on the status line (keepStatus).
-    _captureShowFallback('not_understood', { keepStatus: true, reason: messageKey });
+    // specific reason stays on the status line (keepStatus). When the reason is a product
+    // the pantry does not have, the card ALSO offers to add it (v2.7.0) — the sentence
+    // carries the name, so nobody has to retype it.
+    const missing = (messageKey === 'capture.no_product' || messageKey === 'capture.empty_pantry')
+        ? String((params && params.name) || '').trim()
+        : '';
+    _captureShowFallback('not_understood', {
+        keepStatus: true,
+        reason: messageKey,
+        addName: (missing && missing !== '—') ? missing : '',
+    });
     // EverShelf Med: "ho un forte mal di testa" is not a product, but it is a question the
     // household asked. With the module on, the sentence is handed to the LOCAL symptom map
     // (no AI, no dosage) and the answer opens in its own sheet with the disclaimer on top.
@@ -13054,6 +13090,14 @@ function _captureShowFallback(kind, opts = {}) {
     if (chatBtn) chatBtn.hidden = !agent;
     const retryBtn = document.querySelector('#capture-fallback .capture-fallback-retry');
     if (retryBtn) retryBtn.hidden = !_captureRecognizerCtor();
+    // The product the sentence named is not in the pantry. On a fresh install that is EVERY
+    // sentence, and the old card answered «prova con il nome esatto» — a dead end for a
+    // household that has nothing to name yet. The door is the add form, prefilled (v2.7.0).
+    const addName = String(opts.addName || '').trim();
+    const addBtn = document.getElementById('capture-fallback-add');
+    const addText = document.getElementById('capture-fallback-add-text');
+    if (addBtn) addBtn.hidden = !addName;
+    if (addText && addName) addText.textContent = t('capture.add_missing', { name: addName });
     // `not_understood` with no specific reason is the "I simply didn't get it" case;
     // `capture.no_product` and friends were understood and keep the quoted sentence.
     const notUnderstood = !opts.reason || opts.reason === 'capture.not_understood';
@@ -13110,6 +13154,40 @@ function _captureContinueInChat() {
     _captureHideFallback();
     _closeCaptureSheet();
     _shelfyHandOverToChat(text);
+}
+
+/**
+ * «Aggiungi «{name}»» — the door a fresh install needed.
+ *
+ * The fallback card offers this when the sentence named a product the pantry does not
+ * have; on an empty pantry that is every consume/throw sentence, so the assistant used
+ * to answer «non è andato a buon fine» and stop there. Here the article form opens with
+ * the spoken name already filled in and the category guessed — the same form the scan
+ * uses for a barcode nobody knows (v2.7.0).
+ */
+function _captureAddSpoken() {
+    const pending = _capturePending || {};
+    const name = String(pending.product || '').trim();
+    const btnText = document.getElementById('capture-fallback-add-text');
+    // A sentence whose product was not parsed still has the name in the button label
+    // («Aggiungi «X»»): the quotes are the one thing that always carries it.
+    let fallbackName = '';
+    if (!name && btnText) {
+        const m = String(btnText.textContent || '').match(/[«"“](.+?)[»"”]/);
+        if (m) fallbackName = m[1].trim();
+    }
+    const typed = name || fallbackName;
+    _captureWatchdogStop();
+    _captureHideFallback();
+    _closeCaptureSheet();
+    startManualEntry();
+    if (!typed) return;
+    const input = document.getElementById('pf-name');
+    if (!input) return;
+    input.value = typed.charAt(0).toUpperCase() + typed.slice(1);
+    // The category is a guess the household can change: `autoDetectCategory` is the same
+    // listener the form installs on typing.
+    try { autoDetectCategory(); } catch (e) { /* classifier optional */ }
 }
 
 function _captureRetryVoice() {
@@ -13715,10 +13793,17 @@ async function _shelfyOpenAdd(parsed) {
     if (turn !== _captureTurnId) return;
     const best = rows[0] || null;
     if (!best || best.score < 0.75) {
-        // "Aggiungi il latte" for an article the catalogue does not know used to close the
-        // sheet and open the empty "new product" form: the user asked to ADD something,
-        // not to create it. Say it instead, with the sheet still open for a retry.
-        _captureNotUnderstood('capture.no_product', { name: name || '—' });
+        // "Aggiungi il latte" for an article the catalogue does not know: the sheet stays
+        // open and SAYS it (never a silent jump to an empty form), and offers «crea
+        // nuovo «latte»» as the one card. On a fresh install that is the only card there
+        // is — and the user asked to add something, so creating it IS the answer (v2.7.0).
+        _shelfyAddChoicesCache = [];
+        _shelfyAddChoiceCtx = { qty, unit, name, parsed: { ...parsed } };
+        if (name) {
+            _shelfyShowAddChoices([], name, true);
+        } else {
+            _captureNotUnderstood('capture.not_understood');
+        }
         return;
     }
     // A name is not an identity: «Pomodori» may be the jar wrongly named like the fresh
@@ -13731,7 +13816,7 @@ async function _shelfyOpenAdd(parsed) {
 }
 
 /** Paint the «which product do you mean?» cards in the capture sheet (no countdown). */
-function _shelfyShowAddChoices(rows, typedName) {
+function _shelfyShowAddChoices(rows, typedName, notFound = false) {
     const el = document.getElementById('capture-choices');
     if (!el) return;
     _shelfyDisarm();
@@ -13753,7 +13838,11 @@ function _shelfyShowAddChoices(rows, typedName) {
         </button>`;
     }).join('');
     const typed = String(typedName || '').trim();
-    el.innerHTML = `<span class="cu-label">${escapeHtml(t('capture.add_which_existing'))}</span>`
+    // Nothing matched: the sentence is not a question about which product, it is a product
+    // the pantry has never seen (a fresh install, every time). Its own label and status
+    // line — «non ho trovato «latte»: lo creo?» — with the create card as the one answer.
+    const labelKey = notFound ? 'capture.add_not_found' : 'capture.add_which_existing';
+    el.innerHTML = `<span class="cu-label">${escapeHtml(t(labelKey, { name: typed }))}</span>`
         + picks
         + `<button type="button" class="shelfy-pick shelfy-pick-new" onclick="_shelfyAddChooseNew()">
             <span class="shelfy-pick-media"><span class="shelfy-pick-emoji">➕</span></span>
@@ -13764,7 +13853,7 @@ function _shelfyShowAddChoices(rows, typedName) {
         </button>`;
     el.hidden = false;
     _captureSetState('idle');
-    _captureStatus('capture.add_which_existing');
+    _captureStatus(labelKey, notFound ? { name: typed } : undefined);
 }
 
 /** Apply the dictated quantity/unit to the add form just opened. */
@@ -14516,6 +14605,18 @@ async function _captureInventoryRows() {
     }
 }
 
+/**
+ * Is the pantry empty (no row with stock left)?
+ *
+ * The difference between «non ho trovato mela» and «la dispensa è vuota» is the whole
+ * first-run experience: the second sentence is the truth on a fresh install, and it is
+ * the one that comes with a door («aggiungi «mela»») instead of «riprova» (v2.7.0).
+ */
+async function _capturePantryIsEmpty() {
+    const rows = await _captureInventoryRows();
+    return !rows.some(item => !isInventoryDepleted(item));
+}
+
 /** Pantry + cabinet rows matching a spoken name, best first (rows with stock only). */
 async function _captureFindProducts(name) {
     const needle = String(name || '').toLowerCase().trim();
@@ -14690,9 +14791,14 @@ async function _captureSubmit(raw, opts) {
     // turn is over, and its late answer must not open anything.
     if (turn !== _captureTurnId) return;
     const best = rows[0] || null;
+    // Nothing matched: say WHY. A pantry with no rows at all cannot answer «prova con il
+    // nome esatto» — there is no name to try (v2.7.0, the first launch of the app).
+    const missingKey = (rows.length === 0 && await _capturePantryIsEmpty())
+        ? 'capture.empty_pantry'
+        : 'capture.no_product';
 
     if (parsed.intent === 'throw') {
-        if (!best) { _captureNotUnderstood('capture.no_product', { name: parsed.product || text }); return; }
+        if (!best) { _captureNotUnderstood(missingKey, { name: parsed.product || text }); return; }
         go(() => {
             showToast(t('capture.throw_hint', { name: best.item.name }), 'success');
             showAlertItemDetail(best.item.inventory_id || best.item.id, best.item.product_id);
@@ -14727,7 +14833,7 @@ async function _captureSubmit(raw, opts) {
     // Only a derived article matched ("arancia" vs "Succo di arancia"): that is not the
     // product, so say it. This used to open the empty "new product" form — creating an
     // article is the user's decision, never the end of a wrong parse.
-    _captureNotUnderstood('capture.no_product', { name: parsed.product || text });
+    _captureNotUnderstood(missingKey, { name: parsed.product || text });
 }
 
 /** Name + brand of a dashboard row on one line (they wrap only when really narrow). */
@@ -14860,6 +14966,26 @@ function _startStaleRotation() {
     }, 30 * 60 * 1000);
 }
 
+/**
+ * First launch: is the pantry empty?
+ *
+ * On a fresh install (and after the v2.6.2 data loss the household saw exactly this) the
+ * Home drew nothing at all: the place rail, a skeleton, and then silence. The welcome card
+ * in index.html is the answer — SHELFY, one emerald action («scansiona il primo
+ * prodotto»), two quiet ones, and three lines that say what the app does. It also hides
+ * the place rail, which on an empty pantry is a bar of zeros.
+ *
+ * Only called from the SUCCESS path of loadDashboard: a request that failed is not an
+ * empty pantry, and «la tua dispensa è vuota» over a network error would be a lie.
+ */
+function _renderDashboardWelcome(isEmpty) {
+    const box = document.getElementById('dashboard-welcome');
+    const page = document.getElementById('page-dashboard');
+    if (!box) return;
+    box.hidden = !isEmpty;
+    if (page) page.classList.toggle('is-empty', !!isEmpty);
+}
+
 async function loadDashboard() {
     // The rail keeps its previous pills on a reload (no flash), and shows the
     // skeleton state only on the very first paint.
@@ -14880,6 +15006,10 @@ async function loadDashboard() {
         // the purchase flow lives in the Spesa tab, with a badge on the nav).
         const summary = summaryData.summary || [];
         renderLocationRail(summary, statsData);
+        // A pantry with no rows gets the first-launch card instead of an empty Home.
+        _renderDashboardWelcome(
+            summary.reduce((n, row) => n + (parseInt(row.product_count, 10) || 0), 0) === 0
+        );
         // Load shopping list count from Bring!
         loadShoppingCount();
         // Show last known total instantly, then refresh from server
@@ -18452,7 +18582,14 @@ function _inventoryEmptyHtml(baseVisible) {
     if (mainEmpty) {
         return isMed
             ? _medCabinetEmptyHtml()
-            : `<div class="empty-state"><div class="empty-state-icon" aria-hidden="true">📭</div><p>${t('inventory.empty_text')}</p></div>`;
+            : `<div class="empty-state empty-state-home">`
+                + `<img class="empty-state-mascot" src="assets/img/shelfy/shelfy-avatar-192.png" alt="" width="96" height="96" loading="lazy" decoding="async">`
+                + `<p class="empty-state-title">${escapeHtml(t('inventory.empty_title'))}</p>`
+                + `<p class="empty-state-sub">${t('inventory.empty_text')}</p>`
+                + `<div class="empty-state-actions">`
+                + `<button type="button" class="btn btn-primary" onclick="showPage('scan')">📷 ${escapeHtml(t('welcome.cta_scan'))}</button>`
+                + `<button type="button" class="btn btn-secondary" onclick="startManualEntry()">✍️ ${escapeHtml(t('welcome.cta_manual'))}</button>`
+                + `</div></div>`;
     }
     const filter = _inventoryViewFilter;
     const keyMap = isMed
@@ -24076,7 +24213,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101d';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101e';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24086,7 +24223,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270101d';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270101e';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -34565,7 +34702,16 @@ async function searchAllProducts() {
 function renderProductsList(products) {
     const container = document.getElementById('products-list');
     if (products.length === 0) {
-        container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📦</div><p>${t('inventory.empty_db')}</p></div>`;
+        // The same welcome as the Home, one size smaller: SHELFY, what it means, and the
+        // one action that fills it (v2.7.0). "Nessun prodotto nel database" was a
+        // developer's sentence for a household's empty shelf.
+        container.innerHTML = `<div class="inv-empty-welcome">
+            <img src="assets/img/shelfy/shelfy-avatar-192.png" alt="" width="88" height="88" loading="lazy" decoding="async">
+            <p class="inv-empty-lead">${t('inventory.empty_db')}</p>
+            <button type="button" class="btn btn-primary" onclick="showPage('scan')">
+                <span aria-hidden="true">📷</span> <span>${escapeHtml(t('welcome.cta_scan'))}</span>
+            </button>
+        </div>`;
         return;
     }
     container.innerHTML = products.map(p => {

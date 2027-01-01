@@ -532,8 +532,8 @@
     "label_position": "📍 Posizione",
     "label_quantity": "📦 Quantità",
     "label_added": "📅 Aggiunto",
-    "empty_text": "Nessun prodotto qui.<br>Scansiona un prodotto per aggiungerlo!",
-    "empty_db": "Nessun prodotto nel database.<br>Scansiona un prodotto per iniziare!",
+    "empty_text": "Qui non c'è ancora niente.<br>Scansiona un prodotto per aggiungerlo.",
+    "empty_db": "La tua dispensa è vuota.<br>Scansiona il primo prodotto per iniziare.",
     "qty_trace": "< 1",
     "swipe_edit": "Modifica",
     "swipe_used_toast": "Usato {qty} di {name}",
@@ -617,7 +617,8 @@
     "frozen_badge": "❄️ congelato",
     "search_voice": "Cerca a voce",
     "search_voice_busy": "Il microfono è già in uso",
-    "search_voice_fail": "Non riesco ad ascoltare. Riprova."
+    "search_voice_fail": "Non riesco ad ascoltare. Riprova.",
+    "empty_title": "Nessun prodotto in dispensa"
   },
   "barcode": {
     "verify_label": "Barcode",
@@ -2560,7 +2561,8 @@
       "version_label": "Versione",
       "version_details": "Informazioni di sistema",
       "manage": "Gestisci",
-      "pairing_label": "Codice di associazione"
+      "pairing_label": "Codice di associazione",
+      "title_standalone": "Stato e versione"
     },
     "autosave": {
       "on": "Salvataggio automatico: le modifiche si salvano da sole",
@@ -3577,7 +3579,10 @@
     "fallback_ai": "Non riesco a capire la richiesta: posso passare il tuo messaggio a un agente AI?",
     "fallback_no_ai": "Mi dispiace, ma non riesco a capire la tua richiesta.",
     "continue_chat": "Continua nella Chat",
-    "retry_voice": "Riprova a voce"
+    "retry_voice": "Riprova a voce",
+    "add_missing": "Aggiungi «{name}» alla dispensa",
+    "empty_pantry": "La dispensa è ancora vuota: aggiungi prima un prodotto.",
+    "add_not_found": "«{name}» non è ancora in dispensa: lo creo?"
   },
   "diag": {
     "lead": "Motivo tecnico:",
@@ -4063,5 +4068,16 @@
     "product_not_found": "Prodotto indicato non trovato.",
     "item_not_found": "Articolo di inventario non trovato.",
     "no_changes": "Nessun campo aggiornabile fornito."
+  },
+  "welcome": {
+    "title": "Benvenuto in EverShelf",
+    "lead": "La tua dispensa è ancora vuota: in un minuto c'è il primo prodotto dentro.",
+    "cta_scan": "Scansiona il primo prodotto",
+    "cta_scan_sub": "Inquadra il codice a barre: nome, categoria e scadenza arrivano da soli.",
+    "cta_manual": "Aggiungilo a mano",
+    "cta_shopping": "Prima la lista della spesa",
+    "point_1": "Leggo il codice a barre e trovo il prodotto: tu confermi solo la scadenza.",
+    "point_2": "Ti avviso prima che scada e ti propongo cosa cucinare per non buttarlo.",
+    "point_3": "SHELFY ascolta: «ho usato una mela» e la dispensa si aggiorna."
   }
 }

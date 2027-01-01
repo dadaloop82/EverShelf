@@ -1079,7 +1079,8 @@ html:not(.is-kiosk):not(.is-touch-tablet) .inventory-item .inv-row-content .inv-
 }
 
 .empty-state-med,
-.empty-state-filter {
+.empty-state-filter,
+.empty-state-home {
     padding: 28px 18px 36px;
     text-align: center;
 }
@@ -1094,31 +1095,73 @@ html:not(.is-kiosk):not(.is-touch-tablet) .inventory-item .inv-row-content .inv-
     line-height: 1;
     margin-bottom: 10px;
 }
-.empty-state-med .empty-state-title {
+.empty-state-med .empty-state-title,
+.empty-state-home .empty-state-title {
     margin: 0 0 8px;
     font-size: 1.05rem;
     font-weight: 700;
     color: var(--text);
 }
-.empty-state-med .empty-state-sub {
+.empty-state-med .empty-state-sub,
+.empty-state-home .empty-state-sub {
     margin: 0 auto 18px;
     max-width: 28rem;
     font-size: 0.9rem;
     line-height: 1.45;
     color: var(--text-light);
 }
-.empty-state-med .empty-state-actions {
+.empty-state-med .empty-state-actions,
+.empty-state-home .empty-state-actions {
     display: flex;
     flex-direction: column;
     gap: 10px;
     max-width: 22rem;
     margin: 0 auto;
 }
-.empty-state-med .empty-state-actions .btn {
+.empty-state-med .empty-state-actions .btn,
+.empty-state-home .empty-state-actions .btn {
     width: 100%;
     min-height: 46px;
     justify-content: center;
 }
+
+/* SHELFY stands in the middle of an empty shelf (v2.7.0): the inventory page and the
+   catalogue both open on a mascot + the sentence that says what to do, instead of a
+   lone "no products" line. */
+.empty-state-mascot {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    margin: 0 auto 6px;
+    display: block;
+    filter: drop-shadow(0 10px 16px color-mix(in srgb, var(--primary-dark) 20%, transparent));
+}
+
+.inv-empty-welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 28px 18px 32px;
+    text-align: center;
+}
+
+.inv-empty-welcome img {
+    width: 88px;
+    height: 88px;
+    object-fit: contain;
+    filter: drop-shadow(0 10px 16px color-mix(in srgb, var(--primary-dark) 20%, transparent));
+}
+
+.inv-empty-lead {
+    margin: 0;
+    max-width: 26rem;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--text-light);
+}
+
+.inv-empty-welcome .btn { min-height: 46px; }
 
 .location-pill {
     display: inline-flex;
@@ -1873,6 +1916,14 @@ html:not(.is-kiosk):not(.is-touch-tablet) .inventory-item .inv-row-content .inv-
     color: #fff;
 }
 .capture-fallback-chat:active { background: var(--brand-primary-hover, #059669); }
+/* The product the sentence named does not exist (on a fresh pantry: every sentence).
+   The card offers to ADD it — a concrete way out instead of "riprova" (v2.7.0). */
+.capture-fallback-add {
+    border: 1px solid var(--brand-primary, #10b981);
+    background: var(--surface-bg);
+    color: var(--brand-primary-hover, #059669);
+}
+.capture-fallback-add:active { background: color-mix(in srgb, var(--brand-primary, #10b981) 14%, var(--surface-bg)); }
 .capture-fallback-retry {
     border: 1px solid var(--surface-border);
     background: var(--surface-bg);

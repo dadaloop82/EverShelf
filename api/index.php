@@ -409,7 +409,10 @@ if (($_GET['action'] ?? '') === 'gdrive_oauth_callback') {
 if (($_GET['action'] ?? '') === 'get_logs') {
     checkRateLimit('get_logs');
     require_once __DIR__ . '/logger.php';
-    $token   = evershelfEffectiveApiToken();
+    // `evershelfApiTokenRequired()` — not the raw value: the standalone app keeps a legacy
+    // API_TOKEN in `.env` that it no longer asks anyone for (v2.7.0), and the log viewer
+    // read the file directly, so it kept answering 403 on the phone.
+    $token   = evershelfApiTokenRequired() ? evershelfEffectiveApiToken() : '';
     $reqTok  = evershelfGetProvidedApiTokenFromHeaders() ?: (string)($_GET['token'] ?? '');
     if ($token !== '' && ($reqTok === '' || !hash_equals($token, $reqTok))) {
         EverLog::warn('get_logs: unauthorized (403)');
@@ -13142,8 +13145,9 @@ function supportQrAction(): void {
 }
 
 function saveSettings(): void {
-    // Require API token if configured
-    $requiredToken = evershelfEffectiveApiToken();
+    // Require API token if configured — never on the standalone app (single phone,
+    // loopback only: `evershelfApiTokenRequired()` answers false there, v2.7.0).
+    $requiredToken = evershelfApiTokenRequired() ? evershelfEffectiveApiToken() : '';
     if ($requiredToken !== '') {
         EverLog::debug('saveSettings');
         $provided = evershelfGetProvidedApiToken();

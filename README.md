@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.6.3-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.7.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,17 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.7.0 — the first launch explains itself, SHELFY stops dead-ending, the settings read on a
+phone.** An empty pantry used to draw an empty Home: now SHELFY welcomes you with one emerald
+button («scan your first product»), and the pantry and catalogue pages say «la tua dispensa è
+ancora vuota» instead of «nessun prodotto nel database». SHELFY answers a command it cannot
+complete with the door that makes sense — «➕ Aggiungi «mela» alla dispensa», the article form
+already filled in — and «Aggiungi il latte» on a pantry that never had it offers «crea nuovo
+«latte»» instead of «non è andato a buon fine». The settings page on a phone is a list, not a
+card inside a card: one flat surface for the four facts, all six sections on screen, 40 px
+actions. The standalone app needs **no API token** at all: the payload answers on the phone's
+own loopback, the shell no longer mints one and the pair/token rows are gone from Settings.
 
 **v2.6.3 — the standalone app stops losing its own data on update.** Purging the previous
 payload walked the `data` symlink into the household's own directory, so the 2.6.1 → 2.6.2

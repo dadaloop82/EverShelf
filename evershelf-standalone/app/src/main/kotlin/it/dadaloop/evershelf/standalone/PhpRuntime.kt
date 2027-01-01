@@ -15,7 +15,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
-import java.security.SecureRandom
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
@@ -60,10 +59,6 @@ internal class PhpRuntime(private val context: Context) {
      * the app always started in English on such a phone).
      */
     var preferredLanguage: String = ""
-
-    /** D11/D13: the secret of the install. Never logged, never put in a URL. */
-    var apiToken: String = ""
-        private set
 
     val baseUrl: String
         get() = "http://127.0.0.1:$port"
@@ -116,7 +111,6 @@ internal class PhpRuntime(private val context: Context) {
         linkState(runtimeDir)
         ensureEnv(runtimeDir)
         repairEnv()
-        apiToken = readTokenFromEnv()
         purgeOldPayloads(keep = payloadVersion)
 
         port = pickPort()
@@ -243,22 +237,26 @@ internal class PhpRuntime(private val context: Context) {
         }
     }
 
-    /** D11: first boot only. After that the file belongs to the household. */
+    /**
+     * D11: first boot only. After that the file belongs to the household.
+     *
+     * No API token any more (v2.7.0): the payload answers on the phone's own loopback and
+     * `evershelfApiTokenRequired()` (api/lib/security.php) says a standalone install has
+     * nothing to protect, so the secret the household never chose to have is gone. An
+     * `API_TOKEN` an older build wrote stays in the file and is simply not asked for.
+     */
     private fun ensureEnv(runtimeDir: File) {
         val envFile = File(dataDir, ".env")
         if (envFile.isFile && envFile.length() > 0) return
         val template = File(runtimeDir, "env.template")
         val text = if (template.isFile) template.readText() else
-            "API_TOKEN=__API_TOKEN__\nALLOWED_HOSTS=127.0.0.1,localhost\nAPP_LANG=__APP_LANG__\nEVERSHELF_STANDALONE=1\n"
-        val token = randomToken()
+            "ALLOWED_HOSTS=127.0.0.1,localhost\nAPP_LANG=__APP_LANG__\nEVERSHELF_STANDALONE=1\n"
         // The picker of the first boot wins over the device locale: it exists precisely
         // because the locale is not always one of the seven (v2.6.2).
         val language = preferredLanguage.ifEmpty { deviceLanguage() }
-        val rendered = text
-            .replace("__API_TOKEN__", token)
-            .replace("__APP_LANG__", language)
+        val rendered = text.replace("__APP_LANG__", language)
         envFile.writeText(rendered)
-        // The only secret of the install: owner-only, like the server's .env.
+        // House rule: the install's files are owner-only.
         envFile.setReadable(false, false)
         envFile.setReadable(true, true)
         envFile.setWritable(false, false)
@@ -275,23 +273,16 @@ internal class PhpRuntime(private val context: Context) {
      *
      *   * an upgraded install (v2.6.1) never learned about `EVERSHELF_STANDALONE`, so it went
      *     on offering the integrations that need a server (api/lib/standalone.php);
-     *   * a server that recreated `.env` from `.env.example` — which has **no** `API_TOKEN`
-     *     and **no** `APP_LANG` (v2.6.2 wiped its own data dir on the 2.6.1 → 2.6.2 upgrade:
-     *     see [deleteTreeNoFollow]). The app came back in English, with a fresh token nobody
-     *     had handed to the page («unauthorized» on every write) and a donation link that led
-     *     nowhere.
+     *   * a server that recreated `.env` from `.env.example` — which has **no** `APP_LANG`
+     *     (v2.6.2 wiped its own data dir on the 2.6.1 → 2.6.2 upgrade: see
+     *     [deleteTreeNoFollow]). The app came back in English and with a donation link that
+     *     led nowhere. (The API token case is gone since v2.7.0: there is no token.)
      *
      * Only missing or empty keys are written: an existing value is always the household's.
      */
     private fun repairEnv() {
         val envFile = File(dataDir, ".env")
         if (!envFile.isFile || envFile.length() <= 0L) return
-        // The secret of the install. Minted here, never by the server: the page receives the
-        // token the shell read (StandaloneBridge.getApiToken), and a token minted server-side
-        // would silently invalidate the one already in the page's hands.
-        if (envValue("API_TOKEN").isEmpty()) {
-            setEnvValue("API_TOKEN", randomToken())
-        }
         if (envValue("EVERSHELF_STANDALONE").isEmpty()) {
             setEnvValue("EVERSHELF_STANDALONE", "1")
         }
@@ -313,19 +304,11 @@ internal class PhpRuntime(private val context: Context) {
         }
     }
 
-    private fun randomToken(): String {
-        val bytes = ByteArray(32)
-        SecureRandom().nextBytes(bytes)
-        return bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-    }
-
     /** D11: the household's language, if the device speaks one of the seven. */
     fun deviceLanguage(): String {
         val language = Locale.getDefault().language.lowercase(Locale.ROOT)
         return if (language in SUPPORTED_LANGUAGES) language else "en"
     }
-
-    private fun readTokenFromEnv(): String = envValue("API_TOKEN")
 
     /** One key of the phone's `.env`, '' when the file or the key is missing. */
     fun envValue(key: String): String {
@@ -520,7 +503,7 @@ internal class PhpRuntime(private val context: Context) {
     }
 
     companion object {
-        /** D22: the fixed range; the port is not a secret, the token is. */
+        /** D22: the fixed range; the port is not a secret (v2.7.0: there is no token). */
         private val PORT_RANGE = 47800..47899
         private const val PING_TIMEOUT_MS = 30_000L
         /** First ping delay and the ceiling of the backoff (see awaitPing). */

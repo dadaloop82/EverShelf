@@ -6,7 +6,72 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [2.6.3] - 2027-01-01
+## [2.7.0] - 2027-01-01
+
+### The first launch explains itself
+
+- **An empty pantry is a welcome, not a blank page.** With no rows in the inventory the Home
+  drew the place rail, a skeleton, and then nothing: nothing said what this app is or what to
+  do first. `#dashboard-welcome` (index.html) is that page now — SHELFY's face, **one** emerald
+  action (*scan your first product*), two quiet ones (*add it by hand*, *start with the shopping
+  list*) and three lines on what EverShelf does. `_renderDashboardWelcome()` shows it from the
+  success path of `loadDashboard()` only (a failed request is not an empty pantry) and
+  `#page-dashboard.is-empty` hides the rail of zeros behind it.
+- **The pantry and the catalogue say it in words a household uses.** `inventory.empty_db` /
+  `inventory.empty_text` asked nobody anything («Nessun prodotto nel database»); both are now
+  «la tua dispensa è ancora vuota — scansiona il primo prodotto», with SHELFY, a toast-sized
+  scan button and the manual one. New key `inventory.empty_title`, seven locales.
+- **SHELFY stops dead-ending on an empty pantry.** «Ho usato una mela» on a fresh install
+  answered «il comando non è andato a buon fine» and stopped. Three changes:
+  - the failure card gains **➕ Aggiungi «{name}» alla dispensa** (`#capture-fallback-add`,
+    `_captureAddSpoken()`): the article form opens with the spoken name in it and the category
+    guessed. Shown only when the sentence named a product the pantry does not have
+    (`capture.add_missing`);
+  - an empty pantry says so (`capture.empty_pantry`, `_capturePantryIsEmpty()`) instead of
+    «riprova con il nome esatto» — advice nobody can follow on an empty shelf;
+  - «Aggiungi il latte» for an article nobody has keeps the sheet open, says ««latte» non è
+    ancora in dispensa: lo creo?» (`capture.add_not_found`) and offers the create card. It used
+    to close the sheet and open an empty form, then that was replaced by a dead end; now it is
+    a question with a one-tap answer.
+  - Guard: `node scripts/check-shelfy-empty-pantry.mjs`.
+
+### The settings page reads on a phone
+
+- **The four facts are a list, not a card inside a card.** The 412 px screenshot showed one
+  bordered panel holding four bordered tiles, an uppercase micro-label cut at the edge («Codice
+  di associazion…») and 5 px padding buttons. On ≤ 559 px the essentials are one surface with
+  hairline separators, the label in sentence case and allowed to wrap, the value under it, and
+  the actions as 40 px icon buttons (their words stay in the accessibility tree — clipped, not
+  removed); the one emerald action (*backup now*) keeps its text.
+- **All six sections on screen.** The section rail was a swipe strip where you saw two and a
+  half pills and could not know how many were left: on a phone it wraps.
+- **One scale for the whole page**: cards at 14 px, hints 0.8 rem, inputs 46 px, checkbox rows
+  44 px, chips 40 px, and the *Ctrl K* hint (desktop advice) is gone.
+- Keys `settings.essentials.title_standalone`: on the standalone app the panel holds two rows
+  (last backup, version), so its heading says «Stato e versione» and its icon stops being a
+  padlock.
+
+### The standalone app needs no API token
+
+- **One phone, one loopback, nothing to protect.** `evershelfApiTokenRequired()`
+  (api/lib/security.php) now answers false on a standalone install, so the router, the log
+  viewer and `saveSettings()` — which read the raw value on its own and kept answering 403 —
+  go through the same gate. A token an older build left in `.env` is simply not asked for.
+- **The shell stops minting it**: `PhpRuntime` no longer generates `API_TOKEN` (first boot and
+  `repairEnv`), `standalone/env.template` no longer renders it, `StandaloneBridge.getApiToken()`
+  is gone and the WebView bridge no longer exposes a secret at all.
+- **`ensureApiToken()` (assets/js/core/auth.js)** resolves immediately on the shell: no
+  bootstrap fetch, no pairing overlay, no «unauthorized» to recover from.
+- **Settings**: the token and pairing tiles carry `data-server-only` (hidden in the app),
+  `_renderSettingsEssentials()` skips their loaders there, and the panel's subtitle — «come è
+  protetto questo server … come associare un altro dispositivo» — is hidden with
+  `data-standalone-hide`.
+- Gates: `scripts/check-standalone-gate.php` asserts the gate stands down and that
+  `saveSettings()` asks it (not the raw token); `scripts/check-standalone-loopback.sh` asserts
+  `get_settings` and `app_bootstrap` answer with **no** token header and that the rendered
+  `.env` carries no `API_TOKEN`.
+
+
 
 ### The standalone app stops losing its own data on update
 

@@ -532,8 +532,8 @@
     "label_position": "📍 Ubicación",
     "label_quantity": "📦 Cantidad",
     "label_added": "📅 Añadido",
-    "empty_text": "No hay productos aquí.<br>¡Escanea un producto para añadirlo!",
-    "empty_db": "No hay productos en la base de datos.<br>¡Escanea un producto para empezar!",
+    "empty_text": "Aquí no hay nada todavía.<br>Escanea un producto para añadirlo.",
+    "empty_db": "Tu despensa está vacía.<br>Escanea tu primer producto para empezar.",
     "qty_trace": "< 1",
     "swipe_edit": "Editar",
     "swipe_used_toast": "Usado {qty} de {name}",
@@ -617,7 +617,8 @@
     "frozen_badge": "❄️ congelado",
     "search_voice": "Buscar por voz",
     "search_voice_busy": "El micrófono ya está en uso",
-    "search_voice_fail": "No he oído nada. Inténtalo de nuevo."
+    "search_voice_fail": "No he oído nada. Inténtalo de nuevo.",
+    "empty_title": "No hay productos en la despensa"
   },
   "barcode": {
     "verify_label": "Código de barras",
@@ -2560,7 +2561,8 @@
       "version_label": "Versión",
       "version_details": "Información del sistema",
       "manage": "Gestionar",
-      "pairing_label": "Código de emparejamiento"
+      "pairing_label": "Código de emparejamiento",
+      "title_standalone": "Estado y versión"
     },
     "autosave": {
       "on": "Guardado automático: los cambios se guardan solos",
@@ -3577,7 +3579,10 @@
     "fallback_ai": "No entiendo la petición: ¿puedo pasar tu mensaje a un agente de IA?",
     "fallback_no_ai": "Lo siento, pero no entiendo tu petición.",
     "continue_chat": "Continuar en el chat",
-    "retry_voice": "Reintentar por voz"
+    "retry_voice": "Reintentar por voz",
+    "add_missing": "Añadir «{name}» a la despensa",
+    "empty_pantry": "Tu despensa sigue vacía: añade primero un producto.",
+    "add_not_found": "«{name}» aún no está en la despensa: ¿lo creo?"
   },
   "diag": {
     "lead": "Motivo tecnico:",
@@ -4063,5 +4068,16 @@
     "product_not_found": "No se encontró el producto indicado.",
     "item_not_found": "Artículo de inventario no encontrado.",
     "no_changes": "No se proporcionaron campos actualizables."
+  },
+  "welcome": {
+    "title": "Bienvenido a EverShelf",
+    "lead": "Tu despensa sigue vacía: en un minuto tienes el primer producto dentro.",
+    "cta_scan": "Escanea el primer producto",
+    "cta_scan_sub": "Apunta al código de barras: nombre, categoría y caducidad llegan solos.",
+    "cta_manual": "Añádelo a mano",
+    "cta_shopping": "Primero la lista de la compra",
+    "point_1": "Leo el código de barras y encuentro el producto: tú solo confirmas la caducidad.",
+    "point_2": "Te aviso antes de que caduque y te propongo qué cocinar para no tirarlo.",
+    "point_3": "SHELFY escucha: «he usado una manzana» y la despensa se actualiza."
   }
 }

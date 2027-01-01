@@ -101,14 +101,6 @@ class StandaloneActivity : Activity() {
     private var lastErrorDetails: String = ""
     /** A failed main-frame load must keep the error surface instead of hiding it. */
     private var mainFrameFailed = false
-    /**
-     * The page the WebView is showing is the on-device server. Written on the UI thread
-     * (`onPageStarted`), read by the bridge from the JavaBridge thread: it is the gate that
-     * keeps `getApiToken()` from answering anything that is not our own payload.
-     */
-    @Volatile
-    internal var currentPageIsLoopback: Boolean = false
-
     /** D15: the server stops 60 s after the app goes to the background. */
     private val main = Handler(Looper.getMainLooper())
     private val stopRunnable = Runnable { stopRuntime() }
@@ -623,9 +615,10 @@ class StandaloneActivity : Activity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 // D13: no second cache layer next to the versioned payload.
                 if (request.url.path.orEmpty().endsWith("/sw.js")) return blocked()
-                // The bridge hands out the API token, so nothing that can *read* it may come
-                // from outside the loopback origin. Remote images (product photos served by
-                // OFF / Mealie) keep working: an image cannot call the bridge. `Sec-Fetch-Dest`
+                // The app is the loopback origin and nothing else: a page from the internet
+                // must not load inside the WebView (it could call the bridge, or read the
+                // household's pantry off the local API). Remote images (product photos served
+                // by OFF / Mealie) keep working: an image cannot run script. `Sec-Fetch-Dest`
                 // is set by Chromium; an older WebView that omits it keeps the old behaviour
                 // instead of losing the photos.
                 if (!isLoopback(request.url)) {
@@ -633,10 +626,6 @@ class StandaloneActivity : Activity() {
                     if (destination in BLOCKED_REMOTE_DESTINATIONS) return blocked()
                 }
                 return null
-            }
-
-            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                currentPageIsLoopback = url != null && isLoopback(Uri.parse(url))
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
@@ -1106,7 +1095,7 @@ class StandaloneActivity : Activity() {
 
     override fun onRestart() {
         super.onRestart()
-        if (runtime.port != 0 && runtime.apiToken.isNotEmpty()) {
+        if (runtime.port != 0) {
             // The server is usually still alive; a dead one is restarted by boot().
             if (!isServerAlive()) boot()
         }
@@ -1244,8 +1233,8 @@ class StandaloneActivity : Activity() {
         /** A boot waiting on a dialog the user does not answer must not stay stuck. */
         private const val DIALOG_TIMEOUT_MS = 120_000L
         /**
-         * Requests from outside the loopback origin that would be able to read the API token
-         * through the bridge (a document or a script). Images, stylesheets and fonts stay
+         * Requests from outside the loopback origin that would be able to run script inside
+         * the WebView (a document, a frame, a worker). Images, stylesheets and fonts stay
          * allowed: product photos come from OFF / Mealie.
          */
         private val BLOCKED_REMOTE_DESTINATIONS = setOf(
