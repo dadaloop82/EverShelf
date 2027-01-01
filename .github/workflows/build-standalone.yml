@@ -90,7 +90,7 @@ jobs:
           echo "Packing libphp-arm64-v8a from run $ID"
 
       - name: Download libphp-arm64-v8a
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: libphp-arm64-v8a
           path: phplib
