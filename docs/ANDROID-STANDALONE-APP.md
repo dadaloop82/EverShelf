@@ -264,6 +264,36 @@ second build. An `.env` rendered by an older shell gets the line appended on the
   route, no AI action is listed, the hidden tabs match `index.html`) and exercised end to end
   by `scripts/check-standalone-loopback.sh` on the booted payload.
 
+### 6.2.2 The first boot of a phone (v2.6.2)
+
+What the first real-device run of 2.6.1 changed. The payload is the same; the language and the
+boot surface are the shell's.
+
+- **The language is asked, once.** `StandaloneActivity` shows a picker before the boot surface
+  while the shell has no `app_lang` preference (a fresh install, and the one upgrade that
+  introduced the question). The seven names are written in themselves; the current language —
+  `APP_LANG` of the `.env`, else the device locale — is pre-selected. The answer is stored
+  three ways on purpose: the shell's preference (`attachBaseContext` → the native screens), the
+  `.env` (`APP_LANG` → `evershelfEffectiveLang()`), and through
+  `StandaloneBridge.getAppLanguage()` the page.
+- **The page asks the shell first.** `_shellAppLanguage()` in `assets/js/app.js` sits between
+  `?lang=` and the `localStorage` mirror, so `navigator.language` is only the last resort; a
+  phone in a language EverShelf does not ship no longer lands in English. `changeLanguage()`
+  calls `setAppLanguage()` — the `.env` and the shell's copy follow the Settings picker.
+- **`health_check` knows it is a phone.** `ext_zip`, `ext_intl` (not compiled into
+  `libphp.so`) and `data_backups` (no cron; the shell backs the database up before every
+  payload upgrade) are not reported standalone, and neither are the Bring!/TTS/scale checks.
+  Those three were the «3 warnings found» of the boot rail.
+- **Donation**: the QR block, the raw URL and the copy button carry `data-standalone-hide`
+  (`html.is-standalone [data-standalone-hide]`); the image is not even requested. The one
+  button left is «Donate now» (`support.donate_now`) and it leaves through
+  `StandaloneBridge.openExternal()` → `Intent.ACTION_VIEW` — no `target="_blank"` inside the
+  WebView (that navigation reloaded the payload from the boot surface) and no
+  `FLAG_ACTIVITY_NEW_TASK` (that made the browser a task of its own).
+- **Updates stay installable**: the keystore (`KIOSK_KEYSTORE_BASE64`) has signed every
+  standalone release since 2.5.1 — certificate SHA-256 `36d84a43…`, v2 scheme — and
+  `versionCode` is derived from the version (2.6.2 → `20602900`).
+
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run
 the PHP/SQLite logic, AI server routes, cron, imports and file APIs. The standalone app needs

@@ -2680,7 +2680,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270101b'; // bump when translations change
+const _I18N_VERSION = '20270101c'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -2717,10 +2717,35 @@ const _URL_LANG = _urlLangOverride(location.search);
  * worlds — and the demo one is never written by, nor read for, the real app.
  */
 const _LANG_KEY = _DEMO_URL ? 'evershelf_lang:demo' : 'evershelf_lang';
+
+/**
+ * The language the standalone shell knows for this install: the picker on first boot
+ * writes APP_LANG into the phone's `.env` (StandaloneBridge.getAppLanguage).
+ *
+ * A phone's WebView answers `navigator.language` with whatever the system locale is, and
+ * a device set to a language EverShelf does not ship fell back to English even though the
+ * household had already chosen Italian — the splash, the boot rail and the whole app came
+ * up in the wrong language (v2.6.1, first real-device run). The shell's answer is the
+ * household's own choice, so it comes FIRST — before the localStorage mirror, which
+ * `changeLanguage()` keeps in step through `setAppLanguage()`. Absent in a browser: ''
+ * and nothing changes.
+ */
+function _shellAppLanguage() {
+    try {
+        if (typeof _standaloneBridge === 'undefined'
+            || typeof _standaloneBridge.getAppLanguage !== 'function') return '';
+        const code = String(_standaloneBridge.getAppLanguage() || '').trim().toLowerCase();
+        return Object.prototype.hasOwnProperty.call(_SUPPORTED_LANGS, code) ? code : '';
+    } catch (_) {
+        return '';
+    }
+}
+
 // A demo is not the visitor's pantry: its default language is English — the marketing
 // site passes `?lang=…` when it wants the showcase in another language — and never the
 // browser's own guess.
 let _currentLang = _URL_LANG
+    || (_DEMO_URL ? '' : _shellAppLanguage())
     || localStorage.getItem(_LANG_KEY)
     || (_DEMO_URL ? 'en' : (navigator.language?.slice(0, 2) || 'en'));
 if (!_SUPPORTED_LANGS[_currentLang]) _currentLang = 'en';
@@ -2899,6 +2924,15 @@ function _populateLanguageSelector() {
 function changeLanguage(lang) {
     if (lang === _currentLang) return;
     localStorage.setItem(_LANG_KEY, lang);
+    // The standalone shell keeps its own copy (SharedPreferences → the native splash, and
+    // APP_LANG in the phone's .env → the server's texts): a language picked in Settings has
+    // to reach the shell too, or the next start would speak the old one again.
+    try {
+        if (typeof _standaloneBridge !== 'undefined'
+            && typeof _standaloneBridge.setAppLanguage === 'function') {
+            _standaloneBridge.setAppLanguage(String(lang));
+        }
+    } catch (_) { /* a browser, or a shell without the method */ }
     // A `?lang=` deep link beats localStorage on the next boot: keep the URL in step
     // with the picker, or the reload would undo the choice it has just saved.
     if (_URL_LANG) {
@@ -24042,7 +24076,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101b';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101c';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24052,7 +24086,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270101b';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270101c';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });

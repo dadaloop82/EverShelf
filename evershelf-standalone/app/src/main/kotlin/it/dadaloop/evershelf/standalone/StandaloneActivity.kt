@@ -5,10 +5,12 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -48,6 +50,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -124,8 +127,40 @@ class StandaloneActivity : Activity() {
         // Android 11…15 (v2.5.2, found on the emulator). buildUi() has just installed the
         // content view, so the decor and its controller are there.
         goEdgeToEdge()
-        boot()
+        // v2.6.2: the first question of this install is the language — before the boot
+        // surface, before the payload. A phone whose system locale EverShelf does not
+        // speak used to start in English and stay there. Asked while the shell has no
+        // remembered choice: once on a fresh install, and once on the upgrade that
+        // introduced the question (2.6.0/2.6.1 never stored one).
+        if (savedLanguage().isEmpty()) showLanguagePicker() else boot()
     }
+
+    /**
+     * The household's language, applied to the native surfaces (the boot surface, the picker,
+     * the error screen) through `attachBaseContext()`: without it the phone answered in the
+     * system locale while the payload answered in APP_LANG, and the app spoke two languages
+     * on the way in. Nothing saved yet — the very first boot — keeps the system locale, which
+     * is the right guess before anybody has been asked.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        val saved = newBase.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_LANG, null)
+        if (saved.isNullOrEmpty()) {
+            super.attachBaseContext(newBase)
+            return
+        }
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(Locale.forLanguageTag(saved))
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
+    /** The shell's copy of the household's language (the payload keeps its own, in `.env`). */
+    internal fun rememberLanguage(code: String) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LANG, code).apply()
+    }
+
+    private fun savedLanguage(): String =
+        getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LANG, "").orEmpty()
 
     /**
      * targetSdk 35 makes every window edge-to-edge on Android 15: without this the payload's
@@ -183,6 +218,103 @@ class StandaloneActivity : Activity() {
         root.addView(splash)
         setContentView(root)
         hardenWebView()
+    }
+
+    // ── the language picker (first boot only, v2.6.2) ──────────────────────────
+
+    /**
+     * The first question of a new install: which language EverShelf speaks.
+     *
+     * Why it exists: the shell filled `__APP_LANG__` from the device locale and the payload
+     * read `navigator.language` — on a phone whose locale is not one of the seven the two
+     * both fell back to English, and the only way to Italian was buried in Settings. The
+     * names are written in their own language: a picker that can only be read by somebody
+     * who already speaks it is not a picker.
+     *
+     * It runs once per install: the shell remembers the answer (`app_lang`) and never asks
+     * again, so an upgrade from 2.6.0/2.6.1 — which stored no choice — is asked exactly
+     * once, with the language it was already using pre-selected. The choice is stored
+     * twice: `app_lang` in the shell's preferences (the native surfaces read it in
+     * `attachBaseContext`) and `APP_LANG` in the phone's `.env` — where the server reads it
+     * (evershelfEffectiveLang) and where `StandaloneBridge.getAppLanguage()` hands it back
+     * to the page.
+     */
+    private fun showLanguagePicker() {
+        root.addView(buildLanguagePicker())
+        applySystemBarAppearance(lightPage = false)
+    }
+
+    private fun buildLanguagePicker(): ScrollView {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(28), dp(40), dp(28), dp(28))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        val badge = FrameLayout(this).apply {
+            background = rounded(Color.WHITE, 30)
+            elevation = dp(6).toFloat()
+            layoutParams = LinearLayout.LayoutParams(dp(100), dp(100))
+        }
+        badge.addView(ImageView(this).apply {
+            setImageResource(R.drawable.splash_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(dp(84), dp(84), Gravity.CENTER)
+        })
+        content.addView(badge)
+        content.addView(label(getString(R.string.app_name), 30f, getColor(R.color.splash_text), Typeface.BOLD)
+            .apply {
+                letterSpacing = 0.03f
+                setPadding(0, dp(14), 0, 0)
+            })
+        content.addView(label(getString(R.string.language_title), 15f, getColor(R.color.splash_text)).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(18), 0, 0)
+        })
+        content.addView(label(getString(R.string.language_hint), 12f,
+            getColor(R.color.splash_text_soft)).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, 0)
+        })
+
+        // The language this install is already using is pre-selected — APP_LANG of the
+        // phone's `.env` (an upgrade) or, on a fresh install, the device locale.
+        val fromEnv = runtime.envValue("APP_LANG").lowercase(Locale.ROOT)
+        val current = if (fromEnv in StandaloneBridge.SUPPORTED_LANGUAGES) fromEnv else runtime.deviceLanguage()
+        for ((index, entry) in LANGUAGE_NAMES.withIndex()) {
+            val code = entry.first
+            val name = entry.second
+            val chosen = code == current
+            content.addView(pill(if (chosen) "$name  ✓" else name, primary = chosen) {
+                runtime.preferredLanguage = code
+                // An upgraded install already has its `.env`: write the line in place. A
+                // fresh one has none yet and gets it from ensureEnv(preferredLanguage).
+                runtime.setEnvValue("APP_LANG", code)
+                rememberLanguage(code)
+                // attachBaseContext() re-reads the preference: the boot surface that follows
+                // is drawn in the language just picked, not in the previous one.
+                recreate()
+            }.apply {
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(if (index == 0) 24 else 8) }
+            })
+        }
+
+        return ScrollView(this).apply {
+            isFillViewport = true
+            // Swallow taps: the picker is the only thing on screen until it is answered.
+            setOnClickListener { /* nothing behind it is reachable */ }
+            isVerticalScrollBarEnabled = false
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
+                getColor(R.color.splash_top), getColor(R.color.splash_mid), getColor(R.color.splash_bottom)))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            addView(content)
+        }
     }
 
     // ── the boot surface ───────────────────────────────────────────────────────
@@ -615,9 +747,18 @@ class StandaloneActivity : Activity() {
         return granted.toTypedArray()
     }
 
-    private fun openExternally(uri: Uri) {
+    /**
+     * Leave the app for a URL: the phone's browser, the way every other Android app does it.
+     *
+     * No `FLAG_ACTIVITY_NEW_TASK`: that launched the browser as a task of its own, so coming
+     * back meant passing through the launcher and the activity could be rebuilt from scratch
+     * (the «Donate» button appeared to restart the app, v2.6.1). Called from the bridge
+     * (`openExternal`), from a link the page cannot open itself, and from the project link
+     * of the boot surface.
+     */
+    internal fun openExternally(uri: Uri) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, "No app can open $uri", Toast.LENGTH_SHORT).show()
         }
@@ -640,6 +781,8 @@ class StandaloneActivity : Activity() {
         mainFrameFailed = false
         lastErrorDetails = ""
         splashShownAt = SystemClock.uptimeMillis()
+        // The language picked in the shell (if any) is what the first `.env` gets.
+        runtime.preferredLanguage = savedLanguage()
         resetSplash()
         applySystemBarAppearance(lightPage = false)
         Thread {
@@ -770,7 +913,7 @@ class StandaloneActivity : Activity() {
 
     /** D23: a new payload ships new `?v=` URLs, but the WebView cache is cleared anyway. */
     private fun invalidateWebViewCacheIfPayloadChanged() {
-        val prefs = getSharedPreferences("standalone", MODE_PRIVATE)
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val seen = prefs.getString("payload_version", "")
         if (seen != runtime.payloadVersion) {
             webView.clearCache(true)
@@ -1077,6 +1220,22 @@ class StandaloneActivity : Activity() {
         private const val FILE_CHOOSER_REQUEST = 4101
         private const val MEDIA_PERMISSION_REQUEST = 4102
         private const val SERVER_STOP_DELAY_MS = 60_000L
+        /** The shell's preferences (the payload version seen, the household's language). */
+        private const val PREFS = "standalone"
+        private const val KEY_LANG = "app_lang"
+        /**
+         * The seven languages EverShelf ships, each named in itself: the picker has to be
+         * readable by somebody who does not speak the language the picker came up in.
+         */
+        private val LANGUAGE_NAMES = listOf(
+            "it" to "Italiano",
+            "en" to "English",
+            "de" to "Deutsch",
+            "fr" to "Français",
+            "es" to "Español",
+            "zh" to "中文",
+            "pt" to "Português",
+        )
         /** The boot surface never flashes: a splash that lasts 200 ms reads as a glitch. */
         private const val MIN_SPLASH_MS = 900L
         /** Long enough that the payload's own preloader takes over without a white flash. */

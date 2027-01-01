@@ -48,6 +48,14 @@ internal class PhpRuntime(private val context: Context) {
     var payloadVersion: String = ""
         private set
 
+    /**
+     * The language the household picked on first boot (the picker in StandaloneActivity).
+     * Only [ensureEnv] reads it: it fills `__APP_LANG__` of the template instead of the
+     * device locale when the phone's own language is not one EverShelf speaks (v2.6.2 —
+     * the app always started in English on such a phone).
+     */
+    var preferredLanguage: String = ""
+
     /** D11/D13: the secret of the install. Never logged, never put in a URL. */
     var apiToken: String = ""
         private set
@@ -201,9 +209,12 @@ internal class PhpRuntime(private val context: Context) {
         val text = if (template.isFile) template.readText() else
             "API_TOKEN=__API_TOKEN__\nALLOWED_HOSTS=127.0.0.1,localhost\nAPP_LANG=__APP_LANG__\nEVERSHELF_STANDALONE=1\n"
         val token = randomToken()
+        // The picker of the first boot wins over the device locale: it exists precisely
+        // because the locale is not always one of the seven (v2.6.2).
+        val language = preferredLanguage.ifEmpty { deviceLanguage() }
         val rendered = text
             .replace("__API_TOKEN__", token)
-            .replace("__APP_LANG__", deviceLanguage())
+            .replace("__APP_LANG__", language)
         envFile.writeText(rendered)
         // The only secret of the install: owner-only, like the server's .env.
         envFile.setReadable(false, false)
@@ -238,21 +249,40 @@ internal class PhpRuntime(private val context: Context) {
     }
 
     /** D11: the household's language, if the device speaks one of the seven. */
-    private fun deviceLanguage(): String {
+    fun deviceLanguage(): String {
         val supported = setOf("it", "en", "de", "fr", "es", "zh", "pt")
         val language = Locale.getDefault().language.lowercase(Locale.ROOT)
         return if (language in supported) language else "en"
     }
 
-    private fun readTokenFromEnv(): String {
+    private fun readTokenFromEnv(): String = envValue("API_TOKEN")
+
+    /** One key of the phone's `.env`, '' when the file or the key is missing. */
+    fun envValue(key: String): String {
         val envFile = File(dataDir, ".env")
         if (!envFile.isFile) return ""
         return envFile.readLines()
-            .firstOrNull { it.trimStart().startsWith("API_TOKEN=") }
-            ?.substringAfter("API_TOKEN=")
+            .firstOrNull { it.trimStart().startsWith("$key=") }
+            ?.substringAfter("$key=")
             ?.trim()
             ?.trim('"', '\'')
             .orEmpty()
+    }
+
+    /**
+     * Write `KEY=value` into the household's `.env` — replaced in place when the line is
+     * already there, appended when it is not. Only the language uses it (the picker in
+     * Settings mirrors `changeLanguage()` in assets/js/app.js): the server's own texts read
+     * APP_LANG through evershelfEffectiveLang(), so a language chosen in the page has to
+     * reach the file or the two would answer in different languages.
+     */
+    fun setEnvValue(key: String, value: String) {
+        val envFile = File(dataDir, ".env")
+        if (!envFile.isFile || envFile.length() <= 0L) return
+        val lines = envFile.readLines().toMutableList()
+        val at = lines.indexOfFirst { it.trimStart().startsWith("$key=") }
+        if (at >= 0) lines[at] = "$key=$value" else lines.add("$key=$value")
+        envFile.writeText(lines.joinToString("\n") + "\n")
     }
 
     /** P2-T5: filesDir/data/backups/pre-upgrade-<version>.db, written once per payload. */

@@ -406,6 +406,24 @@ function _maybeShowSupportPrompt() {
 // encodes — not a recomputed guess.
 let _supportCurrentDonateUrl = '';
 
+/** The standalone Android shell, or null in a browser (support.js runs in both). */
+function _supportShell() {
+    return (typeof _standaloneBridge !== 'undefined') ? _standaloneBridge : null;
+}
+
+/**
+ * Open the donation page. A browser tab in the browser; on the standalone app the shell
+ * hands the URL to Android (`openExternal`), because a `target="_blank"` inside the phone's
+ * WebView navigated the payload away and the app came back up from scratch (v2.6.1).
+ */
+function _supportOpenInBrowser(url) {
+    const shell = _supportShell();
+    try {
+        if (shell && typeof shell.openExternal === 'function' && shell.openExternal(url)) return;
+    } catch (_) { /* fall through to the tab */ }
+    window.open(url, '_blank', 'noopener');
+}
+
 /** Show the donation panel, opening the dialog around it when needed. */
 function _supportOpenDonate() {
     if (!_supportPayload().paypal_url) {
@@ -420,6 +438,13 @@ function _supportShowDonate(amount) {
     const panel = document.getElementById('support-donate');
     if (!panel) return;
     panel.style.display = '';
+    // No QR to scan on the phone that is showing the panel: say what the button does
+    // instead of asking the household to point a second camera at itself.
+    const hint = document.getElementById('support-donate-hint');
+    if (hint && _supportShell()) {
+        hint.removeAttribute('data-i18n');
+        hint.textContent = t('support.donate_now_hint');
+    }
     const selected = Number(amount) || 0;
     _supportRenderAmounts(selected);
     _supportSetAmount(selected);
@@ -461,14 +486,29 @@ function _supportRenderAmounts(selected) {
  * Point the QR, the link and the copyable URL at one amount. The QR is rendered by
  * the server (api/index.php?action=support_qr, see api/lib/qr.php) so the web app
  * and the native kiosk wizard show the very same code.
+ *
+ * The standalone app has no QR to scan (data-standalone-hide, index.html): the image is
+ * never requested there, and the one button left is «Donate now» — it leaves through the
+ * shell (openExternal) instead of a `target="_blank"` link the WebView would follow.
  */
 function _supportSetAmount(amount) {
     const url = _supportDonateUrl(amount);
     _supportCurrentDonateUrl = url;
+    const shell = _supportShell();
     const qr = document.getElementById('support-qr');
-    if (qr) qr.src = `${API_BASE}?action=support_qr&amount=${encodeURIComponent(amount || 0)}&scale=6`;
+    if (qr && !shell) qr.src = `${API_BASE}?action=support_qr&amount=${encodeURIComponent(amount || 0)}&scale=6`;
     const link = document.getElementById('support-donate-link');
-    if (link) link.href = url;
+    if (link) {
+        link.href = url;
+        if (shell) {
+            link.removeAttribute('target');
+            // data-i18n would let the next translatePage() put «Open PayPal» back.
+            link.removeAttribute('data-i18n');
+            link.setAttribute('href', '#');
+            link.textContent = t('support.donate_now');
+            link.onclick = (e) => { e.preventDefault(); _supportOpenInBrowser(url); };
+        }
+    }
     const code = document.getElementById('support-donate-url');
     if (code) code.textContent = url;
     _supportRenderAmounts(amount);

@@ -669,6 +669,13 @@ if (($_GET['action'] ?? '') === 'health_check') {
     $envVals = loadEnv(); // already cached by loadEnv()
     $envGet  = fn($k) => $envVals[$k] ?? '';
 
+    // A standalone phone is not a server: the checks that describe a server's machine
+    // (cron backups in data/backups/, the optional zip/intl extensions the bundled
+    // libphp.so does not compile in, a scale gateway…) are not facts about this install.
+    // Reported as failures they were the "3 warnings found" the household met on the way
+    // into the app on every start (v2.6.2, emulator).
+    $standalone = evershelfIsStandalone();
+
     // ── 1. PHP version ────────────────────────────────────────────────────────
     $checks['php_version'] = [
         'ok'    => version_compare(PHP_VERSION, '8.0.0', '>='),
@@ -681,7 +688,10 @@ if (($_GET['action'] ?? '') === 'health_check') {
     }
 
     // ── 3. Optional PHP extensions ────────────────────────────────────────────
-    foreach (['openssl', 'fileinfo', 'zip', 'intl'] as $ext) {
+    // zip/intl are optional on a server and absent from the standalone runtime: asking
+    // for them on a phone is a warning nobody can act on.
+    $optionalExts = $standalone ? ['openssl', 'fileinfo'] : ['openssl', 'fileinfo', 'zip', 'intl'];
+    foreach ($optionalExts as $ext) {
         $checks['ext_' . $ext] = ['ok' => extension_loaded($ext), 'optional' => true];
     }
 
@@ -713,15 +723,17 @@ if (($_GET['action'] ?? '') === 'health_check') {
     $checks['data_rate_limits'] = ['ok' => is_dir($rlDir) && is_writable($rlDir), 'optional' => true];
 
     // data/backups/ — written by cron as root; just verify dir exists and has recent files
+    // On a phone there is no cron: the shell copies the database aside before every payload
+    // upgrade (PhpRuntime.backupDatabaseBeforeUpgrade), so "no backups" is not a warning.
     $bkDir       = $dataDir . '/backups';
     $bkDirExists = is_dir($bkDir);
-    $bkFiles     = $bkDirExists ? array_filter(scandir($bkDir), fn($f) => str_ends_with($f, '.db')) : [];
+    $bkFiles     = (!$standalone && $bkDirExists) ? array_filter(scandir($bkDir), fn($f) => str_ends_with($f, '.db')) : [];
     $lastBkTime  = $bkDirExists && $bkFiles
         ? max(array_map(fn($f) => filemtime($bkDir.'/'.$f), $bkFiles))
         : 0;
     $bkRecent    = $lastBkTime > 0 && (time() - $lastBkTime) < 86400*2; // within 2 days
     $bkCount     = count($bkFiles);
-    $checks['data_backups'] = [
+    if (!$standalone) $checks['data_backups'] = [
         'ok'       => $bkDirExists && $bkCount > 0,
         'optional' => true,
         'value'    => $bkDirExists ? ($bkCount . ' backup' . ($bkRecent ? ', ultimo recente' : ', ultimo vecchio')) : null,
@@ -903,7 +915,7 @@ if (($_GET['action'] ?? '') === 'health_check') {
     $bringEmail    = $envGet('BRING_EMAIL');
     $bringPassword = $envGet('BRING_PASSWORD');
     $shoppingMode  = $envGet('SHOPPING_MODE') ?: 'internal';
-    $bringEnabled  = !empty($bringEmail) && !empty($bringPassword) && $shoppingMode === 'bring';
+    $bringEnabled  = !$standalone && !empty($bringEmail) && !empty($bringPassword) && $shoppingMode === 'bring';
     if ($bringEnabled) {
         $checks['bring_credentials'] = ['ok' => true, 'optional' => true];
         // Token file is created automatically on first shopping list access — not an error if missing
@@ -927,7 +939,7 @@ if (($_GET['action'] ?? '') === 'health_check') {
     // If Bring! not configured or SHOPPING_MODE != bring, skip entirely — not a warning, it is a deliberate user choice
 
     // ── 12. TTS — only when TTS_ENABLED ──────────────────────────────────────
-    if ($envGet('TTS_ENABLED') === 'true') {
+    if (!$standalone && $envGet('TTS_ENABLED') === 'true') {
         $ttsUrl = $envGet('TTS_URL');
         $checks['tts_url'] = [
             'ok'       => !empty($ttsUrl),
@@ -937,7 +949,7 @@ if (($_GET['action'] ?? '') === 'health_check') {
     }
 
     // ── 13. Scale gateway — only when SCALE_ENABLED ──────────────────────────
-    if ($envGet('SCALE_ENABLED') === 'true') {
+    if (!$standalone && $envGet('SCALE_ENABLED') === 'true') {
         $scaleUrl = $envGet('SCALE_GATEWAY_URL');
         $checks['scale_gateway'] = [
             'ok'       => !empty($scaleUrl),

@@ -3184,6 +3184,8 @@
     "donate_amount_free": "Elijo yo",
     "donate_amount_paypal": "El importe lo eliges en la página de PayPal.",
     "donate_open": "Abrir PayPal",
+    "donate_now": "Donar ahora",
+    "donate_now_hint": "La donación se completa en tu navegador.",
     "donate_copy": "Copiar enlace",
     "donate_copied": "Enlace copiado",
     "donate_unconfigured": "El enlace de donación aún no está configurado",

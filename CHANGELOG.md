@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.6.2] - 2027-01-01
+
+### The standalone app speaks the phone's language and boots clean
+
+First run on a real phone (v2.6.1). Four things the emulator had not said:
+
+- **The first question is the language.** A new install now opens a picker (the seven
+  languages, each named in itself, the current one pre-selected) before the boot surface:
+  the shell stores the answer (`app_lang`), applies it to its own screens
+  (`attachBaseContext`) and writes `APP_LANG` into the phone's `.env`, which is where the
+  server reads it. Installs coming from 2.6.0/2.6.1 — which stored no choice — are asked
+  once, with the language they were already using pre-selected.
+- **The preloader follows the household, not `navigator.language`.** The payload asks the
+  shell (`StandaloneBridge.getAppLanguage`) before its first string: on a phone whose
+  system locale EverShelf does not ship, `navigator.language` fell back to English and took
+  the boot rail, the preloader and the whole app with it. `changeLanguage()` now mirrors
+  the choice back through `setAppLanguage()`, so `.env`, the shell and the page can never
+  disagree again. Chinese and Portuguese join the native splash (values-zh, values-pt).
+- **No more «3 warnings found» at start.** `health_check` reported the server's machine on a
+  phone: the optional `zip`/`intl` extensions the bundled `libphp.so` does not compile in,
+  and `data/backups/` with no cron to fill it. All three are dropped on a standalone
+  install (the shell copies the database aside before every payload upgrade), along with
+  the Bring!/TTS/scale checks that only make sense with a server.
+- **The donation is one button, and the browser does the paying.** The QR exists for a
+  second phone to scan the screen — on the phone running the app there is nobody to scan
+  it, and the image was missing there anyway: it is hidden (`data-standalone-hide`), never
+  requested, and what is left is «Donate now», which hands the PayPal URL to Android
+  (`StandaloneBridge.openExternal`) instead of a `target="_blank"` link the WebView followed
+  — that navigation reloaded the payload from the boot surface, which is what «riavvia
+  l'app» was. `openExternally()` no longer starts the browser in a task of its own.
+- **Updatable, provably**: the release APKs of 2.5.1, 2.6.0, 2.6.1 and this one carry the
+  same signing certificate (SHA-256 `36d84a43…`, v2 scheme), and `versionCode` keeps
+  climbing from the version (`20602900`), so an update installs in place.
+- **Guarded**: the loopback gate now also asserts that `health_check` drops `ext_zip`,
+  `ext_intl` and `data_backups` on the booted standalone payload.
+
 ## [2.6.1] - 2027-01-01
 
 ### The standalone app drops the integrations that need a server

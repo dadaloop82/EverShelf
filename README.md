@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.6.1-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.6.2-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,15 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.6.2 — the standalone app speaks the phone's language and boots clean.** The first question
+of a new install is the language (the seven EverShelf speaks, the current one pre-selected):
+the shell applies it to its own screens and writes `APP_LANG` for the server, and the payload
+asks the shell before its first string instead of trusting `navigator.language`. The boot no
+longer opens on «3 warnings found» — `zip`, `intl` and the cron backups are server facts, not
+phone ones. The donation is one «Donate now» button that opens PayPal in the browser (no QR to
+scan on the phone showing it), and the app installs in place: same signing certificate, higher
+`versionCode`.
 
 **v2.6.1 — the standalone app drops the integrations that need a server.** A phone has no LAN
 server to talk to: Home Assistant, notifications (ntfy, web push, Telegram), the ICS calendar, the

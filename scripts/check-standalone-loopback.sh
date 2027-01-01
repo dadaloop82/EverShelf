@@ -186,6 +186,16 @@ expect      "api: get_settings without a token is 401" 401 'api_token_required' 
 expect      "api: get_settings with the token"   200 '"ai_enabled"'             "${AUTH[@]}" "$BASE/api/get_settings"
 expect      "api: health_check sees a writable data dir" 200 '"data_dir":{"ok":true' "${AUTH[@]}" "$BASE/api/health_check"
 expect      "api: health_check sees php + pdo_sqlite"    200 '"ext_pdo_sqlite":{'    "${AUTH[@]}" "$BASE/api/health_check"
+# v2.6.2: a phone is not a server. The checks that describe a server's machine — the
+# optional zip/intl extensions the bundled libphp.so does not compile in, the cron backups
+# in data/backups/ — were the "3 warnings found" the boot rail showed on every start.
+HC_BODY="$(curl -s -m 20 "${AUTH[@]}" "$BASE/api/health_check" || true)"
+for gone in ext_zip ext_intl data_backups; do
+    case "$HC_BODY" in
+        *"\"$gone\""*) nok "api: health_check still reports $gone standalone" ;;
+        *)             ok  "api: health_check drops $gone standalone" ;;
+    esac
+done
 expect      "api: save_settings writes"          200 '"success":true'           "${AUTH[@]}" -H 'Content-Type: application/json' \
                                                  -d '{"dark_mode":"dark"}' "$BASE/api/save_settings"
 expect      "api: the write is read back"        200 '"dark_mode":"dark"'       "${AUTH[@]}" "$BASE/api/get_settings"
