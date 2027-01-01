@@ -3184,6 +3184,8 @@
     "donate_amount_free": "我自己填",
     "donate_amount_paypal": "金额在 PayPal 页面上选择。",
     "donate_open": "打开 PayPal",
+    "donate_now": "立即捐助",
+    "donate_now_hint": "捐助将在浏览器中完成。",
     "donate_copy": "复制链接",
     "donate_copied": "链接已复制",
     "donate_unconfigured": "捐助链接尚未配置",

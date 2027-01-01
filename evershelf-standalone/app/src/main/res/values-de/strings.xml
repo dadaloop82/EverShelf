@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- German. Same keys as res/values/strings.xml. -->
 <resources>
+    <string name="language_title">Sprache wählen</string>
+    <string name="language_hint">Du kannst sie später in den Einstellungen ändern.</string>
+
     <string name="splash_tagline">Deine Vorratskammer, im Griff</string>
     <string name="splash_version_chip">v%1$s (%2$d)</string>
     <string name="splash_build_date">Erstellt am %1$s</string>

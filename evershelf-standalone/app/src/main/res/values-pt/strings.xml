@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Portuguese. Same keys as res/values/strings.xml — keep the order, so a missing line
+     is visible in a diff. -->
+<resources>
+    <string name="language_title">Escolha o idioma</string>
+    <string name="language_hint">Você pode mudar depois nas Configurações.</string>
+
+    <string name="splash_tagline">Sua despensa, sob controle</string>
+    <string name="splash_version_chip">v%1$s (%2$d)</string>
+    <string name="splash_build_date">Compilada em %1$s</string>
+    <string name="splash_build_date_unknown">Data de compilação indisponível</string>
+    <string name="splash_build_commit">commit %1$s</string>
+    <string name="splash_powered">Powered by Open Food Facts &amp; Open Data</string>
+    <string name="splash_free">Projeto livre e de código aberto · sem publicidade</string>
+    <string name="splash_author">por %1$s</string>
+
+    <string name="splash_step_requirements">Requisitos de inicialização</string>
+    <string name="splash_step_app_update">Atualizações do app</string>
+    <string name="splash_step_evershelf_update">Atualizações do EverShelf</string>
+    <string name="splash_step_runtime">Motor PHP</string>
+    <string name="splash_step_ui">Interface</string>
+    <string name="splash_checks_ok">%1$d verificações aprovadas</string>
+    <string name="splash_offline">sem conexão</string>
+    <string name="splash_up_to_date">atualizado</string>
+    <string name="splash_update_available">%1$s disponível</string>
+    <string name="splash_web_pending">%1$s saiu — toque para ler as novidades</string>
+    <string name="splash_web_pending_apk">%1$s saiu — a atualização do app a inclui</string>
+    <string name="splash_runtime_prepare">Preparando o servidor…</string>
+    <string name="splash_runtime_extract">Descompactando os arquivos do app…</string>
+    <string name="splash_runtime_server">Iniciando o servidor local…</string>
+    <string name="splash_runtime_wait">Aguardando o servidor…</string>
+    <string name="splash_runtime_ready">servidor pronto</string>
+    <string name="splash_ui_loading">Carregando a interface…</string>
+    <string name="splash_ready">pronto</string>
+
+    <string name="check_android">Versão do Android</string>
+    <string name="check_abi">Processador ARM de 64 bits</string>
+    <string name="check_runtime">Runtime PHP</string>
+    <string name="check_payload">Arquivos do aplicativo</string>
+    <string name="check_storage">Espaço livre</string>
+    <string name="check_write">Pasta de dados gravável</string>
+    <string name="splash_requirements_title">O EverShelf não consegue iniciar neste aparelho</string>
+
+    <string name="update_title">EverShelf %1$s está disponível</string>
+    <string name="update_current">Instalada v%1$s (%2$d) → nova v%3$s (%4$d)</string>
+    <string name="update_changelog_title">Novidades da %1$s</string>
+    <string name="update_install">Instalar agora</string>
+    <string name="update_later">Mais tarde</string>
+    <string name="update_close">Fechar</string>
+    <string name="update_downloading">Baixando… %1$d%%</string>
+    <string name="update_verifying">Verificando o download…</string>
+    <string name="update_installing">Abrindo o instalador…</string>
+    <string name="update_failed">Falha na atualização: %1$s</string>
+    <string name="update_no_changelog">Nenhum changelog para esta versão.</string>
+    <string name="update_permission_title">Permitir instalação de apps</string>
+    <string name="update_permission_message">O Android precisa da sua permissão antes que o EverShelf possa instalar sua própria atualização.</string>
+    <string name="update_permission_open">Abrir configurações</string>
+
+    <string name="error_start">O EverShelf não conseguiu iniciar.\n\n%s</string>
+    <string name="error_unsupported_abi">Esta versão do EverShelf funciona apenas em celulares ARM de 64 bits.\n\nEste aparelho informa: %s</string>
+    <string name="error_load">Não é possível carregar a página do EverShelf.\n\n%1$s\n%2$s</string>
+    <string name="error_no_details">Nenhum detalhe disponível — veja a tag de logcat EverShelfStandalone.</string>
+    <string name="action_retry">Tentar novamente</string>
+    <string name="action_details">Detalhes</string>
+</resources>

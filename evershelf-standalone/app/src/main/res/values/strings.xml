@@ -4,6 +4,12 @@
          overrides it in src/debug/res/values/strings.xml ("EverShelf dev", D2). -->
     <string name="app_name">EverShelf</string>
 
+    <!-- v2.6.2: the first-boot language picker. The seven language names are written in
+         themselves and live in the code (LANGUAGE_NAMES, StandaloneActivity); only the
+         question around them is translated. -->
+    <string name="language_title">Choose your language</string>
+    <string name="language_hint">You can change it later in Settings.</string>
+
     <!-- ── The boot surface ────────────────────────────────────────────────────
          The emerald screen the app shows while it checks this device, looks for an
          update and starts the PHP runtime. Every line is the same copy the web

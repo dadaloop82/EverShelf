@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import android.webkit.JavascriptInterface
+import java.util.Locale
 
 /**
  * The JS bridge of the standalone app (todo/STANDALONE-APP-PLAN.md P2-T4).
@@ -64,6 +65,51 @@ internal class StandaloneBridge(
     }
 
     /**
+     * The household's language (v2.6.2): `APP_LANG` of the phone's `.env`, written by the
+     * picker on first boot, or the device locale when the file says nothing.
+     *
+     * assets/js/app.js asks for it before its first string (`_shellAppLanguage()`): the
+     * phone's `navigator.language` is whatever the system locale is, and a phone set to a
+     * language EverShelf does not ship left the preloader and the whole app in English even
+     * though the household had already chosen Italian (v2.6.1, first real-device run).
+     */
+    @JavascriptInterface
+    fun getAppLanguage(): String {
+        val fromEnv = runtime.envValue("APP_LANG").lowercase(Locale.ROOT)
+        return if (fromEnv in SUPPORTED_LANGUAGES) fromEnv else runtime.deviceLanguage()
+    }
+
+    /**
+     * Mirror of `changeLanguage()` in assets/js/app.js: the language picked in Settings goes
+     * into the `.env` (the server's texts read APP_LANG) and into the shell's own preference
+     * (the boot surface is drawn from Android resources). One language, three readers.
+     */
+    @JavascriptInterface
+    fun setAppLanguage(lang: String?) {
+        val code = (lang ?: "").trim().lowercase(Locale.ROOT)
+        if (code !in SUPPORTED_LANGUAGES) return
+        runtime.setEnvValue("APP_LANG", code)
+        activity.rememberLanguage(code)
+    }
+
+    /**
+     * Open a URL in the phone's browser — the donation page, a project link. The WebView
+     * never leaves the payload: a `target="_blank"` link inside it reloaded the whole app
+     * from the boot surface (v2.6.1), which is what «ora riavvia l'app» was.
+     *
+     * Only http/https: a `javascript:` or `intent:` URL handed to the system by a page is a
+     * door that must stay shut.
+     */
+    @JavascriptInterface
+    fun openExternal(url: String?): Boolean {
+        val uri = Uri.parse((url ?: "").trim())
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        if (scheme != "http" && scheme != "https") return false
+        activity.runOnUiThread { activity.openExternally(uri) }
+        return true
+    }
+
+    /**
      * P4: the in-app updater (D20). In the alpha the check is a no-op that answers an
      * empty string, so a page that probes it knows there is nothing to install yet.
      */
@@ -75,5 +121,8 @@ internal class StandaloneBridge(
 
     companion object {
         private const val TAG = "EverShelfStandalone"
+
+        /** The seven locales the payload ships (translations/*.json, api/vocab/*.json). */
+        val SUPPORTED_LANGUAGES = listOf("it", "en", "de", "fr", "es", "zh", "pt")
     }
 }

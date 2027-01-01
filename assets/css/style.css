@@ -16636,3 +16636,7 @@ html.no-camera #scan-spesa-quick-btn { display: none !important; }
    carry `data-server-only` in index.html and are hidden here; the router answers them
    with a no-op too (api/lib/standalone.php). The AI is not in this list. */
 html.is-standalone [data-server-only] { display: none !important; }
+/* Not a server feature, but a web one: the donation QR exists so that a *second* phone
+   can scan this screen. On the phone running the payload there is nobody to scan it, and
+   the donation is paid in the phone's own browser (assets/js/core/support.js). */
+html.is-standalone [data-standalone-hide] { display: none !important; }

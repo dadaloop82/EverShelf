@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- French. Same keys as res/values/strings.xml. -->
 <resources>
+    <string name="language_title">Choisis ta langue</string>
+    <string name="language_hint">Tu pourras la changer plus tard dans les Réglages.</string>
+
     <string name="splash_tagline">Votre garde-manger, sous contrôle</string>
     <string name="splash_version_chip">v%1$s (%2$d)</string>
     <string name="splash_build_date">Compilée le %1$s</string>
