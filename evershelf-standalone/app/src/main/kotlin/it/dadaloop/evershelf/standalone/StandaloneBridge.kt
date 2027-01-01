@@ -122,7 +122,7 @@ internal class StandaloneBridge(
     companion object {
         private const val TAG = "EverShelfStandalone"
 
-        /** The seven locales the payload ships (translations/*.json, api/vocab/*.json). */
+        /** The seven locales the payload ships (translations/ and api/vocab/, one file each). */
         val SUPPORTED_LANGUAGES = listOf("it", "en", "de", "fr", "es", "zh", "pt")
     }
 }
