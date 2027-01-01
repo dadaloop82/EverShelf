@@ -153,6 +153,30 @@ if (!isset($tm[1], $km[1])) {
     $ok('the phone’s donation link is one URL: ' . $tm[1]);
 }
 
+// ── 7. the standalone app asks for NO API token (v2.7.0) ─────────────────────
+// The payload answers on the phone's own loopback: no LAN, no second device, no secret.
+// `evershelfApiTokenRequired()` is the ONE gate (the router, saveSettings() and the log
+// viewer all go through it), so it is the one function that has to stand down.
+$security = (string)file_get_contents($root . '/api/lib/security.php');
+if (!preg_match('/function evershelfApiTokenRequired\(\): bool\s*\{(.*?)\n\}/s', $security, $sm)) {
+    $fail('evershelfApiTokenRequired() not found in api/lib/security.php');
+} elseif (strpos($sm[1], 'evershelfIsStandalone()') === false) {
+    $fail('evershelfApiTokenRequired() does not stand down on a standalone install');
+} elseif (!preg_match('/^require_once __DIR__ \. \x27\/standalone\.php\x27;/m', $security)) {
+    $fail('api/lib/security.php does not require standalone.php (the standalone check would be silent)');
+} else {
+    $ok('evershelfApiTokenRequired() stands down on a standalone install');
+}
+// A second gate that reads the raw value is exactly the bug this check exists for:
+// saveSettings() answered 403 on the phone while the router let the request through.
+if (!preg_match('/function saveSettings\(\): void\s*\{(.*?)\n\}/s', $router, $sav)) {
+    $fail('saveSettings() not found in api/index.php');
+} elseif (preg_match('/\$requiredToken = evershelfEffectiveApiToken\(\);/', $sav[1])) {
+    $fail('saveSettings() gates on the raw API token — standalone would answer 403');
+} else {
+    $ok('saveSettings() asks evershelfApiTokenRequired(), not the raw token');
+}
+
 echo "\n";
 if ($fails) {
     echo "FAILED: " . count($fails) . " of $checks standalone-gate checks\n";

@@ -14,23 +14,14 @@ import java.util.Locale
  * name alone flips the whole UI into the kiosk layout (`_isKioskDevice()` in
  * assets/js/app.js), and the phone app must look like the web app (D12).
  *
- * The only caller today is `ensureApiToken()` in assets/js/core/auth.js: it asks for the
- * token D11 minted on first boot instead of showing the pairing overlay.
+ * No `getApiToken()` any more (v2.7.0): the on-device server asks for no token at all
+ * (`evershelfApiTokenRequired()` in api/lib/security.php answers false on a standalone
+ * install), so the secret D11 used to mint is gone from `.env` and from this bridge.
  */
 internal class StandaloneBridge(
     private val activity: StandaloneActivity,
     private val runtime: PhpRuntime,
 ) {
-
-    /**
-     * D11/D13: the token of the on-device server. It never leaves the app process, and only
-     * the loopback page can read it: the WebView never navigates elsewhere, so a request from
-     * any other document means something got in that should not have (an injected iframe, a
-     * remote script) — the answer is the empty string, not the secret.
-     */
-    @JavascriptInterface
-    fun getApiToken(): String =
-        if (activity.currentPageIsLoopback) runtime.apiToken else ""
 
     /** The EverShelf version the payload carries (D19: same number as the APK). */
     @JavascriptInterface
@@ -46,11 +37,11 @@ internal class StandaloneBridge(
 
     /**
      * One line from the page into logcat, the way `_kioskBridge.logEvent` feeds the kiosk
-     * log. The token is stripped first: a log line must never be able to carry it (R8).
+     * log. A log line is truncated: it must stay a line, not a dump.
      */
     @JavascriptInterface
     fun logEvent(tag: String?, message: String?) {
-        val safe = (message ?: "").replace(runtime.apiToken, "***").take(500)
+        val safe = (message ?: "").take(500)
         Log.i(TAG, "[js-${(tag ?: "app").take(24)}] $safe")
     }
 

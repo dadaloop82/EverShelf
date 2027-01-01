@@ -72,13 +72,12 @@ ln -sfn ../../data/logs "$RUNTIME/logs"
 
 # D11: on the device Kotlin writes this file. Here the payload's own `env.template` is
 # rendered — the gate therefore tests the real file, and fails if a placeholder survives.
-API_TOKEN="$(python3 -c 'import secrets;print(secrets.token_hex(32))')"
-python3 - "$RUNTIME/env.template" "$FILES/data/.env" "$API_TOKEN" "it" <<'PY'
+python3 - "$RUNTIME/env.template" "$FILES/data/.env" "it" <<'PY'
 import re, sys
-template, out, token, lang = sys.argv[1:5]
+template, out, lang = sys.argv[1:4]
 with open(template, encoding='utf-8') as handle:
     text = handle.read()
-text = text.replace('__API_TOKEN__', token).replace('__APP_LANG__', lang)
+text = text.replace('__APP_LANG__', lang)
 left = sorted(set(re.findall(r'__[A-Z_]+__', text)))
 if left:
     sys.exit('check-standalone-loopback: unrendered placeholder(s): %s' % ', '.join(left))
@@ -88,18 +87,23 @@ PY
 chmod 600 "$FILES/data/.env"
 
 # The rendered file must be readable the way the router reads it (loadEnv() is what
-# evershelfEnvFile() feeds): proves the template's keys parse and D11's token is found.
-# The three keys the phone cannot work without are asserted one by one (v2.6.3): without
-# API_TOKEN every write answers «unauthorized», without APP_LANG the app speaks English
-# whatever the picker said, without SUPPORT_PAYPAL_URL «Dona ora» has nothing to open.
-for KEY in EVERSHELF_STANDALONE API_TOKEN APP_LANG SUPPORT_PAYPAL_URL; do
+# evershelfEnvFile() feeds): proves the template's keys parse. The keys the phone cannot
+# work without are asserted one by one: without APP_LANG the app speaks English whatever
+# the picker said, without SUPPORT_PAYPAL_URL «Dona ora» has nothing to open, without
+# EVERSHELF_STANDALONE the app offers the integrations that need a server. There is no
+# API_TOKEN any more (v2.7.0): a standalone install asks for no token at all.
+for KEY in EVERSHELF_STANDALONE APP_LANG SUPPORT_PAYPAL_URL; do
     VAL="$(EVERSHELF_ENV_FILE="$FILES/data/.env" \
         php -r 'require $argv[1]; echo (loadEnv()[$argv[2]] ?? "");' \
         "$ROOT/api/lib/env.php" "$KEY")"
     [ -n "$VAL" ] || { echo "$KEY is empty in the rendered .env (env.template)" >&2; exit 2; }
     if [ "$KEY" = "EVERSHELF_STANDALONE" ]; then FLAG="$VAL"; fi
 done
-echo "  env:    env.template rendered into files/data/.env (EVERSHELF_STANDALONE=$FLAG, token, APP_LANG, donation link)"
+if grep -q '^API_TOKEN=' "$FILES/data/.env"; then
+    echo "  FAIL   env.template still renders an API_TOKEN (v2.7.0: the standalone app needs none)" >&2
+    exit 2
+fi
+echo "  env:    env.template rendered into files/data/.env (EVERSHELF_STANDALONE=$FLAG, APP_LANG, donation link; no API token)"
 
 # The static half of the standalone gate (blocked routes, the hidden settings tabs, the
 # AI left alone) — the runtime half is the api checks at the bottom of this script.
@@ -172,7 +176,9 @@ expect_type() {
     esac
 }
 
-AUTH=(-H "X-API-Token: $API_TOKEN")
+# No token header anywhere: v2.7.0. The standalone app talks to its own loopback and the
+# server asks for nothing (evershelfApiTokenRequired() is false with EVERSHELF_STANDALONE=1).
+AUTH=()
 
 # static files: served by the built-in server (D23), with the right MIME type (F19)
 expect      "static: index.html"                 200 '-'                        "$BASE/"
@@ -186,9 +192,10 @@ expect      "/.env is 403"                       403 '-'                        
 expect      "/data/evershelf.db is 403"          403 '-'                        "$BASE/data/evershelf.db"
 expect      "/logs is 403"                       403 '-'                        "$BASE/logs/evershelf.log"
 
-# the API answers behind the token, over the loopback origin
+# the API answers without any token, over the loopback origin (v2.7.0)
 expect      "api: ping"                          200 '"ok":true'                "$BASE/api/ping"
-expect      "api: get_settings without a token is 401" 401 'api_token_required' "$BASE/api/get_settings"
+expect      "api: get_settings with no token answers (no pairing)" 200 '"ai_enabled"' "$BASE/api/get_settings"
+expect      "api: app_bootstrap asks for no token" 200 '"api_token_required":false' "$BASE/api/app_bootstrap"
 expect      "api: get_settings with the token"   200 '"ai_enabled"'             "${AUTH[@]}" "$BASE/api/get_settings"
 expect      "api: health_check sees a writable data dir" 200 '"data_dir":{"ok":true' "${AUTH[@]}" "$BASE/api/health_check"
 expect      "api: health_check sees php + pdo_sqlite"    200 '"ext_pdo_sqlite":{'    "${AUTH[@]}" "$BASE/api/health_check"

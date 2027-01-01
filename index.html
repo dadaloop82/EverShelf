@@ -12,36 +12,36 @@
     <title>EverShelf</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="assets/img/logo/logo_icon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=20270101d">
-    <link rel="stylesheet" href="assets/css/corporate.css?v=20270101d">
-    <link rel="stylesheet" href="assets/css/elegant.css?v=20270101d">
+    <link rel="stylesheet" href="assets/css/style.css?v=20270101e">
+    <link rel="stylesheet" href="assets/css/corporate.css?v=20270101e">
+    <link rel="stylesheet" href="assets/css/elegant.css?v=20270101e">
     <!-- Calm surfaces: neutral card chrome + one semantic tone per block. Loaded
          after the themes and BEFORE mobile.css, which must stay last (geometry). -->
-    <link rel="stylesheet" href="assets/css/surfaces.css?v=20270101d">
+    <link rel="stylesheet" href="assets/css/surfaces.css?v=20270101e">
     <!-- Tablet/kiosk type + denser lists (html.is-kiosk / is-touch-tablet). Before mobile.css. -->
-    <link rel="stylesheet" href="assets/css/tablet.css?v=20270101d">
-    <link rel="stylesheet" href="assets/css/mobile.css?v=20270101d">
-    <link rel="stylesheet" href="assets/css/recipes_catalog.css?v=20270101d">
+    <link rel="stylesheet" href="assets/css/tablet.css?v=20270101e">
+    <link rel="stylesheet" href="assets/css/mobile.css?v=20270101e">
+    <link rel="stylesheet" href="assets/css/recipes_catalog.css?v=20270101e">
     <!-- Core modules (auth, DOM helpers, quantity parser, the country-NEUTRAL medicine scanner) -->
-    <script src="assets/js/core/dom.js?v=20270101d"></script>
-    <script src="assets/js/core/quantity.js?v=20270101d"></script>
-    <script src="assets/js/core/scanner_power.js?v=20270101d"></script>
-    <script src="assets/js/core/category_classifier.js?v=20270101d"></script>
-    <script src="assets/js/core/auth.js?v=20270101d"></script>
-    <script src="assets/js/core/med.js?v=20270101d"></script>
+    <script src="assets/js/core/dom.js?v=20270101e"></script>
+    <script src="assets/js/core/quantity.js?v=20270101e"></script>
+    <script src="assets/js/core/scanner_power.js?v=20270101e"></script>
+    <script src="assets/js/core/category_classifier.js?v=20270101e"></script>
+    <script src="assets/js/core/auth.js?v=20270101e"></script>
+    <script src="assets/js/core/med.js?v=20270101e"></script>
     <!-- Medicine COUNTRY MODULES: one file per country, registered by the slug the schema
          declares ("module": "italy" in data/medical_code_schemas.json). The core above knows
          only the GS1 standard and the data file; everything national — Italy's printed AIC,
          the packaging codes to throw away, the AIFA columns — lives here. -->
-    <script src="assets/js/med/italy.js?v=20270101d"></script>
+    <script src="assets/js/med/italy.js?v=20270101e"></script>
     <!-- Optional support layer: the one-off donation question (see
          api/lib/support.php). Loaded before app.js so it can be kept out of that
          file; it only defines functions there. Advertising is not part of it: the
          banner slots are parked and commented out further down this file. -->
-    <script src="assets/js/core/support.js?v=20270101d"></script>
-    <script src="assets/js/core/recipe_units.js?v=20270101d"></script>
-    <script src="assets/js/recipes/catalog.js?v=20270101d"></script>
-    <script src="assets/js/recipes/detail.js?v=20270101d"></script>
+    <script src="assets/js/core/support.js?v=20270101e"></script>
+    <script src="assets/js/core/recipe_units.js?v=20270101e"></script>
+    <script src="assets/js/recipes/catalog.js?v=20270101e"></script>
+    <script src="assets/js/recipes/detail.js?v=20270101e"></script>
     <!-- ZBar WASM — loaded asynchronously (no document.write); skipped on kiosk WebView (OOM).
          Barcode scanning is only needed on user action, so app.js guards with typeof checks. -->
     <script>
@@ -49,7 +49,7 @@
         var kioskWv = /; wv\)/.test(navigator.userAgent);
         if (kioskWv) return;
         var s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270101d';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270101e';
         s1.async = false;
         s1.onload = function () {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
@@ -58,13 +58,13 @@
         };
         document.head.appendChild(s1);
         var s2 = document.createElement('script');
-        s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101d';
+        s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101e';
         s2.async = false;
         document.head.appendChild(s2);
     })();
     </script>
     <!-- QuaggaJS — legacy last-resort only (bundled locally, no CDN fallback) -->
-    <script src="assets/vendor/quagga/quagga.min.js?v=20270101d"></script>
+    <script src="assets/vendor/quagga/quagga.min.js?v=20270101e"></script>
     <!-- @xenova/transformers: ES-module bootstrap that exposes a lazy category-classifier as window._categoryPipelinePromise -->
     <script type="module">
         // Lazy-load the embedding pipeline only when first needed.
@@ -129,7 +129,7 @@
             <!-- Version chip: the splash is where the version gets read out on a bug report -->
             <span class="app-preloader-verchip">
                 <span class="app-preloader-verchip-label" data-i18n="startup.version">Versione</span>
-                <span class="app-preloader-verchip-value" id="preloader-version">v2.6.3</span>
+                <span class="app-preloader-verchip-value" id="preloader-version">v2.7.0</span>
                 <!-- Which line of work a work-in-progress build came from, in small. Empty on a
                      release: `scripts/bump-version.sh` fills it from git only for a feature branch. -->
                 <span class="app-preloader-verchip-branch" id="preloader-branch"></span>
@@ -230,7 +230,7 @@
         <!-- Title — left-aligned; grows to fill space -->
         <div class="header-title-wrap">
             <h1 class="header-title" onclick="showPage('dashboard')">
-                <img src="assets/img/logo/logo_icon.png" alt="" class="header-logo-icon" aria-hidden="true" /><span class="header-name" data-i18n="nav.title">EverShelf</span><span class="header-version">v2.6.3</span><span class="header-kiosk-version" id="header-kiosk-version" hidden></span><span class="header-branch" id="header-branch"></span>
+                <img src="assets/img/logo/logo_icon.png" alt="" class="header-logo-icon" aria-hidden="true" /><span class="header-name" data-i18n="nav.title">EverShelf</span><span class="header-version">v2.7.0</span><span class="header-kiosk-version" id="header-kiosk-version" hidden></span><span class="header-branch" id="header-branch"></span>
             </h1>
             <!-- Update badge — shown alongside title, never replaces it -->
             <span class="header-update-badge" id="header-update-badge" style="display:none"></span>
@@ -296,6 +296,51 @@
 
     <!-- ===== DASHBOARD ===== -->
     <section class="page active" id="page-dashboard">
+        <!-- ── FIRST LAUNCH (v2.7.0) ─────────────────────────────────────────────
+             An empty pantry drew an empty page: no header, no lists, nothing that said
+             "scan one product and this app makes sense". This card IS the Home until
+             there is a row in the inventory (`_renderDashboardWelcome()` toggles it, and
+             `#page-dashboard.is-empty` hides the place rail behind it). SHELFY is the
+             face, the emerald button is the one action a new household needs. -->
+        <section class="dash-welcome" id="dashboard-welcome" hidden aria-labelledby="dash-welcome-title">
+            <img class="dash-welcome-mascot" src="assets/img/shelfy/shelfy-avatar-192.png" alt=""
+                 width="112" height="112" decoding="async">
+            <h2 class="dash-welcome-title" id="dash-welcome-title" data-i18n="welcome.title">Benvenuto in EverShelf</h2>
+            <p class="dash-welcome-lead" data-i18n="welcome.lead">La tua dispensa è ancora vuota: in un minuto c'è il primo prodotto dentro.</p>
+
+            <button type="button" class="dash-welcome-cta" id="dash-welcome-scan" onclick="showPage('scan')">
+                <span class="dash-welcome-cta-icon" aria-hidden="true">📷</span>
+                <span class="dash-welcome-cta-text">
+                    <span class="dash-welcome-cta-title" data-i18n="welcome.cta_scan">Scansiona il primo prodotto</span>
+                    <span class="dash-welcome-cta-sub" data-i18n="welcome.cta_scan_sub">Inquadra il codice a barre: nome, categoria e scadenza arrivano da soli.</span>
+                </span>
+            </button>
+
+            <div class="dash-welcome-actions">
+                <button type="button" class="btn btn-secondary" onclick="startManualEntry()">
+                    <span aria-hidden="true">✍️</span> <span data-i18n="welcome.cta_manual">Aggiungilo a mano</span>
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="showPage('shopping')">
+                    <span aria-hidden="true">🛒</span> <span data-i18n="welcome.cta_shopping">Prima la lista della spesa</span>
+                </button>
+            </div>
+
+            <ul class="dash-welcome-points">
+                <li>
+                    <span class="dash-welcome-point-icon" aria-hidden="true">🔎</span>
+                    <span data-i18n="welcome.point_1">Leggo il codice a barre e trovo il prodotto: tu confermi solo la scadenza.</span>
+                </li>
+                <li>
+                    <span class="dash-welcome-point-icon" aria-hidden="true">⏰</span>
+                    <span data-i18n="welcome.point_2">Ti avviso prima che scada e ti propongo cosa cucinare per non buttarlo.</span>
+                </li>
+                <li>
+                    <span class="dash-welcome-point-icon" aria-hidden="true">🎙️</span>
+                    <span data-i18n="welcome.point_3">SHELFY ascolta: «ho usato una mela» e la dispensa si aggiorna.</span>
+                </li>
+            </ul>
+        </section>
+
         <!-- Locations: macro Food & Kitchen | Pharmacy, with a kitchen place popover
              (counts + alert dots). Rendered by renderLocationRail(). -->
         <div class="location-bar" id="location-rail" role="group"
@@ -1418,10 +1463,10 @@
                 <h3 class="ess-panel-title" id="ess-title">
                     <span aria-hidden="true">🔑</span> <span data-i18n="settings.essentials.title">Accesso e stato</span>
                 </h3>
-                <p class="ess-panel-sub" data-i18n="settings.essentials.hint">Le informazioni che servono subito: come è protetto questo server, come associare un altro dispositivo, quando è stato fatto l'ultimo backup e quale versione stai usando.</p>
+                <p class="ess-panel-sub" data-i18n="settings.essentials.hint" data-standalone-hide>Le informazioni che servono subito: come è protetto questo server, come associare un altro dispositivo, quando è stato fatto l'ultimo backup e quale versione stai usando.</p>
             </div>
             <div class="ess-grid">
-                <article class="ess-tile" id="ess-tile-access">
+                <article class="ess-tile" id="ess-tile-access" data-server-only>
                     <div class="ess-tile-head">
                         <span class="ess-tile-icon" aria-hidden="true">🔑</span>
                         <span class="ess-tile-label" data-i18n="settings.essentials.token_label">Token di accesso</span>
@@ -1441,7 +1486,7 @@
                         </button>
                     </div>
                 </article>
-                <article class="ess-tile" id="ess-tile-pairing">
+                <article class="ess-tile" id="ess-tile-pairing" data-server-only>
                     <div class="ess-tile-head">
                         <span class="ess-tile-icon" aria-hidden="true">🔗</span>
                         <span class="ess-tile-label" data-i18n="settings.essentials.pairing_label">Codice di associazione</span>
@@ -3781,6 +3826,13 @@
         <div class="capture-fallback" id="capture-fallback" hidden role="alert">
             <p class="capture-fallback-lead" id="capture-fallback-lead"></p>
             <div class="capture-fallback-actions">
+                <!-- Shown only when the sentence named a product the pantry does not have
+                     (and, on a fresh install, EVERY sentence is that one): it opens the
+                     add form with the name already in it, instead of sending the household
+                     back to the shelf with a «riprova» (v2.7.0). -->
+                <button type="button" class="capture-fallback-add" id="capture-fallback-add" onclick="_captureAddSpoken()" hidden>
+                    <span aria-hidden="true">➕</span> <span id="capture-fallback-add-text"></span>
+                </button>
                 <button type="button" class="capture-fallback-chat" onclick="_captureContinueInChat()">
                     <span aria-hidden="true">💬</span> <span data-i18n="capture.continue_chat">Continua nella Chat</span>
                 </button>
@@ -3999,19 +4051,19 @@
     </div>
 </div>
 
-<script src="assets/js/vocab.generated.js?v=20270101d"></script>
-<script src="assets/js/food_facts.generated.js?v=20270101d"></script>
-<script src="assets/js/free_apis.generated.js?v=20270101d"></script>
-<script src="assets/js/storage_actions.generated.js?v=20270101d"></script>
-<script src="assets/js/off_categories.generated.js?v=20270101d"></script>
-<script src="assets/js/core/vocab.js?v=20270101d"></script>
-<script src="assets/js/app.js?v=20270101d"></script>
-<script src="assets/js/audit.js?v=20270101d"></script>
-<script src="assets/js/receipt.js?v=20270101d"></script>
-<script src="assets/js/settings.schema.generated.js?v=20270101d"></script>
-<script src="assets/js/settings_search.js?v=20270101d"></script>
+<script src="assets/js/vocab.generated.js?v=20270101e"></script>
+<script src="assets/js/food_facts.generated.js?v=20270101e"></script>
+<script src="assets/js/free_apis.generated.js?v=20270101e"></script>
+<script src="assets/js/storage_actions.generated.js?v=20270101e"></script>
+<script src="assets/js/off_categories.generated.js?v=20270101e"></script>
+<script src="assets/js/core/vocab.js?v=20270101e"></script>
+<script src="assets/js/app.js?v=20270101e"></script>
+<script src="assets/js/audit.js?v=20270101e"></script>
+<script src="assets/js/receipt.js?v=20270101e"></script>
+<script src="assets/js/settings.schema.generated.js?v=20270101e"></script>
+<script src="assets/js/settings_search.js?v=20270101e"></script>
     <!-- The idle screen: an ambient kitchen dashboard (its own file, like audit.js). -->
-    <script src="assets/js/screensaver.js?v=20270101d"></script>
+    <script src="assets/js/screensaver.js?v=20270101e"></script>
 <div id="audit-overlay" class="audit-overlay" hidden></div>
 <div id="receipt-overlay" class="audit-overlay" hidden></div>
 </body>

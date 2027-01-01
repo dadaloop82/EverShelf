@@ -6860,6 +6860,141 @@ body::after {
     font-size: 0.95rem;
 }
 
+/* ===== FIRST LAUNCH — the Home of an empty pantry (v2.7.0) =====
+   An empty inventory drew an empty page. This card takes the Home's place until there
+   is a row: SHELFY as the face, ONE emerald action (scan the first product), two quiet
+   ones, three lines on what the app does. `#page-dashboard.is-empty` hides the place
+   rail behind it — a bar of zeros is not a welcome. */
+#page-dashboard.is-empty #location-rail { display: none; }
+
+.dash-welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin: 6px 0 20px;
+    padding: 24px 16px 20px;
+    border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
+    border-radius: 20px;
+    background: linear-gradient(170deg, color-mix(in srgb, var(--primary) 10%, var(--bg-card)), var(--bg-card) 62%);
+    box-shadow: var(--es-shadow-card, var(--shadow));
+    text-align: center;
+}
+
+/* `display: flex` above would win over the [hidden] attribute without this. */
+.dash-welcome[hidden] { display: none; }
+
+.dash-welcome-mascot {
+    width: 112px;
+    height: 112px;
+    object-fit: contain;
+    filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--primary-dark) 22%, transparent));
+    animation: dashWelcomeFloat 4.5s ease-in-out infinite;
+}
+
+@keyframes dashWelcomeFloat {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-6px); }
+}
+
+.dash-welcome-title {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--text-main, var(--text));
+}
+
+.dash-welcome-lead {
+    margin: 0;
+    max-width: 30rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--text-light);
+}
+
+.dash-welcome-cta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    max-width: 30rem;
+    padding: 14px 16px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-light));
+    color: #fff;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--primary-dark) 26%, transparent);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dash-welcome-cta:active {
+    transform: scale(0.985);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--primary-dark) 22%, transparent);
+}
+
+.dash-welcome-cta-icon { font-size: 1.7rem; line-height: 1; flex: 0 0 auto; }
+
+.dash-welcome-cta-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.dash-welcome-cta-title { font-size: 1.02rem; font-weight: 800; line-height: 1.2; }
+
+.dash-welcome-cta-sub { font-size: 0.78rem; line-height: 1.35; opacity: 0.92; }
+
+.dash-welcome-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 30rem;
+}
+
+.dash-welcome-actions .btn { flex: 1 1 150px; min-height: 44px; }
+
+.dash-welcome-points {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 30rem;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+}
+
+.dash-welcome-points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg-card) 88%, var(--primary) 12%);
+    font-size: 0.84rem;
+    line-height: 1.4;
+    color: var(--text-light);
+}
+
+.dash-welcome-point-icon { flex: 0 0 auto; font-size: 1.05rem; line-height: 1.2; }
+
+@media (prefers-reduced-motion: reduce) {
+    .dash-welcome-mascot { animation: none; }
+}
+
+@media (min-width: 720px) {
+    .dash-welcome { padding: 28px 24px 24px; }
+    .dash-welcome-mascot { width: 128px; height: 128px; }
+    .dash-welcome-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 /* ===== CATEGORY GROUP HEADERS (full-width section rules) ===== */
 .cat-group-header,
 .inv-section-header {
@@ -9552,36 +9687,120 @@ body.cooking-mode-active .app-header {
     .ess-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* A phone gets the same four facts in ~250 px instead of ~620: the label and the value
-   on the left, the two actions on the right, no long explanation (the pill already says
-   the verdict) and no "Gestisci" links (the section rail is one scroll below). Measured
-   in headless Chromium at 500 px. */
+/* A phone gets the same facts as a LIST, not as four cards inside a card (v2.7.0).
+   The screenshot of a 412 px phone showed what the nested version was: one bordered box
+   with four bordered boxes in it, an uppercase micro-label cut at the edge («Codice di
+   associazion…»), tiny buttons and a code chip squeezed between them — a settings page
+   nobody can read. One surface, one hairline between the rows, the label in sentence
+   case, the value under it and the actions as two 40 px icon buttons on the right (the
+   words stay in the accessibility tree, they are only clipped on screen). */
 @media (max-width: 559px) {
-    .ess-panel { padding: 12px; }
-    .ess-grid { gap: 8px; }
+    .ess-panel { padding: 12px 14px; }
+    .ess-panel-head { margin-bottom: 2px; }
+    .ess-grid { gap: 0; }
     .ess-tile {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         grid-template-areas: "head actions" "value actions";
         align-items: center;
-        column-gap: 8px;
-        padding: 9px 11px;
-        gap: 1px 8px;
+        gap: 2px 10px;
+        padding: 10px 0;
+        background: none;
+        border: none;
+        border-top: 1px solid var(--border);
+        border-radius: 0;
     }
-    .ess-tile-head { grid-area: head; min-width: 0; }
-    .ess-tile-value { grid-area: value; }
+    .ess-grid > .ess-tile:first-child { border-top: none; }
+    .ess-tile-head { grid-area: head; min-width: 0; flex-wrap: nowrap; gap: 7px; }
+    .ess-tile-label {
+        /* Sentence case, and it wraps: never «Codice di associazion…». */
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--text-light);
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .ess-tile-icon { font-size: 0.9rem; }
+    .ess-pill { font-size: 0.66rem; padding: 2px 7px; }
+    .ess-tile-value { grid-area: value; margin: 0; font-size: 0.92rem; }
     .ess-pairing-body { grid-area: value; min-width: 0; }
     .ess-tile-hint { display: none; }
-    .ess-tile-actions { grid-area: actions; margin: 0; gap: 4px; justify-content: flex-end; }
-    .ess-tile-actions .btn { padding: 4px 8px; font-size: 0.74rem; }
+    .ess-tile-actions {
+        grid-area: actions;
+        margin: 0;
+        padding: 0;
+        gap: 6px;
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+    }
+    .ess-tile-actions .btn {
+        position: relative;
+        width: 40px;
+        height: 40px;
+        min-height: 0;
+        padding: 0;
+        justify-content: center;
+        border-radius: 12px;
+        font-size: 1rem;
+    }
+    /* The one emerald action of the panel keeps its words: an icon is not a sentence. */
+    .ess-tile-actions .btn-primary { width: auto; padding: 0 12px; gap: 6px; }
+    .ess-tile-actions .btn-primary > span[data-i18n] {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: 0;
+        overflow: visible;
+        clip-path: none;
+    }
+    /* The words stay readable for a screen reader, invisible on screen: an icon button
+       is not a button without a name. */
+    .ess-tile-actions .btn > span[data-i18n] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+    }
     /* They repeat what the section rail already offers a few lines below. */
     .ess-tile-actions .btn-link { display: none; }
     .ess-pairing-body .pairing-code-display {
-        font-size: 1.05rem !important;
+        font-size: 1.1rem !important;
         letter-spacing: 0.08em !important;
         padding: 2px 3px !important;
     }
-    .ess-pairing-body .settings-hint { font-size: 0.66rem; margin-top: 2px; }
+    .ess-pairing-body .settings-hint { font-size: 0.7rem; margin-top: 2px; }
+
+    /* The rest of the page, at the same scale: the phone is the main screen of this app,
+       and a settings page that reads like a printed manual is one nobody opens twice. */
+    .settings-search .settings-hint { display: none; }   /* «Ctrl K» is desktop advice */
+    /* Six sections on a 360 px phone were a swipe-strip you could not read: you saw two
+       and a half pills, with no idea how many were left. Wrapped, they are all on screen. */
+    #page-settings .settings-groups {
+        flex-wrap: wrap;
+        overflow-x: visible;
+        row-gap: 6px;
+        padding: 2px 0 8px;
+    }
+    #page-settings .settings-group-btn { padding: 8px 12px; font-size: 0.82rem; gap: 6px; }
+    /* The topics of the open section stay a swipe strip (up to nine of them), but their
+       chips get a readable size and a comfortable height. */
+    #page-settings .settings-tabs { gap: 6px; padding: 0 0 8px; }
+    #page-settings .settings-tab { padding: 8px 10px; font-size: 0.82rem; }
+    #page-settings .settings-card { padding: 14px; border-radius: 14px; }
+    #page-settings .settings-card h4 { font-size: 1rem; }
+    #page-settings .settings-hint { font-size: 0.8rem; line-height: 1.45; }
+    #page-settings .form-input,
+    #page-settings select.form-input { min-height: 46px; }
+    #page-settings .checkbox-label { min-height: 44px; }
+    #page-settings .settings-group-btn { min-height: 40px; }
+    #page-settings .settings-tab { min-height: 40px; }
 }
 
 /* The receipt floats above the bottom nav, so the page needs room for it or the last

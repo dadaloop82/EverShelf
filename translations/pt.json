@@ -532,8 +532,8 @@
     "label_position": "📍 Local",
     "label_quantity": "📦 Quantidade",
     "label_added": "📅 Adicionado",
-    "empty_text": "Nenhum produto aqui.<br>Escaneie um produto para adicionar!",
-    "empty_db": "Nenhum produto no banco de dados.<br>Escaneie um produto para começar!",
+    "empty_text": "Nada aqui ainda.<br>Escaneie um produto para adicioná-lo.",
+    "empty_db": "Sua despensa está vazia.<br>Escaneie seu primeiro produto para começar.",
     "qty_trace": "< 1",
     "swipe_edit": "Editar",
     "swipe_used_toast": "Usado {qty} de {name}",
@@ -617,7 +617,8 @@
     "frozen_badge": "❄️ congelado",
     "search_voice": "Busca por voz",
     "search_voice_busy": "O microfone já está em uso",
-    "search_voice_fail": "Não consegui ouvir. Tente de novo."
+    "search_voice_fail": "Não consegui ouvir. Tente de novo.",
+    "empty_title": "Nenhum produto na despensa"
   },
   "barcode": {
     "verify_label": "Código de barras",
@@ -2550,7 +2551,8 @@
       "version_label": "Versão",
       "version_details": "Informações do sistema",
       "manage": "Gerenciar",
-      "pairing_label": "Código de pareamento"
+      "pairing_label": "Código de pareamento",
+      "title_standalone": "Status e versão"
     },
     "autosave": {
       "on": "Salvamento automático: as alterações se salvam sozinhas",
@@ -3577,7 +3579,10 @@
     "fallback_ai": "Não consigo entender o pedido: posso enviar sua mensagem a um agente de IA?",
     "fallback_no_ai": "Desculpe, não consigo entender seu pedido.",
     "continue_chat": "Continuar no chat",
-    "retry_voice": "Tentar de novo por voz"
+    "retry_voice": "Tentar de novo por voz",
+    "add_missing": "Adicionar «{name}» à despensa",
+    "empty_pantry": "Sua despensa ainda está vazia: adicione um produto primeiro.",
+    "add_not_found": "«{name}» ainda não está na despensa: criar?"
   },
   "diag": {
     "lead": "Motivo técnico:",
@@ -4063,5 +4068,16 @@
     "product_not_found": "O produto informado não foi encontrado.",
     "item_not_found": "Item do estoque não encontrado.",
     "no_changes": "Nenhum campo atualizável foi enviado."
+  },
+  "welcome": {
+    "title": "Bem-vindo ao EverShelf",
+    "lead": "Sua despensa ainda está vazia: em um minuto o primeiro produto está dentro.",
+    "cta_scan": "Escaneie o primeiro produto",
+    "cta_scan_sub": "Aponte para o código de barras: nome, categoria e validade aparecem sozinhos.",
+    "cta_manual": "Adicionar à mão",
+    "cta_shopping": "Primeiro a lista de compras",
+    "point_1": "Eu leio o código de barras e encontro o produto: você só confirma a validade.",
+    "point_2": "Aviso antes de vencer e sugiro o que cozinhar para não jogar fora.",
+    "point_3": "SHELFY escuta: «usei uma maçã» e a despensa é atualizada."
   }
 }

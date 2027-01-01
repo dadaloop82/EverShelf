@@ -532,8 +532,8 @@
     "label_position": "📍 Standort",
     "label_quantity": "📦 Menge",
     "label_added": "📅 Hinzugefügt",
-    "empty_text": "Keine Produkte hier.<br>Scanne ein Produkt, um es hinzuzufügen!",
-    "empty_db": "Keine Produkte in der Datenbank.<br>Scanne ein Produkt, um loszulegen!",
+    "empty_text": "Hier ist noch nichts.<br>Scanne ein Produkt, um es hinzuzufügen.",
+    "empty_db": "Deine Speisekammer ist leer.<br>Scanne dein erstes Produkt, um loszulegen.",
     "qty_trace": "< 1",
     "swipe_edit": "Bearb.",
     "swipe_used_toast": "{qty} von {name} verbraucht",
@@ -617,7 +617,8 @@
     "frozen_badge": "❄️ eingefroren",
     "search_voice": "Per Sprache suchen",
     "search_voice_busy": "Das Mikrofon ist bereits in Gebrauch",
-    "search_voice_fail": "Ich habe nichts gehört. Nochmal versuchen."
+    "search_voice_fail": "Ich habe nichts gehört. Nochmal versuchen.",
+    "empty_title": "Keine Produkte in der Speisekammer"
   },
   "barcode": {
     "verify_label": "Barcode",
@@ -2560,7 +2561,8 @@
       "version_label": "Version",
       "version_details": "Systeminformationen",
       "manage": "Verwalten",
-      "pairing_label": "Kopplungscode"
+      "pairing_label": "Kopplungscode",
+      "title_standalone": "Status und Version"
     },
     "autosave": {
       "on": "Automatisches Speichern: Änderungen sichern sich selbst",
@@ -3577,7 +3579,10 @@
     "fallback_ai": "Ich verstehe die Anfrage nicht: darf ich deine Nachricht an einen KI-Agenten weitergeben?",
     "fallback_no_ai": "Es tut mir leid, aber ich verstehe deine Anfrage nicht.",
     "continue_chat": "Weiter im Chat",
-    "retry_voice": "Noch einmal sprechen"
+    "retry_voice": "Noch einmal sprechen",
+    "add_missing": "«{name}» zur Speisekammer hinzufügen",
+    "empty_pantry": "Deine Speisekammer ist noch leer: füge zuerst ein Produkt hinzu.",
+    "add_not_found": "«{name}» ist noch nicht in der Speisekammer: anlegen?"
   },
   "diag": {
     "lead": "Technischer Grund:",
@@ -4063,5 +4068,16 @@
     "product_not_found": "Angegebenes Produkt nicht gefunden.",
     "item_not_found": "Bestandseintrag nicht gefunden.",
     "no_changes": "Keine aktualisierbaren Felder angegeben."
+  },
+  "welcome": {
+    "title": "Willkommen bei EverShelf",
+    "lead": "Deine Speisekammer ist noch leer: in einer Minute ist das erste Produkt drin.",
+    "cta_scan": "Erstes Produkt scannen",
+    "cta_scan_sub": "Auf den Barcode halten: Name, Kategorie und Haltbarkeit kommen von selbst.",
+    "cta_manual": "Von Hand eintragen",
+    "cta_shopping": "Zuerst die Einkaufsliste",
+    "point_1": "Ich lese den Barcode und finde das Produkt: du bestätigst nur das Datum.",
+    "point_2": "Ich erinnere dich vor Ablauf und schlage vor, was du kochen kannst, damit nichts weggeworfen wird.",
+    "point_3": "SHELFY hört zu: «Ich habe einen Apfel gegessen» und die Speisekammer wird aktualisiert."
   }
 }

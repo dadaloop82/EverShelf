@@ -532,8 +532,8 @@
     "label_position": "📍 存放位置",
     "label_quantity": "📦 数量",
     "label_added": "📅 入库时间",
-    "empty_text": "此处暂无商品。<br>扫描商品即可添加！",
-    "empty_db": "数据库中暂无商品。<br>扫描商品即可开始使用！",
+    "empty_text": "这里还没有东西。<br>扫描商品即可添加。",
+    "empty_db": "你的储藏室是空的。<br>扫描第一个商品即可开始。",
     "qty_trace": "< 1",
     "swipe_edit": "编辑",
     "swipe_used_toast": "已取用 {name}：{qty}",
@@ -617,7 +617,8 @@
     "frozen_badge": "❄️ 已冷冻",
     "search_voice": "语音搜索",
     "search_voice_busy": "麦克风正在使用中",
-    "search_voice_fail": "没有听清，请重试。"
+    "search_voice_fail": "没有听清，请重试。",
+    "empty_title": "储藏室里没有商品"
   },
   "barcode": {
     "verify_label": "条形码",
@@ -2560,7 +2561,8 @@
       "version_label": "版本",
       "version_details": "系统信息",
       "manage": "管理",
-      "pairing_label": "配对代码"
+      "pairing_label": "配对代码",
+      "title_standalone": "状态与版本"
     },
     "autosave": {
       "on": "自动保存：修改会自动保存",
@@ -3577,7 +3579,10 @@
     "fallback_ai": "我没能理解这个请求：可以把你的消息转给 AI 助手吗？",
     "fallback_no_ai": "抱歉，我无法理解你的请求。",
     "continue_chat": "继续在聊天中处理",
-    "retry_voice": "再说一次"
+    "retry_voice": "再说一次",
+    "add_missing": "把「{name}」加入储藏室",
+    "empty_pantry": "储藏室还是空的：先添加一个商品。",
+    "add_not_found": "储藏室里还没有「{name}」：要创建吗？"
   },
   "diag": {
     "lead": "技术原因：",
@@ -4063,5 +4068,16 @@
     "product_not_found": "未找到指定的产品。",
     "item_not_found": "未找到库存项目。",
     "no_changes": "未提供可更新的字段。"
+  },
+  "welcome": {
+    "title": "欢迎使用 EverShelf",
+    "lead": "你的储藏室还是空的：一分钟就能放进第一个商品。",
+    "cta_scan": "扫描第一个商品",
+    "cta_scan_sub": "对准条形码：名称、分类和保质期会自动出现。",
+    "cta_manual": "手动添加",
+    "cta_shopping": "先列购物清单",
+    "point_1": "我读取条形码并找到商品：你只需确认保质期。",
+    "point_2": "过期前我会提醒你，并建议怎么烹饪，免得扔掉。",
+    "point_3": "SHELFY 会听：「我用了一个苹果」，储藏室随即更新。"
   }
 }

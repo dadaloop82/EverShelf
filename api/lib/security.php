@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/env.php';
 require_once __DIR__ . '/demo.php';
+require_once __DIR__ . '/standalone.php';
 
 /** Effective API token: API_TOKEN takes precedence over legacy SETTINGS_TOKEN. */
 function evershelfEffectiveApiToken(): string {
@@ -15,7 +16,20 @@ function evershelfEffectiveApiToken(): string {
     return env('SETTINGS_TOKEN', '');
 }
 
+/**
+ * Is an API token needed for this request?
+ *
+ * On a server, yes, whenever `.env` carries one (see evershelfEnsureApiToken(): the
+ * household that never set it gets one minted on first start). In the **standalone
+ * Android app** no: the payload answers on the phone's own loopback, there is no LAN to
+ * protect and no second device to pair, so the token was a secret the household had to
+ * carry around for nothing (v2.7.0). An `API_TOKEN` left in `.env` by an older build is
+ * simply not asked for any more — nothing to migrate.
+ */
 function evershelfApiTokenRequired(): bool {
+    if (evershelfIsStandalone()) {
+        return false;
+    }
     return evershelfEffectiveApiToken() !== '';
 }
 

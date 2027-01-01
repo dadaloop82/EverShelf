@@ -532,8 +532,8 @@
     "label_position": "📍 Emplacement",
     "label_quantity": "📦 Quantité",
     "label_added": "📅 Ajouté",
-    "empty_text": "Aucun produit ici.<br>Scannez un produit pour l'ajouter !",
-    "empty_db": "Aucun produit dans la base de données.<br>Scannez un produit pour commencer !",
+    "empty_text": "Rien ici pour l'instant.<br>Scannez un produit pour l'ajouter.",
+    "empty_db": "Votre garde-manger est vide.<br>Scannez votre premier produit pour commencer.",
     "qty_trace": "< 1",
     "swipe_edit": "Modifier",
     "swipe_used_toast": "Utilisé {qty} de {name}",
@@ -617,7 +617,8 @@
     "frozen_badge": "❄️ congelé",
     "search_voice": "Recherche vocale",
     "search_voice_busy": "Le microphone est déjà utilisé",
-    "search_voice_fail": "Je n’ai rien entendu. Réessayez."
+    "search_voice_fail": "Je n’ai rien entendu. Réessayez.",
+    "empty_title": "Aucun produit dans le garde-manger"
   },
   "barcode": {
     "verify_label": "Code-barres",
@@ -2560,7 +2561,8 @@
       "version_label": "Version",
       "version_details": "Informations système",
       "manage": "Gérer",
-      "pairing_label": "Code d'association"
+      "pairing_label": "Code d'association",
+      "title_standalone": "État et version"
     },
     "autosave": {
       "on": "Enregistrement automatique : les modifications se sauvegardent seules",
@@ -3577,7 +3579,10 @@
     "fallback_ai": "Je ne comprends pas la demande : puis-je transmettre ton message à un agent IA ?",
     "fallback_no_ai": "Désolé, mais je ne comprends pas ta demande.",
     "continue_chat": "Continuer dans le chat",
-    "retry_voice": "Réessayer à la voix"
+    "retry_voice": "Réessayer à la voix",
+    "add_missing": "Ajouter « {name} » au garde-manger",
+    "empty_pantry": "Votre garde-manger est encore vide : ajoutez d'abord un produit.",
+    "add_not_found": "« {name} » n'est pas encore dans le garde-manger : le créer ?"
   },
   "diag": {
     "lead": "Raison technique :",
@@ -4063,5 +4068,16 @@
     "product_not_found": "Produit référencé introuvable.",
     "item_not_found": "Article d'inventaire introuvable.",
     "no_changes": "Aucun champ modifiable fourni."
+  },
+  "welcome": {
+    "title": "Bienvenue dans EverShelf",
+    "lead": "Votre garde-manger est encore vide : en une minute, le premier produit y est.",
+    "cta_scan": "Scannez le premier produit",
+    "cta_scan_sub": "Visez le code-barres : nom, catégorie et date arrivent tout seuls.",
+    "cta_manual": "Ajouter à la main",
+    "cta_shopping": "D'abord la liste de courses",
+    "point_1": "Je lis le code-barres et je trouve le produit : vous confirmez seulement la date.",
+    "point_2": "Je vous préviens avant l'expiration et propose quoi cuisiner pour ne rien jeter.",
+    "point_3": "SHELFY écoute : « j'ai utilisé une pomme » et le garde-manger se met à jour."
   }
 }

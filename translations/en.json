@@ -532,8 +532,8 @@
     "label_position": "📍 Location",
     "label_quantity": "📦 Quantity",
     "label_added": "📅 Added",
-    "empty_text": "No products here.<br>Scan a product to add it!",
-    "empty_db": "No products in the database.<br>Scan a product to get started!",
+    "empty_text": "Nothing here yet.<br>Scan a product to add it.",
+    "empty_db": "Your pantry is empty.<br>Scan your first product to get started.",
     "qty_trace": "< 1",
     "swipe_edit": "Edit",
     "swipe_used_toast": "Used {qty} of {name}",
@@ -617,7 +617,8 @@
     "frozen_badge": "❄️ frozen",
     "search_voice": "Voice search",
     "search_voice_busy": "The microphone is already in use",
-    "search_voice_fail": "Could not hear that. Try again."
+    "search_voice_fail": "Could not hear that. Try again.",
+    "empty_title": "No products in the pantry"
   },
   "barcode": {
     "verify_label": "Barcode",
@@ -2560,7 +2561,8 @@
       "version_label": "Version",
       "version_details": "System information",
       "manage": "Manage",
-      "pairing_label": "Pairing code"
+      "pairing_label": "Pairing code",
+      "title_standalone": "Status and version"
     },
     "autosave": {
       "on": "Autosave: changes save themselves",
@@ -3577,7 +3579,10 @@
     "fallback_ai": "I can't understand the request: may I pass your message to an AI agent?",
     "fallback_no_ai": "Sorry, but I can't understand your request.",
     "continue_chat": "Continue in the chat",
-    "retry_voice": "Try again by voice"
+    "retry_voice": "Try again by voice",
+    "add_missing": "Add «{name}» to the pantry",
+    "empty_pantry": "Your pantry is still empty: add a product first.",
+    "add_not_found": "«{name}» isn't in the pantry yet: create it?"
   },
   "diag": {
     "lead": "Technical reason:",
@@ -4063,5 +4068,16 @@
     "product_not_found": "Referenced product was not found.",
     "item_not_found": "Inventory item not found.",
     "no_changes": "No updatable fields were provided."
+  },
+  "welcome": {
+    "title": "Welcome to EverShelf",
+    "lead": "Your pantry is still empty: in a minute the first product is in.",
+    "cta_scan": "Scan your first product",
+    "cta_scan_sub": "Point at the barcode: name, category and expiry come by themselves.",
+    "cta_manual": "Add it by hand",
+    "cta_shopping": "Start with the shopping list",
+    "point_1": "I read the barcode and find the product: you only confirm the expiry date.",
+    "point_2": "I warn you before it expires and suggest what to cook so it isn't wasted.",
+    "point_3": "SHELFY listens: «I used an apple» and the pantry updates."
   }
 }
