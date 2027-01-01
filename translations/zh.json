@@ -1749,7 +1749,8 @@
         "canada": "🇨🇦 加拿大",
         "australia": "🇦🇺 澳大利亚",
         "brazil": "🇧🇷 巴西",
-        "japan": "🇯🇵 日本"
+        "japan": "🇯🇵 日本",
+        "czechia": "🇨🇿 捷克"
       },
       "source_label": "价格来源",
       "source_auto": "自动（先 Open Prices，再 AI）",
@@ -2498,7 +2499,8 @@
       "sek": "kr 瑞典克朗",
       "nok": "kr 挪威克朗",
       "dkk": "kr 丹麦克朗",
-      "pln": "zł 波兰兹罗提"
+      "pln": "zł 波兰兹罗提",
+      "czk": "Kč 捷克克朗"
     },
     "telegram": {
       "title": "✈️ Telegram 机器人",

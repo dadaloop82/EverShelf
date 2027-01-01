@@ -7310,6 +7310,7 @@ async function _renderInfoTab() {
             else if (c === 'NOK') { v = usd * 10.6; sym = 'kr'; }
             else if (c === 'DKK') { v = usd * 6.85; sym = 'kr'; }
             else if (c === 'PLN') { v = usd * 3.98; sym = 'zł'; }
+            else if (c === 'CZK') { v = usd * 23.2; sym = 'Kč'; }
             const decimals = (c === 'JPY') ? 1 : 4;
             return sym + v.toFixed(decimals);
         };
@@ -10454,6 +10455,7 @@ function _aiCostFmtMoney(usd) {
     else if (c === 'NOK') { v = amount * 10.6; sym = 'kr '; }
     else if (c === 'DKK') { v = amount * 6.85; sym = 'kr '; }
     else if (c === 'PLN') { v = amount * 3.98; sym = 'zł '; }
+    else if (c === 'CZK') { v = amount * 23.2; sym = 'Kč '; }
     const decimals = (c === 'JPY') ? 1 : (v < 0.01 && v > 0 ? 4 : 2);
     return '~' + sym + v.toFixed(decimals);
 }
@@ -11530,7 +11532,7 @@ function _renderMonthlyStatsSection(data) {
     if (data.items_wasted > 0) {
         let wastedBadgeText = `<b>${data.items_wasted}</b><small>${t('stats_monthly.wasted')}</small>`;
         if (data.wasted_value_eur > 0) {
-            const sym = getSettings().price_currency === 'USD' ? '$' : (getSettings().price_currency === 'GBP' ? '£' : '€');
+            const sym = _currencySymbol(getSettings().price_currency);
             wastedBadgeText = `<b>${data.items_wasted}</b><small>${t('stats_monthly.wasted')} · ${sym}${data.wasted_value_eur.toFixed(2)}</small>`;
         }
         badges.push(`<span class="aw-badge aw-badge-wasted"><span class="aw-badge-icon">🗑️</span><span class="aw-badge-body">${wastedBadgeText}</span></span>`);
@@ -39362,6 +39364,7 @@ function onPriceCountryChange() {
         'USA': 'USD', 'UK': 'GBP', 'Switzerland': 'CHF', 'Canada': 'CAD',
         'Australia': 'AUD', 'Brazil': 'BRL', 'Japan': 'JPY', 'Sweden': 'SEK',
         'Norway': 'NOK', 'Denmark': 'DKK', 'Poland': 'PLN',
+        'Czech Republic': 'CZK',
     };
     const suggested = map[countryEl.value];
     if (suggested) currencyEl.value = suggested;
@@ -48804,7 +48807,7 @@ function _syncSpesaQuickBtn() {
 
 function _spesaCurrencySymbol() {
     const c = getSettings()?.price_currency || 'EUR';
-    return c === 'USD' ? '$' : c === 'GBP' ? '£' : '€';
+    return _currencySymbol(c);
 }
 
 /**
