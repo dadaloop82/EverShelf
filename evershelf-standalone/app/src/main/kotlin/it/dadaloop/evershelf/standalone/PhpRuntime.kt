@@ -102,6 +102,7 @@ internal class PhpRuntime(private val context: Context) {
         copySeeds(runtimeDir)
         linkState(runtimeDir)
         ensureEnv(runtimeDir)
+        upgradeEnv()
         apiToken = readTokenFromEnv()
         purgeOldPayloads(keep = payloadVersion)
 
@@ -209,6 +210,25 @@ internal class PhpRuntime(private val context: Context) {
         envFile.setReadable(true, true)
         envFile.setWritable(false, false)
         envFile.setWritable(true, true)
+    }
+
+    /**
+     * v2.6.1: an `.env` rendered by an older shell never learns about a key we added since —
+     * ensureEnv() runs on the first boot only, by design (D11). The one key this shell owns is
+     * `EVERSHELF_STANDALONE`: without it an upgraded install would go on offering the
+     * integrations that need a server (api/lib/standalone.php). Append it, once.
+     */
+    private fun upgradeEnv() {
+        val envFile = File(dataDir, ".env")
+        if (!envFile.isFile || envFile.length() <= 0L) return
+        val text = envFile.readText()
+        if (text.lineSequence().any { it.trimStart().startsWith("EVERSHELF_STANDALONE=") }) return
+        val prefix = if (text.endsWith("\n")) "" else "\n"
+        envFile.appendText(
+            prefix +
+                "# Added by the shell on upgrade (v2.6.1): this install has no server behind it.\n" +
+                "EVERSHELF_STANDALONE=1\n"
+        )
     }
 
     private fun randomToken(): String {

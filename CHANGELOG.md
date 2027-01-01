@@ -31,6 +31,9 @@ model is the one online service a phone still needs.
   updates itself) answer `{"success":true,"standalone":true,"ignored":true}` — a stale tab goes
   quietly blank instead of hanging on a network timeout. The web-app update pill is not polled
   either.
+- **Upgraded installs**: the shell renders `.env` on the first boot only, so an install that came
+  from an older APK would never learn about the new flag — `PhpRuntime.upgradeEnv()` now appends
+  `EVERSHELF_STANDALONE=1` to an existing `.env` (once, keeping the household's own lines).
 - **Guarded**: `scripts/check-standalone-gate.php` (run by the loopback gate) proves that every
   blocked name is a real route, that no AI action is in the list and that the tabs marked
   `data-server-only` in `index.html` are exactly the ones `app.js` hides; the loopback gate also
