@@ -2680,7 +2680,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270101f'; // bump when translations change
+const _I18N_VERSION = '20270101g'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -24216,7 +24216,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101f';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101g';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24226,7 +24226,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270101f';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270101g';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -49895,7 +49895,7 @@ function _getMissingSetupSteps(serverSettings) {
     // Steps 1..3 only show on first run (before setup is completed/skipped)
     if (!setupDone) {
         // Step 1 — an AI provider: a Google key, or whatever `ai_configured` says is
-        // already answering (the phone's own model on a standalone install: v2.7.0).
+        // already answering (the phone's own model on a standalone install: v2.7.1).
         if (!s.gemini_key && !srv.gemini_key_set && !srv.ai_configured) missing.push(1);
         // Step 2 — Bring! credentials (only when SHOPPING_MODE=bring)
         const shoppingMode = srv.shopping_mode || s.shopping_mode || 'internal';

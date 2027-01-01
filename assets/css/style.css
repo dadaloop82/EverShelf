@@ -16860,11 +16860,11 @@ html.is-standalone [data-server-only] { display: none !important; }
    the donation is paid in the phone's own browser (assets/js/core/support.js). */
 html.is-standalone [data-standalone-hide] { display: none !important; }
 
-/* The mirror rule (v2.7.0): blocks that only exist ON the phone — the on-device AI card. */
+/* The mirror rule (v2.7.1): blocks that only exist ON the phone — the on-device AI card. */
 [data-standalone-only] { display: none !important; }
 html.is-standalone [data-standalone-only] { display: block !important; }
 
-/* ── The on-device AI (v2.7.0) ────────────────────────────────────────────────────────
+/* ── The on-device AI (v2.7.1) ────────────────────────────────────────────────────────
    One dialog, six states (offer · downloading · installed · active · error ·
    unsupported) painted by assets/js/core/local_ai.js. SHELFY's face on top, the size of
    the download on the button, one emerald action per state. */

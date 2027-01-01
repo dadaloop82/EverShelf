@@ -1,5 +1,5 @@
 /**
- * EverShelf core — the on-device AI (v2.7.0), the browser half of `LocalAi.kt`.
+ * EverShelf core — the on-device AI (v2.7.1), the browser half of `LocalAi.kt`.
  *
  * The standalone Android app can run a recipe model ON THE PHONE: no API key, no internet
  * after the download, nothing sent anywhere. Three rules this file exists to keep:
