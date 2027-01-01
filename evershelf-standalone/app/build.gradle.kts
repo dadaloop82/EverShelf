@@ -44,6 +44,14 @@ android {
             // without this filter the APK would carry an engine for phones we cannot
             // even run the payload on.
             abiFilters += "arm64-v8a"
+            // One exception, and it is not a phone: the P0-T2 probe
+            // (.github/workflows/standalone-poc.yml) builds a *debug* APK for the
+            // x86_64 emulator by staging libphp.so into src/main/jniLibs/x86_64.
+            // When that directory exists the emulator ABI has to stay in the APK,
+            // or the probe ships no PHP at all. A release build never stages it.
+            if (file("src/main/jniLibs/x86_64").isDirectory) {
+                abiFilters += "x86_64"
+            }
         }
     }
 

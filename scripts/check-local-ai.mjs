@@ -53,6 +53,10 @@ assert.match(localAi, /method == "POST" && path\.startsWith\("\/v1\/chat\/comple
 
 // 4 ── the model is downloaded, never shipped.
 assert.match(gradle, /abiFilters \+= "arm64-v8a"/, 'the AAR is filtered to the ABI the payload runs on');
+// …but not when the P0-T2 probe staged an x86_64 libphp for the emulator: without
+// that branch `gradle assembleDebug` ships no PHP and the emulator probe fails.
+assert.match(gradle, /if \(file\("src\/main\/jniLibs\/x86_64"\)\.isDirectory\)[\s\S]*?abiFilters \+= "x86_64"/,
+    'the emulator probe keeps its x86_64 ABI when it stages libphp there');
 assert.match(gradle, /implementation\("com\.google\.mediapipe:tasks-genai:/, 'MediaPipe LLM Inference is the dependency');
 assert.match(localAi, /SOURCES: List<Pair<String, String>>/, 'the model has a manifest of sources');
 assert.match(localAi, /MIN_MODEL_BYTES = 100L \* 1024 \* 1024/, 'a truncated file is not «installed»');
