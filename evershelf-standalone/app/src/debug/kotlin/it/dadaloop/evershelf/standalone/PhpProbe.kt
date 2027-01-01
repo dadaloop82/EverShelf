@@ -68,6 +68,9 @@ internal class PhpProbe(
         if (!probeCliVersion()) return false
         if (!probeModules()) return false
         if (!probeSqlite()) return false
+        // v2.7.4: the HTTPS question comes before the long shell window, so a failing run
+        // fails fast and its line is already in the transcript.
+        probeHttps()
         if (!probeHttpServer()) return false
         return true
     }
@@ -129,6 +132,107 @@ internal class PhpProbe(
             return false
         }
         return true
+    }
+
+    /**
+     * `libphp.so -n -d curl.cainfo=… -r '…'` — does the runtime reach the internet over HTTPS?
+     *
+     * v2.7.3 gave the cross-compiled PHP a CA store (`standalone/cacert.pem`, unpacked at the
+     * payload root) and points libcurl and OpenSSL at it, because `OPENSSLDIR` in the binary is
+     * the CI path it was built in and `-n` loads no php.ini: every HTTPS call the payload made
+     * failed certificate verification, and the app showed it as «non trovato» for every barcode
+     * (`barcodeHttpParallel()` → null → `{"found":false}`).
+     *
+     * The fix was proved on a desktop PHP (`curl_errno` 0 with the bundle, 77 with a bad path).
+     * This is the same question asked on Android, with the real binary, the real bundle and no
+     * php.ini. Two runs one flag apart: WITHOUT the bundle is the control (TLS must fail there
+     * — a device with no network fails both, and that is what the harness reads), WITH it the
+     * public barcode API has to answer.
+     */
+    private fun probeHttps(): Boolean {
+        val caFile = extractCaBundle()
+        if (caFile == null) {
+            log("EVPHPPROBE https:skipped (assets/payload.zip has no cacert.pem)")
+            return true      // the probe APK can be built without an embedded payload
+        }
+        val code = "\$c=curl_init('__URL__');" +
+            "curl_setopt_array(\$c,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>20," +
+            "CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_HTTPHEADER=>['User-Agent: EverShelf/1.0']]);" +
+            "\$b=curl_exec(\$c);" +
+            "echo 'errno=',curl_errno(\$c),' http=',(int)curl_getinfo(\$c,CURLINFO_HTTP_CODE)," +
+            "' len=',strlen((string)\$b),' body=',substr(str_replace(\"\\n\",' ',(string)\$b),0,80),PHP_EOL;"
+
+        // The control: same request, no bundle. `-n` means no php.ini and no CA store of its
+        // own, so this is what the app did before v2.7.3 — it must NOT verify anything.
+        val control = runCurl(code, caFile, withBundle = false, url = "https://example.com/")
+        log("EVPHPPROBE https-control:${control.output.trim().take(160)} exit=${control.exit}")
+
+        var ok = false
+        for (url in listOf(
+            "https://world.openfoodfacts.org/api/v2/product/3017620422003.json?fields=code,product_name",
+            "https://example.com/",
+        )) {
+            val result = runCurl(code, caFile, withBundle = true, url = url)
+            val line = result.output.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+            log("EVPHPPROBE https[$url]:${line.take(200)} exit=${result.exit}")
+            if (line.contains("errno=0") && line.contains("http=200")) {
+                ok = true
+                break
+            }
+        }
+        log(if (ok) "EVPHPPROBE https:ok" else "EVPHPPROBE https:fail")
+        return true
+    }
+
+    /** `cacert.pem` out of the payload asset, exactly where the shell finds it (D21). */
+    private fun extractCaBundle(): File? {
+        val target = File(filesDir, "probe-ca/cacert.pem")
+        if (target.isFile && target.length() > 1_000) return target
+        return try {
+            java.util.zip.ZipInputStream(context.assets.open("payload.zip").buffered()).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    if (entry.name.trimStart('/') == "cacert.pem") {
+                        target.parentFile?.mkdirs()
+                        target.outputStream().buffered().use { out -> zip.copyTo(out) }
+                        return target
+                    }
+                    entry = zip.nextEntry
+                }
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** One curl call through the runtime, with or without the bundle — the same flags as the shell. */
+    private fun runCurl(code: String, ca: File, withBundle: Boolean, url: String = ""): ExecResult {
+        val command = ArrayList<String>()
+        command += listOf(binary.absolutePath, "-n")
+        if (withBundle) {
+            command += listOf(
+                "-d", "curl.cainfo=${ca.absolutePath}",
+                "-d", "openssl.cafile=${ca.absolutePath}",
+            )
+        }
+        command += listOf("-r", code.replace("__URL__", url))
+        val builder = ProcessBuilder(command)
+            .redirectErrorStream(true)
+            .directory(filesDir)
+        builder.environment()["TMPDIR"] = context.cacheDir.absolutePath
+        builder.environment()["HOME"] = filesDir.absolutePath
+        if (withBundle) {
+            builder.environment()["CURL_CA_BUNDLE"] = ca.absolutePath
+            builder.environment()["SSL_CERT_FILE"] = ca.absolutePath
+        }
+        val process = builder.start()
+        val out = StringBuilder()
+        val drain = drainAsync(process, out)
+        val finished = process.waitFor(40, TimeUnit.SECONDS)
+        if (!finished) process.destroyForcibly()
+        drain.join(2_000)
+        return ExecResult(if (finished) process.exitValue() else -1, out.toString())
     }
 
     /**

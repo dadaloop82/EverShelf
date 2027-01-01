@@ -39,14 +39,23 @@
         <!-- D15: one activity, the app dies with it. Back is handled in the activity
              (page first, app last), so the legacy dispatch stays: with the platform
              OnBackInvokedCallback the callback would win and the page never hears about
-             the press. -->
+             the press.
+
+             v2.7.4: EVERY configuration change is ours to handle (the wall's list, see
+             evershelf-kiosk/…/AndroidManifest.xml). Un-declared ones — the soft keyboard
+             resizing the window while SHELFY focuses its text field, the font scale, the
+             navigation mode, the locale, the density — make Android RECREATE the activity,
+             and `onDestroy()` stops the PHP server and destroys the WebView: the app
+             restarted from the boot surface on a tap of SHELFY. `adjustResize` keeps the
+             keyboard a layout change inside the same Activity. -->
         <activity
             android:name=".StandaloneActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale|colorMode|mcc|mnc|touchscreen"
             android:enableOnBackInvokedCallback="false"
             android:exported="true"
             android:label="@string/app_name"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

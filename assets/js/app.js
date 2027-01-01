@@ -818,12 +818,31 @@ function _checkWebappUpdate() {
 // `shelfy=open` says the previous session was in the assistant when it happened. The flag is
 // spent at every boot, so it never reports a stale session.
 const SHELFY_OPEN_KEY = 'evershelf_shelfy_open';
+// v2.7.4: the same flag on disk. `sessionStorage` belongs to ONE WebView: after the shell
+// recreates the activity (the renderer died, or a configuration change rebuilt it) the page
+// starts in a new one and the answer to «was SHELFY open when it went?» was always «closed».
+// `localStorage` is the per-origin store the app already depends on, and it survives.
+const SHELFY_OPEN_KEY_DISK = 'evershelf_shelfy_open_disk';
 
 function _shelfyMarkOpen(open) {
     try {
         if (open) sessionStorage.setItem(SHELFY_OPEN_KEY, '1');
         else sessionStorage.removeItem(SHELFY_OPEN_KEY);
     } catch (e) { /* private mode / quota: the diagnostic just stays silent */ }
+    try {
+        if (open) localStorage.setItem(SHELFY_OPEN_KEY_DISK, String(Date.now()));
+        else localStorage.removeItem(SHELFY_OPEN_KEY_DISK);
+    } catch (e) { /* private mode / quota */ }
+}
+
+/** Was SHELFY open, and for how long before this boot? A stale flag (> 10 min) is not evidence. */
+function _shelfyWasOpenOnDisk() {
+    try {
+        const raw = Number(localStorage.getItem(SHELFY_OPEN_KEY_DISK) || 0);
+        return raw > 0 && (Date.now() - raw) < 10 * 60 * 1000;
+    } catch (e) {
+        return false;
+    }
 }
 
 function _logBootDiagnostics() {
@@ -834,6 +853,7 @@ function _logBootDiagnostics() {
     } catch (e) { /* older engine: the default stands */ }
     let shelfy = 'closed';
     try { if (sessionStorage.getItem(SHELFY_OPEN_KEY) === '1') shelfy = 'open'; } catch (e) {}
+    if (shelfy === 'closed' && _shelfyWasOpenOnDisk()) shelfy = 'open(prev)';
     // `b=` is the asset bundle the page actually RUNS: `v` (the semver) does not change between
     // deploys, so "my phone still shows the old sheet" was impossible to answer from the log.
     // It is the same stamp as `?v=` in `index.html` (`_I18N_VERSION`), read inside a try because
@@ -841,6 +861,9 @@ function _logBootDiagnostics() {
     let bundle = '-';
     try { bundle = _I18N_VERSION || '-'; } catch (e) { /* not reached yet */ }
     remoteLog('BOOT', `type=${navType} shelfy=${shelfy} page=${_currentPageId || '-'} v=${_loadedVersion || '-'} b=${bundle}`);
+    // Same line to the shell's log too: on the phone `data/logs/app-*.log` sits inside the app
+    // sandbox and cannot be read, while `adb logcat -s EverShelfStandalone` can (v2.7.4).
+    _kioskTrace('BOOT', `type=${navType} shelfy=${shelfy} page=${_currentPageId || '-'} v=${_loadedVersion || '-'} b=${bundle}`);
     _shelfyMarkOpen(false);
     // The wall's boot is where its renderer has died (twice at `renderer-killed-oom`, once two
     // seconds in). Three numbers at +0 / +5 / +20 s say what the page weighed on the way up, so
@@ -899,6 +922,14 @@ function _kioskTrace(tag, msg) {
         if (typeof _kioskBridge !== 'undefined' && _kioskBridge
             && typeof _kioskBridge.logEvent === 'function') {
             _kioskBridge.logEvent(String(tag || 'trace'), String(msg == null ? '' : msg));
+        }
+        // The standalone shell has the same door (v2.7.4): without it a phone restarted while
+        // SHELFY was opening left its `step=1`/`step=2` lines only in the payload's own log file,
+        // which lives inside the app sandbox and is unreadable — while `adb logcat -s
+        // EverShelfStandalone` is the one thing a household can be asked for.
+        if (typeof _standaloneBridge !== 'undefined' && _standaloneBridge
+            && typeof _standaloneBridge.logEvent === 'function') {
+            _standaloneBridge.logEvent(String(tag || 'trace'), String(msg == null ? '' : msg));
         }
     } catch (e) { /* an older APK has no logEvent(): the server line above still exists */ }
 }
@@ -2680,7 +2711,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270101i'; // bump when translations change
+const _I18N_VERSION = '20270101j'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -12644,6 +12675,20 @@ function _isKioskDevice() {
     } catch (e) {
         return false;
     }
+}
+
+/**
+ * Any home-screen app of ours — the wall (kiosk APK) or the standalone phone app.
+ *
+ * Both are an Android WebView over the same payload, and both have far less room in the
+ * renderer than a real browser tab: the wall's budgets were measured after a renderer died
+ * (`onRenderProcessGone` → the app restarts), and the phone is tighter still. What the wall
+ * refuses at boot — the ~20 MB WASM preload of the barcode engines — the phone refuses too
+ * (v2.7.4); the engines still load when the scanner starts, they just no longer sit in the
+ * renderer while the household is on the Home screen tapping SHELFY.
+ */
+function _isWebViewShell() {
+    return _isKioskDevice() || _isStandaloneApp();
 }
 
 /**
@@ -24110,9 +24155,10 @@ async function initScanner() {
         }
         // The local OCR engine is a multi-megabyte WASM module and every OCR path awaits it itself
         // (`_ensureTesseractWorker()` at the top of each pass): warming it 400 ms after the camera
-        // starts is a spike while the household is still aiming. A kiosk loads it when a pass
-        // really needs it — the same rule the boot preload already follows.
-        if (!_tesseractWorker && !_isKioskDevice()) setTimeout(() => _ensureTesseractWorker().catch(() => {}), 400);
+        // starts is a spike while the household is still aiming. A home-screen app (kiosk or the
+        // standalone phone, `_isWebViewShell()`) loads it when a pass really needs it — the same
+        // rule the boot preload already follows.
+        if (!_tesseractWorker && !_isWebViewShell()) setTimeout(() => _ensureTesseractWorker().catch(() => {}), 400);
         _updateScanAiButton();
         
     } catch (err) {
@@ -24216,7 +24262,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101i';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101j';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24226,7 +24272,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270101i';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270101j';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -24325,7 +24371,11 @@ function _ensureBarcodeEngines() {
 function preloadBarcodeEngines() {
     if (_barcodeEnginesPreloadStarted) return;
     _barcodeEnginesPreloadStarted = true;
-    if (_isKioskDevice()) return;
+    // Neither home-screen app preloads them at boot (v2.7.4, see `_isWebViewShell()`): the
+    // scanner loads exactly the same engines when the camera starts (`_ensureBarcodeEngines()`
+    // in the start path), so the only thing the preload buys a phone is a heavier renderer
+    // while the household is tapping SHELFY.
+    if (_isWebViewShell()) return;
     const run = () => {
         _ensureBarcodeEngines().catch(() => {});
         _ensureTesseractWorker().catch(() => {});
@@ -27889,10 +27939,16 @@ async function _resolveBarcodeLookup(barcode, op) {
     // `stage` ignores it and answers everything in the first call; the later steps then find the
     // miss already recorded and come back at once.
     const ask = (stage) => _apiFetchJson('resolve_barcode', { barcode: key, stage }, 'GET', null, {}, _BARCODE_LOOKUP_TIMEOUT_MS, controller);
+    // v2.7.4: the reason the live catalogues were silent arrives on the `online` step, and the
+    // next steps (ai, fallback) are asked only to complete the answer — they never touch the
+    // network, so they answer without a `diag`. Keep the first one: the miss we return is the
+    // LAST step's body, and without this the reason was dropped exactly when it mattered.
+    let netDiag = null;
     const checked = (res) => {
         if (res?.error || typeof res?.found !== 'boolean') {
             throw new Error(res?.error || 'Invalid barcode lookup response');
         }
+        if (!netDiag && res?.diag) netDiag = res.diag;
         return res;
     };
     const step = (stage) => {
@@ -27918,6 +27974,9 @@ async function _resolveBarcodeLookup(barcode, op) {
             result = checked(await ask('fallback'));
             if (op && _scanLookup !== op) return null;
         }
+    }
+    if (!result?.found && netDiag && !result.diag) {
+        result = { ...result, diag: netDiag };
     }
     // Only a HIT is remembered. A miss used to stay in the session map for the whole visit,
     // so a code the household typed onto a product by hand kept answering «not found» until a
@@ -28000,6 +28059,29 @@ function _scheduleScanResume(delay) {
         resumeScanner();
     };
     _scanResumeTimer = setTimeout(tryResume, wait);
+}
+
+/**
+ * The small-print line under «non trovato» when the payload said WHY it found nothing (v2.7.4).
+ *
+ * A barcode lookup that fails for a transport reason — no CA store, no DNS, no network — and a
+ * code no catalogue knows both ended up as the same sentence, so a phone whose HTTPS calls
+ * could not verify a certificate answered «non trovato» for every product and said nothing
+ * else. The payload now answers `{found:false, diag:{errno, host}}`; this turns the errno into
+ * the one line the household reads (same shape as the other peripheral reasons: WHAT is
+ * broken in words, the engine's own numbers after the dot).
+ */
+function _barcodeMissDiagMessage(result) {
+    const diag = result && result.diag;
+    if (!diag) return '';
+    const errno = Number(diag.errno || 0);
+    const host = String(diag.host || '');
+    // curl: 60 = peer certificate cannot be authenticated, 77 = problem with the CA bundle,
+    // 6 = host not resolved, 5 = proxy not resolved, 28 = timeout, 7 = could not connect.
+    const key = (errno === 60 || errno === 77) ? 'diag.barcode_tls'
+        : ((errno === 5 || errno === 6) ? 'diag.barcode_dns'
+        : (errno === 28 ? 'diag.barcode_timeout' : 'diag.barcode_offline'));
+    return _techReasonText(key, `net_errno=${errno}${host ? ' ' + host : ''}`);
 }
 
 /** Say it once, stand still for a moment, and keep the two honest doors: try again, or write it in. */
@@ -28158,8 +28240,9 @@ async function onBarcodeDetected(barcode) {
 
         // ONE answer, with «🔄 Riprova»: the toast used to be re-shown (and the phone re-vibrated)
         // on every confirmation while the pack stayed in frame. It also pauses the decoder — see
-        // `_scanReportNotFound()` — so the camera must NOT be resumed right here.
-        _scanReportNotFound(code);
+        // `_scanReportNotFound()` — so the camera must NOT be resumed right here. The reason the
+        // live catalogues were silent travels with it when there is one (v2.7.4).
+        _scanReportNotFound(code, _barcodeMissDiagMessage(result));
         _setScanHudState('idle');
         _setScanStatus(t('scan.status_scanning'), '', '');
     } catch (err) {

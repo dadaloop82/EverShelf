@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.7.3-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.7.4-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,16 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.7.4 — the phone stops restarting on SHELFY, and says why a barcode found nothing.** Two
+reports from the phone right after 2.7.3. Tapping SHELFY made the app restart: the standalone
+shell declared only half of Android's configuration changes, so the soft keyboard that opens
+over SHELFY's text field **recreated the activity** — and `onDestroy()` stops the PHP server
+and destroys the WebView, i.e. a full restart from the boot screen. The list is now the wall's
+(it declares every change) plus `adjustResize`. And a scanned barcode that found nothing now
+prints the reason in small print under «non trovato» (`net_errno=77
+world.openfoodfacts.org`) instead of the same sentence a genuinely unknown code gives: the
+payload reports the transport failure and logs it, the app shows it.
 
 **v2.7.3 — the phone can look a barcode up again, SHELFY no longer takes the app down.** The
 cross-compiled PHP inside the standalone app had **no CA store**, so every HTTPS call it made

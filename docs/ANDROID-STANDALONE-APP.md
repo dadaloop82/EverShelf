@@ -450,6 +450,48 @@ Two reports from the phone after 2.7.2.
   `backdrop-filter` over the dashboard is the heaviest frame in the app and the reason the
   renderer of a wall did not survive the SHELFY sheet.
 
+### 6.2.8 The phone restarted on SHELFY, and a miss says why now (v2.7.4)
+
+Two reports from the same phone right after 2.7.3.
+
+- **Tapping SHELFY restarted the app.** `StandaloneActivity` declared five configuration changes
+  — `orientation|screenSize|screenLayout|keyboardHidden|uiMode` — while the wall declares
+  sixteen (see `evershelf-kiosk/…/AndroidManifest.xml`). A phone's WebView has **no Web Speech
+  engine**, so `_captureSyncMicAvailability()` opens the sheet's text field and
+  `_openCaptureSheetInner()` focuses it 80 ms later; the soft keyboard resizes the window and
+  Android reports the undeclared change (`smallestScreenSize`, `keyboard`, `navigation`,
+  `density`, `fontScale`, `locale`, …). An undeclared change **recreates the activity**, and
+  `onDestroy()` stops the PHP server and destroys the WebView: the app came back from the boot
+  surface with a fresh runtime — «l'app si riavvia». The manifest now carries the wall's full
+  list plus `windowSoftInputMode="adjustResize"` (a keyboard is a layout change inside the same
+  Activity, not a new Activity). The activity also logs its own lifecycle
+  (`create saved=…`, `config-change …`, `destroy changingConfigurations=…`, `recreate: the
+  WebView renderer is gone`) so `adb logcat -s EverShelfStandalone` tells a dead renderer from a
+  shell restart; `_kioskTrace()` and `_logBootDiagnostics()` write to that log too through
+  `StandaloneBridge.logEvent()`, and the «SHELFY was open» flag lives on disk
+  (`evershelf_shelfy_open_disk`) because a recreated WebView starts with an empty
+  `sessionStorage` and always answered «closed».
+  The phone also inherits the wall's boot budget: `preloadBarcodeEngines()` and the Tesseract
+  warm-up 400 ms after the camera starts skip any home-screen app (`_isWebViewShell()` =
+  kiosk || standalone). ~20 MB of WASM parked in the renderer is what the wall lost its renderer
+  to; the scanner loads the same engines when the camera starts, so scanning is unchanged.
+- **A barcode miss could not be told from a broken network.** `barcodeHttpParallel()` swallowed
+  every transport failure: an unreachable catalogue and an unknown code both became
+  `{"found":false}` and «non trovato», and nothing was logged. It now keeps `errno` / `error` /
+  `url` per failed transfer (`barcodeHttpOutcome()`), `barcodeResolveExternal()` logs
+  `barcode_http_failed` with host and errno, and the miss carries `diag:{errno,host}` to the
+  scan page, which prints it in small print under the sentence
+  (`diag.barcode_tls` / `_dns` / `_timeout` / `_offline` in all seven locales, with
+  `net_errno=77 world.openfoodfacts.org` after the dot). A catalogue that **answered** — even a
+  404 — reports no `diag`: an unknown code is not a failure.
+- **CI now asks the HTTPS question on a device.** `PhpProbe.probeHttps()` runs
+  `libphp.so -n -d curl.cainfo=… -r '…'` twice, one flag apart: without the bundle as the
+  control (TLS must fail — a device with no network fails both, which the two lines tell
+  apart), with the payload's `cacert.pem` against Open Food Facts and `https://example.com/`.
+  `scripts/standalone-poc-emulator.sh` asserts `EVPHPPROBE https:ok`, and
+  `.github/workflows/standalone-poc.yml` builds the payload before the probe APK so the probe
+  reads the real `cacert.pem` out of `assets/payload.zip`.
+
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run
 the PHP/SQLite logic, AI server routes, cron, imports and file APIs. The standalone app needs

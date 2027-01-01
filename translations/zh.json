@@ -3594,7 +3594,11 @@
     "camera_denied": "浏览器或系统拒绝了摄像头权限。",
     "camera_none": "此设备没有可用的摄像头。",
     "camera_error": "摄像头未提供视频流（浏览器或驱动错误）。",
-    "speaker_tts": "浏览器未提供 speechSynthesis：无法播放语音。"
+    "speaker_tts": "浏览器未提供 speechSynthesis：无法播放语音。",
+    "barcode_tls": "HTTPS 调用未能验证证书：运行时缺少有效的证书颁发机构存储。",
+    "barcode_dns": "目录的域名无法解析：没有 DNS 或网络无响应。",
+    "barcode_timeout": "目录未及时响应：网络缓慢或不可用。",
+    "barcode_offline": "无法连接到目录：没有网络或主机不可达。"
   },
   "location_altro": {
     "removed": "“其他”位置已移除：{n} 个产品已移至“{to}”。"

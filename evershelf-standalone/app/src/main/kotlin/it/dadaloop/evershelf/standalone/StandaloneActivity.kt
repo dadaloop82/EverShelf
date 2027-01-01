@@ -114,6 +114,13 @@ class StandaloneActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // v2.7.4: a recreation is indistinguishable from a restart for the household, and
+        // until now nothing recorded WHICH one it was. One line per creation says whether the
+        // activity came back from a saved state, and the configuration change that caused it
+        // is logged by `onConfigurationChanged()` — the manifest declares every change, so
+        // this line appearing after a key press means the list is missing one.
+        Log.i(TAG, "create saved=${savedInstanceState != null}" +
+            " renderer-restarts=${rendererRestarts.size}")
         // D13: no remote debugging on a release build.
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         WebView.setWebContentsDebuggingEnabled(debuggable)
@@ -679,7 +686,10 @@ class StandaloneActivity : Activity() {
                 val delay = if (throttled) 20_000L else 600L
                 Log.w(TAG, "renderer ${if (crashed) "crashed" else "killed (OOM)"}" +
                     " priority=$priority restarts10min=${rendererRestarts.size} restart_in=${delay}ms")
-                main.postDelayed({ recreate() }, delay)
+                main.postDelayed({
+                    Log.i(TAG, "recreate: the WebView renderer is gone (page reloads from scratch)")
+                    recreate()
+                }, delay)
                 return true
             }
         }
@@ -1357,7 +1367,23 @@ class StandaloneActivity : Activity() {
         false
     }
 
+    /**
+     * A configuration change we declared in the manifest: the same Activity, the same WebView,
+     * the same PHP server. Logged because its ABSENCE (a `create` line right after a tap, with
+     * no `config-change` before it) is what tells a renderer crash from a shell restart.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Log.i(TAG, "config-change orientation=${newConfig.orientation}" +
+            " screenWidthDp=${newConfig.screenWidthDp} screenHeightDp=${newConfig.screenHeightDp}" +
+            " smallestWidthDp=${newConfig.smallestScreenWidthDp}" +
+            " fontScale=${newConfig.fontScale} densityDpi=${newConfig.densityDpi}" +
+            " keyboardHidden=${newConfig.keyboardHidden} hardKeyboard=${newConfig.keyboard}")
+    }
+
     override fun onDestroy() {
+        Log.i(TAG, "destroy changingConfigurations=$isChangingConfigurations" +
+            " finishing=$isFinishing")
         main.removeCallbacks(stopRunnable)
         // A boot dialog still up (a worker is waiting on it) would leak the window.
         runCatching { bootDialog?.dismiss() }

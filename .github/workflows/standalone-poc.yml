@@ -100,6 +100,20 @@ jobs:
           install -D -m 0644 phplib/libphp.so \
             evershelf-standalone/app/src/main/jniLibs/x86_64/libphp.so
 
+      - name: Build the payload (the probe reads `cacert.pem` from it)
+        # v2.7.4: `PhpProbe.probeHttps()` unpacks `cacert.pem` out of `assets/payload.zip`,
+        # exactly where the shell finds it, and asks the runtime to reach Open Food Facts over
+        # HTTPS. Without this asset the HTTPS step is skipped and the one question the last
+        # release could not answer on a device stays unanswered.
+        run: |
+          set -euo pipefail
+          bash scripts/build-standalone-payload.sh
+          ls -l dist/payload.zip
+          install -D -m 0644 dist/payload.zip \
+            evershelf-standalone/app/src/main/assets/payload.zip
+          unzip -l dist/payload.zip | grep -qE ' cacert\.pem$' \
+            || { echo "::error::payload.zip does not carry cacert.pem"; exit 1; }
+
       - name: Set up JDK 17
         uses: actions/setup-java@v6.3.0
         with:
