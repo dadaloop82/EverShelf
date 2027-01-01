@@ -3594,7 +3594,11 @@
     "camera_denied": "Camera permission denied by the browser or the system.",
     "camera_none": "No camera available on this device.",
     "camera_error": "The camera did not deliver a stream (browser or driver error).",
-    "speaker_tts": "The browser does not expose speechSynthesis: no voice can be played."
+    "speaker_tts": "The browser does not expose speechSynthesis: no voice can be played.",
+    "barcode_tls": "The HTTPS calls did not verify the certificate: the runtime has no valid certificate authority store.",
+    "barcode_dns": "The catalogue name does not resolve: no DNS, or the network is not answering.",
+    "barcode_timeout": "The catalogue did not answer in time: slow or missing network.",
+    "barcode_offline": "No connection to the catalogue: no network, or the host is unreachable."
   },
   "location_altro": {
     "removed": "The “Other” location is gone: {n} products moved to “{to}”."

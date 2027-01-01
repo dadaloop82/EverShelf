@@ -4891,6 +4891,8 @@ function barcodeHttpParallel(array $requests, int $timeoutSec = 4, ?array $early
     }
     $out = array_fill_keys(array_keys($requests), null);
     $done = [];
+    $failures = [];
+    $answered = 0;
     $abortEarly = false;
     $running = null;
     do {
@@ -4910,7 +4912,22 @@ function barcodeHttpParallel(array $requests, int $timeoutSec = 4, ?array $early
             $done[$key] = true;
             $body = curl_multi_getcontent($ch);
             $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            if ($code > 0) {
+                $answered++;   // a catalogue replied: 200 with a product, or 404 for an unknown code
+            }
             $out[$key] = ($body !== false && $body !== '' && $code >= 200 && $code < 300) ? $body : null;
+            if ($out[$key] === null && curl_errno($ch) !== 0) {
+                // Why it failed is a fact worth keeping (v2.7.4): a transport failure (no CA
+                // store, no DNS, no network) and "the catalogue does not know this code" both
+                // ended up as «non trovato», so a phone with a broken TLS trust store said
+                // «not found» for every barcode and the log said nothing at all. Only a real
+                // errno is recorded: an HTTP 404 is an ANSWER («unknown code»), not a failure.
+                $failures[$key] = [
+                    'errno' => curl_errno($ch),
+                    'error' => curl_error($ch),
+                    'url'   => $requests[$key],
+                ];
+            }
             if ($out[$key] !== null && isset($earlySet[$key])) {
                 $abortEarly = true;
             }
@@ -4932,10 +4949,131 @@ function barcodeHttpParallel(array $requests, int $timeoutSec = 4, ?array $early
             if ($out[$key] === null && $body !== false && $body !== '' && $code >= 200 && $code < 300) {
                 $out[$key] = $body;
             }
+            if ($out[$key] === null && curl_errno($ch) !== 0) {
+                $failures[$key] = [
+                    'errno' => curl_errno($ch),
+                    'error' => curl_error($ch),
+                    'url'   => $requests[$key],
+                ];
+            }
         }
         curl_multi_remove_handle($mh, $ch);
     }
+    barcodeHttpOutcome(['failed' => $failures, 'answered' => $answered]);
     return $out;
+}
+
+/**
+ * What the last `barcodeHttpParallel()` call met on the wire.
+ *
+ * `failed`   key => errno/error/url for the transfers that never got a certificate-verified
+ *            answer (no CA store, no DNS, no network, timeout);
+ * `answered` how many of them the remote end actually replied to (HTTP 200 or 404 — a 404 is
+ *            an ANSWER: the catalogue does not know this code).
+ *
+ * A static holder on purpose: `barcodeHttpParallel()` has callers that only want the bodies
+ * (the offline catalogue sync), and `barcodeResolveExternal()` needs the *reason* to tell an
+ * unknown product from an unreachable catalogue (v2.7.4). Pass an array to replace it,
+ * nothing to read it.
+ *
+ * @param array{failed?:array<string,array{errno:int,error:string,url:string}>,answered?:int}|null $replace
+ * @return array{failed:array<string,array{errno:int,error:string,url:string}>,answered:int}
+ */
+function barcodeHttpOutcome(?array $replace = null): array
+{
+    static $last = ['failed' => [], 'answered' => 0];
+    if ($replace !== null) {
+        $last = [
+            'failed'   => $replace['failed'] ?? [],
+            'answered' => (int)($replace['answered'] ?? 0),
+        ];
+    }
+    return $last;
+}
+
+/**
+ * The documented reason a barcode lookup came back with nothing, or null.
+ *
+ * Kept in one place for the whole request so `resolveBarcode()` can put it in the JSON of a
+ * miss (`diag`, read by assets/js/app.js and printed in small print under «non trovato»).
+ */
+function barcodeMissDiag(?array $replace = null, bool $reset = false): ?array
+{
+    static $diag = null;
+    if ($reset) {
+        $diag = null;
+    } elseif ($replace !== null) {
+        $diag = $replace;
+    }
+    return $diag;
+}
+
+/**
+ * The JSON body of a barcode lookup that found nothing.
+ *
+ * `stage` names the step the scan page is on, `extra` carries what the step itself says
+ * (`ai_fallback`), and `diag` — only when there is one — the transport reason the live
+ * catalogues were silent (v2.7.4). Written once so every miss has the same shape.
+ *
+ * @param array<string,mixed> $extra
+ * @return array<string,mixed>
+ */
+function barcodeMissPayload(string $stage = '', array $extra = []): array
+{
+    $out = ['found' => false, 'source' => 'none'];
+    if ($stage !== '') {
+        $out['stage'] = $stage;
+    }
+    $out += $extra;
+    $diag = barcodeMissDiag();
+    if ($diag !== null) {
+        $out['diag'] = $diag;
+    }
+    return $out;
+}
+
+/**
+ * Map a curl errno to the one line that explains it: the household sees WHAT is broken, the
+ * numbers stay (`net_errno=77`), and nobody has to guess why a scan found nothing.
+ */
+function barcodeMissDiagFromFailures(string $barcode): ?array
+{
+    $outcome = barcodeHttpOutcome();
+    // A catalogue answered (even a 404): the code is simply unknown, and there is no failure
+    // to explain. Only a lookup where NOTHING replied has a reason worth showing.
+    if (($outcome['answered'] ?? 0) > 0) {
+        return null;
+    }
+    $failures = $outcome['failed'] ?? [];
+    if (!$failures) {
+        return null;
+    }
+    // The first OFF mirror to fail is the one the household is waiting on; its reason wins
+    // over a timeout on an optional source (`upc`, opt-in).
+    $first = null;
+    foreach ($failures as $entry) {
+        $host = (string)(parse_url((string)($entry['url'] ?? ''), PHP_URL_HOST) ?: '');
+        if ($host !== '' && str_ends_with($host, 'openfoodfacts.org')) {
+            $first = $entry;
+            break;
+        }
+    }
+    $first = $first ?? reset($failures);
+    $host = (string)(parse_url((string)($first['url'] ?? ''), PHP_URL_HOST) ?: '');
+    $diag = [
+        'errno' => (int)($first['errno'] ?? 0),
+        'host'  => $host,
+    ];
+    barcodeMissDiag($diag);
+    EverLog::warn('barcode lookup: no catalogue answered', [
+        'event'   => 'barcode_http_failed',
+        'barcode' => $barcode,
+        'errno'   => $diag['errno'],
+        'error'   => substr((string)($first['error'] ?? ''), 0, 160),
+        'host'    => $host,
+        'tried'   => count($failures),
+    ]);
+    return $diag;
 }
 
 /** Ordered language tags for an Open Food Facts product: requested locale, then English/Italian. */
@@ -5170,6 +5308,7 @@ function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = f
     if ($barcode === '' || barcodeIsInStoreRange($barcode)) {
         return null;
     }
+    barcodeMissDiag(null, true);   // one lookup per request: a stale reason would lie
 
     // The product name/ingredients follow the household's language (issue #346); cached rows
     // remember which language they were fetched in, so an English install does not replay an
@@ -5298,6 +5437,11 @@ function barcodeResolveExternal(PDO $db, string $barcode, bool $forceRefresh = f
         }
     }
 
+    // No live catalogue answered. Keep WHY before returning the miss: `resolveBarcode()` puts
+    // it in the JSON as `diag`, so a phone whose HTTPS trust store is broken says so in small
+    // print under «non trovato» instead of looking like a product nobody has ever heard of.
+    barcodeMissDiagFromFailures($barcode);
+
     // `online` asked the live catalogues only: the model is the next question, not this one.
     if ($phase === 'online') {
         return null;
@@ -5404,12 +5548,9 @@ function resolveBarcode(PDO $db): void {
                 return;
             }
             // `ai_fallback` says whether a next question exists at all: the model is opt-in.
-            echo json_encode([
-                'found'       => false,
-                'source'      => 'none',
-                'stage'       => 'local',
+            echo json_encode(barcodeMissPayload('local', [
                 'ai_fallback' => barcodeAiFallbackEnabled() && !barcodeIsInStoreRange($barcode),
-            ]);
+            ]));
             return;
         }
     }
@@ -5422,7 +5563,7 @@ function resolveBarcode(PDO $db): void {
             echo json_encode($answer, JSON_UNESCAPED_UNICODE);
             return;
         }
-        echo json_encode(['found' => false, 'source' => 'none', 'stage' => $stage]);
+        echo json_encode(barcodeMissPayload($stage));
         return;
     }
 
@@ -5432,7 +5573,7 @@ function resolveBarcode(PDO $db): void {
         return;
     }
 
-    echo json_encode(['found' => false, 'source' => 'none']);
+    echo json_encode(barcodeMissPayload());
 }
 
 function barcodeCatalogSyncAction(PDO $db): void {
@@ -5523,7 +5664,7 @@ function lookupBarcode(): void {
         return;
     }
 
-    echo json_encode(['found' => false, 'source' => 'none']);
+    echo json_encode(barcodeMissPayload());
 }
 
 /**

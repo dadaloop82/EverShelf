@@ -3594,7 +3594,11 @@
     "camera_denied": "Kameraberechtigung vom Browser oder System verweigert.",
     "camera_none": "Keine Kamera auf diesem Gerät verfügbar.",
     "camera_error": "Die Kamera hat keinen Stream geliefert (Browser- oder Treiberfehler).",
-    "speaker_tts": "Der Browser stellt speechSynthesis nicht bereit: es kann keine Stimme abgespielt werden."
+    "speaker_tts": "Der Browser stellt speechSynthesis nicht bereit: es kann keine Stimme abgespielt werden.",
+    "barcode_tls": "Die HTTPS-Aufrufe konnten das Zertifikat nicht prüfen: der Runtime fehlt ein gültiger Zertifizierungsstellen-Speicher.",
+    "barcode_dns": "Der Name des Katalogs lässt sich nicht auflösen: kein DNS oder das Netz antwortet nicht.",
+    "barcode_timeout": "Der Katalog hat nicht rechtzeitig geantwortet: Netz langsam oder nicht vorhanden.",
+    "barcode_offline": "Keine Verbindung zum Katalog: kein Netz oder der Host ist nicht erreichbar."
   },
   "location_altro": {
     "removed": "Der Ort „Sonstiges“ wurde entfernt: {n} Produkte sind nach „{to}“ verschoben."

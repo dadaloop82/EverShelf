@@ -3594,7 +3594,11 @@
     "camera_denied": "Autorisation de la caméra refusée par le navigateur ou le système.",
     "camera_none": "Aucune caméra disponible sur cet appareil.",
     "camera_error": "La caméra n'a pas fourni de flux (erreur du navigateur ou du pilote).",
-    "speaker_tts": "Le navigateur n'expose pas speechSynthesis : aucune voix ne peut être lue."
+    "speaker_tts": "Le navigateur n'expose pas speechSynthesis : aucune voix ne peut être lue.",
+    "barcode_tls": "Les appels HTTPS n'ont pas pu vérifier le certificat : le runtime n'a pas de magasin d'autorités de certification valide.",
+    "barcode_dns": "Le nom du catalogue ne se résout pas : pas de DNS ou le réseau ne répond pas.",
+    "barcode_timeout": "Le catalogue n'a pas répondu à temps : réseau lent ou absent.",
+    "barcode_offline": "Aucune connexion au catalogue : pas de réseau ou hôte injoignable."
   },
   "location_altro": {
     "removed": "L’emplacement « Autre » n’existe plus : {n} produits ont été déplacés vers « {to} »."

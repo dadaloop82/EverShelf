@@ -94,6 +94,12 @@ check 'EVPHPPROBE cli-version:PHP 8\.'  'libphp.so did not report a PHP 8 versio
 check 'EVPHPPROBE modules:ok'           'the D7 extension set is incomplete in the binary'
 check 'EVPHPPROBE pdo:driver=sqlite'    'PDO could not write SQLite inside the app sandbox'
 check 'EVPHPPROBE http-status:200'      'the CLI server did not answer the HTTP request'
+# v2.7.4: the runtime reaches the internet over HTTPS on a device, with the payload's CA
+# bundle (`cacert.pem`). Without this line the app answers «non trovato» for every barcode:
+# `OPENSSLDIR` in the cross-compiled binary is the CI path it was built in, `-n` loads no
+# php.ini, and every certificate check failed. A red line here is either the CA bundle or the
+# emulator's network — the `https-control:` line next to it tells the two apart.
+check 'EVPHPPROBE https:ok'             'libphp.so could not reach Open Food Facts over HTTPS (CA bundle or network)'
 check 'EVPHPPROBE RESULT:PASS'          'the probe reported FAIL'
 
 [ "$HTTP_CODE" = "200" ] || { echo "::error::curl through adb forward got HTTP $HTTP_CODE"; fail=1; }

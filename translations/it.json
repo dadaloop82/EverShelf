@@ -3594,7 +3594,11 @@
     "camera_denied": "Permesso fotocamera negato dal browser o dal sistema.",
     "camera_none": "Nessuna fotocamera disponibile sul dispositivo.",
     "camera_error": "La fotocamera non ha consegnato lo stream (errore del browser o del driver).",
-    "speaker_tts": "Il browser non espone speechSynthesis: nessuna voce può essere riprodotta."
+    "speaker_tts": "Il browser non espone speechSynthesis: nessuna voce può essere riprodotta.",
+    "barcode_tls": "Le chiamate HTTPS non hanno verificato il certificato: nel runtime manca un archivio di autorità (CA) valido.",
+    "barcode_dns": "Il nome del catalogo non si risolve: manca il DNS o la rete non risponde.",
+    "barcode_timeout": "Il catalogo non ha risposto in tempo: rete lenta o assente.",
+    "barcode_offline": "Nessuna connessione verso il catalogo: rete assente o host non raggiungibile."
   },
   "location_altro": {
     "removed": "La locazione «Altro» non esiste più: {n} prodotti sono stati spostati in «{to}»."
