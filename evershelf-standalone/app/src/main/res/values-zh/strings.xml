@@ -17,6 +17,7 @@
     <string name="splash_step_requirements">启动条件</string>
     <string name="splash_step_app_update">应用更新</string>
     <string name="splash_step_evershelf_update">EverShelf 更新</string>
+    <string name="splash_step_local_ai">手机本地 AI</string>
     <string name="splash_step_runtime">PHP 引擎</string>
     <string name="splash_step_ui">界面</string>
     <string name="splash_checks_ok">已通过 %1$d 项检查</string>
@@ -25,6 +26,14 @@
     <string name="splash_update_available">有 %1$s 可用</string>
     <string name="splash_web_pending">%1$s 已发布 — 点击查看新功能</string>
     <string name="splash_web_pending_apk">%1$s 已发布 — 应用更新已包含它</string>
+    <string name="splash_local_ai_active">已启用</string>
+    <string name="splash_local_ai_installed">模型已下载</string>
+    <string name="splash_local_ai_downloading">正在下载… %1$d%%</string>
+    <string name="splash_local_ai_offered">可在「设置」中开启</string>
+    <string name="splash_local_ai_unavailable">不可用</string>
+    <string name="splash_local_ai_ram">内存 %1$s GB，需要 3 GB</string>
+    <string name="splash_local_ai_storage">可用 %1$d MB，需要 1500 MB</string>
+    <string name="splash_local_ai_abi">需要 64 位 ARM 处理器</string>
     <string name="splash_runtime_prepare">正在准备服务器…</string>
     <string name="splash_runtime_extract">正在解压应用文件…</string>
     <string name="splash_runtime_server">正在启动本地服务器…</string>
@@ -55,6 +64,13 @@
     <string name="update_permission_title">允许安装应用</string>
     <string name="update_permission_message">EverShelf 需要你的许可才能安装自己的更新。</string>
     <string name="update_permission_open">打开设置</string>
+    <string name="update_permission_needed">缺少安装更新所需的权限</string>
+    <string name="update_exit">关闭应用</string>
+    <string name="update_halted">EverShelf %1$s 正在安装。\n\n请在 Android 的窗口中确认：应用会自动关闭，之后重新打开即可。</string>
+
+    <string name="local_ai_ask_title">手机上的 AI</string>
+    <string name="local_ai_ask_message">这台手机可以自己运行菜谱模型：不需要密钥，不需要联网，数据不会离开这里。\n\n只需下载一次（%1$d MB），随时可以关闭。</string>
+    <string name="local_ai_ask_download">下载（%1$d MB）</string>
 
     <string name="error_start">EverShelf 无法启动。\n\n%s</string>
     <string name="error_unsupported_abi">此版本 EverShelf 仅支持 64 位 ARM 手机。\n\n此设备报告：%s</string>

@@ -55,6 +55,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import org.json.JSONObject
 
 /**
  * The one screen of the standalone app (todo/STANDALONE-APP-PLAN.md P2-T3).
@@ -65,8 +66,9 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * Before the first frame of that payload there is the boot surface (2.6.0): a branded
  * emerald screen that names what the app is doing — requirements of this device, app
- * update, EverShelf update, PHP engine, interface — with the version, the build date and
- * the project link. It covers the WebView, so it MUST be hidden when the page is in.
+ * update, EverShelf update, the phone's own AI, PHP engine, interface — with the version,
+ * the build date and the project link. It covers the WebView, so it MUST be hidden when the
+ * page is in.
  */
 class StandaloneActivity : Activity() {
 
@@ -76,7 +78,7 @@ class StandaloneActivity : Activity() {
     private lateinit var root: FrameLayout
     /** The boot/error surface. It covers the WebView, so it MUST be hidden on page load. */
     private lateinit var splash: ScrollView
-    /** The five rows of the boot checklist (hidden while a failure is on screen). */
+    /** The six rows of the boot checklist (hidden while a failure is on screen). */
     private lateinit var stepsBox: LinearLayout
     private lateinit var errorBox: LinearLayout
     private lateinit var errorMessage: TextView
@@ -85,6 +87,7 @@ class StandaloneActivity : Activity() {
     private lateinit var stepRequirements: SplashStep
     private lateinit var stepAppUpdate: SplashStep
     private lateinit var stepEvershelf: SplashStep
+    private lateinit var stepLocalAi: SplashStep
     private lateinit var stepRuntime: SplashStep
     private lateinit var stepUi: SplashStep
 
@@ -114,6 +117,9 @@ class StandaloneActivity : Activity() {
 
         runtime = PhpRuntime(applicationContext)
         localAi = LocalAi(applicationContext, runtime)
+        // v2.7.2: the shell may have asked about the model on a previous boot — the payload
+        // reads the answer as `status().asked` and does not ask the same thing again.
+        localAi.bootAsked = localAiAsked()
         buildUi()
         // Only now: `window.insetsController` dereferences the DecorView, which PhoneWindow
         // creates inside installDecor() — i.e. when setContentView() runs. Asking for it
@@ -315,7 +321,7 @@ class StandaloneActivity : Activity() {
     // ── the boot surface ───────────────────────────────────────────────────────
 
     /**
-     * The emerald screen of 2.6.0: brand, version and build date, the five steps the app
+     * The emerald screen of 2.6.0: brand, version and build date, the six steps the app
      * goes through, the project link — and, when something fails, the error with its two
      * buttons in the same place (no second screen, no white flash).
      *
@@ -380,7 +386,7 @@ class StandaloneActivity : Activity() {
                 11f, getColor(R.color.splash_text_faint)).apply { setPadding(0, dp(2), 0, 0) })
         }
 
-        // The checklist: five rows that fill in as the boot goes on.
+        // The checklist: six rows that fill in as the boot goes on.
         stepsBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -390,9 +396,10 @@ class StandaloneActivity : Activity() {
         stepRequirements = SplashStep(R.string.splash_step_requirements)
         stepAppUpdate = SplashStep(R.string.splash_step_app_update)
         stepEvershelf = SplashStep(R.string.splash_step_evershelf_update)
+        stepLocalAi = SplashStep(R.string.splash_step_local_ai)
         stepRuntime = SplashStep(R.string.splash_step_runtime)
         stepUi = SplashStep(R.string.splash_step_ui)
-        listOf(stepRequirements, stepAppUpdate, stepEvershelf, stepRuntime, stepUi)
+        listOf(stepRequirements, stepAppUpdate, stepEvershelf, stepLocalAi, stepRuntime, stepUi)
             .forEach { stepsBox.addView(it.row) }
         content.addView(stepsBox)
 
@@ -811,10 +818,13 @@ class StandaloneActivity : Activity() {
 
     /**
      * The boot, in the order the splash lists it: can this device run EverShelf, is there a
-     * newer APK, is there a newer EverShelf, then the PHP runtime and the page.
+     * newer APK, is there a newer EverShelf, can this phone run the model, then the PHP
+     * runtime and the page.
      *
      * Runs on a worker thread. The two update checks are the only blocking network calls the
      * app makes outside the WebView, and each carries its own timeout (see UpdateChecker).
+     * A newer APK ENDS the boot here (v2.7.2): everything after this point belongs to the
+     * version that is about to be replaced.
      */
     private fun runBootSequence() {
         // 1 — the device.
@@ -857,10 +867,24 @@ class StandaloneActivity : Activity() {
                 append("\n\n")
                 append(release.changelog.ifBlank { getString(R.string.update_no_changelog) })
             }
+            // v2.7.2 — the boot STOPS here. It used to go on while the installer was about to
+            // replace this very process: the PHP runtime unpacked and started, the page
+            // loaded, and the system dialog then killed the app in the middle of it; «Più
+            // tardi» left the phone on an old payload with the update forgotten. A phone
+            // cannot be two versions at once: from here the install is the only way forward.
             val install = askOnUi(
                 getString(R.string.update_title, release.version), message,
-                getString(R.string.update_install), getString(R.string.update_later))
-            if (install) applyUpdate(release)
+                getString(R.string.update_install), getString(R.string.update_exit))
+            if (!install) {
+                // «Chiudi l'app»: not now means not this boot — nothing of the old payload
+                // starts, and the next launch asks again.
+                runOnUiThread { exitApp() }
+                return
+            }
+            val failure = applyUpdate(release)
+            if (failure != null) showError(failure, updateDetails(release))
+            else haltForUpdate(release)
+            return
         }
 
         // 3 — a newer EverShelf than the payload inside this APK: the phone cannot install
@@ -882,6 +906,13 @@ class StandaloneActivity : Activity() {
                 showChangelog(webRelease)
             }
         }
+
+        // 3b — the phone's own AI (v2.7.2): the check of what this device can run and, on a
+        // phone that can run it, the one question — here, before the payload exists, where
+        // the shell knows the answer. The page asks the same thing after its preloader
+        // (`localAiOfferOnBoot`); the shell publishes its answer as `status().asked` and the
+        // page stands down, so the household is asked once.
+        localAiBootStep()
 
         // 4 — the PHP runtime: unpack the payload, serve it, wait for the first answer.
         stepRuntime.active(getString(R.string.splash_runtime_prepare))
@@ -939,7 +970,7 @@ class StandaloneActivity : Activity() {
         splash.scrollTo(0, 0)
         stepsBox.visibility = View.VISIBLE
         errorBox.visibility = View.GONE
-        listOf(stepRequirements, stepAppUpdate, stepEvershelf, stepRuntime, stepUi)
+        listOf(stepRequirements, stepAppUpdate, stepEvershelf, stepLocalAi, stepRuntime, stepUi)
             .forEach { it.pending() }
     }
 
@@ -999,9 +1030,20 @@ class StandaloneActivity : Activity() {
      * until [DIALOG_TIMEOUT_MS] (a boot hanging on a dialog nobody sees is worse than a boot
      * that goes on). The dialog is dismissed in onDestroy, so it cannot leak a window.
      */
-    private fun askOnUi(title: String, message: String, yes: String, no: String): Boolean {
+    private fun askOnUi(title: String, message: String, yes: String, no: String): Boolean =
+        askOnUiOrNull(title, message, yes, no) == true
+
+    /**
+     * The same question, but «nobody answered» is `null` and not `false` (v2.7.2).
+     *
+     * The AI offer remembers its answer for good; a dialog the household never saw (the 120 s
+     * timeout, or an activity already finishing) must not pass for a «no» and close the
+     * question for every boot after it.
+     */
+    private fun askOnUiOrNull(title: String, message: String, yes: String, no: String): Boolean? {
         val lock = CountDownLatch(1)
         val answer = AtomicBoolean(false)
+        val answered = AtomicBoolean(false)
         val dialog = AtomicReference<AlertDialog?>(null)
         runOnUiThread {
             if (isFinishing || isDestroyed) {
@@ -1012,31 +1054,46 @@ class StandaloneActivity : Activity() {
                 .setTitle(title)
                 .setMessage(message)
                 .setCancelable(false)
-                .setPositiveButton(yes) { _, _ -> answer.set(true); lock.countDown() }
-                .setNegativeButton(no) { _, _ -> lock.countDown() }
+                .setPositiveButton(yes) { _, _ ->
+                    answer.set(true); answered.set(true); lock.countDown()
+                }
+                .setNegativeButton(no) { _, _ -> answered.set(true); lock.countDown() }
                 .create()
             dialog.set(d)
             bootDialog = d
             d.show()
         }
-        val answered = lock.await(DIALOG_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        if (!answered) runOnUiThread { dialog.get()?.dismiss() }
-        return answer.get()
+        val finished = lock.await(DIALOG_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        if (!finished) runOnUiThread { dialog.get()?.dismiss() }
+        return if (answered.get()) answer.get() else null
     }
 
     /**
      * Download, verify and install the APK the splash just found. Blocking — the boot is
      * waiting on this thread anyway, and the row on screen shows the percentage.
+     *
+     * Returns null when the system installer owns the app from here (the boot stops: see
+     * [haltForUpdate]), or the localized reason it does not (the boot stops as well, with
+     * «Riprova»).
      */
-    private fun applyUpdate(release: UpdateChecker.AppRelease) {
-        stepAppUpdate.active(getString(R.string.update_downloading, 0))
-        val apk = ApkInstaller.download(applicationContext, release.apkUrl) { percent ->
-            stepAppUpdate.active(getString(R.string.update_downloading, percent))
+    private fun applyUpdate(release: UpdateChecker.AppRelease): String? {
+        // A previous attempt of this same update already left its APK verified on disk (the
+        // household cancelled the system dialog, or came back from the permission page): no
+        // 38 MB to download again (v2.7.2).
+        val cached = pendingInstall?.takeIf { pendingInstallVersion == release.version }
+            ?: ApkInstaller.cached(applicationContext, release.sha256)
+        val apk = if (cached != null) {
+            cached
+        } else {
+            stepAppUpdate.active(getString(R.string.update_downloading, 0))
+            ApkInstaller.download(applicationContext, release.apkUrl) { percent ->
+                stepAppUpdate.active(getString(R.string.update_downloading, percent))
+            }
         }
         if (apk == null) {
             Log.e(TAG, "update download failed: ${release.apkUrl}")
             stepAppUpdate.failed(getString(R.string.update_failed, "download"))
-            return
+            return getString(R.string.update_failed, "download")
         }
         stepAppUpdate.active(getString(R.string.update_verifying))
         val rejected = ApkInstaller.verify(applicationContext, apk, release.sha256)
@@ -1045,33 +1102,134 @@ class StandaloneActivity : Activity() {
             // update: the log keeps the cause, the phone only needs to know it did not install.
             Log.e(TAG, "update refused: $rejected")
             stepAppUpdate.failed(getString(R.string.update_failed, rejected))
-            return
+            return getString(R.string.update_failed, rejected)
         }
         if (!ApkInstaller.canInstall(applicationContext)) {
             // Android's own permission (Settings → install unknown apps): the APK waits in
-            // filesDir/updates and onResume finishes the job when the user comes back.
+            // filesDir/updates and onResume finishes the job when the user comes back. The
+            // boot stays stopped meanwhile — the update is still the way forward.
             pendingInstall = apk
             pendingInstallVersion = release.version
             val open = askOnUi(getString(R.string.update_permission_title),
                 getString(R.string.update_permission_message),
                 getString(R.string.update_permission_open), getString(R.string.update_later))
-            if (open) ApkInstaller.openInstallPermission(applicationContext)
+            if (!open) {
+                // «Più tardi» here means «without the permission»: nothing can be installed.
+                stepAppUpdate.failed(getString(R.string.update_permission_needed))
+                return getString(R.string.update_permission_needed)
+            }
+            ApkInstaller.openInstallPermission(applicationContext)
             stepAppUpdate.note(getString(R.string.splash_update_available, release.version))
-            return
+            return null
         }
-        installNow(apk, release.version)
+        return installNow(apk, release.version)
     }
 
-    /** Hand a verified APK to PackageInstaller; the system dialog does the rest. */
-    private fun installNow(apk: File, version: String) {
+    /**
+     * Hand a verified APK to PackageInstaller; the system dialog does the rest.
+     *
+     * Returns null when the session is under way, or the localized refusal (v2.7.2: the boot
+     * stops on it instead of going on with the old version).
+     */
+    private fun installNow(apk: File, version: String): String? {
         stepAppUpdate.active(getString(R.string.update_installing))
         val refused = ApkInstaller.install(applicationContext, apk)
         if (refused != null) {
             Log.e(TAG, "PackageInstaller refused the update: $refused")
             stepAppUpdate.failed(getString(R.string.update_failed, refused))
-        } else {
-            stepAppUpdate.note(getString(R.string.splash_update_available, version))
+            return getString(R.string.update_failed, refused)
         }
+        stepAppUpdate.note(getString(R.string.splash_update_available, version))
+        return null
+    }
+
+    /**
+     * The boot stops on the update (v2.7.2): the system installer owns the app from here.
+     *
+     * Nothing of the payload may start now — the runtime, the WebView and whatever the
+     * household did in them would be killed by the install a moment later, and «Più tardi»
+     * used to leave the phone booting an old payload with the update forgotten. The surface
+     * says what to do; «Riprova» is the way back into the boot (the verified APK is already
+     * on disk, so the retry does not download it again).
+     */
+    private fun haltForUpdate(release: UpdateChecker.AppRelease) = showError(
+        getString(R.string.update_halted, release.version), updateDetails(release))
+
+    /** What a bug report needs about the update the boot stopped on. */
+    private fun updateDetails(release: UpdateChecker.AppRelease): String = buildString {
+        appendLine("update: v${release.version} (${release.versionCode})")
+        appendLine("apk: ${release.apkUrl}")
+        if (release.sha256.isNotEmpty()) appendLine("sha256: ${release.sha256}")
+    }
+
+    /**
+     * The phone's own AI on the boot surface (v2.7.2): capability first, then consent.
+     *
+     * The model is ~530 MB and nothing is downloaded without an answer, so the question is
+     * asked here — where the shell knows whether this phone can run it at all — with the
+     * weight on the button. A model already on disk is the payload's activation dialog, not
+     * a question; an interrupted download (a `.part` file) asks again and resumes.
+     */
+    private fun localAiBootStep() {
+        val st = try {
+            localAi.status()
+        } catch (e: Exception) {
+            Log.w(TAG, "local AI: ${e.message}")
+            stepLocalAi.note(getString(R.string.splash_local_ai_unavailable))
+            return
+        }
+        if (!st.optBoolean("supported")) {
+            // A feature a phone cannot have must say so: the row is the only place where the
+            // household learns why the offer never comes.
+            stepLocalAi.note(localAiReasonText(st))
+            return
+        }
+        val sizeMb = st.optInt("sizeMb")
+        when {
+            st.optBoolean("installed") && st.optBoolean("active") ->
+                stepLocalAi.done(getString(R.string.splash_local_ai_active))
+            st.optBoolean("installed") ->
+                stepLocalAi.note(getString(R.string.splash_local_ai_installed))
+            st.optBoolean("downloading") ->
+                stepLocalAi.active(
+                    getString(R.string.splash_local_ai_downloading, st.optInt("progress")))
+            localAiAsked() && !st.optBoolean("partial") ->
+                stepLocalAi.note(getString(R.string.splash_local_ai_offered))
+            else -> {
+                val accept = askOnUiOrNull(
+                    getString(R.string.local_ai_ask_title),
+                    getString(R.string.local_ai_ask_message, sizeMb),
+                    getString(R.string.local_ai_ask_download, sizeMb),
+                    getString(R.string.update_later))
+                // Only a real answer closes the question for good: a dialog nobody saw leaves
+                // the payload's own offer on (`status().asked` stays false).
+                if (accept != null) rememberLocalAiAsked()
+                if (accept == true && localAi.download("", "")) {
+                    stepLocalAi.active(getString(R.string.splash_local_ai_downloading, 0))
+                } else {
+                    stepLocalAi.note(getString(R.string.splash_local_ai_offered))
+                }
+            }
+        }
+    }
+
+    /** Why this phone cannot run the model, in the household's language. */
+    private fun localAiReasonText(st: JSONObject): String = when (st.optString("reason")) {
+        "ram" -> getString(R.string.splash_local_ai_ram,
+            String.format(Locale.ROOT, "%.1f", st.optInt("ramMb") / 1024.0))
+        "storage" -> getString(R.string.splash_local_ai_storage, st.optInt("freeMb"))
+        else -> getString(R.string.splash_local_ai_abi)
+    }
+
+    /** Did a previous boot ask about the model? (remembered by the shell, not by the page) */
+    private fun localAiAsked(): Boolean =
+        getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_LOCAL_AI_ASKED, false)
+
+    /** Remember the answer in both places: the shell's preferences and the status the page reads. */
+    private fun rememberLocalAiAsked() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_LOCAL_AI_ASKED, true).apply()
+        localAi.bootAsked = true
     }
 
     /**
@@ -1121,8 +1279,12 @@ class StandaloneActivity : Activity() {
         if (!ApkInstaller.canInstall(applicationContext)) return
         pendingInstall = null
         val version = pendingInstallVersion
-        // Off the UI thread: the session copies the APK into PackageInstaller.
-        Thread { installNow(apk, version) }.start()
+        // Off the UI thread: the session copies the APK into PackageInstaller. The boot is
+        // stopped on the update screen (v2.7.2): a refusal lands there, with «Riprova».
+        Thread {
+            val failure = installNow(apk, version)
+            if (failure != null) showError(failure, "apk: ${apk.absolutePath}")
+        }.start()
     }
 
     private fun isServerAlive(): Boolean = try {
@@ -1223,6 +1385,8 @@ class StandaloneActivity : Activity() {
         /** The shell's preferences (the payload version seen, the household's language). */
         private const val PREFS = "standalone"
         private const val KEY_LANG = "app_lang"
+        /** v2.7.2: the boot surface asked about the on-device model (one question per install). */
+        private const val KEY_LOCAL_AI_ASKED = "local_ai_asked"
         /**
          * The seven languages EverShelf ships, each named in itself: the picker has to be
          * readable by somebody who does not speak the language the picker came up in.

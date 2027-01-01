@@ -324,6 +324,9 @@ function _setupLocalAiBlock() {
  * key, no local model) and only once — the answer «non ora» is remembered. A model that is
  * already downloaded but not active opens the dialog with the one button that activates it,
  * which is not a question.
+ *
+ * On the Android app the shell asks the same question on its boot surface, before this
+ * module exists (v2.7.2): its status then carries `asked: true` and the page stands down.
  */
 function localAiOfferOnBoot() {
     if (!localAiShell()) return;
@@ -339,6 +342,9 @@ function localAiOfferOnBoot() {
     if (busy) return;
     if (st.downloading || (st.installed && !st.active)) { localAiDialogOpen(); return; }
     if (st.installed) return;
+    // The shell's own boot surface asked this install before the payload even existed
+    // (v2.7.2, `status().asked`): the same question twice in one boot is not a welcome.
+    if (st.asked) return;
     if (typeof _geminiAvailable !== 'undefined' && _geminiAvailable) return;
     let seen = false;
     try { seen = localStorage.getItem('evershelf_local_ai_offered') === '1'; } catch (_) { }

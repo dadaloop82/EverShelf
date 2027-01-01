@@ -82,6 +82,20 @@ internal object ApkInstaller {
     }
 
     /**
+     * The APK a previous attempt already downloaded and verified, or null (v2.7.2).
+     *
+     * A boot that halted on the update and is retried — the household cancelled the system
+     * dialog, or came back from the permission page — must not pull 38 MB again: the file is
+     * still there and [verify] proves it once more (`verify` deletes a file it refuses, so a
+     * bad leftover cannot survive the retry).
+     */
+    fun cached(context: Context, expectedSha256: String): File? {
+        val file = File(updateDir(context), APK_NAME)
+        if (!file.isFile) return null
+        return if (verify(context, file, expectedSha256) == null) file else null
+    }
+
+    /**
      * Proves [apk] is OUR next version. Returns null when it is safe to install, or a short
      * lowercase reason (`not_an_apk`, `signer_mismatch`…) after deleting the file.
      */

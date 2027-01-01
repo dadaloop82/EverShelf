@@ -60,7 +60,8 @@ internal class LocalAi(private val context: Context, private val runtime: PhpRun
 
     /**
      * What this phone can do, as the page asks for it: `{supported, reason, abi, ramMb,
-     * freeMb, installed, downloading, progress, bytes, totalBytes, error, port, active}`.
+     * freeMb, installed, partial, downloading, progress, bytes, totalBytes, error, port,
+     * active, asked}`.
      *
      * `reason` is one of `abi`, `ram`, `storage` or `""`: the settings card says WHY the
      * option is greyed out instead of hiding it, and the consent dialog never appears on a
@@ -75,6 +76,9 @@ internal class LocalAi(private val context: Context, private val runtime: PhpRun
         out.put("ramMb", cap.optInt("ramMb"))
         out.put("freeMb", cap.optInt("freeMb"))
         out.put("installed", isInstalled())
+        // A `.part` on disk: a download was interrupted (screen locked, app restarted) and the
+        // next one resumes it. The boot question is asked again while it is there (v2.7.2).
+        out.put("partial", partFile.isFile && partFile.length() > 0L)
         out.put("downloading", downloading)
         out.put("progress", progressPercent())
         out.put("bytes", downloadedBytes)
@@ -82,6 +86,7 @@ internal class LocalAi(private val context: Context, private val runtime: PhpRun
         out.put("error", error)
         out.put("port", port)
         out.put("active", active())
+        out.put("asked", bootAsked)
         out.put("model", MODEL_LABEL)
         out.put("modelId", MODEL_ID)
         out.put("sizeMb", (MODEL_BYTES / (1024 * 1024)).toInt())
@@ -127,6 +132,15 @@ internal class LocalAi(private val context: Context, private val runtime: PhpRun
             runtime.envValue("LLAMA_BASE_URL").startsWith(LOOPBACK_PREFIX)
 
     // ── state (written by the download thread, read by the bridge) ─────────────
+
+    /**
+     * True once the boot surface asked the household about the model (v2.7.2).
+     *
+     * The shell asks the question on its own screen — before the payload exists — and
+     * remembers the answer in its preferences; the Activity publishes it here so the page's
+     * first-boot offer (`localAiOfferOnBoot`) stands down. One question per install, not two.
+     */
+    @Volatile var bootAsked: Boolean = false
 
     @Volatile private var downloading = false
     @Volatile private var downloadedBytes = 0L

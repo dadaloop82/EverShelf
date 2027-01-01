@@ -17,6 +17,7 @@
     <string name="splash_step_requirements">Requisitos de inicialização</string>
     <string name="splash_step_app_update">Atualizações do app</string>
     <string name="splash_step_evershelf_update">Atualizações do EverShelf</string>
+    <string name="splash_step_local_ai">IA no telefone</string>
     <string name="splash_step_runtime">Motor PHP</string>
     <string name="splash_step_ui">Interface</string>
     <string name="splash_checks_ok">%1$d verificações aprovadas</string>
@@ -25,6 +26,14 @@
     <string name="splash_update_available">%1$s disponível</string>
     <string name="splash_web_pending">%1$s saiu — toque para ler as novidades</string>
     <string name="splash_web_pending_apk">%1$s saiu — a atualização do app a inclui</string>
+    <string name="splash_local_ai_active">ativa</string>
+    <string name="splash_local_ai_installed">modelo descarregado</string>
+    <string name="splash_local_ai_downloading">A descarregar… %1$d%%</string>
+    <string name="splash_local_ai_offered">ativa nas Definições</string>
+    <string name="splash_local_ai_unavailable">indisponível</string>
+    <string name="splash_local_ai_ram">%1$s GB de RAM, são precisos 3</string>
+    <string name="splash_local_ai_storage">%1$d MB livres, são precisos 1500</string>
+    <string name="splash_local_ai_abi">precisa de um processador ARM de 64 bits</string>
     <string name="splash_runtime_prepare">Preparando o servidor…</string>
     <string name="splash_runtime_extract">Descompactando os arquivos do app…</string>
     <string name="splash_runtime_server">Iniciando o servidor local…</string>
@@ -55,6 +64,13 @@
     <string name="update_permission_title">Permitir instalação de apps</string>
     <string name="update_permission_message">O Android precisa da sua permissão antes que o EverShelf possa instalar sua própria atualização.</string>
     <string name="update_permission_open">Abrir configurações</string>
+    <string name="update_permission_needed">Falta a permissão para instalar a atualização</string>
+    <string name="update_exit">Fechar a aplicação</string>
+    <string name="update_halted">EverShelf %1$s está a instalar.\n\nConfirma na janela do Android: a aplicação fecha-se sozinha e voltas a abri-la atualizada.</string>
+
+    <string name="local_ai_ask_title">IA no teu telefone</string>
+    <string name="local_ai_ask_message">Este telefone consegue correr o modelo de receitas sozinho: sem chave, sem ligação, nada sai de casa.\n\nDescarrega-se uma vez (%1$d MB) e desliga-se quando quiseres.</string>
+    <string name="local_ai_ask_download">Descarregar (%1$d MB)</string>
 
     <string name="error_start">O EverShelf não conseguiu iniciar.\n\n%s</string>
     <string name="error_unsupported_abi">Esta versão do EverShelf funciona apenas em celulares ARM de 64 bits.\n\nEste aparelho informa: %s</string>
