@@ -6,6 +6,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.7.4] - 2027-01-01
+
+### The phone stops restarting on SHELFY, and a barcode miss says why
+
+Two reports from the very same phone, right after 2.7.3 was installed: tapping SHELFY makes the
+app restart, and a scanned barcode still does no online lookup at all.
+
+- **Tapping SHELFY restarted the app.** The standalone shell declared five of Android's
+  configuration changes (`orientation|screenSize|screenLayout|keyboardHidden|uiMode`) while the
+  wall declares sixteen. SHELFY on a phone has no speech engine in the WebView, so the sheet opens
+  its **text field and focuses it**: the soft keyboard resizes the window, Android reports the
+  configuration change the manifest does not declare (`smallestScreenSize`, `keyboard`,
+  `navigation`, `density`, `fontScale`, …) and **recreates the activity** —
+  `StandaloneActivity.onDestroy()` stops the PHP server and destroys the WebView, so the app comes
+  back from the boot screen with a fresh runtime: exactly «si riavvia». The list is now the wall's
+  (`evershelf-kiosk/…/AndroidManifest.xml`), with `windowSoftInputMode="adjustResize"`; the
+  activity also logs `create saved=…`, every `config-change …`, `destroy
+  changingConfigurations=…` and the `recreate` of a dead renderer, so `adb logcat -s
+  EverShelfStandalone` tells a renderer crash from a shell restart instead of guessing. The JS
+  traces (`_kioskTrace`) and the boot diagnostic now also go to that log through the shell's
+  `logEvent()`, and the "SHELFY was open" flag is kept on disk as well as in `sessionStorage` —
+  a recreated WebView starts with an empty `sessionStorage`, which is why the answer was always
+  «closed». The phone also gets the wall's boot budget: `preloadBarcodeEngines()` and the
+  post-camera Tesseract warm-up now skip any home-screen app (`_isWebViewShell()`), because ~20 MB
+  of WASM sitting in the renderer while the household taps SHELFY is how a WebView renderer dies
+  (the engines still load when the scanner starts).
+- **A barcode that finds nothing now says WHY.** In 2.7.2 and before, a lookup that failed on the
+  wire (no CA store, no DNS, no network) and a code no catalogue knows produced the same
+  `{"found":false}` and the same «non trovato»: the household could not tell a broken TLS trust
+  store from an unknown product, and nothing was logged. `barcodeHttpParallel()` now keeps the
+  curl errno/error of the transfers that never got a verified answer, `barcodeResolveExternal()`
+  logs `barcode_http_failed` with the host and the errno, and the miss carries
+  `diag:{errno,host}` to the scan page, which prints it in small print under the sentence
+  (`diag.barcode_tls` / `_dns` / `_timeout` / `_offline`, all seven locales, with `net_errno=77
+  world.openfoodfacts.org` after the dot). A catalogue that answered — even a 404 — reports no
+  diag: an unknown code is not a failure.
+- **The HTTPS question is now asked on a device, in CI.** `PhpProbe` (the P0-T2 probe) runs
+  `libphp.so -n -d curl.cainfo=… -r '…'` twice, one flag apart: without the bundle as the control
+  (it must fail), with the payload's `cacert.pem` against Open Food Facts, and
+  `scripts/standalone-poc-emulator.sh` asserts `EVPHPPROBE https:ok`. The 2.7.3 CA fix had been
+  proved on a desktop PHP only; the emulator now answers the same question with the real binary.
+
 ## [2.7.3] - 2027-01-01
 
 ### The phone can look a barcode up again, and SHELFY no longer takes the app down
