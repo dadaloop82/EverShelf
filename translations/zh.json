@@ -3598,7 +3598,14 @@
     "barcode_tls": "HTTPS 调用未能验证证书：运行时缺少有效的证书颁发机构存储。",
     "barcode_dns": "目录的域名无法解析：没有 DNS 或网络无响应。",
     "barcode_timeout": "目录未及时响应：网络缓慢或不可用。",
-    "barcode_offline": "无法连接到目录：没有网络或主机不可达。"
+    "barcode_offline": "无法连接到目录：没有网络或主机不可达。",
+    "restart_title": "EverShelf 已重启：",
+    "restart_renderer": "系统关闭了页面引擎（内存不足）。",
+    "restart_crash": "内部错误导致应用关闭。",
+    "restart_system": "系统关闭了应用（内存或权限）。",
+    "restart_background": "应用刚退到后台就被系统关闭了。",
+    "restart_config": "Android 因配置变更重建了应用。",
+    "restart_close": "关闭"
   },
   "location_altro": {
     "removed": "“其他”位置已移除：{n} 个产品已移至“{to}”。"

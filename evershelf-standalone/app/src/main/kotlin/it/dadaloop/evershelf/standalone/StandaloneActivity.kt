@@ -112,6 +112,23 @@ class StandaloneActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val stopRunnable = Runnable { stopRuntime() }
 
+    /** v2.7.5: why the previous session ended, as JSON — `""` when there is nothing to say. */
+    private var lastRestartReport = ""
+    /** The page URL the WebView is on: a rebuilt WebView reloads it (v2.7.5). */
+    private var lastPageUrl = ""
+    /** v2.7.5: the configuration change that asked for a rebuild, when one did. */
+    private var lastConfigChange = ""
+    /** Why THIS instance is going away (`renderer`, `exit`), set before the end is written. */
+    private var endKind = ""
+    private var endDetail = ""
+    /** v2.7.5: a heartbeat for the ledger — a kill leaves no `onDestroy()` behind. */
+    private val heartbeat = object : Runnable {
+        override fun run() {
+            RestartLedger.foreground(applicationContext)
+            main.postDelayed(this, HEARTBEAT_MS)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // v2.7.4: a recreation is indistinguishable from a restart for the household, and
@@ -121,6 +138,12 @@ class StandaloneActivity : Activity() {
         // this line appearing after a key press means the list is missing one.
         Log.i(TAG, "create saved=${savedInstanceState != null}" +
             " renderer-restarts=${rendererRestarts.size}")
+        // v2.7.5: the phone answers «why did it restart» by itself. The ledger survives a
+        // process death (SharedPreferences) and the payload paints the answer as a strip
+        // (`StandaloneBridge.lastRestart()`), because logcat is not a household tool.
+        RestartLedger.installCrashRecorder(applicationContext)
+        lastRestartReport = RestartLedger.boot(applicationContext)
+        if (lastRestartReport.isNotEmpty()) Log.i(TAG, "previous session ended: $lastRestartReport")
         // D13: no remote debugging on a release build.
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         WebView.setWebContentsDebuggingEnabled(debuggable)
@@ -671,10 +694,15 @@ class StandaloneActivity : Activity() {
              * `renderer-killed-oom` story (KioskActivity.kt handles it since 1.7.x); the phone
              * had no handler at all.
              *
-             * Answering `true` keeps the process alive and rebuilds the Activity on a fresh
-             * WebView. `PhpRuntime.pickPort()` takes another free port when the old server is
-             * still bound (D22), so the reload lands on the payload the phone already carries.
+             * Answering `true` keeps the process alive and rebuilds the page on a fresh WebView.
              * Three restarts in ten minutes is a loop, not a hiccup: the next one waits 20 s.
+             *
+             * v2.7.5: on the phone the rebuild happens IN this Activity
+             * ([rebuildWebViewAfterRendererDeath]). `recreate()` — what the wall does — is a
+             * full app restart here: `onDestroy()` stops the PHP server, the boot surface with
+             * its checklist and its two network checks comes back, and the household reads
+             * exactly what they reported, «l'app si riavvia». The renderer is gone, so the
+             * WebView cannot be reused; the Activity, the runtime and the URL all survive.
              */
             override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
                 val crashed = detail?.didCrash() ?: true
@@ -684,12 +712,12 @@ class StandaloneActivity : Activity() {
                 rendererRestarts.add(now)
                 val throttled = rendererRestarts.size >= 3
                 val delay = if (throttled) 20_000L else 600L
+                endKind = "renderer"
+                endDetail = "crashed=$crashed priority=$priority" +
+                    " restarts10min=${rendererRestarts.size}"
                 Log.w(TAG, "renderer ${if (crashed) "crashed" else "killed (OOM)"}" +
                     " priority=$priority restarts10min=${rendererRestarts.size} restart_in=${delay}ms")
-                main.postDelayed({
-                    Log.i(TAG, "recreate: the WebView renderer is gone (page reloads from scratch)")
-                    recreate()
-                }, delay)
+                main.postDelayed({ rebuildWebViewAfterRendererDeath() }, delay)
                 return true
             }
         }
@@ -1000,6 +1028,8 @@ class StandaloneActivity : Activity() {
 
         // 5 — the payload's own preloader takes over from here (hideSplash on load).
         stepUi.active(getString(R.string.splash_ui_loading))
+        // v2.7.5: remember the URL — a rebuilt WebView (dead renderer) reloads this one.
+        lastPageUrl = url
         runOnUiThread {
             invalidateWebViewCacheIfPayloadChanged()
             webView.loadUrl(url)
@@ -1015,6 +1045,47 @@ class StandaloneActivity : Activity() {
             prefs.edit().putString("payload_version", runtime.payloadVersion).apply()
         }
     }
+
+    /**
+     * The renderer is gone: put a fresh WebView in the same Activity (v2.7.5).
+     *
+     * A dead renderer takes its WebView with it — the view cannot be reused — but nothing else
+     * has to go: the Activity, the PHP server, the payload on disk and the URL all survive.
+     * Swapping the view keeps the app on screen (the page reloads behind the payload's own
+     * preloader) where `recreate()` restarted everything: splash, checklist, two network
+     * checks, PHP unpacked and started again. That restart is what the household reported as
+     * «l'app si riavvia» on a tap of SHELFY.
+     *
+     * Anything that goes wrong here falls back to `recreate()`, which is the old behaviour and
+     * is known to work: a rebuild that fails must never leave a black screen.
+     */
+    private fun rebuildWebViewAfterRendererDeath() {
+        if (isFinishing || isDestroyed) return
+        try {
+            val url = lastPageUrl.ifEmpty { webView.url ?: runtime.baseUrl }
+            Log.i(TAG, "rebuild: the WebView renderer is gone, reloading $url")
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            runCatching { webView.destroy() }
+            webView = WebView(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+            // Index 0: under the boot surface, which is only up while a boot is running.
+            root.addView(webView, 0)
+            hardenWebView()
+            webView.loadUrl(url)
+        } catch (e: Exception) {
+            Log.e(TAG, "rebuild failed: ${e.message}", e)
+            recreate()
+        }
+    }
+
+    /**
+     * Why the previous session ended, as JSON `{kind, detail, agoS}` — `""` when there is
+     * nothing to report (v2.7.5). Read by `StandaloneBridge.lastRestart()` and painted by the
+     * payload as a strip, so the household never has to reach for logcat.
+     */
+    internal fun restartReport(): String = lastRestartReport
 
     private fun stopRuntime() {
         Thread {
@@ -1322,6 +1393,16 @@ class StandaloneActivity : Activity() {
         main.removeCallbacks(stopRunnable)
     }
 
+    /**
+     * v2.7.5: paused is not closed. The system permission dialog, the launcher, another app —
+     * the ledger remembers WHEN, so a process killed in that window still has an answer.
+     */
+    override fun onPause() {
+        main.removeCallbacks(heartbeat)
+        RestartLedger.background(applicationContext)
+        super.onPause()
+    }
+
     override fun onStop() {
         super.onStop()
         // D15: 60 s of grace — a phone call or a quick app switch keeps the server up.
@@ -1342,6 +1423,11 @@ class StandaloneActivity : Activity() {
      */
     override fun onResume() {
         super.onResume()
+        // v2.7.5: on screen = a heartbeat every few seconds, so a process the system kills
+        // without any callback leaves a timestamp the next boot can find.
+        RestartLedger.foreground(applicationContext)
+        main.removeCallbacks(heartbeat)
+        main.postDelayed(heartbeat, HEARTBEAT_MS)
         val apk = pendingInstall ?: return
         if (!ApkInstaller.canInstall(applicationContext)) return
         pendingInstall = null
@@ -1374,6 +1460,13 @@ class StandaloneActivity : Activity() {
      */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // v2.7.5: kept as the detail of a `config` end, should one ever happen again.
+        lastConfigChange = "orientation=${newConfig.orientation}" +
+            " screen=${newConfig.screenWidthDp}x${newConfig.screenHeightDp}" +
+            " smallestWidth=${newConfig.smallestScreenWidthDp}" +
+            " fontScale=${newConfig.fontScale} densityDpi=${newConfig.densityDpi}" +
+            " keyboard=${newConfig.keyboard} keyboardHidden=${newConfig.keyboardHidden}" +
+            " uiMode=${newConfig.uiMode}"
         Log.i(TAG, "config-change orientation=${newConfig.orientation}" +
             " screenWidthDp=${newConfig.screenWidthDp} screenHeightDp=${newConfig.screenHeightDp}" +
             " smallestWidthDp=${newConfig.smallestScreenWidthDp}" +
@@ -1385,6 +1478,20 @@ class StandaloneActivity : Activity() {
         Log.i(TAG, "destroy changingConfigurations=$isChangingConfigurations" +
             " finishing=$isFinishing")
         main.removeCallbacks(stopRunnable)
+        main.removeCallbacks(heartbeat)
+        // v2.7.5: say why this instance is going away, so the next boot can name it. An end
+        // the system imposes (no finish, no configuration change) writes NOTHING on purpose:
+        // the ledger reads that silence as `system` — the process was killed.
+        val kind = when {
+            endKind.isNotEmpty() -> endKind
+            isChangingConfigurations -> "config"
+            isFinishing -> "closed"
+            else -> ""
+        }
+        if (kind.isNotEmpty()) {
+            RestartLedger.end(applicationContext, kind,
+                if (kind == "config") lastConfigChange else endDetail)
+        }
         // A boot dialog still up (a worker is waiting on it) would leak the window.
         runCatching { bootDialog?.dismiss() }
         bootDialog = null
@@ -1465,6 +1572,8 @@ class StandaloneActivity : Activity() {
         private const val FILE_CHOOSER_REQUEST = 4101
         private const val MEDIA_PERMISSION_REQUEST = 4102
         private const val SERVER_STOP_DELAY_MS = 60_000L
+        /** v2.7.5: how often the ledger is told the app is still on screen (a kill leaves no trace). */
+        private const val HEARTBEAT_MS = 30_000L
         /** The shell's preferences (the payload version seen, the household's language). */
         private const val PREFS = "standalone"
         private const val KEY_LANG = "app_lang"

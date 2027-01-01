@@ -3598,7 +3598,14 @@
     "barcode_tls": "Les appels HTTPS n'ont pas pu vérifier le certificat : le runtime n'a pas de magasin d'autorités de certification valide.",
     "barcode_dns": "Le nom du catalogue ne se résout pas : pas de DNS ou le réseau ne répond pas.",
     "barcode_timeout": "Le catalogue n'a pas répondu à temps : réseau lent ou absent.",
-    "barcode_offline": "Aucune connexion au catalogue : pas de réseau ou hôte injoignable."
+    "barcode_offline": "Aucune connexion au catalogue : pas de réseau ou hôte injoignable.",
+    "restart_title": "EverShelf a redémarré :",
+    "restart_renderer": "le moteur de la page a été arrêté par le système (mémoire).",
+    "restart_crash": "une erreur interne a fermé l'application.",
+    "restart_system": "le système a fermé l'application (mémoire ou autorisations).",
+    "restart_background": "le système a fermé l'application juste après son passage en arrière-plan.",
+    "restart_config": "Android a reconstruit l'application suite à un changement de configuration.",
+    "restart_close": "Fermer"
   },
   "location_altro": {
     "removed": "L’emplacement « Autre » n’existe plus : {n} produits ont été déplacés vers « {to} »."

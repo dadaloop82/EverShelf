@@ -3598,7 +3598,14 @@
     "barcode_tls": "The HTTPS calls did not verify the certificate: the runtime has no valid certificate authority store.",
     "barcode_dns": "The catalogue name does not resolve: no DNS, or the network is not answering.",
     "barcode_timeout": "The catalogue did not answer in time: slow or missing network.",
-    "barcode_offline": "No connection to the catalogue: no network, or the host is unreachable."
+    "barcode_offline": "No connection to the catalogue: no network, or the host is unreachable.",
+    "restart_title": "EverShelf restarted:",
+    "restart_renderer": "the page engine was killed by the system (memory).",
+    "restart_crash": "an internal error closed the app.",
+    "restart_system": "the system closed the app (memory or permissions).",
+    "restart_background": "the system closed the app right after it left the foreground.",
+    "restart_config": "Android rebuilt the app for a configuration change.",
+    "restart_close": "Close"
   },
   "location_altro": {
     "removed": "The “Other” location is gone: {n} products moved to “{to}”."

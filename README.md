@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.7.4-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.7.5-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,17 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.7.5 — the phone says why it restarted, and a dead renderer no longer reboots it.** 2.7.4
+fixed the configuration list and the report came back unchanged on an Oppo with the latest
+Android: tapping SHELFY still restarted the app while the emulator was fine, and reinstalling
+changed nothing. What is left — a WebView renderer the system killed, the process killed, an
+exception in the shell — leaves no trace, so the shell now keeps the end of the last session in
+its own preferences and the app prints it as one amber strip: «EverShelf si è riavviata: il
+motore della pagina è stato chiuso dal sistema (memoria)». And a dead renderer no longer
+restarts anything: the WebView is rebuilt inside the same Activity, with the PHP server, the
+payload and the URL still there. SHELFY also stops probing the on-device speech API on the
+phone, the newest call of its path and the one a WebView has no implementation for.
 
 **v2.7.4 — the phone stops restarting on SHELFY, and says why a barcode found nothing.** Two
 reports from the phone right after 2.7.3. Tapping SHELFY made the app restart: the standalone

@@ -16889,6 +16889,44 @@ html.is-standalone .cooking-voice-hint {
     backdrop-filter: none !important;
 }
 
+/* ── The phone says why it restarted (v2.7.5) ──────────────────────────────────────────
+   One strip under the header, painted by `_showRestartStrip()` from
+   `_standaloneBridge.lastRestart()`: a WebView renderer the system killed, a process the
+   system killed, or an exception in the shell. Amber like the offline strip (it is news, not
+   an error the household caused); it stays until it is closed, because the restart it
+   reports happened before this boot and there is nothing else to read it from. */
+.restart-strip {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: var(--header-height);
+    z-index: 960;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--warning);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.35;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+.restart-strip-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.restart-strip-close {
+    flex: 0 0 auto;
+    background: rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    color: #fff;
+    border-radius: 6px;
+    padding: 3px 11px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.restart-strip-close:hover { background: rgba(255, 255, 255, 0.38); }
+
 /* ── The on-device AI (v2.7.1) ────────────────────────────────────────────────────────
    One dialog, six states (offer · downloading · installed · active · error ·
    unsupported) painted by assets/js/core/local_ai.js. SHELFY's face on top, the size of
