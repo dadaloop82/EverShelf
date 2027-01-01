@@ -417,6 +417,39 @@ Two things live in the same moment — the seconds before the payload exists.
   120 s timeout or a finishing activity) from a real «non ora», so a dialog nobody saw is not
   recorded as an answer.
 
+### 6.2.7 HTTPS worked again: the phone's PHP had no CA store (v2.7.3)
+
+Two reports from the phone after 2.7.2.
+
+- **A scanned barcode never found anything.** The scan read the code, the lookup answered
+  «non trovato» — for every product that is not already in the local database. The cause was
+  in the runtime, not in the lookup: `libphp.so` is cross-compiled with
+  `--with-openssl=$PREFIX`, so OpenSSL's compiled-in `OPENSSLDIR` is
+  `/home/runner/work/_temp/php-android/<abi>/prefix/etc/ssl` (a CI path that does not exist on
+  a phone) and libcurl's fallback is a Debian path as well. `curl_multi_getcontent()` returned
+  nothing, `barcodeResolveExternal()` answered `null`, and the sheet said «non trovato»:
+  *every* HTTPS call the payload made failed certificate verification — Open Food Facts,
+  Open Beauty/Products/PetFood Facts, UPCitemdb, the offline barcode catalogue sync, Gemini,
+  the weather. The payload now ships `standalone/cacert.pem` → `cacert.pem` (Mozilla's roots,
+  113 certificates, refreshed from <https://curl.se/ca/cacert.pem>), and `PhpRuntime.startServer()`
+  points both libraries at it: `-d curl.cainfo=…`, `-d openssl.cafile=…` plus the environment
+  `CURL_CA_BUNDLE` / `SSL_CERT_FILE`. `-n` loads no php.ini, so those `-d` lines are the only
+  way in. `scripts/check-standalone-payload.sh` now requires the file and counts its roots
+  (a truncated bundle is worse than none), and `scripts/build-standalone-payload.sh` refuses
+  to build a payload without it.
+- **Tapping SHELFY closed the app.** Two gaps in the shell, both of which the kiosk had
+  already closed: `StandaloneActivity` had **no `onRenderProcessGone`** — Android kills the
+  whole process when a WebView renderer dies and the app does not answer — and `grant()` /
+  `deny()` on a `PermissionRequest` were called **without a guard** (an `IllegalStateException`
+  on the main thread ends the process the instant SHELFY asks for the microphone). The
+  Activity now handles `onRenderProcessGone` (logcat line, `recreate()` after 600 ms, 20 s if
+  three restarts happen within ten minutes; `PhpRuntime.pickPort()` takes a fresh port if the
+  old server is still bound) and answers requests through `grantSafely()` / `denySafely()`.
+  The other half is the paint: the phone no longer blurs the backdrop of its full-screen
+  overlays (`html.is-standalone`, the same rule `tablet.css` has for the wall) — a
+  `backdrop-filter` over the dashboard is the heaviest frame in the app and the reason the
+  renderer of a wall did not survive the SHELFY sheet.
+
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run
 the PHP/SQLite logic, AI server routes, cron, imports and file APIs. The standalone app needs

@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.7.2-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.7.3-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,15 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.7.3 — the phone can look a barcode up again, SHELFY no longer takes the app down.** The
+cross-compiled PHP inside the standalone app had **no CA store**, so every HTTPS call it made
+failed certificate verification: a scanned barcode answered «non trovato» for every product
+that was not already in the pantry (Open Food Facts, UPCitemdb), and Gemini/weather had no
+network. The payload now ships Mozilla's root bundle and the shell points curl and OpenSSL at
+it. Tapping SHELFY no longer closes the app either: the shell handles a dead WebView renderer
+(`onRenderProcessGone`) and stops calling `grant()` on a permission request the page has left,
+and the phone's sheets no longer blur the whole dashboard behind them.
 
 **v2.7.2 — the update stops the boot, the AI question gets asked.** In the standalone app a
 newer APK now **halts** the launch instead of booting the old payload while the installer is

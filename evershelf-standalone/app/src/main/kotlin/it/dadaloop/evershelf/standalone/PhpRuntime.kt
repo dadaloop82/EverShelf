@@ -1,6 +1,7 @@
 package it.dadaloop.evershelf.standalone
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -402,7 +403,19 @@ internal class PhpRuntime(private val context: Context) {
     private fun startServer(runtimeDir: File) {
         val uploads = File(context.cacheDir, "uploads").apply { mkdirs() }
         val temps = File(context.cacheDir, "tmp").apply { mkdirs() }
-        val command = listOf(
+        // v2.7.3: the runtime has NO CA store of its own. `libphp.so` was compiled with
+        // OPENSSLDIR=/home/runner/work/_temp/php-android/<abi>/prefix/etc/ssl — a CI path that
+        // does not exist on a phone — and libcurl's fallback (/etc/ssl/certs/…) is a Debian
+        // path too, so **every HTTPS call the payload made failed certificate verification**:
+        // the barcode lookup answered «not found» for every product that is not already in the
+        // local database (Open Food Facts, Open Beauty/Products/PetFood Facts, UPCitemdb), the
+        // offline barcode catalogue never synced, Gemini and the weather had no network. The
+        // payload now ships `cacert.pem` (Mozilla's roots, standalone/cacert.pem); both PHP's
+        // curl and its OpenSSL streams are pointed at it. `-n` loads no php.ini, so these
+        // `-d` lines and the environment are the only way in.
+        val caBundle = File(runtimeDir, "cacert.pem")
+        val command = ArrayList<String>()
+        command += listOf(
             binary.absolutePath,
             "-n",
             "-d", "memory_limit=256M",
@@ -426,6 +439,16 @@ internal class PhpRuntime(private val context: Context) {
             "-d", "opcache.memory_consumption=64",
             "-d", "opcache.max_accelerated_files=20000",
             "-d", "opcache.validate_timestamps=0",
+        )
+        if (caBundle.isFile) {
+            command += listOf(
+                "-d", "curl.cainfo=${caBundle.absolutePath}",
+                "-d", "openssl.cafile=${caBundle.absolutePath}",
+            )
+        } else {
+            Log.w(TAG, "cacert.pem missing from the payload: HTTPS calls will fail verification")
+        }
+        command += listOf(
             "-S", "127.0.0.1:$port",
             "-t", runtimeDir.absolutePath,
             File(runtimeDir, "router.php").absolutePath,
@@ -440,6 +463,12 @@ internal class PhpRuntime(private val context: Context) {
             // (the SPA is single-user — it never has more than two requests in flight).
             put("PHP_CLI_SERVER_WORKERS", "2")
             put("TMPDIR", context.cacheDir.absolutePath)
+            // The same bundle for the libraries that read the environment: libcurl takes
+            // CURL_CA_BUNDLE, OpenSSL (PHP streams) takes SSL_CERT_FILE.
+            if (caBundle.isFile) {
+                put("CURL_CA_BUNDLE", caBundle.absolutePath)
+                put("SSL_CERT_FILE", caBundle.absolutePath)
+            }
             put("HOME", filesDir.absolutePath)
         }
         val started = builder.start()
@@ -503,6 +532,8 @@ internal class PhpRuntime(private val context: Context) {
     }
 
     companion object {
+        /** The one logcat tag of the shell (same string as StandaloneActivity/StandaloneBridge). */
+        private const val TAG = "EverShelfStandalone"
         /** D22: the fixed range; the port is not a secret (v2.7.0: there is no token). */
         private val PORT_RANGE = 47800..47899
         private const val PING_TIMEOUT_MS = 30_000L

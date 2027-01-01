@@ -54,6 +54,9 @@ data/*.crt
 data/*.pem
 *.crt
 *.pem
+# …except the public root bundle the standalone payload ships as PHP's trust store (v2.7.3):
+# Mozilla's CA roots from https://curl.se/ca/cacert.pem — a public list, not a key.
+!standalone/cacert.pem
 
 # OS files
 .DS_Store
