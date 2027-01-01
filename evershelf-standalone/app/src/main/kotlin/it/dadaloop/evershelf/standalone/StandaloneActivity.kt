@@ -71,6 +71,7 @@ import java.util.concurrent.atomic.AtomicReference
 class StandaloneActivity : Activity() {
 
     private lateinit var runtime: PhpRuntime
+    private lateinit var localAi: LocalAi
     private lateinit var webView: WebView
     private lateinit var root: FrameLayout
     /** The boot/error surface. It covers the WebView, so it MUST be hidden on page load. */
@@ -112,6 +113,7 @@ class StandaloneActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(debuggable)
 
         runtime = PhpRuntime(applicationContext)
+        localAi = LocalAi(applicationContext, runtime)
         buildUi()
         // Only now: `window.insetsController` dereferences the DecorView, which PhoneWindow
         // creates inside installDecor() — i.e. when setContentView() runs. Asking for it
@@ -602,7 +604,7 @@ class StandaloneActivity : Activity() {
             setSupportMultipleWindows(false)
             mediaPlaybackRequiresUserGesture = false
         }
-        webView.addJavascriptInterface(StandaloneBridge(this, runtime), "_standaloneBridge")
+        webView.addJavascriptInterface(StandaloneBridge(this, runtime, localAi), "_standaloneBridge")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
@@ -893,6 +895,11 @@ class StandaloneActivity : Activity() {
         }
         stepRuntime.done(getString(R.string.splash_runtime_ready))
 
+        // 4b — the on-device AI: if the household downloaded a recipe model, its
+        // OpenAI-compatible endpoint is bound here and written into the phone's `.env`
+        // (the port changes at every boot, and PHP reads LLAMA_BASE_URL from there).
+        try { localAi.syncEndpoint() } catch (e: Exception) { Log.w(TAG, "local AI: ${e.message}") }
+
         // 5 — the payload's own preloader takes over from here (hideSplash on load).
         stepUi.active(getString(R.string.splash_ui_loading))
         runOnUiThread {
@@ -913,6 +920,9 @@ class StandaloneActivity : Activity() {
 
     private fun stopRuntime() {
         Thread {
+            // The on-device model is ~1 GB of RAM: it goes with the server, 60 s after the
+            // app leaves the foreground. The endpoint is bound again on the next boot.
+            try { localAi.stop() } catch (e: Exception) { /* already stopped */ }
             try {
                 runtime.stop()
             } catch (e: Exception) {

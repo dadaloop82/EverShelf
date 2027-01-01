@@ -357,6 +357,36 @@ one cause.
   `check-standalone-loopback.sh` asks `get_settings` and `app_bootstrap` with **no** token
   header and fails when the rendered `.env` still carries `API_TOKEN`.
 
+### 6.2.5 The phone runs the AI itself (v2.7.0)
+
+The app could only ask Google: without a key there was no AI on the phone at all. v2.7.0 adds a
+model the phone runs by itself.
+
+- **`LocalAi.kt`** owns everything: capability (arm64-v8a, ≥ 3 GB RAM, ≥ 1.5 GB free storage —
+  below that the option is not even offered), the download of **Gemma 3 1B IT int4**
+  (`gemma3-1b-it-int4.task`, ~530 MB, `filesDir/models/`, resumed with `Range`, SHA-256
+  verified, removable), and an **OpenAI-compatible endpoint** on `127.0.0.1`
+  (`POST /v1/chat/completions`, `GET /v1/models`) backed by MediaPipe LLM Inference
+  (`com.google.mediapipe:tasks-genai` — the app's only dependency). The model is **not** in the
+  APK, and `abiFilters += "arm64-v8a"` keeps the other three ABIs of the AAR out of it.
+- **No PHP line was touched to make it work**: `activate(true)` writes `AI_PROVIDER=llama`,
+  `LLAMA_BASE_URL=http://127.0.0.1:<port>/v1` and `LLAMA_MODEL` into the phone's `.env` — the
+  provider the payload already talks to, visible in Settings → AI. `syncEndpoint()` re-binds the
+  ephemeral port at every boot (only when the URL is empty or already ours) and `stop()` unloads
+  the model with the runtime. `activate(false)` writes `AI_PROVIDER=gemini` back.
+- **The bridge** answers five methods: `localAiStatus()` (one JSON snapshot),
+  `localAiDownload(url, token)`, `localAiCancel()`, `localAiRemove()`, `localAiActivate(on)`.
+- **`assets/js/core/local_ai.js`** is the browser half and a no-op without the bridge: one dialog
+  with six states (offer · downloading · installed · active · error · unsupported with the
+  reason), the Settings card `#local-ai-card`, and `localAiOfferOnBoot()` — *asked once, only
+  where it works, only when nothing else answers*. The size is on the button; the download
+  starts only on a tap.
+- **The wizard** (`_setupLocalAiBlock()`) leads its AI step with the phone's model and leaves
+  the Google key underneath; `_getMissingSetupSteps()` accepts `ai_configured` (any provider) as
+  an answered step.
+- **CSS**: `[data-standalone-only]` is the mirror of `data-server-only` — hidden in a browser,
+  shown in the app.
+
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run
 the PHP/SQLite logic, AI server routes, cron, imports and file APIs. The standalone app needs

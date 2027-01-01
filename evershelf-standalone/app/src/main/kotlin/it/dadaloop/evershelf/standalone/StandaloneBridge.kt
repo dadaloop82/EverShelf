@@ -21,7 +21,60 @@ import java.util.Locale
 internal class StandaloneBridge(
     private val activity: StandaloneActivity,
     private val runtime: PhpRuntime,
+    private val localAi: LocalAi,
 ) {
+
+    // ── the on-device AI (v2.7.0) ──────────────────────────────────────────────
+
+    /**
+     * What this phone can do with a local model, as JSON:
+     * `{supported, reason, abi, ramMb, freeMb, installed, downloading, progress, bytes,
+     *   totalBytes, error, port, active, model, modelId, sizeMb}`.
+     *
+     * The page polls it while a download runs (progress) and reads `supported`/`reason` to
+     * decide whether the consent dialog may even be offered.
+     */
+    @JavascriptInterface
+    fun localAiStatus(): String = try {
+        localAi.status().toString()
+    } catch (e: Exception) {
+        Log.w(TAG, "localAiStatus: ${e.message}")
+        "{}"
+    }
+
+    /** Start the model download (background). [url] empty → the built-in sources. */
+    @JavascriptInterface
+    fun localAiDownload(url: String?, token: String?): Boolean = try {
+        localAi.download(url ?: "", token ?: "")
+    } catch (e: Exception) {
+        Log.w(TAG, "localAiDownload: ${e.message}")
+        false
+    }
+
+    @JavascriptInterface
+    fun localAiCancel(): Boolean {
+        try { localAi.cancel() } catch (e: Exception) { /* nothing to cancel */ }
+        return true
+    }
+
+    @JavascriptInterface
+    fun localAiRemove(): Boolean = try {
+        localAi.remove()
+    } catch (e: Exception) {
+        false
+    }
+
+    /**
+     * Use this phone's model instead of Gemini (`AI_PROVIDER=llama` + the loopback URL), or
+     * go back to Gemini. Writes the phone's `.env`: the payload reads it on the next request.
+     */
+    @JavascriptInterface
+    fun localAiActivate(on: Boolean): Boolean = try {
+        localAi.activate(on)
+    } catch (e: Exception) {
+        Log.w(TAG, "localAiActivate: ${e.message}")
+        false
+    }
 
     /** The EverShelf version the payload carries (D19: same number as the APK). */
     @JavascriptInterface

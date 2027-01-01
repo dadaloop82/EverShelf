@@ -4079,5 +4079,33 @@
     "point_1": "I read the barcode and find the product: you only confirm the expiry date.",
     "point_2": "I warn you before it expires and suggest what to cook so it isn't wasted.",
     "point_3": "SHELFY listens: «I used an apple» and the pantry updates."
+  },
+  "local_ai": {
+    "title": "AI on this phone",
+    "wow_title": "Your own AI, inside the phone",
+    "wow_body": "EverShelf can read receipts and answer SHELFY with no internet and no keys: the model runs on this phone, your photos never leave it.",
+    "size_note": "One {mb} MB download, then it works even in airplane mode.",
+    "gemini_kept": "Google Gemini stays one tap away: switch whenever you like.",
+    "download": "Download ({mb} MB)",
+    "later": "Not now",
+    "downloading_title": "Downloading the model…",
+    "downloading": "{done} MB of {total} MB",
+    "cancel": "Cancel",
+    "installed_title": "The model is on this phone",
+    "inactive": "The model is ready but not in use: tap Activate to make it answer.",
+    "activate": "Activate",
+    "remove": "Delete",
+    "ready": "Done: the AI runs on this phone",
+    "active": "In use: the AI answers from this phone, no internet.",
+    "close": "Close",
+    "gemini": "Use Google Gemini",
+    "error_title": "The download did not finish",
+    "error": "Something went wrong: {reason}",
+    "retry": "Try again",
+    "unsupported_ram": "This phone has too little memory for the model: keep using Google Gemini.",
+    "unsupported_storage": "There is no room for the model right now: free some space and try again.",
+    "unsupported_abi": "This phone cannot run the model: keep using Google Gemini.",
+    "hint": "Download the model ({mb} MB) once: from then on the AI answers with no internet and no keys.",
+    "show": "Show"
   }
 }

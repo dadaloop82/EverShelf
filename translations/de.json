@@ -4079,5 +4079,33 @@
     "point_1": "Ich lese den Barcode und finde das Produkt: du bestätigst nur das Datum.",
     "point_2": "Ich erinnere dich vor Ablauf und schlage vor, was du kochen kannst, damit nichts weggeworfen wird.",
     "point_3": "SHELFY hört zu: «Ich habe einen Apfel gegessen» und die Speisekammer wird aktualisiert."
+  },
+  "local_ai": {
+    "title": "KI auf dem Telefon",
+    "wow_title": "Deine eigene KI, direkt im Telefon",
+    "wow_body": "EverShelf kann Kassenbons lesen und SHELFY antworten – ohne Internet und ohne Schlüssel: das Modell läuft auf dem Telefon, deine Fotos bleiben dort.",
+    "size_note": "Ein Download von {mb} MB, danach funktioniert es sogar im Flugmodus.",
+    "gemini_kept": "Google Gemini bleibt einen Tipp entfernt: du kannst jederzeit wechseln.",
+    "download": "Herunterladen ({mb} MB)",
+    "later": "Nicht jetzt",
+    "downloading_title": "Modell wird heruntergeladen…",
+    "downloading": "{done} MB von {total} MB",
+    "cancel": "Abbrechen",
+    "installed_title": "Das Modell ist auf dem Telefon",
+    "inactive": "Das Modell ist bereit, aber nicht aktiv: tippe auf Aktivieren, damit es antwortet.",
+    "activate": "Aktivieren",
+    "remove": "Löschen",
+    "ready": "Fertig: die KI läuft auf dem Telefon",
+    "active": "Aktiv: die KI antwortet vom Telefon, ohne Internet.",
+    "close": "Schließen",
+    "gemini": "Google Gemini verwenden",
+    "error_title": "Der Download hat nicht geklappt",
+    "error": "Etwas ist schiefgelaufen: {reason}",
+    "retry": "Erneut versuchen",
+    "unsupported_ram": "Dieses Telefon hat zu wenig Speicher für das Modell: nutze weiter Google Gemini.",
+    "unsupported_storage": "Im Moment ist kein Platz für das Modell: schaffe etwas Platz und versuche es erneut.",
+    "unsupported_abi": "Dieses Telefon kann das Modell nicht ausführen: nutze weiter Google Gemini.",
+    "hint": "Lade das Modell ({mb} MB) einmal herunter: danach antwortet die KI ohne Internet und ohne Schlüssel.",
+    "show": "Anzeigen"
   }
 }

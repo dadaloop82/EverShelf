@@ -38,6 +38,13 @@ android {
         targetSdk = 35
         versionCode = standaloneVersionCode
         versionName = standaloneVersionName
+        ndk {
+            // The app ships libphp.so (arm64-v8a) and, since v2.7.0, the MediaPipe LLM
+            // runtime for the on-device AI. Its AAR carries four ABIs (106 MB unpacked):
+            // without this filter the APK would carry an engine for phones we cannot
+            // even run the payload on.
+            abiFilters += "arm64-v8a"
+        }
     }
 
     signingConfigs {
@@ -99,5 +106,11 @@ kotlin {
 // Framework-only on purpose: the PHP runtime is a ProcessBuilder child, the UI is a
 // WebView and the bridge is @JavascriptInterface. No appcompat / material / kiosk
 // stack — every dependency would be one more thing the APK carries.
+//
+// The one dependency (v2.7.0) is the on-device LLM runtime: MediaPipe LLM Inference
+// (`tasks-genai`), pure Java on top of one native library. It is what lets a phone run
+// a recipe model locally instead of calling Gemini. The model itself is NOT in the APK:
+// it is downloaded on consent (LocalAi.kt) into filesDir/models/.
 dependencies {
+    implementation("com.google.mediapipe:tasks-genai:0.10.35")
 }
