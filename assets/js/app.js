@@ -11519,7 +11519,7 @@ function _renderMonthlyStatsSection(data) {
     if (data.items_wasted > 0) {
         let wastedBadgeText = `<b>${data.items_wasted}</b><small>${t('stats_monthly.wasted')}</small>`;
         if (data.wasted_value_eur > 0) {
-            const sym = _currencySymbol(getSettings().price_currency);
+            const sym = escapeHtml(_currencySymbol(getSettings().price_currency));
             wastedBadgeText = `<b>${data.items_wasted}</b><small>${t('stats_monthly.wasted')} · ${sym}${data.wasted_value_eur.toFixed(2)}</small>`;
         }
         badges.push(`<span class="aw-badge aw-badge-wasted"><span class="aw-badge-icon">🗑️</span><span class="aw-badge-body">${wastedBadgeText}</span></span>`);
@@ -11644,7 +11644,7 @@ function _renderSpendSection(data) {
             </div>
 
             <div class="ms-main-row" style="margin-top:0">
-                <div class="ms-main-num" style="color:#6366f1">${sym}${curr.toFixed(2)}</div>
+                <div class="ms-main-num" style="color:#6366f1">${escapeHtml(sym)}${curr.toFixed(2)}</div>
                 <div class="ms-main-info">
                     <div class="ms-main-label">${escapeHtml(t('stats_spend.month_label'))}</div>
                     <div class="ms-trend">${trendHTML || '—'}</div>
