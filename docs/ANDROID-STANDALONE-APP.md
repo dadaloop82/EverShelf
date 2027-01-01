@@ -239,7 +239,8 @@ Key constraints to design around:
 
 Implemented in v2.6.1. The shell writes `EVERSHELF_STANDALONE=1` into the device `.env`
 (`standalone/env.template`), so the *same* payload can tell the two installs apart without a
-second build. Where the flag is on:
+second build. An `.env` rendered by an older shell gets the line appended on the next boot
+(`PhpRuntime.upgradeEnv`, the file itself is first-boot-only by design). Where the flag is on:
 
 - **The router refuses the integrations** — `evershelfStandaloneBlocksAction()`
   (`api/lib/standalone.php`) covers `ha_*`, `mealie_*`, notifications (ntfy/webhook/web push/
