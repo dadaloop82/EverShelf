@@ -35,3 +35,23 @@ adb shell run-as it.dadaloop.evershelf.standalone.dev cat files/probe-result.txt
 Toolchain: identical to `evershelf-kiosk/` (AGP 8.5.2, Kotlin 2.4.21, Gradle 8.14.x,
 compileSdk 35, JDK 17), `minSdk 28` (D3), package `it.dadaloop.evershelf.standalone`
 (debug builds get the `.dev` suffix so they can live next to the real app).
+
+## Where the shell stands
+
+The probe above is still the debug-only gate of P0-T2; the shipping app is one Activity over
+the payload it carries (see `docs/ANDROID-STANDALONE-APP.md`):
+
+```
+app/src/main/kotlin/it/dadaloop/evershelf/standalone/
+  StandaloneActivity.kt  the one screen: boot surface, WebView, PHP runtime, update flow
+  PhpRuntime.kt          unpacks the payload, runs libphp.so -n -S 127.0.0.1:<port>, picks a port
+  StandaloneBridge.kt    `_standaloneBridge`: version, language, local AI, logEvent, lastRestart
+  LocalAi.kt             the phone's own recipe model (MediaPipe) behind an OpenAI-style endpoint
+  RestartLedger.kt       why the last session ended (renderer / crash / system / background) —
+                         v2.7.5: the app shows it as a strip, so a restart names its cause
+  InstallResultReceiver.kt  the verdict of a self-update
+```
+
+Its own lifecycle is a diagnostic surface: `adb logcat -s EverShelfStandalone` prints
+`create saved=…`, `destroy changingConfigurations=…`, `config-change …`,
+`renderer crashed …`, `rebuild: …` and `previous session ended: {…}`.
