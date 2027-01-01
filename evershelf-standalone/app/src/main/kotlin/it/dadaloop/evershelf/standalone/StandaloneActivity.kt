@@ -145,6 +145,7 @@ class StandaloneActivity : Activity() {
      * White icons while the emerald splash is up, dark ones once the payload (a light page)
      * is on screen — from 2.6.0 the two surfaces live in the same window.
      */
+    @Suppress("DEPRECATION")
     private fun applySystemBarAppearance(lightPage: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // The DecorView's own controller, never `window.insetsController`: that one goes
@@ -156,10 +157,10 @@ class StandaloneActivity : Activity() {
             controller.setSystemBarsAppearance(if (lightPage) mask else 0, mask)
             return
         }
-        // API 28/29: the window still fits the system bars, so their colour is ours to set.
+        // API 28/29: the window still fits the system bars, so their colour is ours to set
+        // (API 35 ignores them: the window draws behind the bars there).
         window.statusBarColor = getColor(if (lightPage) R.color.page_background else R.color.splash_mid)
         window.navigationBarColor = getColor(if (lightPage) R.color.page_background else R.color.splash_bottom)
-        @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility =
             if (lightPage) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0
     }
@@ -246,8 +247,9 @@ class StandaloneActivity : Activity() {
             else getString(R.string.splash_build_date_unknown),
             11.5f, getColor(R.color.splash_text_faint)).apply { setPadding(0, dp(7), 0, 0) })
         if (!payload?.commit.isNullOrEmpty()) {
+            // Inside the check Kotlin knows the payload is there: the ?. would be noise.
             content.addView(label(
-                getString(R.string.splash_build_commit, payload?.commit.orEmpty().take(8)),
+                getString(R.string.splash_build_commit, payload.commit.orEmpty().take(8)),
                 11f, getColor(R.color.splash_text_faint)).apply { setPadding(0, dp(2), 0, 0) })
         }
 
