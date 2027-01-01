@@ -110,7 +110,7 @@ function evershelfMonthlyReportData(PDO $db, string $month, string $lang): array
     // Recorded spending (the “spesa” ledger: one amount per trip).
     $spendTotal = 0.0;
     $spendTrips = 0;
-    $currency   = '€';
+    $currency   = 'EUR';
     if (function_exists('_spendLoadHistory')) {
         foreach (_spendLoadHistory() as $entry) {
             if (date('Y-m', (int)($entry['ts'] ?? 0)) !== $month) {

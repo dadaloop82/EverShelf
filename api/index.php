@@ -11129,6 +11129,20 @@ function _spendHistoryPath(): string {
     return __DIR__ . '/../data/shopping_spend.json';
 }
 
+/**
+ * ISO 4217 code of a spend entry. The ledger used to store the symbol: entries are converted
+ * when they are read, and the file itself on the next write. Anything else is kept as it is
+ * ("kr" belongs to three currencies).
+ */
+function _spendCurrencyCode(string $currency): string {
+    $currency = trim($currency);
+    return match ($currency) {
+        '', '€' => 'EUR', '$' => 'USD', '£' => 'GBP',
+        'CA$' => 'CAD', 'A$' => 'AUD', 'R$' => 'BRL', '¥' => 'JPY', 'zł' => 'PLN', 'Kč' => 'CZK',
+        default => $currency,
+    };
+}
+
 function _spendLoadHistory(): array {
     $path = _spendHistoryPath();
     if (!file_exists($path)) return [];
@@ -11141,9 +11155,9 @@ function _spendLoadHistory(): array {
         if (!is_array($e)) continue;
         $amount = isset($e['amount']) ? (float)$e['amount'] : 0.0;
         $ts = isset($e['ts']) ? (int)$e['ts'] : 0;
-        $currency = isset($e['currency']) ? trim((string)$e['currency']) : '€';
+        $currency = _spendCurrencyCode((string)($e['currency'] ?? ''));
         if ($amount <= 0 || $ts <= 0) continue;
-        $out[] = ['ts' => $ts, 'amount' => round($amount, 2), 'currency' => $currency !== '' ? $currency : '€'];
+        $out[] = ['ts' => $ts, 'amount' => round($amount, 2), 'currency' => $currency];
     }
     // Keep last ~24 months
     $cut = time() - 24 * 30 * 86400;
@@ -11157,7 +11171,7 @@ function _spendSaveHistory(array $hist): void {
 
 /**
  * Store one optional "how much you spent" event for the current spesa session.
- * Input: { amount: number, currency: string }
+ * Input: { amount: number, currency: string (ISO 4217) }
  *
  * Append-only on purpose: the popup appears at the START of every spesa session, one
  * amount per session, and the ledger keeps no other trace of it. Every write therefore
@@ -11168,8 +11182,7 @@ function _spendSaveHistory(array $hist): void {
 function spendAdd(): void {
     $input = json_decode(file_get_contents('php://input'), true) ?? [];
     $amount = isset($input['amount']) ? (float)$input['amount'] : 0.0;
-    $currency = trim((string)($input['currency'] ?? '€'));
-    if ($currency === '') $currency = '€';
+    $currency = _spendCurrencyCode((string)($input['currency'] ?? ''));
 
     if ($amount <= 0.0001) {
         EverLog::warn('spend ignored: no amount', ['event' => 'api_spend_add_ignored', 'amount' => $amount]);
@@ -11220,7 +11233,7 @@ function spendAdd(): void {
         'entries'     => count($hist),
     ]);
 
-    echo json_encode(['success' => true, 'month' => $month, 'currency_symbol' => $currency, 'amount' => round($amount, 2)]);
+    echo json_encode(['success' => true, 'month' => $month, 'currency' => $currency, 'amount' => round($amount, 2)]);
 }
 
 /**
@@ -11232,7 +11245,7 @@ function getSpendStats(): void {
     if (empty($hist)) {
         echo json_encode([
             'success'             => true,
-            'currency_symbol'    => '€',
+            'currency'           => 'EUR',
             'month'               => date('Y-m'),
             'current_amount'     => 0.0,
             'prev_amount'        => 0.0,
@@ -11242,13 +11255,12 @@ function getSpendStats(): void {
         return;
     }
     $byMonth = [];
-    $curSym = '€';
+    $currency = 'EUR';
     foreach ($hist as $e) {
         $ts = (int)($e['ts'] ?? 0);
         $amt = (float)($e['amount'] ?? 0);
-        $sym = (string)($e['currency'] ?? '€');
         if ($amt <= 0 || $ts <= 0) continue;
-        $curSym = $sym !== '' ? $sym : $curSym;
+        $currency = (string)$e['currency'];
         $m = date('Y-m', $ts);
         if (!isset($byMonth[$m])) $byMonth[$m] = ['amount' => 0.0, 'count' => 0];
         $byMonth[$m]['amount'] += $amt;
@@ -11278,7 +11290,7 @@ function getSpendStats(): void {
 
     echo json_encode([
         'success'             => true,
-        'currency_symbol'    => $curSym,
+        'currency'           => $currency,
         'month'               => $currMonth,
         'current_amount'     => round($current, 2),
         'prev_amount'        => round($prev, 2),
@@ -27425,7 +27437,8 @@ function _computeAllShoppingPrices(array $clientItems, string $country, string $
         if ($entry !== null && !$forceRefresh) {
             $est = shoppingGuardLineTotal(
                 _calcEstimatedTotal($entry['price_per_unit'], $entry['unit_label'] ?? '', $item['quantity'], $item['unit'], $item['default_quantity'], $item['package_unit']),
-                $name
+                $name,
+                $currency
             );
             $prices[$name] = array_merge($entry, [
                 'estimated_total'       => $est,
@@ -27440,7 +27453,8 @@ function _computeAllShoppingPrices(array $clientItems, string $country, string $
         if ($entry !== null && $forceRefresh && ($now - (int)($entry['cached_at'] ?? 0)) < $maxAge) {
             $est = shoppingGuardLineTotal(
                 _calcEstimatedTotal($entry['price_per_unit'], $entry['unit_label'] ?? '', $item['quantity'], $item['unit'], $item['default_quantity'], $item['package_unit']),
-                $name
+                $name,
+                $currency
             );
             $prices[$name] = array_merge($entry, [
                 'estimated_total'       => $est,
@@ -27481,7 +27495,8 @@ function _computeAllShoppingPrices(array $clientItems, string $country, string $
                 $entry = $priceCache[$key];
                 $est = shoppingGuardLineTotal(
                     _calcEstimatedTotal($entry['price_per_unit'], $entry['unit_label'], $item['quantity'], $item['unit'], $item['default_quantity'], $item['package_unit']),
-                    $name
+                    $name,
+                    $currency
                 );
                 $prices[$name] = array_merge($entry, [
                     'estimated_total'       => $est,

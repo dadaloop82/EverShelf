@@ -49,7 +49,7 @@ function evershelfSettingsSchema(): array
       'env' => 'PRICE_CURRENCY',
       'tab' => 'tab-general',
       'group' => 'general',
-      'label' => 'settings.currency.eur',
+      'label' => 'settings.info.currency_title',
       'hint' => 'settings.theme.hint',
       'card' => 'settings.info.currency_title',
       'card_hint' => 'settings.info.currency_hint',

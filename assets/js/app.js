@@ -988,6 +988,12 @@ window.addEventListener('unhandledrejection', function(e) {
 // ===== CONFIGURATION =====
 const API_BASE = 'api/index.php';
 
+// Approximate value of 1 USD, used only to show AI cost estimates in the household's currency.
+const USD_EXCHANGE_RATES = {
+    USD: 1, EUR: 0.92, GBP: 0.79, CHF: 0.90, CAD: 1.36, AUD: 1.54, BRL: 5.20,
+    JPY: 155, SEK: 10.4, NOK: 10.6, DKK: 6.85, PLN: 3.98, CZK: 23.2,
+};
+
 // ===== SMART SCALE GATEWAY =====
 // Connects to the Android BLE-WebSocket gateway and provides auto weight reading.
 
@@ -2898,6 +2904,8 @@ function translatePage() {
     document.documentElement.lang = _currentLang;
     // Populate language selector if present
     _populateLanguageSelector();
+    _nameCurrencyOptions();
+    _nameCountryOptions();
     // The add form's unit badge is owned by JS (it follows the selected unit);
     // data-i18n only paints the default before the form is opened.
     if (typeof syncAddQtyUnitBadge === 'function') syncAddQtyUnitBadge();
@@ -2918,6 +2926,32 @@ function _populateLanguageSelector() {
         if (code === _currentLang) opt.selected = true;
         sel.appendChild(opt);
     }
+}
+
+// Name the currencies in the UI language ("Kč Czech Koruna"); the markup only lists the codes
+function _nameCurrencyOptions() {
+    const sel = document.getElementById('setting-price-currency');
+    if (!sel) return;
+    try {
+        const names = new Intl.DisplayNames([_collationLocale()], { type: 'currency' });
+        for (const opt of sel.options) opt.textContent = `${_currencySymbol(opt.value)} ${names.of(opt.value)}`;
+    } catch (_) { /* an old WebView without DisplayNames keeps the codes */ }
+}
+
+// Name the price countries in the UI language, with their flag ("🇨🇿 Czechia"). The option values
+// are what PRICE_COUNTRY stores, so the region code lives in data-region.
+function _nameCountryOptions() {
+    const sel = document.getElementById('setting-price-country');
+    if (!sel) return;
+    try {
+        const names = new Intl.DisplayNames([_collationLocale()], { type: 'region' });
+        for (const opt of sel.options) {
+            const region = opt.dataset.region;
+            // A flag emoji is the two letters of the code as regional indicator symbols
+            const flag = String.fromCodePoint(...[...region].map(c => 0x1F1A5 + c.charCodeAt(0)));
+            opt.textContent = `${flag} ${names.of(region)}`;
+        }
+    } catch (_) { /* an old WebView without DisplayNames keeps the English names */ }
 }
 
 // Change language and reload the page
@@ -7297,21 +7331,8 @@ async function _renderInfoTab() {
         // Cost → user currency
         const toCurr = (usd) => {
             if (!usd) return '—';
-            const c = s.price_currency || 'EUR';
-            let v = usd, sym = '$';
-            if      (c === 'EUR') { v = usd * 0.92; sym = '€'; }
-            else if (c === 'GBP') { v = usd * 0.79; sym = '£'; }
-            else if (c === 'CHF') { v = usd * 0.90; sym = 'CHF '; }
-            else if (c === 'CAD') { v = usd * 1.36; sym = 'CA$'; }
-            else if (c === 'AUD') { v = usd * 1.54; sym = 'A$'; }
-            else if (c === 'BRL') { v = usd * 5.20; sym = 'R$'; }
-            else if (c === 'JPY') { v = usd * 155;  sym = '¥'; }
-            else if (c === 'SEK') { v = usd * 10.4; sym = 'kr'; }
-            else if (c === 'NOK') { v = usd * 10.6; sym = 'kr'; }
-            else if (c === 'DKK') { v = usd * 6.85; sym = 'kr'; }
-            else if (c === 'PLN') { v = usd * 3.98; sym = 'zł'; }
-            const decimals = (c === 'JPY') ? 1 : 4;
-            return sym + v.toFixed(decimals);
+            const { value, currency } = _usdToPriceCurrency(usd);
+            return _formatPrice(value, currency);
         };
         const fmtTok   = n => n >= 1_000_000 ? (n/1_000_000).toFixed(2)+'M'
                             : n >= 1_000 ? Math.round(n/1_000)+'K' : String(n||0);
@@ -10437,25 +10458,19 @@ function _aiCostFmtTokens(n) {
     return String(Math.round(v));
 }
 
+/** Convert a USD amount to the currency chosen in Settings (USD when there is no rate for it). */
+function _usdToPriceCurrency(usd) {
+    const chosen = getSettings()?.price_currency || 'EUR';
+    const currency = USD_EXCHANGE_RATES[chosen] ? chosen : 'USD';
+    return {
+        value: (Number(usd) || 0) * USD_EXCHANGE_RATES[currency],
+        currency,
+    };
+}
+
 function _aiCostFmtMoney(usd) {
-    const amount = Number(usd) || 0;
-    const s = (typeof getSettings === 'function' ? getSettings() : {}) || {};
-    const c = s.price_currency || 'EUR';
-    let v = amount;
-    let sym = '$';
-    if (c === 'EUR') { v = amount * 0.92; sym = '€'; }
-    else if (c === 'GBP') { v = amount * 0.79; sym = '£'; }
-    else if (c === 'CHF') { v = amount * 0.90; sym = 'CHF '; }
-    else if (c === 'CAD') { v = amount * 1.36; sym = 'CA$'; }
-    else if (c === 'AUD') { v = amount * 1.54; sym = 'A$'; }
-    else if (c === 'BRL') { v = amount * 5.20; sym = 'R$'; }
-    else if (c === 'JPY') { v = amount * 155;  sym = '¥'; }
-    else if (c === 'SEK') { v = amount * 10.4; sym = 'kr '; }
-    else if (c === 'NOK') { v = amount * 10.6; sym = 'kr '; }
-    else if (c === 'DKK') { v = amount * 6.85; sym = 'kr '; }
-    else if (c === 'PLN') { v = amount * 3.98; sym = 'zł '; }
-    const decimals = (c === 'JPY') ? 1 : (v < 0.01 && v > 0 ? 4 : 2);
-    return '~' + sym + v.toFixed(decimals);
+    const { value, currency } = _usdToPriceCurrency(usd);
+    return '~' + _formatPrice(value, currency);
 }
 
 function _aiCostPillPaint(stats) {
@@ -11530,8 +11545,7 @@ function _renderMonthlyStatsSection(data) {
     if (data.items_wasted > 0) {
         let wastedBadgeText = `<b>${data.items_wasted}</b><small>${t('stats_monthly.wasted')}</small>`;
         if (data.wasted_value_eur > 0) {
-            const sym = getSettings().price_currency === 'USD' ? '$' : (getSettings().price_currency === 'GBP' ? '£' : '€');
-            wastedBadgeText = `<b>${data.items_wasted}</b><small>${t('stats_monthly.wasted')} · ${sym}${data.wasted_value_eur.toFixed(2)}</small>`;
+            wastedBadgeText = `<b>${data.items_wasted}</b><small>${t('stats_monthly.wasted')} · ${escapeHtml(_formatPrice(data.wasted_value_eur))}</small>`;
         }
         badges.push(`<span class="aw-badge aw-badge-wasted"><span class="aw-badge-icon">🗑️</span><span class="aw-badge-body">${wastedBadgeText}</span></span>`);
     }
@@ -11609,7 +11623,6 @@ function _renderSpendSection(data) {
         return;
     }
 
-    const sym = data.currency_symbol || '€';
     const localeMap = { de: 'de-DE', fr: 'fr-FR', es: 'es-ES', en: 'en-GB', it: 'it-IT', zh: 'zh-CN', pt: 'pt-BR' };
     const locale = localeMap[_currentLang] || 'it-IT';
 
@@ -11655,7 +11668,7 @@ function _renderSpendSection(data) {
             </div>
 
             <div class="ms-main-row" style="margin-top:0">
-                <div class="ms-main-num" style="color:#6366f1">${sym}${curr.toFixed(2)}</div>
+                <div class="ms-main-num" style="color:#6366f1">${escapeHtml(_formatPrice(curr, data.currency))}</div>
                 <div class="ms-main-info">
                     <div class="ms-main-label">${escapeHtml(t('stats_spend.month_label'))}</div>
                     <div class="ms-trend">${trendHTML || '—'}</div>
@@ -35499,35 +35512,27 @@ let _lastPriceFetchAt = 0;
 let _lastPricePayloadHash = '';
 
 function _formatShoppingTotalLabel(total, currency) {
-    const sym = _currencySymbol(currency || getSettings().price_currency || 'EUR');
-    return `ca. ${sym}${Number(total).toFixed(2)}`;
+    return `ca. ${_formatPrice(total, currency)}`;
 }
 
 function _setCanonicalShoppingTotal(total, currency, meta = {}) {
     if (total == null || isNaN(Number(total))) return;
     const cur = currency || getSettings().price_currency || 'EUR';
-    const label = dataTotalLabelOrFormat(meta.totalLabel, total, cur);
     _canonicalShoppingTotal = {
         total: Number(total),
-        label,
+        label: _formatShoppingTotalLabel(total, cur),
         currency: cur,
         ts: Date.now(),
         itemCount: meta.itemCount ?? shoppingItems.length,
         pricedCount: meta.pricedCount ?? 0,
     };
     try {
-        sessionStorage.setItem('_pricetotal', label);
+        sessionStorage.setItem('_pricetotal', String(_canonicalShoppingTotal.total));
+        sessionStorage.setItem('_pricetotal_currency', cur);
         sessionStorage.setItem('_pricetotal_ts', String(_canonicalShoppingTotal.ts));
         sessionStorage.setItem('_pricetotal_items', String(_canonicalShoppingTotal.itemCount));
     } catch { /* quota */ }
     _applyShoppingTotalDisplay();
-}
-
-function dataTotalLabelOrFormat(totalLabel, total, currency) {
-    if (totalLabel && typeof totalLabel === 'string') {
-        return totalLabel.startsWith('ca.') ? totalLabel : `ca. ${totalLabel}`;
-    }
-    return _formatShoppingTotalLabel(total, currency);
 }
 
 /** A restored total is a paint shortcut, never the truth: it dies with the list it was made on. */
@@ -35536,10 +35541,11 @@ const _PRICE_TOTAL_SESSION_TTL_MS = 30 * 60 * 1000;
 function _loadCanonicalTotalFromSession() {
     if (_canonicalShoppingTotal) return;
     try {
-        const label = sessionStorage.getItem('_pricetotal');
+        const total = parseFloat(sessionStorage.getItem('_pricetotal'));
+        const currency = sessionStorage.getItem('_pricetotal_currency') || getSettings().price_currency || 'EUR';
         const ts = parseInt(sessionStorage.getItem('_pricetotal_ts') || '0', 10);
         const storedItems = parseInt(sessionStorage.getItem('_pricetotal_items') || '0', 10);
-        if (!label || !ts) return;
+        if (isNaN(total) || !ts) return;
         // A figure belongs to the LIST it was computed on. The household edits that list from a
         // phone and a wall tablet, so a stored label whose row count no longer matches is a stale
         // number — the screensaver's «ca. €344» was the total of an older 83-row list shown over
@@ -35554,13 +35560,12 @@ function _loadCanonicalTotalFromSession() {
             _clearCanonicalShoppingTotal();
             return;
         }
-        const num = parseFloat(label.replace(/[^\d.,]/g, '').replace(',', '.'));
         _canonicalShoppingTotal = {
-            total: isNaN(num) ? 0 : num,
-            label,
+            total,
+            label: _formatShoppingTotalLabel(total, currency),
             ts,
             itemCount: storedItems,
-            currency: getSettings().price_currency || 'EUR',
+            currency,
             pricedCount: 0,
         };
     } catch { /* ignore */ }
@@ -35593,6 +35598,7 @@ function _clearCanonicalShoppingTotal() {
     _canonicalShoppingTotal = null;
     try {
         sessionStorage.removeItem('_pricetotal');
+        sessionStorage.removeItem('_pricetotal_currency');
         sessionStorage.removeItem('_pricetotal_ts');
         sessionStorage.removeItem('_pricetotal_items');
     } catch { /* quota */ }
@@ -35805,7 +35811,7 @@ function _dedupeShoppingByGeneric(enriched) {
 /**
  * Build HTML for a price badge column.
  * @param {Object} entry  — API response (price_per_unit, unit_label, estimated_total, source_note)
- * @param {string} sym    — currency symbol like "€"
+ * @param {string} currency — ISO 4217 code like "EUR"
  */
 function _buildPriceSparklineSVG(history) {
     if (!history || history.length < 2) return '';
@@ -35831,16 +35837,14 @@ function _buildPriceSparklineSVG(history) {
     return `<svg class="price-sparkline" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"${tooltip ? ` title="${escapeAttr(tooltip)}"` : ''}><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
-function _buildPriceBadgeHTML(entry, sym) {
+function _buildPriceBadgeHTML(entry, currency) {
     const hasTotal = entry.estimated_total != null;
     const isApprox = !hasTotal || (entry.source_note || '').startsWith('~');
     const mainLabel = (isApprox ? '~' : '')
-        + (hasTotal
-            ? `${sym}${entry.estimated_total.toFixed(2)}`
-            : `${sym}${entry.price_per_unit.toFixed(2)}`);
+        + escapeHtml(_formatPrice(hasTotal ? entry.estimated_total : entry.price_per_unit, currency));
     const unitLabel = entry.unit_label || '';
     const unitLine = unitLabel && entry.price_per_unit != null
-        ? `${sym}${entry.price_per_unit.toFixed(2)}/${unitLabel}`
+        ? `${escapeHtml(_formatPrice(entry.price_per_unit, currency))}/${unitLabel}`
         : '';
     const title = entry.source_note || '';
     const approxClass = isApprox ? ' price-col-approx' : '';
@@ -35856,7 +35860,7 @@ function _buildPriceBadgeHTML(entry, sym) {
  */
 function _applyPriceBadgesFromCache() {
     const s = getSettings();
-    const sym = _currencySymbol(s.price_currency || 'EUR');
+    const currency = s.price_currency || 'EUR';
     let total = 0, count = 0;
     // Build a quick name→{quantity,unit} map from current smart data
     const qtyMap = {};
@@ -35869,7 +35873,7 @@ function _applyPriceBadgesFromCache() {
         // Validate qty/unit — if smart data changed, treat as uncached
         const current = qtyMap[item.name];
         if (current && (entry._qty !== current.quantity || entry._unit !== current.unit)) return;
-        badge.innerHTML = _buildPriceBadgeHTML(entry, sym);
+        badge.innerHTML = _buildPriceBadgeHTML(entry, currency);
         if (entry.estimated_total != null) { total += entry.estimated_total; count++; }
     });
     return { total, count };
@@ -35878,10 +35882,9 @@ function _applyPriceBadgesFromCache() {
 /**
  * Apply price badges to shopping items in the DOM (legacy batch variant).
  * @param {Object} prices  — name → price entry from API
- * @param {string} currency — currency symbol fallback
+ * @param {string} currency — ISO 4217 code used when an entry has none
  */
 function _applyPriceBadges(prices, currency) {
-    const sym = _currencySymbol(currency);
     shoppingItems.forEach((item, idx) => {
         const badge = document.getElementById(`price-badge-${idx}`);
         if (!badge) return;
@@ -35890,18 +35893,44 @@ function _applyPriceBadges(prices, currency) {
             badge.innerHTML = `<span class="price-col-error">–</span>`;
             return;
         }
-        badge.innerHTML = _buildPriceBadgeHTML(entry, _currencySymbol(entry.currency || currency));
+        badge.innerHTML = _buildPriceBadgeHTML(entry, entry.currency || currency);
+    });
+}
+
+/** Intl formatter for a price in the UI language. Throws a RangeError when the code is not ISO 4217. */
+function _priceFormatter(currency, maximumFractionDigits) {
+    return new Intl.NumberFormat(_collationLocale(), {
+        style: 'currency',
+        currency,
+        currencyDisplay: 'narrowSymbol',
+        maximumFractionDigits,
     });
 }
 
 function _currencySymbol(currency) {
-    const map = {
-        EUR: '€', USD: '$', GBP: '£', CHF: 'CHF ',
-        CAD: 'CA$', AUD: 'A$', BRL: 'R$', JPY: '¥',
-        SEK: 'kr', NOK: 'kr', DKK: 'kr', PLN: 'zł',
-        CZK: 'Kč', HUF: 'Ft', RON: 'lei',
-    };
-    return map[currency?.toUpperCase()] || currency || '€';
+    const code = currency || 'EUR';
+    try {
+        return _priceFormatter(code).formatToParts(0).find(p => p.type === 'currency').value;
+    } catch {
+        return code;
+    }
+}
+
+/**
+ * Format an amount the way the UI language writes it: "€1,234.50" in English, "1234,50 €" in
+ * Italian. An amount below 0.01 (the cost of one AI call) gets 4 decimals, or it would read as zero.
+ * @param {number} amount
+ * @param {string} [currency] — ISO 4217 code, the one chosen in Settings when omitted
+ */
+function _formatPrice(amount, currency) {
+    const code = currency || getSettings()?.price_currency || 'EUR';
+    const value = Number(amount) || 0;
+    try {
+        return _priceFormatter(code, value > 0 && value < 0.01 ? 4 : undefined).format(value);
+    } catch {
+        // An AI answer can carry something that is not a currency code.
+        return `${code} ${value.toFixed(2)}`;
+    }
 }
 
 /**
@@ -35950,8 +35979,6 @@ async function fetchAllPrices(forceRefresh = false) {
     if (priceBar) priceBar.style.display = 'block';
     _setTotalLoading(true);
 
-    const sym = _currencySymbol(s.price_currency || 'EUR');
-
     // Show cached badges instantly while the server call is in flight
     _applyPriceBadgesFromCache();
     if (totalEl && forceRefresh) totalEl.textContent = t('shopping.price_loading');
@@ -35987,7 +36014,7 @@ async function fetchAllPrices(forceRefresh = false) {
                         _unit: entry._resolved_unit ?? 'conf',
                         _cached_at: Date.now(),
                     };
-                    if (badge) badge.innerHTML = _buildPriceBadgeHTML(entry, sym);
+                    if (badge) badge.innerHTML = _buildPriceBadgeHTML(entry, currency);
                 } else {
                     // No price is a FACT, not an empty cell: say it once, with the reason.
                     if (badge) badge.innerHTML = `<span class="price-col-error" title="${escapeAttr(t('shopping.price_unavailable'))}">${escapeHtml(t('shopping.price_nd'))}</span>`;
@@ -35999,7 +36026,6 @@ async function fetchAllPrices(forceRefresh = false) {
             const pricedCount = Object.values(prices).filter(e => e && !e.error && e.price_per_unit != null).length;
             if (serverTotal != null) {
                 _setCanonicalShoppingTotal(serverTotal, currency, {
-                    totalLabel: data.total_label,
                     itemCount: shoppingItems.length,
                     pricedCount,
                 });
@@ -36017,7 +36043,7 @@ async function fetchAllPrices(forceRefresh = false) {
             totalEl.textContent = _canonicalShoppingTotal.label;
         } else {
             const { total: ct, count: cc } = _applyPriceBadgesFromCache();
-            if (cc > 0 && totalEl) totalEl.textContent = `ca. ${sym}${ct.toFixed(2)}`;
+            if (cc > 0 && totalEl) totalEl.textContent = _formatShoppingTotalLabel(ct, currency);
         }
     } finally {
         _pricesFetching = false;
@@ -37486,10 +37512,7 @@ function showPriceDetail(idx) {
         showToast(t('shopping.price_not_available'), 'info');
         return;
     }
-    const sym = _currencySymbol(entry.currency || getSettings().price_currency || 'EUR');
-    const main = entry.estimated_total != null
-        ? `${sym}${entry.estimated_total.toFixed(2)}`
-        : `${sym}${(entry.price_per_unit || 0).toFixed(2)}`;
+    const main = _formatPrice(entry.estimated_total ?? entry.price_per_unit, entry.currency);
     const note = entry.source_note || t('shopping.price_ai_estimate');
     const cachedAt = entry._cached_at ? new Date(entry._cached_at).toLocaleString() : '';
     const ageLine = cachedAt ? t('shopping.price_cached_at').replace('{date}', cachedAt) : '';
@@ -39362,6 +39385,7 @@ function onPriceCountryChange() {
         'USA': 'USD', 'UK': 'GBP', 'Switzerland': 'CHF', 'Canada': 'CAD',
         'Australia': 'AUD', 'Brazil': 'BRL', 'Japan': 'JPY', 'Sweden': 'SEK',
         'Norway': 'NOK', 'Denmark': 'DKK', 'Poland': 'PLN',
+        'Czech Republic': 'CZK',
     };
     const suggested = map[countryEl.value];
     if (suggested) currencyEl.value = suggested;
@@ -47970,7 +47994,7 @@ function _handleOfflineApi(action, params, body) {
         const month = new Date().toISOString().slice(0, 7);
         return {
             success: true,
-            currency_symbol: '€',
+            currency: 'EUR',
             month,
             current_amount: 0,
             prev_amount: 0,
@@ -48804,7 +48828,7 @@ function _syncSpesaQuickBtn() {
 
 function _spesaCurrencySymbol() {
     const c = getSettings()?.price_currency || 'EUR';
-    return c === 'USD' ? '$' : c === 'GBP' ? '£' : '€';
+    return _currencySymbol(c);
 }
 
 /**
@@ -48863,9 +48887,9 @@ async function _spesaFinishSave() {
     closeModal();
     if (amount && amount > 0) {
         try {
-            const sym = _spesaCurrencySymbol();
-            await api('spend_add', {}, 'POST', { amount: amount, currency: sym });
-            showToast(t('shopping.spend_tracked_toast', { sym, amount: amount.toFixed(2) }), 'info');
+            const currency = getSettings()?.price_currency || 'EUR';
+            await api('spend_add', {}, 'POST', { amount, currency });
+            showToast(t('shopping.spend_tracked_toast', { amount: _formatPrice(amount, currency) }), 'info');
         } catch (_) {
             showToast(t('shopping.spend_track_error'), 'error');
         }
