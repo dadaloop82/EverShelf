@@ -6,6 +6,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.8.2] - 2027-01-02
+
+### The phone speaks, the books say zero, and the digest arrives on its own
+
+Five things the household asked for on the phone, in the release that pays for them.
+
+- **The on-device model costs nothing — and now says so.** `gemini_usage` priced every token
+  with Google's list, so the Gemma 3 1B running on the battery was billed as if it were a cloud
+  call and the Settings → Info tab showed a cost for a feature that costs nothing. Rows written
+  while `aiIsOnDevice()` is true now carry `local: true` in `by_model`, the price list is never
+  applied to them, and the cost pill reads «locale, gratis» / "local, free" in all seven locales
+  instead of a currency. Same for the month and the year totals.
+- **A short answer is spoken, not opened.** A reply of fewer than six words
+  (`_CHAT_SPOKEN_MAX_WORDS`) is asked and read aloud by `_chatAskSpoken()` and the chat sheet
+  never opens — «quante uova ho?» is answered in the air; a reply that grows past the limit keeps
+  the turn and shows it in the sheet instead of asking twice. The hand-over from SHELFY goes
+  through the same door (`scripts/check-chat-spoken.mjs`).
+- **The phone had no voice at all.** `StandaloneActivity` never created a `TextToSpeech`, so on a
+  standalone phone `_nativeTtsBridge()` found nothing and SHELFY, the cooking steps and the short
+  replies fell through to a `speechSynthesis` the hardened WebView does not have. The shell now
+  implements the same contract the kiosk has (`speak` / `stopSpeech` / `isTtsReady`, with the
+  `_kioskTtsDone` / `_kioskTtsError` callbacks the JS already listens on), speaks the household's
+  language rather than the phone's, and picks a **female** voice when the engine offers one
+  (`pickFemaleVoice` / `voiceScore`).
+- **The on-device model drives SHELFY's tools.** The chat prompt now carries one worked tool call
+  (`tool_example`, in all seven prompt packs) right after the catalogue — a 1B copies a line it
+  has seen instead of inferring a protocol from a description — and the head the phone keeps grew
+  to 1250 characters. The parser also reads a call written without JSON (`TOOL: pantry_list
+  days=3`). And `chatIsRecipeAsk()` now decides from the sentence, in every locale: `recipe_ask`
+  travelled together with `fresh`, so «ciao, che c'è in dispensa?» arrived as a recipe request and
+  the empty-pantry refusal answered it before the model got a turn.
+- **The phone's own notifications: declared, on by default, switchable.** The standalone manifest
+  now asks for `POST_NOTIFICATIONS` (Android 13+), and `LocalNotifications` posts a digest from the
+  phone itself — there is no push service in an app that is its own server. An **inexact** 12-hour
+  `AlarmManager` repeat wakes `DigestReceiver`, which counts the same rows the Home banner counts,
+  straight out of `filesDir/data/evershelf.db` (the PHP runtime does not have to be running). The
+  switch is `true` on a fresh install and lives in Settings → Aspetto with «Prova», the permission
+  button and the three counters; the strings are in all seven locales
+  (`scripts/check-standalone-notify.mjs`).
+
 ## [2.8.1] - 2027-01-02
 
 ### The false restart after an update, and a sentence that is not a command

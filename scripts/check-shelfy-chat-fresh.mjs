@@ -20,13 +20,17 @@ function extract(src, name) {
 const fnSrc = extract(appSrc, '_shelfyHandOverToChat');
 assert.match(fnSrc, /const fresh = opts\.fresh !== false;/, 'a handover starts fresh by default');
 
-function harness() {
+function harness({ voice = false } = {}) {
     const calls = [];
     const input = { value: '' };
     const ctx = {
         _chatStartFresh: async () => { calls.push('fresh'); },
         _openChatSheet: (o) => { calls.push('open:' + String(o && o.fresh)); },
         sendChatMessage: (o) => { calls.push('send:' + String(o && o.fresh)); },
+        // v2.8.2: with a voice the short answer is spoken instead of opening the sheet
+        // (its own contract: scripts/check-chat-spoken.mjs). Here the device has none.
+        _chatVoiceAvailable: () => voice,
+        _chatAskSpoken: async (text, fresh) => { calls.push('spoken:' + String(fresh)); return true; },
         setTimeout: (fn) => { fn(); },
         document: { getElementById: () => input },
     };
@@ -65,6 +69,14 @@ function harness() {
     const dispatch = extract(appSrc, '_cookingVoiceDispatch');
     assert.match(dispatch, /_shelfyHandOverToChat\(said\)/, 'the cooking voice uses the fresh default');
     assert.match(appSrc, /_shelfyHandOverToChat\(text, \{ fresh: true \}\)/, 'the recipe intent stays explicit');
+}
+
+// 5. With a voice on the device the handover can answer out loud and never open the sheet.
+{
+    const { ctx, calls } = harness({ voice: true });
+    await ctx._shelfyHandOverToChat('quante uova ho?');
+    assert.deepEqual(calls, ['fresh', 'spoken:true'],
+        'a spoken short answer replaces the sheet, still on a fresh thread');
 }
 
 console.log('SHELFY chat handover: all checks hold');

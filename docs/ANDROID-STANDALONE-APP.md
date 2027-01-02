@@ -529,6 +529,45 @@ anywhere, and `adb logcat` is not something a household can be asked for.
   (Chrome 138+) and the one an Android WebView has no implementation for. It ran on every SHELFY
   open; the recogniser itself is unchanged, it just no longer claims to work offline.
 
+### 6.2.10 The phone speaks, and it is the phone that tells you (v2.8.2)
+
+Two things the shell did not have at all, both asked for on a real phone.
+
+- **There was no `TextToSpeech` in the shell.** `KioskActivity` has one since 1.7.39, so the
+  payload's `_nativeTtsBridge()` looked for `speak` / `stopSpeech` / `isTtsReady` and found
+  nothing on a phone: SHELFY, the cooking steps and the new spoken short replies fell through to
+  `window.speechSynthesis`, which the hardened WebView does not implement. `StandaloneActivity`
+  now creates the engine in `onCreate` (before the payload paints — SHELFY greets and the timer
+  speaks on first paint), answers the same three methods on `StandaloneBridge`, and reports back
+  on the same two globals the kiosk uses (`window._kioskTtsDone` / `_kioskTtsError`), because the
+  JS side is one file: `_nativeTtsBridge()` in `assets/js/app.js` now picks whichever shell is
+  there instead of naming the kiosk. The locale is the **household's** (`savedLanguage()` →
+  `ttsLocale()`), not the phone's — an Italian pantry on an English phone read the steps in
+  English — with the system locale as the fallback when the engine has no data for that language.
+  `pickFemaleVoice()` / `voiceScore()` prefer a female voice among the engine's own — Android does
+  not publish a gender, a voice is *named* (`it-it-x-ita-local`), so the score reads the name
+  (`female` / `femminile` / `woman`) and prefers an offline voice, because the pantry works
+  without a network; a device that offers none keeps its default rather than failing. `onDestroy`
+  shuts the engine down.
+- **Notifications from the phone itself** (plan D17 / P3-T2). `sw.js` is blocked in the WebView
+  and there is no push service for half of the payload's features, so the digest is posted locally:
+  an **inexact** 12-hour `AlarmManager` repeat (`Schedule` survives the app being closed; the exact
+  variant is deliberately refused — a pantry digest within the hour is still the right news, and
+  `SCHEDULE_EXACT_ALARM` would be one more permission to grant) wakes `DigestReceiver`
+  (`exported="false"`), which reads `filesDir/data/evershelf.db` **read-only** — the PHP runtime
+  stops 60 s after the app goes to the background, so it cannot be asked — and counts the same
+  rows the Home banner counts: expired, expiring within three days, shopping list.
+  `AndroidManifest.xml` declares `POST_NOTIFICATIONS` (Android 13+); the shell asks once per
+  session (`requestNotificationPermission()`, request code 4103, after the media branch of
+  `onRequestPermissionsResult`) and calls `window._standaloneNotifyChanged()` when the answer
+  arrives. The switch is `true` on a fresh install (`LocalNotifications.isEnabled()`, pref
+  `notif_enabled`) and is configurable in Settings → Aspetto: `assets/js/core/local_notify.js`
+  paints `#local-notify-card` (`status()` JSON → the switch, the three counters, «Prova», the
+  permission button), and every shell method is a no-op in a browser, where Web Push still rules.
+  The channel (`evershelf_local`, id 4201) and its six strings live in all seven locales;
+  `scripts/check-standalone-notify.mjs` pins the manifest, the Kotlin invariants, the bridge ↔ JS
+  cross-check and the card's behaviour against a fake bridge.
+
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run
 the PHP/SQLite logic, AI server routes, cron, imports and file APIs. The standalone app needs

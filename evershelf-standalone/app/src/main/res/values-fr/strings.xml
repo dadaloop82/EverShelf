@@ -77,4 +77,12 @@
     <string name="error_no_details">Aucun détail disponible — voir le tag logcat EverShelfStandalone.</string>
     <string name="action_retry">Réessayer</string>
     <string name="action_details">Détails</string>
+
+    <!-- ── Notifications locales (v2.8.2) ──────────────────────────────────── -->
+    <string name="notif_channel_name">Alertes du garde-manger</string>
+    <string name="notif_channel_desc">Produits qui expirent et liste de courses</string>
+    <string name="notif_body_expired">%1$d périmés</string>
+    <string name="notif_body_expiring">%1$d expirent dans 3 jours</string>
+    <string name="notif_body_shopping">%1$d dans la liste de courses</string>
+    <string name="notif_enabled_body">Notifications activées : EverShelf vous prévient quand un produit va expirer.</string>
 </resources>

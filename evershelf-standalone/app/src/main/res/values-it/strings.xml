@@ -78,4 +78,12 @@
     <string name="error_no_details">Nessun dettaglio disponibile — vedi il tag logcat EverShelfStandalone.</string>
     <string name="action_retry">Riprova</string>
     <string name="action_details">Dettagli</string>
+
+    <!-- ── Avvisi locali (v2.8.2) ───────────────────────────────────────────── -->
+    <string name="notif_channel_name">Avvisi della dispensa</string>
+    <string name="notif_channel_desc">Prodotti in scadenza e lista della spesa</string>
+    <string name="notif_body_expired">%1$d scaduti</string>
+    <string name="notif_body_expiring">%1$d in scadenza entro 3 giorni</string>
+    <string name="notif_body_shopping">%1$d nella lista della spesa</string>
+    <string name="notif_enabled_body">Notifiche attive: EverShelf ti avvisa quando qualcosa sta per scadere.</string>
 </resources>

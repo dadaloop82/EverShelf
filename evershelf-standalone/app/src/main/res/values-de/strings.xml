@@ -77,4 +77,12 @@
     <string name="error_no_details">Keine Details verfügbar — siehe Logcat-Tag EverShelfStandalone.</string>
     <string name="action_retry">Erneut versuchen</string>
     <string name="action_details">Details</string>
+
+    <!-- ── Lokale Benachrichtigungen (v2.8.2) ──────────────────────────────── -->
+    <string name="notif_channel_name">Vorrats-Erinnerungen</string>
+    <string name="notif_channel_desc">Ablaufende Produkte und Einkaufsliste</string>
+    <string name="notif_body_expired">%1$d abgelaufen</string>
+    <string name="notif_body_expiring">%1$d laufen in 3 Tagen ab</string>
+    <string name="notif_body_shopping">%1$d auf der Einkaufsliste</string>
+    <string name="notif_enabled_body">Benachrichtigungen sind an: EverShelf meldet sich, wenn etwas abläuft.</string>
 </resources>

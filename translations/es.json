@@ -2264,6 +2264,9 @@
       "by_action": "Desglose por función",
       "by_model": "Desglose por modelo",
       "pricing_note": "Precios Gemini: 2.5-flash $0.15/M in · $0.60/M out — 2.0-flash $0.10/M in · $0.40/M out.",
+      "cost_local": "Gratis",
+      "pricing_note_local": "El modelo se ejecuta en este dispositivo (IA local): sin coste, ningún dato sale de la casa.",
+      "ai_title_local": "IA local — Uso de tokens",
       "system_title": "Sistema",
       "db_size": "Base de datos",
       "log_size": "Logs",
@@ -2585,6 +2588,19 @@
       "vacuum_label": "Al vacío",
       "vacuum_hint": "Días extra que gana un envase al vacío respecto a la caducidad de su categoría (0 = sin prolongación).",
       "unit": "días"
+    },
+    "local_notify": {
+      "title": "Notificaciones de la despensa",
+      "hint": "El teléfono te avisa solo: productos caducados, productos que caducan en 3 días y la lista de la compra. Sin servidor, sin cuenta.",
+      "label": "Avisos activados",
+      "permission_missing": "Android aún no ha dado el permiso de notificaciones: sin él, el teléfono no puede mostrarlas.",
+      "allow": "Permitir",
+      "test": "Probar el aviso",
+      "off_hint": "Avisos desactivados: ninguna notificación. Puedes volver a activarlos cuando quieras.",
+      "nothing": "Nada que señalar: la despensa está en orden.",
+      "count_expired": "{n} caducados",
+      "count_expiring": "{n} caducan en 3 días",
+      "count_shopping": "{n} en la lista de la compra"
     }
   },
   "expiry": {

@@ -2194,6 +2194,9 @@
       "by_action": "按功能分类",
       "by_model": "按模型分类",
       "pricing_note": "Gemini 参考价格：2.5-flash 输入 $0.15/M · 输出 $0.60/M — 2.0-flash 输入 $0.10/M · 输出 $0.40/M。",
+      "cost_local": "免费",
+      "pricing_note_local": "模型在本机运行（本地 AI）：无费用，数据不出家门。",
+      "ai_title_local": "本地 AI — Token 用量",
       "system_title": "系统",
       "db_size": "数据库",
       "log_size": "日志",
@@ -2585,6 +2588,19 @@
       "vacuum_label": "真空包装",
       "vacuum_hint": "真空包装在其类别保质期之外额外获得的保质天数（0 = 不延长）。",
       "unit": "天"
+    },
+    "local_notify": {
+      "title": "储藏通知",
+      "hint": "手机会自己提醒你：已过期的物品、3 天内到期的物品和购物清单。不需要服务器，不需要账号。",
+      "label": "开启提醒",
+      "permission_missing": "Android 还没有授予通知权限：没有它手机无法显示通知。",
+      "allow": "允许",
+      "test": "试一下提醒",
+      "off_hint": "提醒已关闭：不会发送通知。你随时可以重新开启。",
+      "nothing": "没什么要提醒的：储藏室一切正常。",
+      "count_expired": "{n} 件已过期",
+      "count_expiring": "{n} 件将在 3 天内过期",
+      "count_shopping": "{n} 件在购物清单中"
     }
   },
   "expiry": {

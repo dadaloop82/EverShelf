@@ -2150,6 +2150,9 @@
       "by_action": "Aufschlüsselung nach Funktion",
       "by_model": "Aufschlüsselung nach Modell",
       "pricing_note": "Gemini Referenzpreise: 2.5-flash $0.15/M in · $0.60/M out — 2.0-flash $0.10/M in · $0.40/M out.",
+      "cost_local": "Kostenlos",
+      "pricing_note_local": "Das Modell läuft auf diesem Gerät (lokale KI): keine Kosten, keine Daten verlassen das Haus.",
+      "ai_title_local": "Lokale KI — Token-Nutzung",
       "system_title": "System",
       "db_size": "Datenbank",
       "log_size": "Protokolle",
@@ -2585,6 +2588,19 @@
       "vacuum_label": "Vakuumverpackung",
       "vacuum_hint": "Zusätzliche Tage, die eine vakuumierte Packung gegenüber der Haltbarkeit ihrer Kategorie gewinnt (0 = keine Verlängerung).",
       "unit": "Tage"
+    },
+    "local_notify": {
+      "title": "Vorrats-Benachrichtigungen",
+      "hint": "Das Telefon erinnert dich von selbst: abgelaufene Produkte, Produkte, die in 3 Tagen ablaufen, und die Einkaufsliste. Kein Server, kein Konto.",
+      "label": "Erinnerungen an",
+      "permission_missing": "Android hat die Benachrichtigungs-Berechtigung noch nicht erteilt: ohne sie kann das Telefon nichts anzeigen.",
+      "allow": "Erlauben",
+      "test": "Erinnerung testen",
+      "off_hint": "Erinnerungen aus: keine Benachrichtigung. Du kannst sie jederzeit wieder einschalten.",
+      "nothing": "Nichts zu melden: der Vorrat ist in Ordnung.",
+      "count_expired": "{n} abgelaufen",
+      "count_expiring": "{n} laufen in 3 Tagen ab",
+      "count_shopping": "{n} auf der Einkaufsliste"
     }
   },
   "expiry": {

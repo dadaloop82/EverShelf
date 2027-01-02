@@ -384,6 +384,7 @@
     "snapshot_empty": "储藏室：空的。没有任何物品：说明这一点并建议添加。",
     "snapshot_more": "（还有 {n} 件：调用 pantry_list）",
     "tool_header": "工具。要读取或修改家里，写一行 TOOL: {\"name\":\"...\",\"args\":{...}} 并等待结果：",
+    "tool_example": "示例：用户「什么快过期了？」→ 你写 TOOL: {\"name\":\"pantry_list\",\"args\":{\"days\":3}}，收到结果后再用散文回答。问候或一般问题：直接回答，不用 TOOL。",
     "tool_line": "- {name}{args}：{desc}",
     "tool_desc": {
       "pantry_list": "搜索储藏室",

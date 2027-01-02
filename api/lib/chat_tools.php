@@ -93,6 +93,25 @@ function chatToolsActive(string $mode = 'kitchen'): bool {
 }
 
 /**
+ * True when the SENTENCE asks for a recipe / for something to cook.
+ *
+ * The client also sends a `recipe_ask` flag, but that flag travelled together with `fresh`
+ * (every hand-over from SHELFY starts an empty thread), so «ciao, che c'è in dispensa?» arrived
+ * as a recipe request — and on an empty pantry the deterministic refusal answered it before the
+ * on-device model ever got a turn (v2.8.2). This guard reads the words, in every locale.
+ */
+function chatIsRecipeAsk(string $message): bool {
+    $s = mb_strtolower(trim($message));
+    if ($s === '') {
+        return false;
+    }
+    return (bool)preg_match(
+        '/\b(ricett\w*|cucina\w*|recipe\w*|rezept\w*|recette\w*|receta\w*|食谱|cook\w*|kochen|pr[ée]pare\w*|prepara\w*|fammi|suggest\w*|cenare|pranzare|idee?\s+per\s+(cena|pranzo|colazione)|what\s+can\s+i\s+(cook|make|prepare))\b/ui',
+        $s
+    );
+}
+
+/**
  * The tool catalogue: name → kind + the argument shape shown to the model.
  *
  * `args` is a language-neutral shape (`<text>`, `<int>`, `<place>`), never a sentence: the
@@ -188,9 +207,10 @@ function chatToolsPantryLines(array $items, ?string $lang = null, int $limit = C
  * `appliances`, `servings`, `recipe_ask`.
  *
  * ORDER MATTERS. The on-device prompt is cut from the middle (LocalAi.truncatePrompt keeps the
- * head and the tail), so the block that must never be lost — the tool catalogue — sits in the
- * first ~900 characters, and the pantry snapshot goes last: if it falls into the cut, the model
- * simply calls `pantry_list` instead of answering from a list it cannot see.
+ * head — 1250 chars in 2.8.2 — and the tail), so the blocks that must never be lost — the tool
+ * catalogue and its worked example — sit in the first ~1250 characters, and the pantry snapshot
+ * goes last: if it falls into the cut, the model simply calls `pantry_list` instead of answering
+ * from a list it cannot see.
  */
 function chatToolsSystemPrompt(array $pantryItems, string $lang, array $ctx = [], int $budget = CHAT_TOOL_PROMPT_BUDGET): string {
     $langName = evershelfLangName($lang);
@@ -198,6 +218,10 @@ function chatToolsSystemPrompt(array $pantryItems, string $lang, array $ctx = []
 
     $blocks[] = chatToolsText($lang, 'persona', ['language' => $langName]);
     $blocks[] = chatToolsText($lang, 'tool_header') . "\n" . chatToolsCatalogBlock($lang);
+    // One worked example, right after the catalogue: a 1B model does not infer a protocol
+    // from a description of it, it copies a line it has seen (round 0 carries the whole
+    // prompt, so this is the block that decides whether a tool is called at all).
+    $blocks[] = chatToolsText($lang, 'tool_example');
     $blocks[] = chatToolsText($lang, 'rules', ['language' => $langName]);
     if (!empty($ctx['recipe_ask'])) {
         $blocks[] = chatToolsText($lang, 'recipe_rules');
@@ -298,11 +322,24 @@ function chatToolsParseCall(string $reply): ?array {
         return null;
     }
     $json = chatToolsExtractJsonObject((string)$candidate);
-    if ($json === null) {
-        return null;
-    }
-    $data = json_decode($json, true);
+    $data = $json !== null ? json_decode($json, true) : null;
     if (!is_array($data)) {
+        // A 1B model also writes the call WITHOUT json (`TOOL: pantry_list days=3`): read the
+        // tool name off the marker line and take its arguments only when a `{…}` is there.
+        // Anything whose first word is not a tool stays prose.
+        if (preg_match('/^\s*([a-z_]{3,24})\b\s*(.*)$/is', trim((string)$candidate), $m)) {
+            $name = strtolower($m[1]);
+            if (!isset(chatToolsCatalog()[$name])) {
+                return null;
+            }
+            $args = [];
+            $inner = chatToolsExtractJsonObject((string)($m[2] ?? ''));
+            if ($inner !== null) {
+                $decoded = json_decode($inner, true);
+                $args = is_array($decoded) ? $decoded : [];
+            }
+            return ['name' => $name, 'args' => $args];
+        }
         return null;
     }
     $name = strtolower(trim((string)($data['name'] ?? $data['tool'] ?? '')));

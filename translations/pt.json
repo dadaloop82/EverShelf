@@ -2194,6 +2194,9 @@
       "by_action": "Detalhamento por função",
       "by_model": "Detalhamento por modelo",
       "pricing_note": "Preços de referência do Gemini: 2.5-flash $0.15/M entrada · $0.60/M saída — 2.0-flash $0.10/M entrada · $0.40/M saída.",
+      "cost_local": "Grátis",
+      "pricing_note_local": "O modelo corre neste dispositivo (IA local): sem custo, nenhum dado sai de casa.",
+      "ai_title_local": "IA local — Utilização de tokens",
       "system_title": "Sistema",
       "db_size": "Banco de dados",
       "log_size": "Logs",
@@ -2585,6 +2588,19 @@
       "model_placeholder": "kimi-k3",
       "key_label": "Chave de API",
       "key_placeholder": "Chave de API do OpenCode"
+    },
+    "local_notify": {
+      "title": "Notificações da despensa",
+      "hint": "O telefone avisa você sozinho: produtos expirados, produtos que expiram em 3 dias e a lista de compras. Sem servidor, sem conta.",
+      "label": "Avisos ativos",
+      "permission_missing": "O Android ainda não deu a permissão de notificações: sem ela o telefone não pode mostrá-las.",
+      "allow": "Permitir",
+      "test": "Testar o aviso",
+      "off_hint": "Avisos desligados: nenhuma notificação. Você pode religá-los quando quiser.",
+      "nothing": "Nada a avisar: a despensa está em ordem.",
+      "count_expired": "{n} expirados",
+      "count_expiring": "{n} expiram em 3 dias",
+      "count_shopping": "{n} na lista de compras"
     }
   },
   "expiry": {

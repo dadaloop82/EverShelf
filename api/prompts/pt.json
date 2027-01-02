@@ -384,6 +384,7 @@
     "snapshot_empty": "DESPENSA: vazia. Não há nenhum produto: di-lo e propõe acrescentar.",
     "snapshot_more": "(+{n} outros: chama pantry_list)",
     "tool_header": "FERRAMENTAS. Para ler ou mudar a casa escreve UMA linha TOOL: {\"name\":\"...\",\"args\":{...}} e espera o RESULTADO:",
+    "tool_example": "EXEMPLO: utilizador «o que expira primeiro?» → escreve TOOL: {\"name\":\"pantry_list\",\"args\":{\"days\":3}}, recebes o RESULTADO e depois respondes em prosa. Para um cumprimento ou pergunta geral responde direto, sem TOOL.",
     "tool_line": "- {name}{args}: {desc}",
     "tool_desc": {
       "pantry_list": "procurar na despensa",

@@ -461,6 +461,18 @@ if (($_GET['action'] ?? '') === 'gemini_usage') {
         return round(($tokIn / 1_000_000) * $inRate + ($tokOut / 1_000_000) * $outRate, 6);
     };
 
+    // The phone's model is not billed by anyone. A row written while the provider ran ON THIS
+    // DEVICE (aiIsOnDevice() — LocalAi.kt) carries `local: true` in `by_model`, and the price
+    // list above is Google's: applying it to a Gemma 3 1B running on the battery invented a
+    // bill for a feature that costs nothing (v2.8.2).
+    $modelCost = static function (string $mdl, array $mu) use ($calcCost): float {
+        if (!empty($mu['local'])) {
+            return 0.0;
+        }
+        return $calcCost((int)($mu['in'] ?? 0), (int)($mu['out'] ?? 0), $mdl);
+    };
+    $onDevice = function_exists('aiIsOnDevice') && aiIsOnDevice();
+
     // ── Tracked usage (ai_usage.json) ────────────────────────────────────────
     $aiData = file_exists(AI_USAGE_PATH) ? (json_decode(file_get_contents(AI_USAGE_PATH), true) ?: []) : [];
     $month  = date('Y-m');
@@ -479,6 +491,7 @@ if (($_GET['action'] ?? '') === 'gemini_usage') {
             $yearBucket['by_model'][$mdl]['in']    += $mu['in']    ?? 0;
             $yearBucket['by_model'][$mdl]['out']   += $mu['out']   ?? 0;
             $yearBucket['by_model'][$mdl]['calls'] += $mu['calls'] ?? 0;
+            if (!empty($mu['local'])) $yearBucket['by_model'][$mdl]['local'] = true;
         }
     }
 
@@ -535,14 +548,14 @@ if (($_GET['action'] ?? '') === 'gemini_usage') {
         'year'  => $year,
 
         // Current month (from ai_usage.json)
-        'month_stats' => (function() use ($cur, $calcCost) {
+        'month_stats' => (function() use ($cur, $calcCost, $modelCost, $onDevice) {
             $byModel = $cur['by_model'] ?? [];
             $cost = 0.0;
             if ($byModel) {
                 foreach ($byModel as $mdl => $mu) {
-                    $cost += $calcCost((int)($mu['in'] ?? 0), (int)($mu['out'] ?? 0), (string)$mdl);
+                    $cost += $modelCost((string)$mdl, (array)$mu);
                 }
-            } else {
+            } elseif (!$onDevice) {
                 $cost = $calcCost((int)$cur['input_tokens'], (int)$cur['output_tokens'], 'gemini-3.5-flash');
             }
             return [
@@ -556,12 +569,12 @@ if (($_GET['action'] ?? '') === 'gemini_usage') {
         })(),
 
         // Current year (from ai_usage.json — all months summed)
-        'year_stats' => (function() use ($yearBucket, $calcCost) {
+        'year_stats' => (function() use ($yearBucket, $calcCost, $modelCost, $onDevice) {
             $cost = 0.0;
             foreach (($yearBucket['by_model'] ?? []) as $mdl => $mu) {
-                $cost += $calcCost((int)($mu['in'] ?? 0), (int)($mu['out'] ?? 0), (string)$mdl);
+                $cost += $modelCost((string)$mdl, (array)$mu);
             }
-            if ($cost <= 0 && ((int)$yearBucket['calls'] > 0)) {
+            if ($cost <= 0 && ((int)$yearBucket['calls'] > 0) && !$onDevice) {
                 $cost = $calcCost((int)$yearBucket['input_tokens'], (int)$yearBucket['output_tokens'], 'gemini-3.5-flash');
             }
             return [
@@ -597,6 +610,9 @@ if (($_GET['action'] ?? '') === 'gemini_usage') {
         ],
 
         // System
+        // true = the model runs on this device (Gemma via LocalAi.kt): every cost shown in the
+        // Info tab is 0 by definition, so the UI says "local, free" instead of a currency (v2.8.2).
+        'ai_on_device'      => $onDevice,
         'log_bytes'         => $logBytes,
         'log_level'         => EverLog::levelName(),
         'log_files'         => count($logFilesInfo),
@@ -605,14 +621,14 @@ if (($_GET['action'] ?? '') === 'gemini_usage') {
         'bring_expires_ts'  => $bringExpiresTs,
 
         // History (last 13 months for trend)
-        'history' => array_map(function($k, $v) use ($calcCost) {
+        'history' => array_map(function($k, $v) use ($calcCost, $modelCost, $onDevice) {
             $byModel = $v['by_model'] ?? [];
             $cost = 0.0;
             if ($byModel) {
                 foreach ($byModel as $mdl => $mu) {
-                    $cost += $calcCost((int)($mu['in'] ?? 0), (int)($mu['out'] ?? 0), (string)$mdl);
+                    $cost += $modelCost((string)$mdl, (array)$mu);
                 }
-            } else {
+            } elseif (!$onDevice) {
                 $cost = $calcCost((int)($v['input_tokens'] ?? 0), (int)($v['output_tokens'] ?? 0), 'gemini-3.5-flash');
             }
             return [
@@ -14181,6 +14197,11 @@ function _recordAiUsage(string $model, int $tokIn, int $tokOut, string $action =
         $m['by_model'][$model]['in']    += $tokIn;
         $m['by_model'][$model]['out']   += $tokOut;
         $m['by_model'][$model]['calls'] += 1;
+        // Tokens spent on the phone's own model (LocalAi.kt / llama.cpp) are counted but not
+        // billed: the flag makes gemini_usage() price them at 0 (v2.8.2).
+        if (function_exists('aiIsOnDevice') && aiIsOnDevice()) {
+            $m['by_model'][$model]['local'] = true;
+        }
     }
     // Keep only last 13 months
     krsort($data);
@@ -14966,7 +14987,7 @@ PROMPT;
             'household'  => $householdText,
             'appliances' => $appliancesText,
             'servings'   => $servingsText,
-            'recipe_ask' => $fresh || !empty($input['recipe_ask']) || !empty($input['recipe']),
+            'recipe_ask' => chatIsRecipeAsk((string)$message),
             'diners'     => $diners,
         ]);
         return;
