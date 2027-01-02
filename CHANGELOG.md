@@ -6,6 +6,57 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.8.0] - 2027-01-02
+
+### SHELFY stops inventing products: it reads the house through tools
+
+On the phone SHELFY runs a Gemma 3 1B on the device, and its prompt is cut: `LocalAi.kt` folds
+the system message into the first user turn and keeps only the **head 900 + tail 1400**
+characters. The kitchen prompt printed the whole pantry — 169 rows and six rule blocks — so the
+middle of it, the shelves, vanished, and the model answered from memory: «mi inventa prodotti».
+The cloud model never had that problem, which is why nobody saw it from the desk. 2.8.0 gives
+SHELFY the one thing a small model can use instead of a printed list: **tools**.
+
+- **The model asks, the server reads.** `api/lib/chat_tools.php` speaks a plain-text protocol
+  that any chat model can produce without function-calling support: the model writes
+  `TOOL: {"name":"pantry_list","args":{"days":3}}`, the server reads SQLite and answers with an
+  observation (`RISULTATO pantry_list:` …), and the loop repeats until the model writes prose
+  (at most `CHAT_TOOL_MAX_ROUNDS = 3` calls, then a forced answer — never an endless chat).
+  Four read tools: `pantry_list` (query / place / days), `pantry_stats`, `shopping_list`,
+  `medicines`.
+- **A write is a PROPOSAL, never an action.** `pantry_use`, `pantry_add` and `shopping_add` do
+  not run: the reply carries `actions[]`, the chat paints a card under the bubble (title +
+  summary + «Conferma» / «Annulla»), and only a tap posts the new `chat_tool_run` action, which
+  re-validates everything it receives — the product must exist, the place must be one of the
+  household's, the quantity is clamped to the stock — and then runs the same cores the UI uses
+  (`useFromInventoryCore`, `addToInventoryFromInput`, `shoppingAddItemsCore`), so the ledger, the
+  shopping sync and the «opened» clock behave like a tap in the inventory screen. A 1B model
+  that mishears «usa la pasta» cannot empty a cupboard.
+- **Nothing is invented, and the model is told so.** A name no shelf holds is reported as
+  `nessun prodotto corrisponde a «…»` instead of being matched into something similar; the
+  existing pantry validator still runs on the reply, and a dish with an ingredient the shelves
+  do not hold is refused. The pantry snapshot carries *the ten most urgent rows* and the count of
+  what it left out — the rest is one `pantry_list` call away, which is the point.
+- **The prompt is sized for the window, not the database.** Measured: the tool catalogue fits
+  inside the first 900 characters (the part the on-device cut never removes) and the whole
+  system prompt stays around 1650 characters; an observation is capped at 900 (`observation_more`
+  counts what was dropped). When the phone's cut does hit, what survives is the catalogue, the
+  last observation and the question — verified by `scripts/check-chat-tools.php`.
+- **An empty pantry answers before the model is asked.** A recipe request on a shelf with nothing
+  on it returns `recipe_text.error_pantry_empty` — the same sentence the recipe screen uses —
+  instead of a dish written from imagination.
+- **On by default where it matters, and switchable.** The tools gate on the provider
+  (`aiIsOnDevice()`: an OpenAI-compatible endpoint on loopback, i.e. the phone), `CHAT_TOOLS=1`
+  turns them on for any provider, `CHAT_TOOLS=0` off everywhere; the pharmacy cabinet keeps its
+  own careful prompt and never gets them.
+- **All the sentences are data.** New `chat_tools` section in `api/prompts/<lang>.json` for all
+  seven locales (persona, snapshot, tool list, rules, observations, proposal titles), plus the
+  four `chat.tool_*` UI strings. No prose in PHP: the server answers with keys.
+- New contract check `php scripts/check-chat-tools.php` (45 assertions, a throwaway SQLite):
+  the catalogue inside the head cut, the prompt budget, a read tool printing the real shelves,
+  an invented product never becoming an action, a confirmed write landing, the round limit, and
+  every locale carrying the whole section.
+
 ## [2.7.5] - 2027-01-01
 
 ### The phone says why it restarted, and a dead renderer no longer reboots it
