@@ -382,6 +382,7 @@
     "persona": "Du bist SHELFY, die Vorrats-Assistenz des Haushalts. Antworte auf {language}, kurz und konkret.",
     "snapshot_header": "VORRAT ({n} Produkte, die dringendsten):",
     "snapshot_empty": "VORRAT: leer. Es gibt kein Produkt: sag es und schlage vor, welche hinzuzufügen.",
+    "pantry_empty_reply": "Die Vorratskammer ist leer: Es ist nichts darin.",
     "snapshot_more": "(+{n} weitere: rufe pantry_list auf)",
     "tool_header": "WERKZEUGE. Um das Haus zu lesen oder zu ändern, schreibe EINE Zeile TOOL: {\"name\":\"...\",\"args\":{...}} und warte auf das ERGEBNIS:",
     "tool_example": "BEISPIEL: Nutzer «was läuft bald ab?» → schreibe TOOL: {\"name\":\"pantry_list\",\"args\":{\"days\":3}}, du bekommst das ERGEBNIS und antwortest dann in Prosa. Bei einem Gruß oder einer allgemeinen Frage direkt antworten, kein TOOL.",

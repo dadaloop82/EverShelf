@@ -382,6 +382,7 @@
     "persona": "You are SHELFY, the household pantry assistant. Answer in {language}, short and concrete.",
     "snapshot_header": "PANTRY ({n} products, the most urgent):",
     "snapshot_empty": "PANTRY: empty. There is no product: say so and offer to add some.",
+    "pantry_empty_reply": "The pantry is empty: there is nothing in it.",
     "snapshot_more": "(+{n} more: call pantry_list)",
     "tool_header": "TOOLS. To read or change the house write ONE line TOOL: {\"name\":\"...\",\"args\":{...}} and wait for the RESULT:",
     "tool_example": "EXAMPLE: user «what expires first?» → you write TOOL: {\"name\":\"pantry_list\",\"args\":{\"days\":3}}, you get the RESULT and then answer in prose. For a greeting or a general question answer directly, no TOOL.",

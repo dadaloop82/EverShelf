@@ -2194,7 +2194,6 @@
       "by_action": "按功能分类",
       "by_model": "按模型分类",
       "pricing_note": "Gemini 参考价格：2.5-flash 输入 $0.15/M · 输出 $0.60/M — 2.0-flash 输入 $0.10/M · 输出 $0.40/M。",
-      "cost_local": "免费",
       "pricing_note_local": "模型在本机运行（本地 AI）：无费用，数据不出家门。",
       "ai_title_local": "本地 AI — Token 用量",
       "system_title": "系统",
@@ -3602,7 +3601,8 @@
     "retry_voice": "再说一次",
     "add_missing": "把「{name}」加入储藏室",
     "empty_pantry": "储藏室还是空的：先添加一个商品。",
-    "add_not_found": "储藏室里还没有「{name}」：要创建吗？"
+    "add_not_found": "储藏室里还没有「{name}」：要创建吗？",
+    "ask_again": "再问我别的吧：SHELFY 在听。"
   },
   "diag": {
     "lead": "技术原因：",

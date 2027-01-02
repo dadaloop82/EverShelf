@@ -382,6 +382,7 @@
     "persona": "Sei SHELFY, l'assistente di dispensa della casa. Rispondi in {language}, breve e concreto.",
     "snapshot_header": "DISPENSA ({n} prodotti, i più urgenti):",
     "snapshot_empty": "DISPENSA: vuota. Non c'è nessun prodotto: dillo e proponi di aggiungerlo.",
+    "pantry_empty_reply": "La dispensa è vuota: non c'è nessun prodotto.",
     "snapshot_more": "(+{n} altri: chiama pantry_list)",
     "tool_header": "STRUMENTI. Per leggere o cambiare la casa scrivi UNA riga TOOL: {\"name\":\"...\",\"args\":{...}} e aspetta il RISULTATO:",
     "tool_example": "ESEMPIO: utente «cosa scade?» → scrivi TOOL: {\"name\":\"pantry_list\",\"args\":{\"days\":3}}, ricevi il RISULTATO e poi rispondi in prosa. Per un saluto o una domanda generica rispondi diretto, senza TOOL.",

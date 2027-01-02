@@ -112,6 +112,41 @@ function chatIsRecipeAsk(string $message): bool {
 }
 
 /**
+ * True when the SENTENCE asks what the pantry HOLDS («cosa ho in dispensa?», «what's in the
+ * fridge?»).
+ *
+ * A question about the shelves is the one thing a 1B model gets wrong with no way for the
+ * household to notice: asked on an EMPTY pantry it answers with products nobody has (the phone
+ * answered «hai i bucatini» for a shelf with nothing on it). The deterministic refusal below
+ * answers it before the model gets a turn — exactly like the recipe ask — and the words are
+ * matched in every locale, because the household asks in its own language.
+ *
+ * Only a QUESTION is matched: «metti il latte in dispensa» is a write and must still reach the
+ * tool loop.
+ */
+function chatIsPantryAsk(string $message): bool {
+    $s = mb_strtolower(trim($message));
+    if ($s === '') {
+        return false;
+    }
+    // CJK has no word boundaries: those asks are matched as plain substrings.
+    foreach (['我有什么', '有什么', '里有什么'] as $cjk) {
+        if (str_contains($s, $cjk)) {
+            return true;
+        }
+    }
+    return (bool)preg_match(
+        '/\b(cosa\s+(ho|abbiamo|ci\s+sono|ce\s+n\'?è|ne\s+ho)|che\s+cosa\s+(ho|c\'?è)|cos\'?\s*ho|che\s+c\'?è|cosa\s+c\'?è|quanti\s+prodotti'
+        . '|what\s+(do\s+i|do\s+we|have\s+i)\s+(have|got)|what\'?s\s+in|what\s+is\s+in'
+        . '|was\s+habe\s+ich|was\s+ist\s+in|was\s+gibt\s+es'
+        . '|qu\'?est-?ce\s+que\s+j\'?ai|qu\'?y\s+a-?t-?il|qu\'?est-?ce\s+qu\'?il\s+y\s+a'
+        . '|qu[éè]\s+tengo|qu[éè]\s+hay'
+        . '|o\s+que\s+tenho|o\s+que\s+h[áa])\b/ui',
+        $s
+    );
+}
+
+/**
  * The tool catalogue: name → kind + the argument shape shown to the model.
  *
  * `args` is a language-neutral shape (`<text>`, `<int>`, `<place>`), never a sentence: the

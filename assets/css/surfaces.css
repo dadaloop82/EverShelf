@@ -1845,6 +1845,30 @@ html:not(.is-kiosk):not(.is-touch-tablet) .inventory-item .inv-row-content .inv-
     border-radius: 1px;
 }
 
+/* The ANSWER's bubble (v2.8.4): the question above is a quote of what SHELFY heard (italic),
+   the answer is the sentence the house reads, so it is upright and it carries its tail on the
+   other side — the two bubbles are a small exchange, not two copies of the same line. */
+.capture-bubble.is-reply .capture-transcript {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--text-main);
+    background: var(--bg-card);
+    /* An answer can be a paragraph: it is read here, so it never grows past what the sheet can
+       show without pushing the microphone off screen. */
+    max-height: 40vh;
+    overflow-y: auto;
+    white-space: pre-wrap;
+}
+.capture-bubble.is-reply .capture-transcript::before {
+    left: auto;
+    right: -5px;
+    background: var(--bg-card);
+    border-left: none;
+    border-bottom: none;
+    border-right: 1px solid color-mix(in srgb, var(--brand-primary) 28%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--brand-primary) 28%, transparent);
+}
+
 /* Typing is a deliberate choice: a small neutral link, never an emerald action that
    competes with the microphone. */
 .capture-type-btn {

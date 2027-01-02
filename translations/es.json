@@ -2264,7 +2264,6 @@
       "by_action": "Desglose por función",
       "by_model": "Desglose por modelo",
       "pricing_note": "Precios Gemini: 2.5-flash $0.15/M in · $0.60/M out — 2.0-flash $0.10/M in · $0.40/M out.",
-      "cost_local": "Gratis",
       "pricing_note_local": "El modelo se ejecuta en este dispositivo (IA local): sin coste, ningún dato sale de la casa.",
       "ai_title_local": "IA local — Uso de tokens",
       "system_title": "Sistema",
@@ -3602,7 +3601,8 @@
     "retry_voice": "Reintentar por voz",
     "add_missing": "Añadir «{name}» a la despensa",
     "empty_pantry": "Tu despensa sigue vacía: añade primero un producto.",
-    "add_not_found": "«{name}» aún no está en la despensa: ¿lo creo?"
+    "add_not_found": "«{name}» aún no está en la despensa: ¿lo creo?",
+    "ask_again": "Pregúntame otra cosa: SHELFY te escucha."
   },
   "diag": {
     "lead": "Motivo tecnico:",

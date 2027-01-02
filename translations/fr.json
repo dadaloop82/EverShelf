@@ -2264,7 +2264,6 @@
       "by_action": "Répartition par fonction",
       "by_model": "Répartition par modèle",
       "pricing_note": "Tarifs Gemini : 2.5-flash $0.15/M in · $0.60/M out — 2.0-flash $0.10/M in · $0.40/M out.",
-      "cost_local": "Gratuit",
       "pricing_note_local": "Le modèle tourne sur cet appareil (IA locale) : aucun coût, aucune donnée ne quitte la maison.",
       "ai_title_local": "IA locale — Utilisation des tokens",
       "system_title": "Système",
@@ -3602,7 +3601,8 @@
     "retry_voice": "Réessayer à la voix",
     "add_missing": "Ajouter « {name} » au garde-manger",
     "empty_pantry": "Votre garde-manger est encore vide : ajoutez d'abord un produit.",
-    "add_not_found": "« {name} » n'est pas encore dans le garde-manger : le créer ?"
+    "add_not_found": "« {name} » n'est pas encore dans le garde-manger : le créer ?",
+    "ask_again": "Demande-moi autre chose : SHELFY t'écoute."
   },
   "diag": {
     "lead": "Raison technique :",

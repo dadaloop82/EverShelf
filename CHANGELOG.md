@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.8.4] - 2027-01-02
+
+### SHELFY answers where you asked, and an empty shelf says it is empty
+
+Three reports from the phone, the day after the voice arrived.
+
+- **The answer took the sheet away with it.** Speaking a question into SHELFY closed the sheet
+  and then spoke the reply (v2.8.2 reads a short answer aloud *without* opening the chat), so
+  the household heard a sentence it could not read and had no way to ask a second one. The
+  capture sheet now answers IN PLACE: the question stays on screen, the reply appears under it
+  in its own bubble, the voice reads it, and the sheet goes back to `idle` with the microphone
+  ready — «Puoi chiedermi altro: SHELFY ti ascolta». Only an answer that needs a door (a confirm
+  card to tap, a recipe to keep) hands over to the chat, and the capture sheet steps aside
+  first, so two sheets never stack. `_chatAskSpoken()` takes the surface it answers on
+  (`capture` / `chat`); the chat keeps the 2.8.2 rule untouched. Opening the microphone also
+  silences the answer that is still being read (`_ttsStop()`), or SHELFY would transcribe its
+  own voice as the next question. Pinned by `scripts/check-shelfy-capture-reply.mjs`.
+- **«Gratis» is not a budget.** With the model running on the phone the cost pill said «Gratis»
+  in the header after every AI call and «Gratis · Costo stimato» in Settings → Info. A figure
+  about the household's money that is always zero is not information: the pill is now hidden
+  entirely when `ai_on_device` is true, and the Info card shows calls and tokens without a cost
+  pill (the note that explains *why* there is no cost stays). `settings.info.cost_local` is gone
+  from all seven locales.
+- **An empty pantry answered with products nobody has.** The deterministic empty-pantry refusal
+  covered the recipe ask only, so «cosa ho nella dispensa?» went to the on-device 1 B model,
+  which invented a shelf — «hai i bucatini» on a pantry with nothing in it. `chatIsPantryAsk()`
+  (`api/lib/chat_tools.php`, every locale) recognises the question about the shelves and the
+  refusal answers it before the model gets a turn, with the new `chat_tools.pantry_empty_reply`
+  sentence: «La dispensa è vuota: non c'è nessun prodotto». A write is not matched («metti il
+  latte in dispensa» still reaches the tool loop), and the guard only fires on an EMPTY pantry —
+  with rows on the shelves the tools answer as before.
+
 ## [2.8.3] - 2027-01-03
 
 ### The offline boot answers again, the APK builds again, every contract check runs on CI
