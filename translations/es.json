@@ -1584,7 +1584,11 @@
     "open_recipe": "Abrir receta",
     "quick_recipe_prompt": "¡Sugiere una receta rápida para {n} personas usando los productos que caducan primero! Ignora el congelador, céntrate en la nevera y la despensa.",
     "quick_recipe_prompt_one": "¡Sugiere una receta rápida PARA UNA PERSONA usando los productos que caducan primero! Ignora el congelador, céntrate en la nevera y la despensa.",
-    "send": "Enviar"
+    "send": "Enviar",
+    "tool_confirm": "Confirmar",
+    "tool_cancel": "Cancelar",
+    "tool_cancelled": "Cancelado",
+    "tool_done": "Hecho"
   },
   "cooking": {
     "close": "Cerrar",

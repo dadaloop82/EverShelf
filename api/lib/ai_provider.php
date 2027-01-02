@@ -43,6 +43,27 @@ function aiUsesOpenAiProtocol(): bool {
     return in_array(aiProvider(), ['openai', 'llama', 'opencode'], true);
 }
 
+/**
+ * True when the model runs ON THIS DEVICE: an OpenAI-compatible endpoint on loopback
+ * (`LLAMA_BASE_URL=http://127.0.0.1:8081/v1` — the MediaPipe Gemma 3 1B that the Android app
+ * serves to the PHP runtime, see evershelf-standalone/…/LocalAi.kt).
+ *
+ * It is a provider property, not a setting: the phone's model is a 1B in int4 with a prompt cut
+ * to ~2300 characters, so every feature that would print a long context (the pantry list in
+ * SHELFY) has to read it in pieces instead of assuming a bigger window.
+ */
+function aiIsOnDevice(): bool {
+    if (!aiUsesOpenAiProtocol()) {
+        return false;
+    }
+    $base = aiOpenAiBaseUrl();
+    if ($base === '') {
+        return false;
+    }
+    $host = strtolower((string)(parse_url($base, PHP_URL_HOST) ?? ''));
+    return in_array($host, ['127.0.0.1', 'localhost', '::1', '[::1]'], true);
+}
+
 function aiNormalizeBaseUrl(string $base): string {
     $base = rtrim(trim($base), '/');
     if ($base === '') {

@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.7.5-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.8.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,14 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.8.0 — SHELFY stops inventing products: it reads the house through tools.** On the phone the
+kitchen prompt was cut in the middle (the local 1B keeps head 900 + tail 1400 characters), and
+what fell into the cut was the pantry — so the answers came from memory and the household read
+«mi inventa prodotti». Now the model asks for what it needs (`TOOL: {"name":"pantry_list"}`),
+the server reads SQLite and hands back the shelves, and a change to the house — use from the
+pantry, add a product, add to the shopping list — arrives as a **card to confirm**, never as a
+done deal. An empty pantry answers «la dispensa è vuota» instead of a recipe.
 
 **v2.7.5 — the phone says why it restarted, and a dead renderer no longer reboots it.** 2.7.4
 fixed the configuration list and the report came back unchanged on an Oppo with the latest

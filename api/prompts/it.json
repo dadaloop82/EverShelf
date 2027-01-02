@@ -377,5 +377,40 @@
     "multiple_compact": "\nElettrodomestici: {{all}}. Apparecchi specializzati disponibili: {{multi}}. Usa quello più adatto alla ricetta richiesta dall'utente, rispettando sempre la sua preferenza esplicita.",
     "others_suffix": ", {{others}} (accessori di supporto se serve)",
     "full_template": "\n\nELETTRODOMESTICI DISPONIBILI: {{all}} (+ fornelli e forno se indispensabile).\n⚠️  REGOLA OBBLIGATORIA APPARECCHI MULTIFUNZIONE:\n   Hai a disposizione un apparecchio multifunzione potente. Devi usarlo per QUANTI PIÙ PASSI POSSIBILE.\n   Funzioni disponibili:\n{{rule_lines}}{{others}}\n   → Ogni passaggio che l'apparecchio può fare DA SOLO va fatto lì, NON su fornelli/forno separati.\n   → Indica esplicitamente nelle istruzioni quale funzione/programma usare (es. \"modalità Rosolare\", \"Turbo 10 sec\", \"Varoma 20 min\").\n   → Usa fornelli/forno SOLO per operazioni che l'apparecchio non supporta fisicamente.\n"
+  },
+  "chat_tools": {
+    "persona": "Sei SHELFY, l'assistente di dispensa della casa. Rispondi in {language}, breve e concreto.",
+    "snapshot_header": "DISPENSA ({n} prodotti, i più urgenti):",
+    "snapshot_empty": "DISPENSA: vuota. Non c'è nessun prodotto: dillo e proponi di aggiungerlo.",
+    "snapshot_more": "(+{n} altri: chiama pantry_list)",
+    "tool_header": "STRUMENTI. Per leggere o cambiare la casa scrivi UNA riga TOOL: {\"name\":\"...\",\"args\":{...}} e aspetta il RISULTATO:",
+    "tool_line": "- {name}{args}: {desc}",
+    "tool_desc": {
+      "pantry_list": "cerca in dispensa",
+      "pantry_stats": "numeri della casa",
+      "shopping_list": "cosa manca da comprare",
+      "medicines": "armadietto farmaci",
+      "pantry_use": "proposta: usa dalla dispensa",
+      "pantry_add": "proposta: aggiungi in dispensa",
+      "shopping_add": "proposta: aggiungi alla lista"
+    },
+    "rules": "REGOLE: non citare prodotti che non hai visto in un RISULTATO o qui sopra; se non c'è, dillo; nel dubbio chiama pantry_list; una modifica vale solo dopo la conferma dell'utente.",
+    "recipe_rules": "Per una ricetta usa solo ingredienti elencati in un RISULTATO, con i nomi esatti.",
+    "observation_header": "RISULTATO {name}:",
+    "observation_empty": "nessun risultato",
+    "observation_more": "(+{n} altri)",
+    "observation_unknown_tool": "strumento sconosciuto: {name}",
+    "observation_not_found": "nessun prodotto corrisponde a «{name}»",
+    "observation_proposed": "proposta pronta: {summary}. L'utente vedrà un pulsante di conferma: non dire che è già fatto.",
+    "observation_stop": "Basta strumenti: rispondi ora con quello che sai.",
+    "answer_failed": "Non sono riuscito a completare la richiesta. Riprova.",
+    "medicine_open": "(aperto da {n} giorni)",
+    "proposal_use_title": "Usa dalla dispensa",
+    "proposal_use_summary": "Usa {qty} di {name}",
+    "proposal_use_all_summary": "Finisci {name}",
+    "proposal_add_title": "Aggiungi alla dispensa",
+    "proposal_add_summary": "Aggiungi {qty} di {name} in {place}",
+    "proposal_shopping_title": "Aggiungi alla lista della spesa",
+    "proposal_shopping_summary": "In lista: {items}"
   }
 }

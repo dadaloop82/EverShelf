@@ -1584,7 +1584,11 @@
     "open_recipe": "打开食谱",
     "quick_recipe_prompt": "请用最先到期的食材推荐一道{n}人份快手食谱。忽略冷冻食材，优先使用冰箱和食品柜中的食材。",
     "quick_recipe_prompt_one": "请用最先到期的食材推荐一道单人份快手食谱。忽略冷冻食材，优先使用冰箱和食品柜中的食材。",
-    "send": "发送"
+    "send": "发送",
+    "tool_confirm": "确认",
+    "tool_cancel": "取消",
+    "tool_cancelled": "已取消",
+    "tool_done": "已完成"
   },
   "cooking": {
     "close": "关闭",

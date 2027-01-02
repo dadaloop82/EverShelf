@@ -377,5 +377,40 @@
     "multiple_compact": "\nGeräte: {{all}}. Verfügbare Spezialgeräte: {{multi}}. Verwende das passendste für das gewünschte Rezept und beachte immer die ausdrückliche Präferenz.",
     "others_suffix": ", {{others}} (Unterstützungszubehör bei Bedarf)",
     "full_template": "\n\nVERFÜGBARE GERÄTE: {{all}} (+ Herd und Backofen falls unerlässlich).\n⚠️  PFLICHTREGEL MULTIFUNKTIONSGERÄT:\n   Du hast ein leistungsstarkes Multifunktionsgerät. Nutze es für SO VIELE SCHRITTE WIE MÖGLICH.\n   Verfügbare Funktionen:\n{{rule_lines}}{{others}}\n   → Jeder Schritt, den das Gerät ALLEIN erledigen kann, muss dort gemacht werden, NICHT auf getrenntem Herd/Backofen.\n   → Nenne in den Anweisungen ausdrücklich Funktion/Programm (z. B. „Modus Anbraten“, „Turbo 10 Sek.“, „Varoma 20 Min.“).\n   → Herd/Backofen NUR für Vorgänge nutzen, die das Gerät physisch nicht kann.\n"
+  },
+  "chat_tools": {
+    "persona": "Du bist SHELFY, die Vorrats-Assistenz des Haushalts. Antworte auf {language}, kurz und konkret.",
+    "snapshot_header": "VORRAT ({n} Produkte, die dringendsten):",
+    "snapshot_empty": "VORRAT: leer. Es gibt kein Produkt: sag es und schlage vor, welche hinzuzufügen.",
+    "snapshot_more": "(+{n} weitere: rufe pantry_list auf)",
+    "tool_header": "WERKZEUGE. Um das Haus zu lesen oder zu ändern, schreibe EINE Zeile TOOL: {\"name\":\"...\",\"args\":{...}} und warte auf das ERGEBNIS:",
+    "tool_line": "- {name}{args}: {desc}",
+    "tool_desc": {
+      "pantry_list": "den Vorrat durchsuchen",
+      "pantry_stats": "Zahlen des Haushalts",
+      "shopping_list": "was noch zu kaufen ist",
+      "medicines": "Medizinschrank",
+      "pantry_use": "Vorschlag: aus dem Vorrat verbrauchen",
+      "pantry_add": "Vorschlag: in den Vorrat legen",
+      "shopping_add": "Vorschlag: auf die Liste setzen"
+    },
+    "rules": "REGELN: nenne nur Produkte, die du in einem ERGEBNIS oder oben gesehen hast; fehlt es, sag es; im Zweifel pantry_list aufrufen; eine Änderung gilt erst nach Bestätigung durch die Nutzer.",
+    "recipe_rules": "Für ein Rezept nur Zutaten aus einem ERGEBNIS verwenden, mit den genauen Namen.",
+    "observation_header": "ERGEBNIS {name}:",
+    "observation_empty": "kein Ergebnis",
+    "observation_more": "(+{n} weitere)",
+    "observation_unknown_tool": "unbekanntes Werkzeug: {name}",
+    "observation_not_found": "kein Produkt passt zu »{name}«",
+    "observation_proposed": "Vorschlag bereit: {summary}. Die Nutzer sehen einen Bestätigen-Knopf: sag nicht, dass es schon erledigt ist.",
+    "observation_stop": "Keine Werkzeuge mehr: antworte jetzt mit dem, was du weißt.",
+    "answer_failed": "Ich konnte die Anfrage nicht abschließen. Versuch es noch einmal.",
+    "medicine_open": "(vor {n} Tagen geöffnet)",
+    "proposal_use_title": "Aus dem Vorrat verbrauchen",
+    "proposal_use_summary": "{qty} von {name} verbrauchen",
+    "proposal_use_all_summary": "{name} aufbrauchen",
+    "proposal_add_title": "In den Vorrat legen",
+    "proposal_add_summary": "{qty} von {name} in {place} legen",
+    "proposal_shopping_title": "Auf die Einkaufsliste",
+    "proposal_shopping_summary": "Auf der Liste: {items}"
   }
 }

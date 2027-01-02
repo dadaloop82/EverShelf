@@ -377,5 +377,40 @@
     "multiple_compact": "\nElectrodomésticos: {{all}}. Aparatos especializados disponibles: {{multi}}. Usa el más adecuado para la receta solicitada, respetando siempre la preferencia explícita del usuario.",
     "others_suffix": ", {{others}} (accesorios de apoyo si hace falta)",
     "full_template": "\n\nELECTRODOMÉSTICOS DISPONIBLES: {{all}} (+ fogones y horno si es imprescindible).\n⚠️  REGLA OBLIGATORIA APARATO MULTIFUNCIÓN:\n   Tienes un potente aparato multifunción. Debes usarlo para EL MAYOR NÚMERO DE PASOS POSIBLE.\n   Funciones disponibles:\n{{rule_lines}}{{others}}\n   → Cada paso que el aparato pueda hacer POR SÍ SOLO debe hacerse allí, NO en fogones/horno separados.\n   → Indica explícitamente en las instrucciones qué función/programa usar (p. ej. «modo Dorar», «Turbo 10 s», «Varoma 20 min»).\n   → Usa fogones/horno SOLO para operaciones que el aparato no pueda realizar físicamente.\n"
+  },
+  "chat_tools": {
+    "persona": "Eres SHELFY, el asistente de despensa de la casa. Responde en {language}, breve y concreto.",
+    "snapshot_header": "DESPENSA ({n} productos, los más urgentes):",
+    "snapshot_empty": "DESPENSA: vacía. No hay ningún producto: dilo y propón añadir alguno.",
+    "snapshot_more": "(+{n} más: llama a pantry_list)",
+    "tool_header": "HERRAMIENTAS. Para leer o cambiar la casa escribe UNA línea TOOL: {\"name\":\"...\",\"args\":{...}} y espera el RESULTADO:",
+    "tool_line": "- {name}{args}: {desc}",
+    "tool_desc": {
+      "pantry_list": "buscar en la despensa",
+      "pantry_stats": "números de la casa",
+      "shopping_list": "qué falta por comprar",
+      "medicines": "botiquín",
+      "pantry_use": "propuesta: usar de la despensa",
+      "pantry_add": "propuesta: añadir a la despensa",
+      "shopping_add": "propuesta: añadir a la lista"
+    },
+    "rules": "REGLAS: no nombres productos que no hayas visto en un RESULTADO o arriba; si no está, dilo; en caso de duda llama a pantry_list; un cambio solo vale tras la confirmación del usuario.",
+    "recipe_rules": "Para una receta usa solo ingredientes listados en un RESULTADO, con los nombres exactos.",
+    "observation_header": "RESULTADO {name}:",
+    "observation_empty": "sin resultados",
+    "observation_more": "(+{n} más)",
+    "observation_unknown_tool": "herramienta desconocida: {name}",
+    "observation_not_found": "ningún producto coincide con «{name}»",
+    "observation_proposed": "propuesta lista: {summary}. El usuario verá un botón de confirmación: no digas que ya está hecho.",
+    "observation_stop": "Sin más herramientas: responde ahora con lo que sabes.",
+    "answer_failed": "No he podido completar la petición. Inténtalo otra vez.",
+    "medicine_open": "(abierto hace {n} días)",
+    "proposal_use_title": "Usar de la despensa",
+    "proposal_use_summary": "Usar {qty} de {name}",
+    "proposal_use_all_summary": "Terminar {name}",
+    "proposal_add_title": "Añadir a la despensa",
+    "proposal_add_summary": "Añadir {qty} de {name} en {place}",
+    "proposal_shopping_title": "Añadir a la lista de la compra",
+    "proposal_shopping_summary": "En la lista: {items}"
   }
 }
