@@ -88,7 +88,7 @@ jobs:
       - name: Restore static dependency prefix
         # Keyed on the recipe: any change to build-php-android.sh rebuilds the deps.
         id: deps-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/php-android/${{ matrix.abi }}/prefix
           key: php-android-deps-${{ matrix.abi }}-${{ env.PHP_VERSION }}-${{ hashFiles('scripts/build-php-android.sh') }}
@@ -120,7 +120,7 @@ jobs:
 
       - name: Save static dependency prefix
         if: always() && steps.deps-cache.outputs.cache-hit != 'true' && steps.deps-marker.outputs.complete == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/php-android/${{ matrix.abi }}/prefix
           key: php-android-deps-${{ matrix.abi }}-${{ env.PHP_VERSION }}-${{ hashFiles('scripts/build-php-android.sh') }}
