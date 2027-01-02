@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.8.1] - 2027-01-02
+
+### The false restart after an update, and a sentence that is not a command
+
+Two reports from the phone, the day after 2.8.0 landed there.
+
+- **The update is not a restart.** Right after installing 2.8.0 the app answered «EverShelf si è
+  riavviata: il sistema ha chiuso l'app (memoria o permessi)», and the household had done nothing
+  but update. `PackageInstaller` replaces the app and kills the running process **without any
+  callback**: `onDestroy()` never runs, `RestartLedger` finds no goodbye, and `boot()` read that
+  silence as the one thing it could mean — the system killed us. `RestartLedger` now knows a
+  fourth, understood end, `update`: `StandaloneActivity.installNow()` writes it (with `commit()`,
+  not `apply()` — the write has to be on disk before the process dies) the moment the APK is
+  handed to the installer, and `boot()` stays silent on it. The second guard covers installs the
+  shell never hears about (an APK installed by hand, a process that dies before the write):
+  `PackageManager.lastUpdateTime` inside the ledger window silences the two **silent** kinds
+  (`system`, `background`) only — a crash after an update is still a crash and is still told. The
+  page ignores `update` too, so an older ledger can never paint that strip.
+- **«Ciao come stai» is not a pantry command.** `_captureParse()` gave ANY leftover text the
+  `consume` intent at confidence 0.6 — a guess, with no command word behind it — so a greeting
+  ended on «Ho capito: «Ciao come stai» — ma il comando non è andato a buon fine» with a button
+  offering to *add «Ciao come stai» to the pantry*. The parse now marks that guess (`inferred`),
+  and when nothing in the pantry matches an inferred sentence it goes **to SHELFY's chat** — the
+  phone's own model when that is the provider, the configured one otherwise — where the tool loop
+  of 2.8.0 can still propose `pantry_add` / `pantry_use` as a card to confirm. With no AI on the
+  install the card says it did not understand and offers no add door. The commands nobody
+  complained about keep their path: «ho usato la mela» is a command (confidence 1, never
+  inferred), «la mela» still matches the pantry, and a missing product still gets the
+  «➕ Aggiungi «X» alla dispensa» door of 2.7.0. `scripts/check-shelfy-capture-ai.mjs` pins the
+  contract.
+
 ## [2.8.0] - 2027-01-02
 
 ### SHELFY stops inventing products: it reads the house through tools

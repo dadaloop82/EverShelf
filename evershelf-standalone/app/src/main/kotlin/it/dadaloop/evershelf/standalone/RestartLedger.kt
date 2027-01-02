@@ -22,9 +22,13 @@ import org.json.JSONObject
  *   - `crash`      — a Java exception in the shell took the process down ([installCrashRecorder]);
  *   - `system`     — no goodbye at all while the app was in the foreground: the OS killed it;
  *   - `background` — killed after `onPause()` and reopened right away (a system dialog took it);
- *   - `config`     — Android rebuilt the Activity for a configuration change.
- * `closed` (the household left with Back) is an end we understand and is not reported: an app
- * that starts after being closed has not "restarted".
+ *   - `config`     — Android rebuilt the Activity for a configuration change;
+ *   - `update`     — the household installed a new APK: PackageInstaller replaced the app and
+ *                    killed this process without any callback (v2.8.1).
+ * `closed` (the household left with Back) and `update` are ends we understand and are NOT
+ * reported: an app that starts after being closed has not "restarted", and the update strip is
+ * the false alarm the household reported after the 2.8.0 upgrade («il sistema ha chiuso l'app
+ * (memoria)» on a phone that had simply updated itself).
  */
 internal object RestartLedger {
 
@@ -59,13 +63,15 @@ internal object RestartLedger {
         prefs(ctx).edit().putLong(KEY_BG, System.currentTimeMillis()).apply()
     }
 
-    /** An end we understand: `renderer`, `config`, `closed`, `exit`. */
-    fun end(ctx: Context, kind: String, detail: String) {
-        prefs(ctx).edit()
+    /** An end we understand: `renderer`, `config`, `closed`, `exit`, `update`. */
+    fun end(ctx: Context, kind: String, detail: String, durable: Boolean = false) {
+        val ed = prefs(ctx).edit()
             .putLong(KEY_END_AT, System.currentTimeMillis())
             .putString(KEY_END_KIND, kind)
             .putString(KEY_END_DETAIL, detail.take(MAX_DETAIL))
-            .apply()
+        // `durable` is for the ends that kill this process (an update): `apply()` writes on a
+        // background thread that may never run (v2.8.1).
+        if (durable) ed.commit() else ed.apply()
     }
 
     /**
@@ -103,6 +109,19 @@ internal object RestartLedger {
             .putLong(KEY_SEEN, now)
             .apply()
 
+        // An APK install — ours (`RestartLedger.end(ctx, "update", …)`) or one the household did by
+        // hand — replaces the app and kills this process without any callback. Android records
+        // WHEN, so silence right after an install is not a death: the app was replaced (v2.8.1,
+        // the false alarm reported after the 2.8.0 upgrade). It silences the two SILENT kinds
+        // only — a crash after an update is still a crash and must be told.
+        val updatedAt = try {
+            ctx.applicationContext.packageManager
+                .getPackageInfo(ctx.applicationContext.packageName, 0).lastUpdateTime
+        } catch (e: Exception) {
+            0L
+        }
+        val justUpdated = updatedAt > 0L && now - updatedAt in 0L..WINDOW_MS
+
         var at = 0L
         var kind = ""
         var detail = ""
@@ -117,6 +136,7 @@ internal object RestartLedger {
                 detail = endDetail
                 at = endAt
             }
+            justUpdated -> return ""
             bg > 0L && bg >= seen && now - bg <= BG_WINDOW_MS -> {
                 kind = "background"
                 at = bg
@@ -129,7 +149,9 @@ internal object RestartLedger {
         if (kind.isEmpty() || at <= 0L) return ""
         // The household closing the app is not a restart, and a configuration change is a
         // repaint rather than a restart (the manifest declares them all, see StandaloneActivity).
-        if (kind == "closed" || kind == "exit") return ""
+        // An update is the restart the household ASKED for (v2.8.1): PackageInstaller kills the
+        // process and the next boot is the new version, not a session that started over.
+        if (kind == "closed" || kind == "exit" || kind == "update") return ""
         val ago = now - at
         if (ago < 0L || ago > WINDOW_MS) return ""
         return try {

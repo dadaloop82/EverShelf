@@ -106,7 +106,8 @@ internal class StandaloneBridge(
      * the shell cannot tell which from the outside: a renderer the system killed, a process the
      * system killed, or an exception that ended it. `RestartLedger` keeps the answer on the
      * phone and the page prints it as a strip, so nobody has to read logcat to say what
-     * happened. `kind` is one of `renderer`, `crash`, `system`, `background`, `config`.
+     * happened. `kind` is one of `renderer`, `crash`, `system`, `background`, `config`; an end the
+     * shell understands (`closed`, `exit`, `update` — v2.8.1) is never reported at all.
      */
     @JavascriptInterface
     fun lastRestart(): String = try {
