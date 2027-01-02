@@ -377,5 +377,40 @@
     "multiple_compact": "\n电器：{{all}}。可用专用设备：{{multi}}。选择最适合用户请求食谱的设备，始终尊重其明确偏好。",
     "others_suffix": "，{{others}}（如有需要可作辅助配件）",
     "full_template": "\n\n可用电器：{{all}}（如必要可加灶台和烤箱）。\n⚠️  多功能设备强制规则：\n   你有强大的多功能设备。必须尽可能多的步骤使用它。\n   可用功能：\n{{rule_lines}}{{others}}\n   → 设备能独立完成的每一步都必须在那里完成，不要用单独的灶台/烤箱。\n   → 在说明中明确写出要使用的功能/程序（例如“煎炒模式”、“Turbo 10 秒”、“Varoma 20 分钟”）。\n   → 仅在设备物理上无法完成时使用灶台/烤箱。\n"
+  },
+  "chat_tools": {
+    "persona": "你是 SHELFY，家里的食品储藏室助手。用{language}回答，简短具体。",
+    "snapshot_header": "储藏室（{n} 件，最紧急的）：",
+    "snapshot_empty": "储藏室：空的。没有任何物品：说明这一点并建议添加。",
+    "snapshot_more": "（还有 {n} 件：调用 pantry_list）",
+    "tool_header": "工具。要读取或修改家里，写一行 TOOL: {\"name\":\"...\",\"args\":{...}} 并等待结果：",
+    "tool_line": "- {name}{args}：{desc}",
+    "tool_desc": {
+      "pantry_list": "搜索储藏室",
+      "pantry_stats": "家里的数字",
+      "shopping_list": "还需要买什么",
+      "medicines": "药柜",
+      "pantry_use": "建议：从储藏室用掉",
+      "pantry_add": "建议：加入储藏室",
+      "shopping_add": "建议：加入购物清单"
+    },
+    "rules": "规则：不要提到你没有在结果或上面看到的物品；没有就说没有；不确定时先调用 pantry_list；修改只有用户确认后才生效。",
+    "recipe_rules": "做菜谱时只用结果中列出的食材，用准确的名称。",
+    "observation_header": "结果 {name}：",
+    "observation_empty": "没有结果",
+    "observation_more": "（还有 {n} 个）",
+    "observation_unknown_tool": "未知工具：{name}",
+    "observation_not_found": "没有与「{name}」匹配的产品",
+    "observation_proposed": "建议已准备：{summary}。用户会看到确认按钮：不要说已经完成。",
+    "observation_stop": "不要再调用工具：现在用你知道的回答。",
+    "answer_failed": "没能完成这个请求。请再试一次。",
+    "medicine_open": "（{n} 天前打开）",
+    "proposal_use_title": "从储藏室用掉",
+    "proposal_use_summary": "用掉 {qty} 的 {name}",
+    "proposal_use_all_summary": "用完 {name}",
+    "proposal_add_title": "加入储藏室",
+    "proposal_add_summary": "把 {qty} 的 {name} 加入 {place}",
+    "proposal_shopping_title": "加入购物清单",
+    "proposal_shopping_summary": "清单：{items}"
   }
 }

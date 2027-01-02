@@ -225,6 +225,11 @@ Groups:
   `generate_recipe_stream`, `chat_to_recipe`, `recipe_from_ingredient`,
   `gemini_product_hint`, `gemini_shopping_enrich`, `gemini_anomaly_explain`,
   `gemini_number_ocr`, `gemini_barcode_visual`, `tts_proxy`, `ai_test`.
+  **`chat_tool_run`** (POST) applies a write SHELFY *proposed* in the chat
+  (`pantry_use`, `pantry_add`, `shopping_add`) — see `api/lib/chat_tools.php`:
+  the chat itself only READS (`pantry_list`, `pantry_stats`, `shopping_list`,
+  `medicines`) through the `TOOL: {...}` protocol, because the on-device model's
+  prompt is cut to ~2300 characters and a printed pantry disappears from it.
 - **Shopping**: `shopping_list/add/remove/suggest`, `smart_shopping`,
   `seasonal_shopping_review`, `stale_inventory_items`, templates, and the
   `bring_*` family (Bring! mirror). **`recipe_shopping_add`** turns a recipe into

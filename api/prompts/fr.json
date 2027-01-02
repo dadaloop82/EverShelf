@@ -377,5 +377,40 @@
     "multiple_compact": "\nAppareils : {{all}}. Appareils spécialisés disponibles : {{multi}}. Utilise le plus adapté à la recette demandée, en respectant toujours la préférence explicite de l'utilisateur.",
     "others_suffix": ", {{others}} (accessoires de support si nécessaire)",
     "full_template": "\n\nAPPAREILS DISPONIBLES : {{all}} (+ plaques et four si indispensable).\n⚠️  RÈGLE OBLIGATOIRE APPAREIL MULTIFONCTION :\n   Tu disposes d'un appareil multifonction puissant. Utilise-le pour LE PLUS D'ÉTAPES POSSIBLE.\n   Fonctions disponibles :\n{{rule_lines}}{{others}}\n   → Chaque étape que l'appareil peut faire SEUL doit être faite là, PAS sur plaques/four séparés.\n   → Indique explicitement dans les instructions la fonction/le programme à utiliser (ex. « mode Dorage », « Turbo 10 sec », « Varoma 20 min »).\n   → Utilise plaques/four UNIQUEMENT pour les opérations que l'appareil ne peut pas assurer physiquement.\n"
+  },
+  "chat_tools": {
+    "persona": "Tu es SHELFY, l'assistante de garde-manger du foyer. Réponds en {language}, court et concret.",
+    "snapshot_header": "GARDE-MANGER ({n} produits, les plus urgents) :",
+    "snapshot_empty": "GARDE-MANGER : vide. Il n'y a aucun produit : dis-le et propose d'en ajouter.",
+    "snapshot_more": "(+{n} autres : appelle pantry_list)",
+    "tool_header": "OUTILS. Pour lire ou modifier la maison, écris UNE ligne TOOL: {\"name\":\"...\",\"args\":{...}} et attends le RÉSULTAT :",
+    "tool_line": "- {name}{args} : {desc}",
+    "tool_desc": {
+      "pantry_list": "chercher dans le garde-manger",
+      "pantry_stats": "chiffres du foyer",
+      "shopping_list": "ce qu'il reste à acheter",
+      "medicines": "armoire à pharmacie",
+      "pantry_use": "proposition : consommer du garde-manger",
+      "pantry_add": "proposition : ajouter au garde-manger",
+      "shopping_add": "proposition : ajouter à la liste"
+    },
+    "rules": "RÈGLES : ne cite jamais un produit que tu n'as pas vu dans un RÉSULTAT ou ci-dessus ; s'il n'y est pas, dis-le ; en cas de doute appelle pantry_list ; une modification ne compte qu'après confirmation de l'utilisateur.",
+    "recipe_rules": "Pour une recette, n'utilise que des ingrédients listés dans un RÉSULTAT, avec les noms exacts.",
+    "observation_header": "RÉSULTAT {name} :",
+    "observation_empty": "aucun résultat",
+    "observation_more": "(+{n} autres)",
+    "observation_unknown_tool": "outil inconnu : {name}",
+    "observation_not_found": "aucun produit ne correspond à « {name} »",
+    "observation_proposed": "proposition prête : {summary}. L'utilisateur verra un bouton de confirmation : ne dis pas que c'est déjà fait.",
+    "observation_stop": "Plus d'outils : réponds maintenant avec ce que tu sais.",
+    "answer_failed": "Je n'ai pas pu terminer la demande. Réessaie.",
+    "medicine_open": "(ouvert depuis {n} jours)",
+    "proposal_use_title": "Consommer du garde-manger",
+    "proposal_use_summary": "Consommer {qty} de {name}",
+    "proposal_use_all_summary": "Terminer {name}",
+    "proposal_add_title": "Ajouter au garde-manger",
+    "proposal_add_summary": "Ajouter {qty} de {name} dans {place}",
+    "proposal_shopping_title": "Ajouter à la liste de courses",
+    "proposal_shopping_summary": "Sur la liste : {items}"
   }
 }

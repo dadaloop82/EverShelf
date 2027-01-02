@@ -377,5 +377,40 @@
     "multiple_compact": "\nAppliances: {{all}}. Specialized devices available: {{multi}}. Use the most suitable for the user's requested recipe, always respecting their explicit preference.",
     "others_suffix": ", {{others}} (support accessories if needed)",
     "full_template": "\n\nAVAILABLE APPLIANCES: {{all}} (+ stove and oven if essential).\n⚠️  MANDATORY MULTI-FUNCTION DEVICE RULE:\n   You have a powerful multi-function device. Use it for AS MANY STEPS AS POSSIBLE.\n   Available functions:\n{{rule_lines}}{{others}}\n   → Every step the device can do BY ITSELF must be done there, NOT on separate stove/oven.\n   → Explicitly state in the instructions which function/program to use (e.g. \"Brown mode\", \"Turbo 10 sec\", \"Varoma 20 min\").\n   → Use stove/oven ONLY for operations the device cannot physically support.\n"
+  },
+  "chat_tools": {
+    "persona": "You are SHELFY, the household pantry assistant. Answer in {language}, short and concrete.",
+    "snapshot_header": "PANTRY ({n} products, the most urgent):",
+    "snapshot_empty": "PANTRY: empty. There is no product: say so and offer to add some.",
+    "snapshot_more": "(+{n} more: call pantry_list)",
+    "tool_header": "TOOLS. To read or change the house write ONE line TOOL: {\"name\":\"...\",\"args\":{...}} and wait for the RESULT:",
+    "tool_line": "- {name}{args}: {desc}",
+    "tool_desc": {
+      "pantry_list": "search the pantry",
+      "pantry_stats": "household numbers",
+      "shopping_list": "what is still to buy",
+      "medicines": "medicine cabinet",
+      "pantry_use": "proposal: use from the pantry",
+      "pantry_add": "proposal: add to the pantry",
+      "shopping_add": "proposal: add to the list"
+    },
+    "rules": "RULES: never name a product you did not see in a RESULT or above; if it is not there, say so; when in doubt call pantry_list; a change counts only after the user confirms it.",
+    "recipe_rules": "For a recipe use only ingredients listed in a RESULT, with the exact names.",
+    "observation_header": "RESULT {name}:",
+    "observation_empty": "no result",
+    "observation_more": "(+{n} more)",
+    "observation_unknown_tool": "unknown tool: {name}",
+    "observation_not_found": "no product matches \"{name}\"",
+    "observation_proposed": "proposal ready: {summary}. The user will see a confirm button: do not say it is done.",
+    "observation_stop": "No more tools: answer now with what you know.",
+    "answer_failed": "I could not complete the request. Try again.",
+    "medicine_open": "(opened {n} days ago)",
+    "proposal_use_title": "Use from the pantry",
+    "proposal_use_summary": "Use {qty} of {name}",
+    "proposal_use_all_summary": "Finish {name}",
+    "proposal_add_title": "Add to the pantry",
+    "proposal_add_summary": "Add {qty} of {name} to {place}",
+    "proposal_shopping_title": "Add to the shopping list",
+    "proposal_shopping_summary": "On the list: {items}"
   }
 }

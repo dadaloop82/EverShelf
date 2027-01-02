@@ -1282,6 +1282,12 @@ try {
             geminiChat($db);
             break;
 
+        // A write SHELFY proposed in the chat: the household tapped the card. Never a read tool
+        // (the kitchen chat runs those inline) — see api/lib/chat_tools.php.
+        case 'chat_tool_run':
+            chatToolRun($db);
+            break;
+
         case 'chat_to_recipe':
             chatToRecipe($db);
             break;
@@ -14952,6 +14958,20 @@ RULES:
 PROMPT;
     }
 
+    // The kitchen turn on a model that cannot hold this prompt in its window (the phone's
+    // Gemma 3 1B): the pantry is read through tools instead of being printed here.
+    if ($mode !== 'pharmacy' && chatToolsActive($mode)) {
+        geminiChatWithTools($db, (string)$apiKey, (string)$message, is_array($history) ? $history : [], $pantryItems, $lang, [
+            'dietary'    => !empty($dietaryRestrictions) ? "User dietary restrictions: {$dietaryRestrictions}." : '',
+            'household'  => $householdText,
+            'appliances' => $appliancesText,
+            'servings'   => $servingsText,
+            'recipe_ask' => $fresh || !empty($input['recipe_ask']) || !empty($input['recipe']),
+            'diners'     => $diners,
+        ]);
+        return;
+    }
+
     // Build conversation for Gemini
     // systemInstruction is passed separately in the payload; contents only contains the actual chat turns.
     $contents = [];
@@ -15057,6 +15077,163 @@ PROMPT;
     }
 
     echo json_encode(['success' => true, 'reply' => $reply]);
+}
+
+/**
+ * SHELFY chat through TOOLS (`api/lib/chat_tools.php`) — the kitchen turn on a small model.
+ *
+ * The cloud path above prints the whole pantry into the system prompt, which works for Gemini
+ * and fails on the phone: the on-device model (Gemma 3 1B, `LocalAi.kt`) truncates everything
+ * past ~2300 characters, so a real pantry disappears from its prompt and it answers with
+ * invented products. Here the prompt stays small, the model asks for what it needs
+ * (`TOOL: {...}`), the server reads SQLite and hands back an observation, and a write becomes a
+ * card the household confirms (`actions[]` → `chat_tool_run`).
+ *
+ * @param array $ctx localized context blocks: dietary, household, appliances, servings,
+ *                   recipe_ask, diners
+ */
+function geminiChatWithTools(PDO $db, string $apiKey, string $message, array $history, array $pantryItems, string $lang, array $ctx): void {
+    $recipeAsk = !empty($ctx['recipe_ask']);
+
+    // An empty pantry cannot be cooked from, and a 1B model asked for a recipe will still write
+    // one: refuse deterministically, before the model gets a chance (same wording the recipe
+    // screen uses). Nothing to read, nothing to propose.
+    if (!$pantryItems && $recipeAsk) {
+        EverLog::info('SHELFY chat refused: empty pantry', ['event' => 'chat_empty_pantry_refused', 'path' => 'tools']);
+        echo json_encode([
+            'success'   => true,
+            'reply'     => recipeText($lang, 'error_pantry_empty'),
+            'actions'   => [],
+            'tool_calls' => 0,
+        ]);
+        return;
+    }
+
+    $systemPrompt = chatToolsSystemPrompt($pantryItems, $lang, [
+        'dietary'    => (string)($ctx['dietary'] ?? ''),
+        'household'  => (string)($ctx['household'] ?? ''),
+        'appliances' => (string)($ctx['appliances'] ?? ''),
+        'servings'   => (string)($ctx['servings'] ?? ''),
+        'recipe_ask' => $recipeAsk,
+    ]);
+
+    $contents = [];
+    foreach ($history as $msg) {
+        $contents[] = [
+            'role'  => (($msg['role'] ?? '') === 'user') ? 'user' : 'model',
+            'parts' => [['text' => (string)($msg['text'] ?? '')]],
+        ];
+    }
+    $contents[] = ['role' => 'user', 'parts' => [['text' => $message]]];
+
+    // A tool turn is a plain-text protocol, so it travels in the same Gemini-shaped payload the
+    // provider layer already speaks for gemini / openai / llama / opencode.
+    $basePayload = [
+        'systemInstruction' => ['parts' => [['text' => $systemPrompt]]],
+        'generationConfig'  => ['temperature' => 0.4, 'maxOutputTokens' => 1024],
+    ];
+    $ask = static function (array $turns) use ($apiKey, $basePayload): array {
+        $payload = $basePayload;
+        $payload['contents'] = $turns;
+        $res = callGeminiWithFallback($apiKey, $payload, 90, 'chat');
+        $code = (int)($res['http_code'] ?? 0);
+        $text = trim((string)($res['data']['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+        if ($code !== 200) {
+            return [
+                'ok'        => false,
+                'text'      => '',
+                'http_code' => $code,
+                'error'     => (string)($res['data']['error']['message'] ?? 'Gemini API error'),
+            ];
+        }
+        return ['ok' => $text !== '', 'text' => $text, 'http_code' => $code, 'error' => $text === '' ? 'empty_response' : null];
+    };
+
+    $out = chatToolsRunLoop($db, $lang, $contents, $ask);
+    if ($out['error'] !== null) {
+        EverLog::warn('SHELFY chat tool loop failed', [
+            'event'     => 'chat_tools_failed',
+            'error'     => $out['error'],
+            'http_code' => $out['http_code'],
+            'rounds'    => $out['rounds'],
+        ]);
+        echo json_encode([
+            'success'   => false,
+            'error'     => $out['error'],
+            'http_code' => $out['http_code'],
+        ]);
+        return;
+    }
+
+    $reply = $out['reply'];
+    $actions = $out['actions'];
+
+    // The tools handed the model the truth; a reply that still names something the pantry does
+    // not have is refused outright (no second call: on the phone a retry costs a minute). The
+    // household profiles are a safety rule and are always checked.
+    $missing = geminiChatRecipeMissingIngredients($reply, $pantryItems);
+    if (!empty($missing)) {
+        EverLog::warn('SHELFY chat reply not cookable with the pantry', [
+            'event'   => 'chat_reply_not_cookable',
+            'path'    => 'tools',
+            'missing' => array_slice($missing, 0, 8),
+        ]);
+        $reply = recipeText($lang, 'error_not_cookable');
+    }
+    $violations = geminiChatHouseholdViolations($reply, (array)($ctx['diners'] ?? []));
+    if (!empty($violations)) {
+        EverLog::warn('SHELFY chat reply refused by household profiles', [
+            'event'    => 'chat_reply_household_refused',
+            'path'     => 'tools',
+            'profiles' => array_values(array_unique(array_column($violations, 'name'))),
+        ]);
+        $reply = householdViolationMessage($violations, $lang);
+    }
+
+    echo json_encode([
+        'success'    => true,
+        'reply'      => $reply,
+        'actions'    => $actions,
+        'tool_calls' => $out['rounds'],
+    ]);
+}
+
+/**
+ * POST `chat_tool_run` — the household confirmed a write SHELFY proposed in the chat.
+ *
+ * Body: `{tool: 'pantry_use'|'pantry_add'|'shopping_add', params: {...}, lang}`. The client
+ * supplies both, so nothing is trusted: chatToolsApply() re-checks that the product exists, the
+ * place is one of the household's, and the quantity is within the stock. A read tool is refused
+ * here — the chat already ran it.
+ */
+function chatToolRun(PDO $db): void {
+    $input = json_decode(file_get_contents('php://input'), true);
+    $input = is_array($input) ? $input : [];
+    $tool = strtolower(trim((string)($input['tool'] ?? '')));
+    $params = $input['params'] ?? [];
+    $params = is_array($params) ? $params : [];
+    $lang = recipeNormalizeLang($input['lang'] ?? evershelfEffectiveLang());
+
+    if (!chatToolsIsWrite($tool)) {
+        EverLog::warn('chat_tool_run refused: not a write tool', ['event' => 'chat_tool_run_refused', 'tool' => $tool]);
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'not_a_write_tool', 'error_key' => 'error.generic']);
+        return;
+    }
+
+    $res = chatToolsApply($db, $tool, $params, $lang);
+    if (empty($res['success'])) {
+        EverLog::warn('chat_tool_run failed', [
+            'event' => 'chat_tool_run_failed',
+            'tool'  => $tool,
+            'error' => (string)($res['error'] ?? 'failed'),
+        ]);
+        echo json_encode(['success' => false, 'error' => (string)($res['error'] ?? 'failed'), 'error_key' => 'error.generic']);
+        return;
+    }
+
+    EverLog::info('SHELFY tool applied', ['event' => 'chat_tool_run', 'tool' => $tool]);
+    echo json_encode(['success' => true, 'tool' => $tool, 'result' => $res]);
 }
 
 /**

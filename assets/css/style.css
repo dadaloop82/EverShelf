@@ -11870,6 +11870,46 @@ body.cooking-mode-active .app-header {
     cursor: default;
 }
 
+/* ====== SHELFY tool proposal card ======
+   A write SHELFY proposed in the chat: the household confirms it (api/lib/chat_tools.php). */
+.chat-tool-card {
+    margin: 8px 12px 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--es-border-subtle, #e5e7eb);
+    border-left: 3px solid var(--brand-primary, #059669);
+    border-radius: var(--es-radius-card, 10px);
+    background: var(--bg-card, #fff);
+    box-shadow: var(--es-shadow-card, 0 2px 12px rgba(0, 0, 0, 0.08));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.chat-tool-card-title {
+    font-size: var(--es-text-small, 0.78rem);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted, #6b7280);
+}
+.chat-tool-card-summary {
+    font-size: var(--es-text-body, 0.9rem);
+    line-height: 1.35;
+    color: var(--text, #1a1a1a);
+    overflow-wrap: anywhere;
+}
+.chat-tool-card-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.chat-tool-card-done {
+    border-left-color: var(--success, #16a34a);
+}
+.chat-tool-card-cancelled {
+    border-left-color: var(--text-muted, #9ca3af);
+    opacity: 0.8;
+}
+
 /* ====== Recipe Archive ====== */
 .recipe-archive {
     display: flex;

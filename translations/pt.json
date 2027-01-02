@@ -1584,7 +1584,11 @@
     "open_recipe": "Abrir receita",
     "quick_recipe_prompt": "Sugira uma receita rápida para {n} pessoas usando os produtos que vencem primeiro! Ignore os itens do freezer, foque na geladeira e na despensa.",
     "quick_recipe_prompt_one": "Sugira uma receita rápida PARA UMA PESSOA usando os produtos que vencem primeiro! Ignore os itens do freezer, foque na geladeira e na despensa.",
-    "send": "Enviar"
+    "send": "Enviar",
+    "tool_confirm": "Confirmar",
+    "tool_cancel": "Cancelar",
+    "tool_cancelled": "Cancelado",
+    "tool_done": "Feito"
   },
   "cooking": {
     "close": "Fechar",

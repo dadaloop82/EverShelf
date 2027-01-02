@@ -2765,7 +2765,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270101k'; // bump when translations change
+const _I18N_VERSION = '20270102b'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -10818,6 +10818,9 @@ const _PANTRY_WRITE_ACTIONS = new Set([
     'location_delete', 'location_rename', 'location_restore',
     // the household's own PAO changes the verdict of an opened row
     'pao_save', 'pao_reset',
+    // a write SHELFY proposed in the chat, confirmed with a tap (api/lib/chat_tools.php):
+    // pantry_use / pantry_add / shopping_add all land on the shelves or the list
+    'chat_tool_run',
 ]);
 
 /** A write answered successfully → one debounced sync for the whole app. */
@@ -24322,7 +24325,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270101k';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270102b';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24332,7 +24335,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270101k';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270102b';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -47711,6 +47714,12 @@ async function sendChatMessage(opts = {}) {
                 container.appendChild(transferBtn);
                 scrollChatBottom();
             }
+            // SHELFY tools: a write the model proposed is a CARD the household confirms — the
+            // model never writes alone (a misheard «usa la pasta» must not empty the shelf).
+            if (Array.isArray(result.actions) && result.actions.length) {
+                result.actions.forEach((action) => renderChatToolCard(action));
+                scrollChatBottom();
+            }
         } else {
             const errMsg = result.error === 'no_api_key' ? t('error.no_api_key') : (result.error || t('error.generic'));
             appendChatBubble('gemini', `⚠️ ${escapeHtml(errMsg)}`);
@@ -47723,6 +47732,78 @@ async function sendChatMessage(opts = {}) {
     btn.disabled = false;
     saveChatHistory();
     scrollChatBottom();
+}
+
+/**
+ * One SHELFY tool proposal as a confirm card under the bubble (see api/lib/chat_tools.php).
+ *
+ * The card is the ONLY door a chat answer has into the house: the reply carries the proposal,
+ * a tap here posts `chat_tool_run` and the server re-validates every parameter.
+ */
+function renderChatToolCard(action) {
+    const container = document.getElementById('chat-messages');
+    if (!container || !action || !action.tool) return null;
+    const card = document.createElement('div');
+    card.className = 'chat-tool-card';
+    card.dataset.tool = String(action.tool);
+
+    const title = document.createElement('div');
+    title.className = 'chat-tool-card-title';
+    title.textContent = action.title || '';
+
+    const summary = document.createElement('div');
+    summary.className = 'chat-tool-card-summary';
+    summary.textContent = action.summary || '';
+
+    const row = document.createElement('div');
+    row.className = 'chat-tool-card-actions';
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'btn-primary chat-tool-card-confirm';
+    ok.textContent = t('chat.tool_confirm');
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'btn-secondary chat-tool-card-cancel';
+    no.textContent = t('chat.tool_cancel');
+    no.onclick = () => {
+        card.classList.add('chat-tool-card-cancelled');
+        row.remove();
+        summary.textContent = t('chat.tool_cancelled');
+    };
+    ok.onclick = () => chatToolRun(action, card, ok);
+    row.append(ok, no);
+    card.append(title, summary, row);
+    container.appendChild(card);
+    return card;
+}
+
+/** Confirm a proposal: POST `chat_tool_run`, then refresh what the write changed. */
+async function chatToolRun(action, card, btn) {
+    if (!action || !action.tool || !card) return;
+    if (btn) btn.disabled = true;
+    try {
+        const res = await api('chat_tool_run', {}, 'POST', {
+            tool: action.tool,
+            params: action.params || {},
+            lang: _currentLang,
+        });
+        if (res && res.success) {
+            card.classList.add('chat-tool-card-done');
+            const row = card.querySelector('.chat-tool-card-actions');
+            if (row) row.remove();
+            const summary = card.querySelector('.chat-tool-card-summary');
+            if (summary) summary.textContent = `${action.summary || ''} — ${t('chat.tool_done')}`;
+            showToast(t('chat.tool_done'), 'success');
+            if (typeof refreshAppDataAfterMutation === 'function') refreshAppDataAfterMutation();
+            return;
+        }
+        if (btn) btn.disabled = false;
+        showToast(_apiErrorText(res) || t('error.generic'), 'error');
+    } catch (err) {
+        console.error('[chatToolRun]', err);
+        if (btn) btn.disabled = false;
+        showToast(t('error.connection'), 'error');
+    }
 }
 
 function appendChatBubble(role, html, isRaw = false) {
@@ -47764,7 +47845,7 @@ function renderChatHistory() {
     const container = document.getElementById('chat-messages');
     if (!container) return;
     // Drop previous bubbles (re-opening the sheet must not duplicate the thread).
-    container.querySelectorAll('.chat-bubble, .btn-chat-use-recipe').forEach((el) => el.remove());
+    container.querySelectorAll('.chat-bubble, .btn-chat-use-recipe, .chat-tool-card').forEach((el) => el.remove());
     const welcome = container.querySelector('.chat-welcome');
     if (chatHistory.length === 0) {
         if (welcome) welcome.style.display = '';
