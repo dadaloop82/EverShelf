@@ -20,6 +20,10 @@
     <!-- 2.6.0: the app installs its own update (PackageInstaller); Android asks the user for
          the «install unknown apps» grant on the first one. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 2.8.2: the phone posts its own pantry digest (plan D17/P3-T2: no Web Push here, the
+         alarm in LocalNotifications builds it). Android 13+ asks the household once; the
+         activity asks on the first page load and the Settings card shows the answer. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -66,6 +70,12 @@
              by the system, not by us; this is only where the answer comes back). -->
         <receiver
             android:name=".InstallResultReceiver"
+            android:exported="false" />
+
+        <!-- 2.8.2: the alarm that counts the pantry and posts the digest. Not exported: only
+             our own AlarmManager PendingIntent reaches it (LocalNotifications.kt). -->
+        <receiver
+            android:name=".DigestReceiver"
             android:exported="false" />
 
         <!-- The P0-T2 probe activity (P0-T2/D5 gate) lives in the debug source set only:

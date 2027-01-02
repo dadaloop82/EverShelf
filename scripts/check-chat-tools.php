@@ -66,13 +66,30 @@ $check(count($pantry) === 3, 'the fixture pantry holds 3 products');
 
 // ── 1. the prompt fits the on-device window ───────────────────────────────────────────────
 $prompt = chatToolsSystemPrompt($pantry, 'it', ['household' => 'PROFILO: allergico alle arachidi.']);
-$head = mb_substr($prompt, 0, 900);
-$check(str_contains($head, 'pantry_list') && str_contains($head, 'shopping_add'), 'the tool catalogue is inside the first 900 chars');
+// 1250 = LocalAi.HEAD_CHARS: the part of the on-device prompt that the cut never removes.
+$head = mb_substr($prompt, 0, 1250);
+$check(str_contains($head, 'pantry_list') && str_contains($head, 'shopping_add'), 'the tool catalogue is inside the head the phone keeps');
+$check(str_contains($head, chatToolsText('it', 'tool_example')), 'the worked example is inside the head');
+$check(str_contains($head, chatToolsText('it', 'rules', ['language' => evershelfLangName('it')])), 'the rules are inside the head');
 $check(mb_strlen($prompt) <= 1750, 'the whole tool prompt stays inside the budget (' . mb_strlen($prompt) . ' chars)');
 $check(str_contains($prompt, 'Yogurt greco'), 'the snapshot prints the real shelves');
 $check(str_contains(chatToolsSystemPrompt([], 'it'), chatToolsText('it', 'snapshot_empty')), 'an empty pantry says so');
 $check(is_null(chatToolsParseCall('Nessun problema, ti preparo una pasta.')), 'plain prose is not a tool call');
 $check((chatToolsParseCall('TOOL: {"name":"pantry_list","args":{"days":3}}')['name'] ?? '') === 'pantry_list', 'the protocol line is parsed');
+// A 1B model also forgets the json: the marker line with just a tool name is still a call.
+$loose = chatToolsParseCall('TOOL: pantry_list days=3');
+$check(($loose['name'] ?? '') === 'pantry_list', 'a marker line without json is parsed');
+$check(chatToolsParseCall('TOOL: vediamo cosa c\'è') === null, 'a word that is not a tool stays prose');
+
+// ── 1b. a greeting is not a recipe ask (the empty-pantry refusal must not answer it) ──────
+$check(chatIsRecipeAsk('Cosa posso cucinare stasera?'), 'a recipe question is a recipe ask');
+$check(chatIsRecipeAsk('what can I cook tonight'), 'the English ask is a recipe ask');
+$check(!chatIsRecipeAsk('ciao, che c\'è in dispensa?'), 'a greeting is not a recipe ask');
+$check(!chatIsRecipeAsk('cosa scade?'), 'a pantry fact is not a recipe ask');
+ob_start();
+geminiChatWithTools($db, 'not-a-real-key', 'fammi una ricetta', [], [], 'it', ['recipe_ask' => true]);
+$emptyJson = json_decode((string)ob_get_clean(), true);
+$check(($emptyJson['reply'] ?? '') === recipeText('it', 'error_pantry_empty'), 'an empty pantry still refuses a real recipe ask before the model');
 
 // ── 2. read tools print the truth, and no product is invented ────────────────────────────
 $observation = chatToolsPantryList($db, ['days' => 3], 'it');
@@ -125,7 +142,7 @@ $check($out['reply'] === chatToolsText('it', 'answer_failed'), 'the household re
 
 // ── 5. every locale carries the whole section, every tool has its line ───────────────────
 $keys = ['persona', 'snapshot_header', 'snapshot_empty', 'snapshot_more', 'tool_header', 'tool_line',
-    'rules', 'recipe_rules', 'observation_header', 'observation_empty', 'observation_more',
+    'tool_example', 'rules', 'recipe_rules', 'observation_header', 'observation_empty', 'observation_more',
     'observation_unknown_tool', 'observation_not_found', 'observation_proposed', 'observation_stop',
     'answer_failed', 'medicine_open',
     'proposal_use_title', 'proposal_use_summary', 'proposal_use_all_summary',

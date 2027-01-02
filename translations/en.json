@@ -2194,6 +2194,9 @@
       "by_action": "Breakdown by function",
       "by_model": "Breakdown by model",
       "pricing_note": "Gemini reference pricing: 2.5-flash $0.15/M in · $0.60/M out — 2.0-flash $0.10/M in · $0.40/M out.",
+      "cost_local": "Free",
+      "pricing_note_local": "The model runs on this device (local AI): no cost, no data leaves the house.",
+      "ai_title_local": "Local AI — Token usage",
       "system_title": "System",
       "db_size": "Database",
       "log_size": "Logs",
@@ -2585,6 +2588,19 @@
       "vacuum_label": "Vacuum packs",
       "vacuum_hint": "Extra days a vacuum-packed item gains over the shelf life of its category (0 = no extension).",
       "unit": "days"
+    },
+    "local_notify": {
+      "title": "Pantry notifications",
+      "hint": "The phone reminds you on its own: expired goods, goods expiring within 3 days and the shopping list. No server, no account.",
+      "label": "Alerts on",
+      "permission_missing": "Android has not granted the notification permission yet: without it the phone cannot show them.",
+      "allow": "Allow",
+      "test": "Try the alert",
+      "off_hint": "Alerts off: no notification. You can turn them back on whenever you like.",
+      "nothing": "Nothing to report: the pantry is in order.",
+      "count_expired": "{n} expired",
+      "count_expiring": "{n} expiring in 3 days",
+      "count_shopping": "{n} on the shopping list"
     }
   },
   "expiry": {

@@ -384,6 +384,7 @@
     "snapshot_empty": "GARDE-MANGER : vide. Il n'y a aucun produit : dis-le et propose d'en ajouter.",
     "snapshot_more": "(+{n} autres : appelle pantry_list)",
     "tool_header": "OUTILS. Pour lire ou modifier la maison, écris UNE ligne TOOL: {\"name\":\"...\",\"args\":{...}} et attends le RÉSULTAT :",
+    "tool_example": "EXEMPLE : utilisateur « qu’est-ce qui expire bientôt ? » → écris TOOL: {\"name\":\"pantry_list\",\"args\":{\"days\":3}}, tu reçois le RÉSULTAT puis tu réponds en prose. Pour une salutation ou une question générale, réponds directement, sans TOOL.",
     "tool_line": "- {name}{args} : {desc}",
     "tool_desc": {
       "pantry_list": "chercher dans le garde-manger",

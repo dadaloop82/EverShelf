@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.8.1-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.8.2-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,16 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.8.2 — the phone speaks, the books say zero, and the digest arrives on its own.** Five things
+the household asked for on the phone. The on-device model is no longer billed with Google's price
+list — the cost pill says «locale, gratis» in all seven locales. A reply shorter than six words is
+read aloud and the chat sheet never opens. The standalone shell finally has a voice
+(`speak`/`stopSpeech`/`isTtsReady`, the household's language, a female voice when the engine has
+one), and it now drives SHELFY's tool loop itself: a worked tool call in the prompt, a parser that
+reads a call written without JSON, and `chatIsRecipeAsk()` deciding from the words instead of a
+flag. And the phone posts its own digest: `POST_NOTIFICATIONS` declared, an inexact 12-hour alarm
+over the same rows the Home banner counts, on by default and switchable in Settings → Aspetto.
 
 **v2.8.1 — the update is not a restart, and a sentence is not a command.** Two reports from the
 phone the day after 2.8.0. Installing the update made the app say «il sistema ha chiuso l'app

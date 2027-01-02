@@ -14,6 +14,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +22,9 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.text.InputType
 import android.util.Log
 import android.util.TypedValue
@@ -75,6 +79,19 @@ class StandaloneActivity : Activity() {
 
     private lateinit var runtime: PhpRuntime
     private lateinit var localAi: LocalAi
+    /**
+     * v2.8.2: the phone SPEAKS. Until now this shell had no TTS at all, so on a standalone
+     * phone `_nativeTtsBridge()` found nothing and SHELFY, the cooking steps and the spoken
+     * short replies fell through to `window.speechSynthesis` — which the hardened WebView
+     * does not have. Same contract as the kiosk: `speak(text, rate, pitch)`, `stopSpeech()`,
+     * `isTtsReady()` plus the two JS globals the Settings test listens on.
+     */
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    /** v2.8.2: local notifications (plan D17 / P3-T2). On by default, switchable in Settings. */
+    private val notifications by lazy { LocalNotifications(applicationContext) }
+    /** The Android 13+ notification permission was already asked in this session. */
+    private var notificationPermissionAsked = false
     private lateinit var webView: WebView
     private lateinit var root: FrameLayout
     /** The boot/error surface. It covers the WebView, so it MUST be hidden on page load. */
@@ -153,6 +170,10 @@ class StandaloneActivity : Activity() {
         // v2.7.2: the shell may have asked about the model on a previous boot — the payload
         // reads the answer as `status().asked` and does not ask the same thing again.
         localAi.bootAsked = localAiAsked()
+        // v2.8.2: the voice and the notification channel exist before the payload does — the
+        // WebView asks for TTS as soon as it paints (SHELFY greets, the timer speaks).
+        initTts()
+        notifications.ensureChannel()
         buildUi()
         // Only now: `window.insetsController` dereferences the DecorView, which PhoneWindow
         // creates inside installDecor() — i.e. when setContentView() runs. Asking for it
@@ -675,6 +696,8 @@ class StandaloneActivity : Activity() {
                 // EverShelf…» stayed on screen above the loaded app forever (first real
                 // device run). A main-frame failure keeps it — the error is the message.
                 if (!mainFrameFailed) hideSplash()
+                // v2.8.2: the page is up — arm the notifications (and ask the permission once).
+                if (!mainFrameFailed) ensureNotificationsBoot()
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
@@ -1388,6 +1411,170 @@ class StandaloneActivity : Activity() {
      * API 35: the payload's header sat under the status bar and its tab bar under the
      * gesture bar, so the bottom row was a hair away from the back gesture.
      */
+    // ── the phone's voice (v2.8.2) ─────────────────────────────────────────────
+
+    /**
+     * The native TTS engine, wired the way the kiosk already does it (`KioskActivity.kt`): the
+     * payload talks to one contract (`speak` / `stopSpeech` / `isTtsReady`) and listens on
+     * `window._kioskTtsDone` / `_kioskTtsError` — the same names in both shells, because the
+     * JS side is one file.
+     *
+     * The locale comes from the household's language, not the phone's: an Italian pantry on an
+     * English phone read the cooking steps in English.
+     */
+    private fun initTts() {
+        tts = TextToSpeech(this) { status ->
+            if (status != TextToSpeech.SUCCESS) {
+                Log.w(TAG, "tts init failed status=$status")
+                return@TextToSpeech
+            }
+            val engine = tts ?: return@TextToSpeech
+            val locale = ttsLocale()
+            val res = engine.setLanguage(locale)
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                Log.w(TAG, "tts language ${locale.toLanguageTag()} unavailable, using the system one")
+                engine.language = Locale.getDefault()
+            }
+            pickFemaleVoice(engine, engine.language ?: locale)
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread { evalJs("if(window._kioskTtsDone)window._kioskTtsDone('$utteranceId')") }
+                }
+                @Deprecated("Deprecated in API 21")
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread { evalJs("if(window._kioskTtsError)window._kioskTtsError('$utteranceId','error')") }
+                }
+                override fun onError(utteranceId: String?, errorCode: Int) {
+                    runOnUiThread { evalJs("if(window._kioskTtsError)window._kioskTtsError('$utteranceId',$errorCode)") }
+                }
+            })
+            ttsReady = true
+            Log.i(TAG, "tts ready locale=${engine.language?.toLanguageTag()} voice=${engine.voice?.name}")
+        }
+    }
+
+    /** The household's language as a speech locale (`savedLanguage()` → `it`, `en`, `pt`…). */
+    private fun ttsLocale(): Locale {
+        val code = savedLanguage().lowercase(Locale.ROOT).take(2)
+        return when (code) {
+            "it" -> Locale.ITALIAN
+            "en" -> Locale.US
+            "de" -> Locale.GERMAN
+            "fr" -> Locale.FRENCH
+            "es" -> Locale("es", "ES")
+            "pt" -> Locale("pt", "PT")
+            "zh" -> Locale.SIMPLIFIED_CHINESE
+            else -> Locale.getDefault()
+        }
+    }
+
+    /**
+     * A female voice, as the household asked for.
+     *
+     * Android does not publish gender: a voice is named `it-it-x-ita-local`, and the engine
+     * metadata rarely says more. So this is a best effort with a clear order — an engine that
+     * does mark a female voice wins, an offline voice beats a network one (the pantry works
+     * without internet), and the language default stays when nothing can be told apart: a
+     * male voice reading the steps is better than a silent kitchen.
+     */
+    private fun pickFemaleVoice(engine: TextToSpeech, locale: Locale) {
+        try {
+            val voices = engine.voices?.filter { it.locale.language == locale.language } ?: return
+            if (voices.isEmpty()) return
+            val best = voices.maxByOrNull { voiceScore(it) } ?: return
+            engine.voice = best
+        } catch (e: Exception) {
+            Log.w(TAG, "pickFemaleVoice: ${e.message}")
+        }
+    }
+
+    /** Higher is better. See [pickFemaleVoice] for what can and cannot be known. */
+    private fun voiceScore(voice: Voice): Int {
+        val haystack = (voice.name + " " + voice.features.orEmpty().joinToString(" "))
+            .lowercase(Locale.ROOT)
+        var score = 0
+        if (haystack.contains("female") || haystack.contains("femminile") || haystack.contains("woman")) {
+            score += 10
+        } else if (haystack.contains("male")) {
+            score -= 10
+        }
+        if (!voice.isNetworkConnectionRequired) score += 5
+        if (voice.quality >= Voice.QUALITY_HIGH) score += 1
+        return score
+    }
+
+    /** Bridge entry: `@JavascriptInterface` arrives on a background thread, TTS needs the UI. */
+    internal fun speakFromBridge(text: String, rate: Float, pitch: Float) {
+        runOnUiThread {
+            val engine = tts
+            if (engine == null || !ttsReady) {
+                evalJs("if(window._kioskTtsError)window._kioskTtsError('$TTS_UTTERANCE',-3)")
+                return@runOnUiThread
+            }
+            engine.setSpeechRate(rate.coerceIn(0.1f, 4f))
+            engine.setPitch(pitch.coerceIn(0.1f, 4f))
+            val params = Bundle().apply {
+                putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC)
+            }
+            val code = engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, TTS_UTTERANCE)
+            if (code == TextToSpeech.ERROR) {
+                evalJs("if(window._kioskTtsError)window._kioskTtsError('$TTS_UTTERANCE',-1)")
+            }
+        }
+    }
+
+    internal fun stopSpeechFromBridge() = runOnUiThread { tts?.stop() }
+
+    internal fun isTtsReadyFromBridge(): String = if (ttsReady) "true" else "false"
+
+    /** Evaluate a snippet in the page, tolerating a WebView that is not there (or gone). */
+    private fun evalJs(js: String) {
+        if (!::webView.isInitialized) return
+        runCatching { webView.evaluateJavascript(js, null) }
+    }
+
+    // ── the phone's notifications (v2.8.2) ───────────────────────────────────
+
+    /**
+     * Armed at the first page load: notifications are ON by default, so this is the only place
+     * that has to ask. Android 13+ wants `POST_NOTIFICATIONS`; a «no» is remembered by the
+     * system and the Settings card shows the state (`notificationsStatus().permission`).
+     */
+    private fun ensureNotificationsBoot() {
+        if (!notifications.isEnabled()) return
+        if (notifications.permissionGranted()) {
+            notifications.schedule()
+            // A boot is also the catch-up: a digest the alarm missed while the app was closed
+            // is still news (the plan's catch-up, without a WorkManager dependency).
+            main.postDelayed({ notifications.notifyIfNeeded() }, 3000L)
+            return
+        }
+        if (notificationPermissionAsked) return
+        requestNotificationPermission()
+    }
+
+    private fun requestNotificationPermission() {
+        notificationPermissionAsked = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching {
+                requestPermissions(
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    NOTIFICATION_PERMISSION_REQUEST,
+                )
+            }.onFailure { Log.w(TAG, "requestPermissions: ${it.message}") }
+        }
+    }
+
+    /** Bridge entry: the «Consenti» button of the Settings card. */
+    internal fun requestNotificationPermissionFromBridge() = runOnUiThread {
+        if (notifications.permissionGranted()) {
+            notifications.schedule()
+            return@runOnUiThread
+        }
+        requestNotificationPermission()
+    }
+
     private fun applySystemBarInsets(view: View) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         view.setOnApplyWindowInsetsListener { v, insets ->
@@ -1509,6 +1696,11 @@ class StandaloneActivity : Activity() {
         runCatching { bootDialog?.dismiss() }
         bootDialog = null
         stopRuntime()
+        // v2.8.2: release the TTS engine — a leaked one keeps the audio focus and the service.
+        ttsReady = false
+        runCatching { tts?.stop() }
+        runCatching { tts?.shutdown() }
+        tts = null
         webView.destroy()
         super.onDestroy()
     }
@@ -1577,6 +1769,17 @@ class StandaloneActivity : Activity() {
             if (resources.isEmpty()) denySafely(pending) else grantSafely(pending, resources.toTypedArray())
             return
         }
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            Log.i(TAG, "notification permission granted=$granted")
+            if (granted) {
+                notifications.schedule()
+                notifications.notifyEnabled()
+            }
+            // The Settings card is on screen: it asks the shell again for the new state.
+            evalJs("if(window._standaloneNotifyChanged)window._standaloneNotifyChanged()")
+            return
+        }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
@@ -1584,12 +1787,19 @@ class StandaloneActivity : Activity() {
         private const val TAG = "EverShelfStandalone"
         private const val FILE_CHOOSER_REQUEST = 4101
         private const val MEDIA_PERMISSION_REQUEST = 4102
+        /** v2.8.2: `POST_NOTIFICATIONS` on Android 13+ (local notifications, plan P3-T2). */
+        private const val NOTIFICATION_PERMISSION_REQUEST = 4103
         private const val SERVER_STOP_DELAY_MS = 60_000L
         /** v2.7.5: how often the ledger is told the app is still on screen (a kill leaves no trace). */
         private const val HEARTBEAT_MS = 30_000L
-        /** The shell's preferences (the payload version seen, the household's language). */
-        private const val PREFS = "standalone"
-        private const val KEY_LANG = "app_lang"
+        /** The utterance id the payload hears back in `window._kioskTtsDone/_kioskTtsError`. */
+        private const val TTS_UTTERANCE = "standalone_tts"
+        /**
+         * The shell's preferences (the payload version seen, the household's language).
+         * `internal`: [LocalNotifications] reads the same file for the notification language.
+         */
+        internal const val PREFS = "standalone"
+        internal const val KEY_LANG = "app_lang"
         /** v2.7.2: the boot surface asked about the on-device model (one question per install). */
         private const val KEY_LOCAL_AI_ASKED = "local_ai_asked"
         /**

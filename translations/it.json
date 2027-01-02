@@ -2194,6 +2194,9 @@
       "by_action": "Dettaglio per funzione",
       "by_model": "Dettaglio per modello",
       "pricing_note": "Prezzi di riferimento Gemini: 2.5-flash $0.15/M in · $0.60/M out — 2.0-flash $0.10/M in · $0.40/M out.",
+      "cost_local": "Gratis",
+      "pricing_note_local": "Il modello gira sul dispositivo (AI locale): nessun costo, nessun dato esce dalla casa.",
+      "ai_title_local": "AI locale — Utilizzo token",
       "system_title": "Sistema",
       "db_size": "Database",
       "log_size": "Log",
@@ -2585,6 +2588,19 @@
       "vacuum_label": "Sottovuoto",
       "vacuum_hint": "Giorni in più che una confezione sottovuoto guadagna rispetto alla scadenza della sua categoria (0 = nessun prolungamento).",
       "unit": "giorni"
+    },
+    "local_notify": {
+      "title": "Notifiche della dispensa",
+      "hint": "Il telefono ti avvisa da solo: prodotti scaduti, in scadenza entro 3 giorni e lista della spesa. Nessun server, nessun account.",
+      "label": "Avvisi attivi",
+      "permission_missing": "Android non ha ancora dato il permesso per le notifiche: senza, il telefono non può mostrartele.",
+      "allow": "Consenti",
+      "test": "Prova l’avviso",
+      "off_hint": "Avvisi spenti: nessuna notifica. Puoi riaccenderli quando vuoi.",
+      "nothing": "Niente da segnalare: dispensa in ordine.",
+      "count_expired": "{n} scaduti",
+      "count_expiring": "{n} in scadenza entro 3 giorni",
+      "count_shopping": "{n} nella lista della spesa"
     }
   },
   "expiry": {

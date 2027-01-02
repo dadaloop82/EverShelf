@@ -2264,6 +2264,9 @@
       "by_action": "Répartition par fonction",
       "by_model": "Répartition par modèle",
       "pricing_note": "Tarifs Gemini : 2.5-flash $0.15/M in · $0.60/M out — 2.0-flash $0.10/M in · $0.40/M out.",
+      "cost_local": "Gratuit",
+      "pricing_note_local": "Le modèle tourne sur cet appareil (IA locale) : aucun coût, aucune donnée ne quitte la maison.",
+      "ai_title_local": "IA locale — Utilisation des tokens",
       "system_title": "Système",
       "db_size": "Base de données",
       "log_size": "Logs",
@@ -2585,6 +2588,19 @@
       "vacuum_label": "Sous vide",
       "vacuum_hint": "Jours supplémentaires qu'un emballage sous vide gagne sur la durée de conservation de sa catégorie (0 = pas de prolongation).",
       "unit": "jours"
+    },
+    "local_notify": {
+      "title": "Notifications du garde-manger",
+      "hint": "Le téléphone vous prévient tout seul : produits périmés, produits qui expirent dans 3 jours et liste de courses. Aucun serveur, aucun compte.",
+      "label": "Alertes activées",
+      "permission_missing": "Android n’a pas encore accordé l’autorisation des notifications : sans elle, le téléphone ne peut rien afficher.",
+      "allow": "Autoriser",
+      "test": "Tester l’alerte",
+      "off_hint": "Alertes désactivées : aucune notification. Vous pouvez les réactiver quand vous voulez.",
+      "nothing": "Rien à signaler : le garde-manger est en ordre.",
+      "count_expired": "{n} périmés",
+      "count_expiring": "{n} expirent dans 3 jours",
+      "count_shopping": "{n} dans la liste de courses"
     }
   },
   "expiry": {

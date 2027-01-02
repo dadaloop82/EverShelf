@@ -12,39 +12,42 @@
     <title>EverShelf</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="assets/img/logo/logo_icon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=20270102c">
-    <link rel="stylesheet" href="assets/css/corporate.css?v=20270102c">
-    <link rel="stylesheet" href="assets/css/elegant.css?v=20270102c">
+    <link rel="stylesheet" href="assets/css/style.css?v=20270102d">
+    <link rel="stylesheet" href="assets/css/corporate.css?v=20270102d">
+    <link rel="stylesheet" href="assets/css/elegant.css?v=20270102d">
     <!-- Calm surfaces: neutral card chrome + one semantic tone per block. Loaded
          after the themes and BEFORE mobile.css, which must stay last (geometry). -->
-    <link rel="stylesheet" href="assets/css/surfaces.css?v=20270102c">
+    <link rel="stylesheet" href="assets/css/surfaces.css?v=20270102d">
     <!-- Tablet/kiosk type + denser lists (html.is-kiosk / is-touch-tablet). Before mobile.css. -->
-    <link rel="stylesheet" href="assets/css/tablet.css?v=20270102c">
-    <link rel="stylesheet" href="assets/css/mobile.css?v=20270102c">
-    <link rel="stylesheet" href="assets/css/recipes_catalog.css?v=20270102c">
+    <link rel="stylesheet" href="assets/css/tablet.css?v=20270102d">
+    <link rel="stylesheet" href="assets/css/mobile.css?v=20270102d">
+    <link rel="stylesheet" href="assets/css/recipes_catalog.css?v=20270102d">
     <!-- Core modules (auth, DOM helpers, quantity parser, the country-NEUTRAL medicine scanner) -->
-    <script src="assets/js/core/dom.js?v=20270102c"></script>
-    <script src="assets/js/core/quantity.js?v=20270102c"></script>
-    <script src="assets/js/core/scanner_power.js?v=20270102c"></script>
-    <script src="assets/js/core/category_classifier.js?v=20270102c"></script>
-    <script src="assets/js/core/auth.js?v=20270102c"></script>
+    <script src="assets/js/core/dom.js?v=20270102d"></script>
+    <script src="assets/js/core/quantity.js?v=20270102d"></script>
+    <script src="assets/js/core/scanner_power.js?v=20270102d"></script>
+    <script src="assets/js/core/category_classifier.js?v=20270102d"></script>
+    <script src="assets/js/core/auth.js?v=20270102d"></script>
     <!-- The on-device AI (standalone only): the browser half of LocalAi.kt. No-op in a
          browser — every function checks the shell bridge first. -->
-    <script src="assets/js/core/local_ai.js?v=20270102c"></script>
-    <script src="assets/js/core/med.js?v=20270102c"></script>
+    <script src="assets/js/core/local_ai.js?v=20270102d"></script>
+    <!-- The phone's own notifications (standalone only): the browser half of
+         LocalNotifications.kt. No-op in a browser — every function checks the shell bridge. -->
+    <script src="assets/js/core/local_notify.js?v=20270102d"></script>
+    <script src="assets/js/core/med.js?v=20270102d"></script>
     <!-- Medicine COUNTRY MODULES: one file per country, registered by the slug the schema
          declares ("module": "italy" in data/medical_code_schemas.json). The core above knows
          only the GS1 standard and the data file; everything national — Italy's printed AIC,
          the packaging codes to throw away, the AIFA columns — lives here. -->
-    <script src="assets/js/med/italy.js?v=20270102c"></script>
+    <script src="assets/js/med/italy.js?v=20270102d"></script>
     <!-- Optional support layer: the one-off donation question (see
          api/lib/support.php). Loaded before app.js so it can be kept out of that
          file; it only defines functions there. Advertising is not part of it: the
          banner slots are parked and commented out further down this file. -->
-    <script src="assets/js/core/support.js?v=20270102c"></script>
-    <script src="assets/js/core/recipe_units.js?v=20270102c"></script>
-    <script src="assets/js/recipes/catalog.js?v=20270102c"></script>
-    <script src="assets/js/recipes/detail.js?v=20270102c"></script>
+    <script src="assets/js/core/support.js?v=20270102d"></script>
+    <script src="assets/js/core/recipe_units.js?v=20270102d"></script>
+    <script src="assets/js/recipes/catalog.js?v=20270102d"></script>
+    <script src="assets/js/recipes/detail.js?v=20270102d"></script>
     <!-- ZBar WASM — loaded asynchronously (no document.write); skipped on kiosk WebView (OOM).
          Barcode scanning is only needed on user action, so app.js guards with typeof checks. -->
     <script>
@@ -52,7 +55,7 @@
         var kioskWv = /; wv\)/.test(navigator.userAgent);
         if (kioskWv) return;
         var s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270102c';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270102d';
         s1.async = false;
         s1.onload = function () {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
@@ -61,13 +64,13 @@
         };
         document.head.appendChild(s1);
         var s2 = document.createElement('script');
-        s2.src = 'assets/vendor/zbar/polyfill.js?v=20270102c';
+        s2.src = 'assets/vendor/zbar/polyfill.js?v=20270102d';
         s2.async = false;
         document.head.appendChild(s2);
     })();
     </script>
     <!-- QuaggaJS — legacy last-resort only (bundled locally, no CDN fallback) -->
-    <script src="assets/vendor/quagga/quagga.min.js?v=20270102c"></script>
+    <script src="assets/vendor/quagga/quagga.min.js?v=20270102d"></script>
     <!-- @xenova/transformers: ES-module bootstrap that exposes a lazy category-classifier as window._categoryPipelinePromise -->
     <script type="module">
         // Lazy-load the embedding pipeline only when first needed.
@@ -132,7 +135,7 @@
             <!-- Version chip: the splash is where the version gets read out on a bug report -->
             <span class="app-preloader-verchip">
                 <span class="app-preloader-verchip-label" data-i18n="startup.version">Versione</span>
-                <span class="app-preloader-verchip-value" id="preloader-version">v2.8.1</span>
+                <span class="app-preloader-verchip-value" id="preloader-version">v2.8.2</span>
                 <!-- Which line of work a work-in-progress build came from, in small. Empty on a
                      release: `scripts/bump-version.sh` fills it from git only for a feature branch. -->
                 <span class="app-preloader-verchip-branch" id="preloader-branch"></span>
@@ -233,7 +236,7 @@
         <!-- Title — left-aligned; grows to fill space -->
         <div class="header-title-wrap">
             <h1 class="header-title" onclick="showPage('dashboard')">
-                <img src="assets/img/logo/logo_icon.png" alt="" class="header-logo-icon" aria-hidden="true" /><span class="header-name" data-i18n="nav.title">EverShelf</span><span class="header-version">v2.8.1</span><span class="header-kiosk-version" id="header-kiosk-version" hidden></span><span class="header-branch" id="header-branch"></span>
+                <img src="assets/img/logo/logo_icon.png" alt="" class="header-logo-icon" aria-hidden="true" /><span class="header-name" data-i18n="nav.title">EverShelf</span><span class="header-version">v2.8.2</span><span class="header-kiosk-version" id="header-kiosk-version" hidden></span><span class="header-branch" id="header-branch"></span>
             </h1>
             <!-- Update badge — shown alongside title, never replaces it -->
             <span class="header-update-badge" id="header-update-badge" style="display:none"></span>
@@ -1666,6 +1669,15 @@
                         </label>
                         <p class="settings-hint" data-i18n="settings.no_expiry_banner.hint">Gli articoli senza data di scadenza ricevono un avviso nella Home. Se non tieni le scadenze di spezie e dispensa puoi spegnerlo qui: vale per tutti i prodotti e per ogni dispositivo, invece di segnarli uno per uno.</p>
                     </div>
+                </div>
+                <!-- The phone's own notifications (v2.8.2): only the standalone app posts a
+                     digest — it is its own server, so there is no Web Push to subscribe to.
+                     Rendered by `_localNotifyRenderCard()` (assets/js/core/local_notify.js)
+                     from the shell's status: switch, permission, what it would say. -->
+                <div class="settings-card" id="local-notify-card" data-standalone-only>
+                    <h4><span aria-hidden="true">🔔</span> <span data-i18n="settings.local_notify.title">Notifiche della dispensa</span></h4>
+                    <p class="settings-hint" data-i18n="settings.local_notify.hint">Il telefono ti avvisa da solo: prodotti scaduti, in scadenza entro 3 giorni e lista della spesa. Nessun server, nessun account.</p>
+                    <div id="local-notify-card-body"></div>
                 </div>
                 <!-- Startup chime: three soft notes when the app opens. No audio asset — the
                      same WebAudio notes as the cooking timer. On by default; the answer lives
@@ -3330,7 +3342,7 @@
             <div class="settings-panel" id="tab-info">
                 <!-- Gemini AI Usage card -->
                 <div class="settings-card">
-                    <h4 data-i18n="settings.info.ai_title">Gemini AI — Token Usage</h4>
+                    <h4 class="info-ai-title" data-i18n="settings.info.ai_title">Gemini AI — Token Usage</h4>
                     <p class="settings-hint info-ai-subtitle" data-i18n="settings.info.ai_overview">Utilizzo AI, inventario e sistema</p>
                     <div id="info-ai-content" style="margin-top:10px">
                         <p class="settings-hint" data-i18n="settings.info.loading">Caricamento…</p>
@@ -4061,19 +4073,19 @@
     </div>
 </div>
 
-<script src="assets/js/vocab.generated.js?v=20270102c"></script>
-<script src="assets/js/food_facts.generated.js?v=20270102c"></script>
-<script src="assets/js/free_apis.generated.js?v=20270102c"></script>
-<script src="assets/js/storage_actions.generated.js?v=20270102c"></script>
-<script src="assets/js/off_categories.generated.js?v=20270102c"></script>
-<script src="assets/js/core/vocab.js?v=20270102c"></script>
-<script src="assets/js/app.js?v=20270102c"></script>
-<script src="assets/js/audit.js?v=20270102c"></script>
-<script src="assets/js/receipt.js?v=20270102c"></script>
-<script src="assets/js/settings.schema.generated.js?v=20270102c"></script>
-<script src="assets/js/settings_search.js?v=20270102c"></script>
+<script src="assets/js/vocab.generated.js?v=20270102d"></script>
+<script src="assets/js/food_facts.generated.js?v=20270102d"></script>
+<script src="assets/js/free_apis.generated.js?v=20270102d"></script>
+<script src="assets/js/storage_actions.generated.js?v=20270102d"></script>
+<script src="assets/js/off_categories.generated.js?v=20270102d"></script>
+<script src="assets/js/core/vocab.js?v=20270102d"></script>
+<script src="assets/js/app.js?v=20270102d"></script>
+<script src="assets/js/audit.js?v=20270102d"></script>
+<script src="assets/js/receipt.js?v=20270102d"></script>
+<script src="assets/js/settings.schema.generated.js?v=20270102d"></script>
+<script src="assets/js/settings_search.js?v=20270102d"></script>
     <!-- The idle screen: an ambient kitchen dashboard (its own file, like audit.js). -->
-    <script src="assets/js/screensaver.js?v=20270102c"></script>
+    <script src="assets/js/screensaver.js?v=20270102d"></script>
 <div id="audit-overlay" class="audit-overlay" hidden></div>
 <div id="receipt-overlay" class="audit-overlay" hidden></div>
 </body>

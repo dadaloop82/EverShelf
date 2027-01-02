@@ -78,4 +78,12 @@
     <string name="error_no_details">没有可用的详情 — 请查看 logcat 标签 EverShelfStandalone。</string>
     <string name="action_retry">重试</string>
     <string name="action_details">详情</string>
+
+    <!-- ── 本地通知（v2.8.2） ──────────────────────────────────────────────── -->
+    <string name="notif_channel_name">储藏提醒</string>
+    <string name="notif_channel_desc">即将过期的物品和购物清单</string>
+    <string name="notif_body_expired">%1$d 件已过期</string>
+    <string name="notif_body_expiring">%1$d 件将在 3 天内过期</string>
+    <string name="notif_body_shopping">%1$d 件在购物清单中</string>
+    <string name="notif_enabled_body">通知已开启：物品快过期时 EverShelf 会提醒你。</string>
 </resources>

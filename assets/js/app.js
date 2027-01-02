@@ -2768,7 +2768,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270102c'; // bump when translations change
+const _I18N_VERSION = '20270102d'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -7422,6 +7422,15 @@ async function _renderInfoTab() {
             const hintEl = aiEl.closest('.settings-card')?.querySelector('.info-ai-subtitle');
             if (hintEl) hintEl.textContent = t('settings.info.ai_overview');
 
+            // On-device model (Gemma via LocalAi.kt): nobody bills those tokens, so the cost
+            // pill says "free" and the Gemini price list is not shown (v2.8.2).
+            const onDevice = !!d.ai_on_device;
+            const titleEl = aiEl.closest('.settings-card')?.querySelector('.info-ai-title');
+            if (titleEl && onDevice) titleEl.textContent = t('settings.info.ai_title_local');
+            const costPill = (usd) => onDevice
+                ? pill(t('settings.info.cost_local'), t('settings.info.est_cost'), '#15803d')
+                : pill('~' + toCurr(usd), t('settings.info.est_cost'), '#15803d');
+
             const msIn  = ms.input_tokens  || 0;
             const msOut = ms.output_tokens || 0;
             const ysIn  = ys.input_tokens  || 0;
@@ -7440,7 +7449,7 @@ async function _renderInfoTab() {
                     <div style="display:flex;gap:8px;flex-wrap:wrap">
                         ${pill(ms.calls || 0, t('settings.info.ai_calls'))}
                         ${pill('~'+fmtTok(msIn+msOut), t('settings.info.total_tokens'))}
-                        ${pill('~'+toCurr(ms.cost_usd), t('settings.info.est_cost'), '#15803d')}
+                        ${costPill(ms.cost_usd)}
                     </div>
                     ${actionRows ? `<details style="margin-top:8px"><summary style="font-size:0.82rem;cursor:pointer;color:var(--text-secondary)">${t('settings.info.by_action')}</summary><table style="margin-top:6px;border-collapse:collapse">${actionRows}</table></details>` : ''}
                     ${modelRows  ? `<details style="margin-top:4px"><summary style="font-size:0.82rem;cursor:pointer;color:var(--text-secondary)">${t('settings.info.by_model')}</summary><table style="margin-top:6px;border-collapse:collapse">${modelRows}</table></details>` : ''}
@@ -7453,12 +7462,12 @@ async function _renderInfoTab() {
                     <div style="display:flex;gap:8px;flex-wrap:wrap">
                         ${pill('~'+(ys.calls || 0), t('settings.info.ai_calls'))}
                         ${pill('~'+fmtTok(ysIn+ysOut), t('settings.info.total_tokens'))}
-                        ${pill('~'+toCurr(ys.cost_usd), t('settings.info.est_cost'), '#15803d')}
+                        ${costPill(ys.cost_usd)}
                     </div>
                 </div>`;
 
             aiEl.innerHTML = monthHtml + yearHtml
-                + `<p class="settings-hint" style="margin-top:4px">${t('settings.info.pricing_note')}</p>`;
+                + `<p class="settings-hint" style="margin-top:4px">${t(onDevice ? 'settings.info.pricing_note_local' : 'settings.info.pricing_note')}</p>`;
         }
 
         // ── Inventory card ───────────────────────────────────────────────────
@@ -8284,6 +8293,8 @@ async function loadSettingsUI() {
     // Startup chime (Settings → Aspetto): ON unless the household turned it off.
     const startupSoundUiEl = document.getElementById('setting-startup-sound-enabled');
     if (startupSoundUiEl) startupSoundUiEl.checked = s.startup_sound_enabled !== false;
+    // v2.8.2: the phone's own notifications (standalone only — a no-op in a browser).
+    if (typeof _localNotifyRenderCard === 'function') _localNotifyRenderCard();
     if (scaleUrlUiEl) scaleUrlUiEl.value = s.scale_gateway_url || '';
     // Backup settings pre-fill (populated fully when _loadBackupTab() is called)
     const bkEnUiEl = document.getElementById('setting-backup-enabled');
@@ -10496,6 +10507,8 @@ let _aiCostHideTimer = null;
 let _aiCostFadeTimer = null;
 let _aiCostFetchTimer = null;
 let _aiCostLast = null;
+// The model runs on this device (LocalAi.kt): the tokens cost nothing, the pill says so.
+let _aiCostOnDevice = false;
 
 function _aiCostIsBillableAction(action) {
     const a = String(action || '');
@@ -10553,7 +10566,7 @@ function _aiCostPillPaint(stats) {
     if (!pill || !costEl) return;
     const ms = stats || {};
     const tokens = (Number(ms.input_tokens) || 0) + (Number(ms.output_tokens) || 0);
-    const costLbl = _aiCostFmtMoney(ms.cost_usd);
+    const costLbl = _aiCostOnDevice ? t('settings.info.cost_local') : _aiCostFmtMoney(ms.cost_usd);
     costEl.textContent = costLbl;
     if (tokEl) {
         if (tokens > 0) {
@@ -10613,6 +10626,7 @@ async function _aiCostPillRefresh(forceShow) {
     try {
         const d = await api('gemini_usage');
         const ms = Object.assign({}, (d && d.month_stats) || {}, { month: (d && d.month) || '' });
+        _aiCostOnDevice = !!(d && d.ai_on_device);
         _aiCostLast = ms;
         if (forceShow || (Number(ms.calls) || 0) > 0) _aiCostPillPaint(ms);
     } catch (e) { /* meter is optional */ }
@@ -13240,12 +13254,83 @@ function _captureShowFallback(kind, opts = {}) {
  * recipe intent already passed `fresh`, while «Continua nella Chat» and the cooking voice
  * reopened the old one — a new request must begin from an empty chat.
  */
+/**
+ * Short answers are SPOKEN, not shown (v2.8.2).
+ *
+ * «Ne resta una, scade venerdì» said by voice used to open the chat sheet, so the household
+ * had to leave the page and read six words. Under this many words — with no confirm card and
+ * no recipe to transfer — the answer is read aloud by the same voice and the sheet never opens.
+ */
+const _CHAT_SPOKEN_MAX_WORDS = 6;
+
+/** True when this device can actually say something out loud (native TTS bridge or Web Speech). */
+function _chatVoiceAvailable() {
+    if (_nativeTtsBridge()) return true;
+    return typeof window !== 'undefined' && !!window.speechSynthesis
+        && typeof SpeechSynthesisUtterance !== 'undefined';
+}
+
+/**
+ * True when a reply is short enough to be read aloud instead of opened in the chat.
+ * A reply carrying a confirm card, a recipe door or more than one line stays on screen.
+ */
+function _chatReplyFitsSpeech(reply, actions) {
+    if (Array.isArray(actions) && actions.length) return false;
+    const clean = String(reply || '').replace(/[*_`#>]/g, ' ').trim();
+    if (!clean || /\n/.test(clean)) return false;
+    if (typeof _looksLikeRecipe === 'function' && _looksLikeRecipe(clean)) return false;
+    const words = clean.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+    return words.length > 0 && words.length < _CHAT_SPOKEN_MAX_WORDS;
+}
+
+/** The welcome card is a first-run hint: a real answer hides it (same as sendChatMessage). */
+function _chatHideWelcome() {
+    const welcome = document.querySelector('.chat-welcome');
+    if (welcome) welcome.style.display = 'none';
+}
+
+/**
+ * Ask SHELFY outside the open sheet and speak a short reply.
+ *
+ * Returns true when the turn is DONE for the sheet (spoken, or a long answer already painted
+ * in the just-opened sheet); false when the caller still has to open the chat and ask again,
+ * so a failed call or a card-carrying answer keeps the old behaviour intact.
+ */
+async function _chatAskSpoken(text, fresh) {
+    let result = null;
+    try {
+        if (typeof _householdMembersLoad === 'function') await _householdMembersLoad();
+        result = await api('gemini_chat', {}, 'POST', _chatRequestBody(text, fresh, chatHistory));
+    } catch (_e) {
+        return false;
+    }
+    if (!result || !result.success) return false;
+    if (_chatReplyFitsSpeech(result.reply, result.actions)) {
+        chatHistory.push({ role: 'user', text });
+        chatHistory.push({ role: 'gemini', text: result.reply });
+        saveChatHistory();
+        _speakBrowser(result.reply);
+        return true;
+    }
+    // Too long for a spoken answer: keep the turn we already paid for and show it in the sheet
+    // instead of asking the server the same question twice.
+    _openChatSheet({ fresh });
+    _chatHideWelcome();
+    chatHistory.push({ role: 'user', text });
+    appendChatBubble('user', text);
+    _chatRenderReply(result.reply, result.actions);
+    saveChatHistory();
+    return true;
+}
+
 async function _shelfyHandOverToChat(text, opts = {}) {
     const said = String(text || '').trim();
     const fresh = opts.fresh !== false;
     if (fresh) {
         await _chatStartFresh();
     }
+    // A short answer never opens the sheet: ask here, read it aloud, stay on the page.
+    if (said && _chatVoiceAvailable() && await _chatAskSpoken(said, fresh)) return;
     _openChatSheet({ fresh });
     if (!said) return;
     setTimeout(() => {
@@ -24372,7 +24457,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270102c';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270102d';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24382,7 +24467,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270102c';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270102d';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
@@ -44230,7 +44315,7 @@ function _cookingVoiceHint(force) {
         _isKioskDevice() ? 'diag.mic_kiosk' : ((window.SpeechRecognition || window.webkitSpeechRecognition) ? '' : 'diag.mic_no_api'),
         _micDiagDetail('mode=cooking')
     );
-    const ttsBridge = (typeof _kioskBridge !== 'undefined' && _kioskBridge && typeof _kioskBridge.speak === 'function');
+    const ttsBridge = !!_nativeTtsBridge();
     const techTts = (!window.speechSynthesis && !ttsBridge) ? _techReasonText('diag.speaker_tts', 'speechSynthesis=missing') : '';
     const el = document.createElement('div');
     el.className = 'cooking-voice-hint';
@@ -44893,9 +44978,20 @@ async function _ttsViaProxy(req) {
     return res;
 }
 
-/** True when running inside the EverShelf Android kiosk WebView with native TTS. */
+/**
+ * The native Android TTS bridge, whoever exposes it: the kiosk WebView (`KioskActivity.kt`)
+ * or the standalone app shell (`StandaloneBridge.kt`). Both answer `speak(text, rate, pitch)`,
+ * `stop()` and `isTtsReady()`. A plain browser has no bridge and falls through to Web Speech.
+ */
+function _nativeTtsBridge() {
+    if (typeof _kioskBridge !== 'undefined' && _kioskBridge && typeof _kioskBridge.speak === 'function') return _kioskBridge;
+    if (typeof _standaloneBridge !== 'undefined' && _standaloneBridge && typeof _standaloneBridge.speak === 'function') return _standaloneBridge;
+    return null;
+}
+
+/** True when running inside an EverShelf Android WebView (kiosk or standalone) with native TTS. */
 function _hasKioskTts() {
-    return typeof _kioskBridge !== 'undefined' && typeof _kioskBridge.speak === 'function';
+    return !!_nativeTtsBridge();
 }
 
 /** Keep kiosk/tablet on native TTS even when server settings prefer HA/external endpoint. */
@@ -45762,9 +45858,9 @@ function _initBrowserTtsVoices(selectedVoice) {
     const sel = document.getElementById('setting-tts-voice');
     if (!sel) return;
 
-    // Inside the EverShelf Kiosk Android app the native TTS bridge handles
+    // Inside the EverShelf Android app (kiosk or standalone) the native TTS bridge handles
     // speech — no Web Speech API voice list needed.
-    if (typeof _kioskBridge !== 'undefined' && typeof _kioskBridge.speak === 'function') {
+    if (_nativeTtsBridge()) {
         sel.innerHTML = '<option value="">' + t('settings.tts.voice_native_kiosk') + '</option>';
         return;
     }
@@ -45915,9 +46011,10 @@ function _speakBrowser(text, opts) {
     const pitch = parseFloat(s.tts_pitch) || 1;
     const wantLang = String((opts && opts.lang) || _collationLocale());
 
-    // ── Native Android TTS bridge (kiosk WebView) ──────────────────────
-    if (typeof _kioskBridge !== 'undefined' && typeof _kioskBridge.speak === 'function') {
-        try { _kioskBridge.speak(text, rate, pitch); } catch(_e) { /* silent */ }
+    // ── Native Android TTS bridge (kiosk WebView or standalone shell) ──
+    const bridge = _nativeTtsBridge();
+    if (bridge) {
+        try { bridge.speak(text, rate, pitch); } catch(_e) { /* silent */ }
         return;
     }
 
@@ -45994,8 +46091,9 @@ async function testTTS() {
     if (engine === 'browser') {
         // Kiosk native TTS bridge takes priority over Web Speech API
         if (onKiosk) {
-            // Diagnostic: check if Android TTS engine is ready
-            const ready = typeof _kioskBridge.isTtsReady === 'function' ? _kioskBridge.isTtsReady() : 'unknown';
+            // Diagnostic: check if the Android TTS engine is ready
+            const bridge = _nativeTtsBridge();
+            const ready = bridge && typeof bridge.isTtsReady === 'function' ? bridge.isTtsReady() : 'unknown';
             if (ready === 'false') {
                 if (statusEl) { statusEl.style.display = 'block'; statusEl.className = 'settings-status error'; statusEl.textContent = t('tts.android_not_ready'); }
                 return;
@@ -46338,7 +46436,7 @@ function _notifyCookingTimer(type, label) {
     const s = getSettings();
     const hasBrowserTts = typeof window !== 'undefined' && 'speechSynthesis' in window;
     const hasCustomTts  = s.tts_engine === 'custom' && !!s.tts_url;
-    const hasKioskTts   = typeof _kioskBridge !== 'undefined' && typeof _kioskBridge.speak === 'function';
+    const hasKioskTts   = !!_nativeTtsBridge();
     if (hasBrowserTts || hasCustomTts || hasKioskTts) {
         speakCookingStep(msg);
     }
@@ -47638,11 +47736,16 @@ function _recipeApiErrorMessage(result) {
     return result.error || t('error.generic');
 }
 
-/** Typed or spoken ask that wants a dish — not a pantry fact or a shopping line. */
+/**
+ * Typed or spoken ask that wants a dish — not a pantry fact or a shopping line.
+ *
+ * Kept in step with `chatIsRecipeAsk()` (api/lib/chat_tools.php): the server decides on the
+ * sentence, because `fresh` (an empty thread) is not the same thing as a recipe request.
+ */
 function _chatLooksLikeRecipeAsk(text) {
     const s = String(text || '').toLowerCase();
     if (!s) return false;
-    return /\b(ricetta|recipe|rezept|recette|receta|食谱|cucina|cook|kochen|prépare|prepara|prepara(?:re)?|fammi|suggest(?:isci)?|ide[ae]\s+per\s+(cena|pranzo|colazione)|what\s+can\s+i\s+(cook|make|prepare))\b/i.test(s);
+    return /\b(ricett\w*|cucina\w*|recipe\w*|rezept\w*|recette\w*|receta\w*|食谱|cook\w*|kochen|pr[ée]pare\w*|prepara\w*|fammi|suggest\w*|cenare|pranzare|idee?\s+per\s+(cena|pranzo|colazione)|what\s+can\s+i\s+(cook|make|prepare))\b/i.test(s);
 }
 
 async function generateRecipeForIngredient(ingredientName) {
@@ -47691,6 +47794,68 @@ function startRecipeFromProduct(ingredientName) {
     generateRecipeForIngredient(name);
 }
 
+/**
+ * The request body of one chat turn. Shared by the open sheet and by SHELFY's spoken
+ * hand-over (`_shelfyHandOverToChat`), so both ask the server the same question.
+ */
+function _chatRequestBody(text, fresh, history) {
+    const settings = getSettings();
+    // A recipe ask (voice or typed) gets the pantry-strict server prompt even mid-thread.
+    // `fresh` alone is NOT one: every hand-over from SHELFY opens an empty thread, so a
+    // greeting arrived as a recipe request and the empty-pantry refusal answered it.
+    const recipeAsk = _chatLooksLikeRecipeAsk(text);
+    const body = {
+        message: text,
+        // A fresh recipe ask must not replay the old thread to the model.
+        history: fresh ? [] : (Array.isArray(history) ? history.slice(0, -1).slice(-20) : []),
+        appliances: settings.appliances || [],
+        dietary_restrictions: settings.dietary_restrictions || '',
+        // Servings the house cooks for by default: the server prompt states them, so a chat
+        // recipe is written for this many people instead of the model's habit of two.
+        persons: parseInt(settings.default_persons, 10) || 1,
+        diners: _householdDinersPayload(),
+        lang: _currentLang,
+        fresh: fresh,
+        recipe_ask: recipeAsk,
+    };
+    // Pharmacy chip / armadietto ask: SHELFY wears the careful companion role, not the chef.
+    if (_chatPharmacyMode) {
+        body.mode = 'pharmacy';
+        body.medicines = Array.isArray(_chatPharmacyMedicines)
+            ? _chatPharmacyMedicines
+            : _medCabinetContextPayload();
+    }
+    return body;
+}
+
+/**
+ * Paint one SHELFY answer in the open sheet: the bubble, the recipe door, the tool cards.
+ * Everything the reply carries goes through here, whether it just arrived or was already
+ * fetched by the spoken hand-over.
+ */
+function _chatRenderReply(reply, actions) {
+    chatHistory.push({ role: 'gemini', text: reply });
+    appendChatBubble('gemini', formatChatReply(reply));
+    // If reply looks like a recipe, add transfer button as SEPARATE element below bubble
+    if (_looksLikeRecipe(reply)) {
+        const replyText = reply;
+        const container = document.getElementById('chat-messages');
+        const transferBtn = document.createElement('button');
+        transferBtn.className = 'btn-chat-use-recipe';
+        transferBtn.textContent = '📥 ' + (t('chat.transfer_to_recipes'));
+        transferBtn.onclick = () => chatTransferToRecipes(transferBtn, replyText);
+        container.appendChild(transferBtn);
+        scrollChatBottom();
+    }
+    // SHELFY tools: a write the model proposed is a CARD the household confirms — the
+    // model never writes alone (a misheard «usa la pasta» must not empty the shelf).
+    if (Array.isArray(actions) && actions.length) {
+        actions.forEach((action) => renderChatToolCard(action));
+        scrollChatBottom();
+    }
+    scrollChatBottom();
+}
+
 async function sendChatMessage(opts = {}) {
     const input = document.getElementById('chat-input');
     const text = input.value.trim();
@@ -47717,56 +47882,15 @@ async function sendChatMessage(opts = {}) {
     btn.disabled = true;
     
     try {
-        const settings = getSettings();
         const fresh = !!opts.fresh;
-        // A recipe ask (voice or typed) gets the pantry-strict server prompt even mid-thread.
-        const recipeAsk = fresh || _chatLooksLikeRecipeAsk(text);
-        const body = {
-            message: text,
-            // A fresh recipe ask must not replay the old thread to the model.
-            history: fresh ? [] : chatHistory.slice(0, -1).slice(-20),
-            appliances: settings.appliances || [],
-            dietary_restrictions: settings.dietary_restrictions || '',
-            // Servings the house cooks for by default: the server prompt states them, so a chat
-            // recipe is written for this many people instead of the model's habit of two.
-            persons: parseInt(settings.default_persons, 10) || 1,
-            diners: _householdDinersPayload(),
-            lang: _currentLang,
-            fresh: fresh,
-            recipe_ask: recipeAsk,
-        };
-        // Pharmacy chip / armadietto ask: SHELFY wears the careful companion role, not the chef.
-        if (_chatPharmacyMode) {
-            body.mode = 'pharmacy';
-            body.medicines = Array.isArray(_chatPharmacyMedicines)
-                ? _chatPharmacyMedicines
-                : _medCabinetContextPayload();
-        }
+        const body = _chatRequestBody(text, fresh, chatHistory);
         const result = await api('gemini_chat', {}, 'POST', body);
         
         // Remove typing indicator
         typingEl.remove();
         
         if (result.success) {
-            chatHistory.push({ role: 'gemini', text: result.reply });
-            appendChatBubble('gemini', formatChatReply(result.reply));
-            // If reply looks like a recipe, add transfer button as SEPARATE element below bubble
-            if (_looksLikeRecipe(result.reply)) {
-                const replyText = result.reply;
-                const container = document.getElementById('chat-messages');
-                const transferBtn = document.createElement('button');
-                transferBtn.className = 'btn-chat-use-recipe';
-                transferBtn.textContent = '📥 ' + (t('chat.transfer_to_recipes'));
-                transferBtn.onclick = () => chatTransferToRecipes(transferBtn, replyText);
-                container.appendChild(transferBtn);
-                scrollChatBottom();
-            }
-            // SHELFY tools: a write the model proposed is a CARD the household confirms — the
-            // model never writes alone (a misheard «usa la pasta» must not empty the shelf).
-            if (Array.isArray(result.actions) && result.actions.length) {
-                result.actions.forEach((action) => renderChatToolCard(action));
-                scrollChatBottom();
-            }
+            _chatRenderReply(result.reply, result.actions);
         } else {
             const errMsg = result.error === 'no_api_key' ? t('error.no_api_key') : (result.error || t('error.generic'));
             appendChatBubble('gemini', `⚠️ ${escapeHtml(errMsg)}`);

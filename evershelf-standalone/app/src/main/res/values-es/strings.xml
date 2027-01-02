@@ -77,4 +77,12 @@
     <string name="error_no_details">Sin detalles disponibles — consulta la etiqueta logcat EverShelfStandalone.</string>
     <string name="action_retry">Reintentar</string>
     <string name="action_details">Detalles</string>
+
+    <!-- ── Avisos locales (v2.8.2) ─────────────────────────────────────────── -->
+    <string name="notif_channel_name">Avisos de la despensa</string>
+    <string name="notif_channel_desc">Productos que caducan y lista de la compra</string>
+    <string name="notif_body_expired">%1$d caducados</string>
+    <string name="notif_body_expiring">%1$d caducan en 3 días</string>
+    <string name="notif_body_shopping">%1$d en la lista de la compra</string>
+    <string name="notif_enabled_body">Notificaciones activadas: EverShelf te avisa cuando algo está a punto de caducar.</string>
 </resources>

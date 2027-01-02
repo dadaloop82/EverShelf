@@ -188,6 +188,77 @@ internal class StandaloneBridge(
     @JavascriptInterface
     fun installUpdate(apkUrl: String?): Boolean = false
 
+    // ── the phone's voice (v2.8.2) ─────────────────────────────────────────────
+
+    /**
+     * Native TTS, with the names the payload already uses for the kiosk (`_kioskBridge`):
+     * `assets/js/app.js` finds the bridge through `_nativeTtsBridge()`, which accepts any
+     * object exposing `speak()`. `stop()` is the name the JS doc comment promises, `stopSpeech()`
+     * is the kiosk's: both answer, so neither side has to guess.
+     */
+    @JavascriptInterface
+    fun speak(text: String?, rate: Float, pitch: Float) {
+        activity.speakFromBridge(text ?: "", rate, pitch)
+    }
+
+    @JavascriptInterface
+    fun stopSpeech() {
+        activity.stopSpeechFromBridge()
+    }
+
+    @JavascriptInterface
+    fun stop() {
+        activity.stopSpeechFromBridge()
+    }
+
+    /** `"true"` / `"false"`, as `KioskActivity.isTtsReady()` answers. */
+    @JavascriptInterface
+    fun isTtsReady(): String = activity.isTtsReadyFromBridge()
+
+    // ── the phone's notifications (v2.8.2) ─────────────────────────────────────
+
+    /**
+     * `{supported, enabled, permission, scheduled, expired, expiring, shopping, lastAt}` —
+     * what the «Notifiche» card reads. The counts come from the same SQLite file the Home
+     * banner reads, so the card previews exactly what the notification will say.
+     */
+    @JavascriptInterface
+    fun notificationsStatus(): String = try {
+        LocalNotifications(activity.applicationContext).status().toString()
+    } catch (e: Exception) {
+        Log.w(TAG, "notificationsStatus: ${e.message}")
+        "{}"
+    }
+
+    /** The switch of the card. On by default; off cancels the alarm and the notification. */
+    @JavascriptInterface
+    fun setNotificationsEnabled(on: Boolean): Boolean = try {
+        val local = LocalNotifications(activity.applicationContext)
+        val ok = local.setEnabled(on)
+        if (on) {
+            if (local.permissionGranted()) local.notifyEnabled() else activity.requestNotificationPermissionFromBridge()
+        }
+        ok
+    } catch (e: Exception) {
+        Log.w(TAG, "setNotificationsEnabled: ${e.message}")
+        false
+    }
+
+    /** The «Consenti» button: the Android 13+ permission dialog. */
+    @JavascriptInterface
+    fun requestNotificationPermission() {
+        activity.requestNotificationPermissionFromBridge()
+    }
+
+    /** The «Prova» button of the card: the digest right now, whatever the dedupe says. */
+    @JavascriptInterface
+    fun testNotification(): Boolean = try {
+        LocalNotifications(activity.applicationContext).notifyIfNeeded(force = true)
+    } catch (e: Exception) {
+        Log.w(TAG, "testNotification: ${e.message}")
+        false
+    }
+
     companion object {
         private const val TAG = "EverShelfStandalone"
 

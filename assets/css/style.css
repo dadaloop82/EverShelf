@@ -16994,6 +16994,8 @@ html.is-standalone .cooking-voice-hint {
     transition: width 0.3s ease;
 }
 .local-ai-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* v2.8.2: the standalone notification card (assets/js/core/local_notify.js). */
+.local-notify-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 @media (min-width: 560px) {
     .local-ai-actions { flex-direction: row; }
     .local-ai-actions .btn { flex: 1; }

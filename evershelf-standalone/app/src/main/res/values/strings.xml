@@ -107,4 +107,15 @@
     <string name="error_no_details">No details available — see the logcat tag EverShelfStandalone.</string>
     <string name="action_retry">Try again</string>
     <string name="action_details">Details</string>
+
+    <!-- ── Local notifications (v2.8.2) ────────────────────────────────────────
+         The pantry digest the phone posts itself (plan D17 / P3-T2). The same counters
+         the Home banner shows, in the household's language: `LocalNotifications.kt`
+         picks these resources with the language saved by the first-boot picker. -->
+    <string name="notif_channel_name">Pantry alerts</string>
+    <string name="notif_channel_desc">Expiring goods and the shopping list</string>
+    <string name="notif_body_expired">%1$d expired</string>
+    <string name="notif_body_expiring">%1$d expiring in 3 days</string>
+    <string name="notif_body_shopping">%1$d on the shopping list</string>
+    <string name="notif_enabled_body">Notifications are on: EverShelf speaks up when something is about to expire.</string>
 </resources>

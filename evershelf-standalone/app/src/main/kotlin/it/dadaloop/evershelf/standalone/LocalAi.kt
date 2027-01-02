@@ -622,8 +622,15 @@ internal class LocalAi(private val context: Context, private val runtime: PhpRun
 
         private const val MAX_TOKENS = 1024
         private const val MAX_PROMPT_CHARS = 2300
-        private const val HEAD_CHARS = 900
-        private const val TAIL_CHARS = 1400
+        /**
+         * The cut keeps the HEAD (role + rules + the tool catalogue and its worked example)
+         * and the TAIL (the newest observation + the question). The head used to be 900, which
+         * ended inside the rules once the example was added (v2.8.2); 1250 keeps the whole
+         * instruction, and 1050 is still more than one observation (CHAT_TOOL_OBSERVATION_CHARS
+         * 900) plus the turn markers.
+         */
+        private const val HEAD_CHARS = 1250
+        private const val TAIL_CHARS = 1050
         private const val GENERATE_TIMEOUT_S = 180L
         private const val LOOPBACK_PREFIX = "http://127.0.0.1:"
 
