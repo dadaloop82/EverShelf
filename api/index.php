@@ -27743,7 +27743,8 @@ function _computeAllShoppingPrices(array $clientItems, string $country, string $
         if ($entry !== null && !$forceRefresh) {
             $est = shoppingGuardLineTotal(
                 _calcEstimatedTotal($entry['price_per_unit'], $entry['unit_label'] ?? '', $item['quantity'], $item['unit'], $item['default_quantity'], $item['package_unit']),
-                $name
+                $name,
+                $currency
             );
             $prices[$name] = array_merge($entry, [
                 'estimated_total'       => $est,
@@ -27758,7 +27759,8 @@ function _computeAllShoppingPrices(array $clientItems, string $country, string $
         if ($entry !== null && $forceRefresh && ($now - (int)($entry['cached_at'] ?? 0)) < $maxAge) {
             $est = shoppingGuardLineTotal(
                 _calcEstimatedTotal($entry['price_per_unit'], $entry['unit_label'] ?? '', $item['quantity'], $item['unit'], $item['default_quantity'], $item['package_unit']),
-                $name
+                $name,
+                $currency
             );
             $prices[$name] = array_merge($entry, [
                 'estimated_total'       => $est,
@@ -27799,7 +27801,8 @@ function _computeAllShoppingPrices(array $clientItems, string $country, string $
                 $entry = $priceCache[$key];
                 $est = shoppingGuardLineTotal(
                     _calcEstimatedTotal($entry['price_per_unit'], $entry['unit_label'], $item['quantity'], $item['unit'], $item['default_quantity'], $item['package_unit']),
-                    $name
+                    $name,
+                    $currency
                 );
                 $prices[$name] = array_merge($entry, [
                     'estimated_total'       => $est,

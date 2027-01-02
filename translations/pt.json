@@ -1753,7 +1753,8 @@
         "canada": "🇨🇦 Canadá",
         "australia": "🇦🇺 Austrália",
         "brazil": "🇧🇷 Brasil",
-        "japan": "🇯🇵 Japão"
+        "japan": "🇯🇵 Japão",
+        "czechia": "🇨🇿 Tchéquia"
       },
       "source_label": "Fonte de preços",
       "source_auto": "Automático (Open Prices, depois IA)",
@@ -2492,7 +2493,8 @@
       "sek": "kr Coroa sueca",
       "nok": "kr Coroa norueguesa",
       "dkk": "kr Coroa dinamarquesa",
-      "pln": "zł Zloty polonês"
+      "pln": "zł Zloty polonês",
+      "czk": "Kč Coroa tcheca"
     },
     "telegram": {
       "title": "✈️ Bot do Telegram",

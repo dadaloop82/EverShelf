@@ -1076,6 +1076,12 @@ window.addEventListener('unhandledrejection', function(e) {
 // ===== CONFIGURATION =====
 const API_BASE = 'api/index.php';
 
+// Approximate value of 1 USD, used only to show AI cost estimates in the household's currency.
+const USD_EXCHANGE_RATES = {
+    USD: 1, EUR: 0.92, GBP: 0.79, CHF: 0.90, CAD: 1.36, AUD: 1.54, BRL: 5.20,
+    JPY: 155, SEK: 10.4, NOK: 10.6, DKK: 6.85, PLN: 3.98, CZK: 23.2,
+};
+
 // ===== SMART SCALE GATEWAY =====
 // Connects to the Android BLE-WebSocket gateway and provides auto weight reading.
 
@@ -7385,21 +7391,8 @@ async function _renderInfoTab() {
         // Cost → user currency
         const toCurr = (usd) => {
             if (!usd) return '—';
-            const c = s.price_currency || 'EUR';
-            let v = usd, sym = '$';
-            if      (c === 'EUR') { v = usd * 0.92; sym = '€'; }
-            else if (c === 'GBP') { v = usd * 0.79; sym = '£'; }
-            else if (c === 'CHF') { v = usd * 0.90; sym = 'CHF '; }
-            else if (c === 'CAD') { v = usd * 1.36; sym = 'CA$'; }
-            else if (c === 'AUD') { v = usd * 1.54; sym = 'A$'; }
-            else if (c === 'BRL') { v = usd * 5.20; sym = 'R$'; }
-            else if (c === 'JPY') { v = usd * 155;  sym = '¥'; }
-            else if (c === 'SEK') { v = usd * 10.4; sym = 'kr'; }
-            else if (c === 'NOK') { v = usd * 10.6; sym = 'kr'; }
-            else if (c === 'DKK') { v = usd * 6.85; sym = 'kr'; }
-            else if (c === 'PLN') { v = usd * 3.98; sym = 'zł'; }
-            const decimals = (c === 'JPY') ? 1 : 4;
-            return sym + v.toFixed(decimals);
+            const { value, symbol, currency } = _usdToPriceCurrency(usd);
+            return symbol + value.toFixed(currency === 'JPY' ? 1 : 4);
         };
         const fmtTok   = n => n >= 1_000_000 ? (n/1_000_000).toFixed(2)+'M'
                             : n >= 1_000 ? Math.round(n/1_000)+'K' : String(n||0);
@@ -10525,25 +10518,21 @@ function _aiCostFmtTokens(n) {
     return String(Math.round(v));
 }
 
+/** Convert a USD amount to the currency chosen in Settings (USD when there is no rate for it). */
+function _usdToPriceCurrency(usd) {
+    const chosen = getSettings()?.price_currency || 'EUR';
+    const currency = USD_EXCHANGE_RATES[chosen] ? chosen : 'USD';
+    return {
+        value: (Number(usd) || 0) * USD_EXCHANGE_RATES[currency],
+        symbol: _currencySymbol(currency),
+        currency,
+    };
+}
+
 function _aiCostFmtMoney(usd) {
-    const amount = Number(usd) || 0;
-    const s = (typeof getSettings === 'function' ? getSettings() : {}) || {};
-    const c = s.price_currency || 'EUR';
-    let v = amount;
-    let sym = '$';
-    if (c === 'EUR') { v = amount * 0.92; sym = '€'; }
-    else if (c === 'GBP') { v = amount * 0.79; sym = '£'; }
-    else if (c === 'CHF') { v = amount * 0.90; sym = 'CHF '; }
-    else if (c === 'CAD') { v = amount * 1.36; sym = 'CA$'; }
-    else if (c === 'AUD') { v = amount * 1.54; sym = 'A$'; }
-    else if (c === 'BRL') { v = amount * 5.20; sym = 'R$'; }
-    else if (c === 'JPY') { v = amount * 155;  sym = '¥'; }
-    else if (c === 'SEK') { v = amount * 10.4; sym = 'kr '; }
-    else if (c === 'NOK') { v = amount * 10.6; sym = 'kr '; }
-    else if (c === 'DKK') { v = amount * 6.85; sym = 'kr '; }
-    else if (c === 'PLN') { v = amount * 3.98; sym = 'zł '; }
-    const decimals = (c === 'JPY') ? 1 : (v < 0.01 && v > 0 ? 4 : 2);
-    return '~' + sym + v.toFixed(decimals);
+    const { value, symbol, currency } = _usdToPriceCurrency(usd);
+    const decimals = currency === 'JPY' ? 1 : (value < 0.01 && value > 0 ? 4 : 2);
+    return '~' + symbol + value.toFixed(decimals);
 }
 
 function _aiCostPillPaint(stats) {
@@ -11621,7 +11610,7 @@ function _renderMonthlyStatsSection(data) {
     if (data.items_wasted > 0) {
         let wastedBadgeText = `<b>${data.items_wasted}</b><small>${t('stats_monthly.wasted')}</small>`;
         if (data.wasted_value_eur > 0) {
-            const sym = getSettings().price_currency === 'USD' ? '$' : (getSettings().price_currency === 'GBP' ? '£' : '€');
+            const sym = escapeHtml(_currencySymbol(getSettings().price_currency));
             wastedBadgeText = `<b>${data.items_wasted}</b><small>${t('stats_monthly.wasted')} · ${sym}${data.wasted_value_eur.toFixed(2)}</small>`;
         }
         badges.push(`<span class="aw-badge aw-badge-wasted"><span class="aw-badge-icon">🗑️</span><span class="aw-badge-body">${wastedBadgeText}</span></span>`);
@@ -11746,7 +11735,7 @@ function _renderSpendSection(data) {
             </div>
 
             <div class="ms-main-row" style="margin-top:0">
-                <div class="ms-main-num" style="color:#6366f1">${sym}${curr.toFixed(2)}</div>
+                <div class="ms-main-num" style="color:#6366f1">${escapeHtml(sym)}${curr.toFixed(2)}</div>
                 <div class="ms-main-info">
                     <div class="ms-main-label">${escapeHtml(t('stats_spend.month_label'))}</div>
                     <div class="ms-trend">${trendHTML || '—'}</div>
@@ -39555,6 +39544,7 @@ function onPriceCountryChange() {
         'USA': 'USD', 'UK': 'GBP', 'Switzerland': 'CHF', 'Canada': 'CAD',
         'Australia': 'AUD', 'Brazil': 'BRL', 'Japan': 'JPY', 'Sweden': 'SEK',
         'Norway': 'NOK', 'Denmark': 'DKK', 'Poland': 'PLN',
+        'Czech Republic': 'CZK',
     };
     const suggested = map[countryEl.value];
     if (suggested) currencyEl.value = suggested;
@@ -49075,7 +49065,7 @@ function _syncSpesaQuickBtn() {
 
 function _spesaCurrencySymbol() {
     const c = getSettings()?.price_currency || 'EUR';
-    return c === 'USD' ? '$' : c === 'GBP' ? '£' : '€';
+    return _currencySymbol(c);
 }
 
 /**
