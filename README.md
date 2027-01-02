@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.8.0-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.8.1-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,16 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.8.1 — the update is not a restart, and a sentence is not a command.** Two reports from the
+phone the day after 2.8.0. Installing the update made the app say «il sistema ha chiuso l'app
+(memoria o permessi)»: `PackageInstaller` replaces the app and kills the process with no
+callback, and the restart ledger read that silence as a kill — it now knows the `update` end
+(and `PackageManager.lastUpdateTime` silences the silent kinds after any install, while a crash
+is still reported). And «Ciao come stai» was answered as a failed pantry command, with a button
+offering to add «Ciao come stai» to the pantry: when a sentence carries no command word and
+matches nothing on the shelves it now goes to SHELFY's chat — the phone's own model when that is
+the provider — instead of the error card.
 
 **v2.8.0 — SHELFY stops inventing products: it reads the house through tools.** On the phone the
 kitchen prompt was cut in the middle (the local 1B keeps head 900 + tail 1400 characters), and
