@@ -46,7 +46,11 @@ app/src/main/kotlin/it/dadaloop/evershelf/standalone/
   StandaloneActivity.kt  the one screen: boot surface, WebView, PHP runtime, update flow
   PhpRuntime.kt          unpacks the payload, runs libphp.so -n -S 127.0.0.1:<port>, picks a port
   StandaloneBridge.kt    `_standaloneBridge`: version, language, local AI, logEvent, lastRestart
-  LocalAi.kt             the phone's own recipe model (MediaPipe) behind an OpenAI-style endpoint
+  LocalAi.kt             the phone's own recipe model (MediaPipe) behind an OpenAI-style endpoint;
+                         the prompt is cut to MAX_PROMPT_CHARS = 2300 (head 900 + tail 1400),
+                         which is why v2.8.0 gave SHELFY a TOOL loop instead of a printed
+                         pantry: the shelves live behind a tool call, not in the middle of a
+                         prompt the KV cache throws away (api/lib/chat_tools.php)
   RestartLedger.kt       why the last session ended (renderer / crash / system / background) —
                          v2.7.5: the app shows it as a strip, so a restart names its cause
   InstallResultReceiver.kt  the verdict of a self-update
