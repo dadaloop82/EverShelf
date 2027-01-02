@@ -8,10 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.8.3] - 2027-01-03
 
-### The offline boot answers again, and every contract check runs on CI
+### The offline boot answers again, the APK builds again, every contract check runs on CI
 
 Two things left out of 2.8.2 because they were judged cosmetic. Neither was.
 
+- **2.8.2 built no APK at all.** `alarmIntent(flags)` returns `PendingIntent?` — `cancelSchedule()`
+  asks it with `FLAG_NO_CREATE`, where null *is* the answer — and `schedule()` passed it straight to
+  `setInexactRepeating()`. The `standalone alpha APK` job of `build-standalone.yml` and
+  `standalone-poc.yml` both stopped at `Argument type mismatch: actual type is 'PendingIntent?',
+  but 'PendingIntent' was expected`, so the phone never got the voice or the digest that 2.8.2 was
+  about. The intent is now checked (`?: return`) before the alarm is armed; the 2.8.2 API job ran
+  green and the release job was the only red one, which is why it went unnoticed for a day.
 - **The offline shell answered the page and then nothing it referenced.** `SHELL` is precached
   **without** the `?v=` stamp (the stamp is an `index.html` detail, and it moves on every
   release) while the page asks for `app.js?v=20270103a`: an exact `caches.match()` therefore
