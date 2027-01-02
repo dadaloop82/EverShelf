@@ -956,6 +956,9 @@ function _standaloneRestartNotice() {
         try { info = JSON.parse(raw); } catch (e) { return; }
         const kind = String((info && info.kind) || '');
         if (!kind) return;
+        // An update is an end the shell understands and does not report (v2.8.1); if an older
+        // ledger ever hands one over, it is still not something that happened TO the household.
+        if (kind === 'update' || kind === 'closed' || kind === 'exit') return;
         const detail = String((info && info.detail) || '');
         _kioskTrace('RESTART', `kind=${kind} ago=${(info && info.agoS) || '?'}s detail=${detail || '-'}`);
         // Literal `t()` calls: `scripts/i18n-audit.py` reads the source, not a computed key.
@@ -2765,7 +2768,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270102b'; // bump when translations change
+const _I18N_VERSION = '20270102c'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -14527,7 +14530,7 @@ function _captureParse(raw) {
     const text = String(raw || '').trim();
     const lower = text.toLowerCase();
     const lex = vocabCaptureLexicon();
-    const out = { intent: '', product: '', qty: 1, unit: '', unit_factor: 1, confidence: 0, use_all: false };
+    const out = { intent: '', product: '', qty: 1, unit: '', unit_factor: 1, confidence: 0, use_all: false, inferred: false };
     if (!lower) return out;
 
     out.intent = _captureMatchIntent(lower);
@@ -14582,7 +14585,14 @@ function _captureParse(raw) {
         out.unit_factor = Number(unit.factor) || 1;
     }
     if (out.intent) out.confidence = 1;
-    else if (out.product) { out.intent = 'consume'; out.confidence = 0.6; }
+    else if (out.product) {
+        // No command word: the intent is a GUESS from the leftover text ("la mela" is a use,
+        // "Ciao come stai" is not a command at all). `inferred` lets the router tell the two
+        // apart when the leftovers match nothing in the pantry (v2.8.1).
+        out.intent = 'consume';
+        out.confidence = 0.6;
+        out.inferred = true;
+    }
     return out;
 }
 
@@ -14869,7 +14879,11 @@ async function _captureSubmit(raw, opts) {
         return;
     }
 
-    _captureShowUnderstood(parsed);
+    // An inferred intent is a guess with no command word behind it, and painting it as
+    // «Ho capito: usa «ciao come stai»» is the wrong parse the household read back (v2.8.1): a
+    // sentence that matches nothing goes to the chat, and the one that matches opens the consume
+    // card, which names the product anyway.
+    if (!parsed.inferred) _captureShowUnderstood(parsed);
 
     const go = (fn) => setTimeout(() => { _closeCaptureSheet(); fn(); }, 650);
 
@@ -14944,7 +14958,40 @@ async function _captureSubmit(raw, opts) {
     // Only a derived article matched ("arancia" vs "Succo di arancia"): that is not the
     // product, so say it. This used to open the empty "new product" form — creating an
     // article is the user's decision, never the end of a wrong parse.
+    //
+    // A sentence with NO command word and nothing matching in the pantry is not a pantry
+    // command at all: it is something the household said («Ciao come stai»). It used to end on
+    // «il comando non è andato a buon fine» with an offer to add «Ciao come stai» to the pantry
+    // (v2.8.1). It goes to SHELFY's chat instead — the phone's own model when that is the
+    // provider (`LocalAi.kt`), the configured one otherwise — and only when no AI answers on
+    // this install does the card say it did not understand.
+    if (parsed.inferred) {
+        if (_captureHandOverToAi(text)) return;
+        _captureNotUnderstood('capture.not_understood');
+        return;
+    }
     _captureNotUnderstood(missingKey, { name: parsed.product || text });
+}
+
+/**
+ * Hand a sentence that is not a pantry command to SHELFY's chat (v2.8.1).
+ *
+ * The chat is where a real sentence gets a real answer, and on the phone that answer comes from
+ * the on-device model with the tool loop, so the model can still propose to add or use a product
+ * (`pantry_add` / `pantry_use` wait for a confirm card, they never write by themselves).
+ *
+ * Returns false when no AI answers on this install: the caller then says it did not understand
+ * (the fallback card hides a chat button nobody could honour — `_chatAgentAvailable()`).
+ */
+function _captureHandOverToAi(text) {
+    const said = String(text || '').trim();
+    if (!said || !_chatAgentAvailable()) return false;
+    _captureTrace('handover-ai', { text: said });
+    _captureWatchdogStop();
+    _captureHideFallback();
+    _closeCaptureSheet();
+    _shelfyHandOverToChat(said, { fresh: true });
+    return true;
 }
 
 /** Name + brand of a dashboard row on one line (they wrap only when really narrow). */
@@ -24325,7 +24372,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270102b';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270102c';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24335,7 +24382,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270102b';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270102c';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });
