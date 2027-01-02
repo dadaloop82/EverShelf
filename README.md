@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.8.2-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.8.3-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,18 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.8.3 — the offline boot answers again, the APK builds again, every contract check runs on
+CI.** The offline shell is precached without the `?v=` stamp while the page asks for it with one,
+so an exact cache lookup missed **every** file: after a release an offline boot painted a cached
+`index.html` and a blank frame behind it. `matchOffline()` now resolves the same path with the
+query stripped, the two `core/` modules loaded before `app.js` (`local_ai.js`, `local_notify.js`)
+and the two splash logos finally joined the shell, and `scripts/check-sw-shell.mjs` checks the
+list against `index.html`, against the disk, and by running the real `sw.js` offline. The 2.8.2
+APK never built: `alarmIntent()` answers `PendingIntent?` and `schedule()` handed it to
+`setInexactRepeating()` — one `?: return` and a rule in `check-standalone-notify.mjs` that catches
+the next one. CI gains a `contract-checks` job that runs *all* of `scripts/check-*.{mjs,php}` on
+every push.
 
 **v2.8.2 — the phone speaks, the books say zero, and the digest arrives on its own.** Five things
 the household asked for on the phone. The on-device model is no longer billed with Google's price

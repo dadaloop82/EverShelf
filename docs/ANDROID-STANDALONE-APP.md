@@ -568,6 +568,15 @@ Two things the shell did not have at all, both asked for on a real phone.
   `scripts/check-standalone-notify.mjs` pins the manifest, the Kotlin invariants, the bridge ↔ JS
   cross-check and the card's behaviour against a fake bridge.
 
+  > **v2.8.3 built the APK again.** `alarmIntent(flags)` answers `PendingIntent?` (it is asked with
+  > `FLAG_NO_CREATE` by `cancelSchedule`, where null *is* the answer) and `schedule()` handed it
+  > straight to `setInexactRepeating()`, so the `standalone alpha APK` job of both
+  > `build-standalone.yml` and `standalone-poc.yml` failed on `Argument type mismatch: actual type
+  > is 'PendingIntent?', but 'PendingIntent' was expected` — the phone got no 2.8.2 build at all.
+  > The intent is now checked (`?: return`) before the alarm is armed, and
+  > `scripts/check-standalone-notify.mjs` (§4b) refuses any `alarmIntent(...)` call site that does
+  > not prove it is not null — a JS-only check cannot see a Kotlin type error, this one can.
+
 ### 6.3 Why not simply “ship the PWA as a TWA”
 A Trusted Web Activity/WebView shortcut still needs a server or a local backend; it cannot run
 the PHP/SQLite logic, AI server routes, cron, imports and file APIs. The standalone app needs

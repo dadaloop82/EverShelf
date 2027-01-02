@@ -6,7 +6,7 @@
  * pin a stale app.js indefinitely. The cache below is only a safety net when the
  * server cannot be reached.
  */
-const CACHE = 'evershelf-v2.8.2d';
+const CACHE = 'evershelf-v2.8.3e';
 const BASE = (() => {
     const p = self.location.pathname || '/';
     return p.endsWith('sw.js') ? p.slice(0, -'sw.js'.length) : '/';
@@ -30,6 +30,10 @@ const SHELL = [
     // The GitHub mark on the splash: it says who makes the app and where its source lives,
     // and that line has to survive an offline boot like the rest of the splash.
     BASE + 'assets/img/icons/github.svg',
+    // The two logos: the splash paints the big one before any fetch, the header and the nav
+    // show the icon. Without them an offline boot is a blank frame with a broken image in it.
+    BASE + 'assets/img/logo/logo.png',
+    BASE + 'assets/img/logo/logo_icon.png',
     // The two badges of the same line: the licence (SPDX `MIT`) and "no ads".
     BASE + 'assets/img/icons/license.svg',
     BASE + 'assets/img/icons/no-ads.svg',
@@ -55,6 +59,11 @@ const SHELL = [
     BASE + 'assets/js/storage_actions.generated.js',
     BASE + 'assets/js/off_categories.generated.js',
     BASE + 'assets/js/core/vocab.js',
+    // The phone's own model (2.7.1) and the phone's own notifications (2.8.2): both are
+    // no-ops in a browser and both are loaded before app.js, so a missing one is a console
+    // error on every boot.
+    BASE + 'assets/js/core/local_ai.js',
+    BASE + 'assets/js/core/local_notify.js',
     BASE + 'assets/js/core/auth.js',
     BASE + 'assets/js/core/dom.js',
     BASE + 'assets/js/core/quantity.js',
@@ -144,7 +153,7 @@ async function networkFirst(request) {
         }
         return res;
     } catch (_) {
-        const cached = await caches.match(request);
+        const cached = await matchOffline(request);
         if (cached) return cached;
         // Last resort: offline app shell for navigation requests.
         if (request.mode === 'navigate') {
@@ -153,6 +162,29 @@ async function networkFirst(request) {
         }
         throw _;
     }
+}
+
+/* The offline lookup, and why it is not a plain `caches.match()`.
+ *
+ * `SHELL` is precached WITHOUT the `?v=` stamp — the stamp is a `index.html` detail and it
+ * changes on every release — while the page asks for `app.js?v=20270103a`. An exact match
+ * therefore misses the precache completely: after a release the offline boot answered a
+ * cached `index.html` and then nothing it referenced, i.e. a blank page. Stripping the query
+ * resolves the request to the file the CURRENT cache precached (fetched with `cache: 'reload'`
+ * at install), and can never reach an older version: those entries all carry a different
+ * query, and `activate` deletes their cache anyway.
+ */
+async function matchOffline(request) {
+    const hit = await caches.match(request);
+    if (hit) return hit;
+    try {
+        const bare = new URL(request.url);
+        if (bare.search) {
+            bare.search = '';
+            return await caches.match(bare.href);
+        }
+    } catch (_) { /* not a URL: nothing more to try */ }
+    return undefined;
 }
 
 self.addEventListener('fetch', (event) => {

@@ -122,11 +122,14 @@ internal class LocalNotifications(
     fun schedule() {
         val manager = ctx.getSystemService(AlarmManager::class.java) ?: return
         try {
+            // alarmIntent() is nullable on purpose (cancelSchedule asks with FLAG_NO_CREATE),
+            // and setInexactRepeating() wants a real PendingIntent: no intent, no alarm.
+            val pending = alarmIntent(PendingIntent.FLAG_UPDATE_CURRENT) ?: return
             manager.setInexactRepeating(
                 AlarmManager.RTC_WAKEUP,
                 System.currentTimeMillis() + FIRST_DELAY_MS,
                 AlarmManager.INTERVAL_HALF_DAY,
-                alarmIntent(PendingIntent.FLAG_UPDATE_CURRENT),
+                pending,
             )
         } catch (e: Exception) {
             Log.w(TAG, "schedule: ${e.message}")

@@ -113,6 +113,26 @@ assert.match(notify, /StandaloneActivity\.KEY_LANG/,
     }
 }
 
+// ── 4b. The alarm PendingIntent is nullable, and Kotlin does not forgive ──────
+// `alarmIntent(flags)` returns `PendingIntent?` (cancelSchedule asks it with FLAG_NO_CREATE
+// and expects null), so every call site has to prove it is not null before a system API
+// takes it. 2.8.2 shipped `alarmIntent(...)` straight into setInexactRepeating(): the APK
+// job of `build-standalone.yml` failed on `Argomento type mismatch: actual type is
+// 'PendingIntent?', but 'PendingIntent' was expected` and the phone got no build at all —
+// a JS-only check could not see it, this one can.
+{
+    const lines = notify.split('\n');
+    const bad = [];
+    lines.forEach((line, i) => {
+        const code = line.trim();
+        if (code.startsWith('//') || code.startsWith('*')) return;
+        if (!line.includes('alarmIntent(') || line.includes('fun alarmIntent(')) return;
+        if (!/(\?:|!=\s*null|==\s*null)/.test(line)) bad.push(`${i + 1}: ${code}`);
+    });
+    assert.deepEqual(bad, [],
+        `alarmIntent() may answer null and this call hands it to a system API unchecked: ${bad.join(' | ')}`);
+}
+
 // ── 5. The activity: TTS at boot, permission at the first page load ───────────
 assert.match(activity, /tts = TextToSpeech\(this\)/, 'the shell hosts its own TTS engine');
 assert.match(activity, /initTts\(\)/, 'and starts it');

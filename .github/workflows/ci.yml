@@ -146,6 +146,54 @@ jobs:
         # the keys the code actually uses.
         run: python3 scripts/i18n-audit.py
 
+  # ── Contract checks ──────────────────────────────────────────────────────
+  # Every `scripts/check-*.{mjs,php}` is one bug of this household pinned as an
+  # assertion: a hand-over that forgets to start a fresh chat, a notification the
+  # phone would throw on, an offline shell that answers nothing after a release, a
+  # payload that silently eats a file. None of them needs a device, a network or a
+  # browser, so the whole glob runs — and a new script is covered the day it lands,
+  # with no workflow edit (which is also why this job exists instead of an
+  # afterthought: nothing here is allowed to drift out of CI).
+  contract-checks:
+    name: Contract Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # scripts/check-upgrade-migration.php builds the OLD database from a git ref
+          # (default origin/main) and opens it with the code of this tree: a shallow
+          # single-branch checkout has no origin/main at all and the script exits 2 with
+          # "cannot resolve ref 'origin/main'". Full history is what makes the check mean
+          # the thing it says: "an installation on main survives this branch".
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          # gd: scripts/check-product-photo.php draws the sample image it resizes.
+          extensions: pdo_sqlite, sqlite3, curl, mbstring, gd
+
+      - name: Node check scripts
+        run: |
+          set -e
+          for f in scripts/check-*.mjs; do
+            echo "::group::$f"
+            node "$f"
+            echo "::endgroup::"
+          done
+
+      - name: PHP check scripts
+        run: |
+          set -e
+          for f in scripts/check-*.php; do
+            # *.seed.php is the legacy data a check fills a database with, not a check.
+            case "$f" in *.seed.php) continue ;; esac
+            echo "::group::$f"
+            php "$f"
+            echo "::endgroup::"
+          done
+
   # ── Standalone Android payload ───────────────────────────────────────────
   # todo/STANDALONE-APP-PLAN.md (P1-T4, P1-T5). The zip is what the phone ships, so it
   # is built and gated here: no database / .env / transformers / min.js, the manifests
@@ -184,7 +232,7 @@ jobs:
   # You never need to merge manually again — just push to develop.
   auto-merge-to-main:
     name: Auto-merge develop → main
-    needs: [lint-php, lint-js, shellcheck, generated-files, docker-build, validate-translations, standalone]
+    needs: [lint-php, lint-js, shellcheck, generated-files, docker-build, validate-translations, contract-checks, standalone]
     if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     permissions:
