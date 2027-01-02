@@ -159,6 +159,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # scripts/check-upgrade-migration.php builds the OLD database from a git ref
+          # (default origin/main) and opens it with the code of this tree: a shallow
+          # single-branch checkout has no origin/main at all and the script exits 2 with
+          # "cannot resolve ref 'origin/main'". Full history is what makes the check mean
+          # the thing it says: "an installation on main survives this branch".
+          fetch-depth: 0
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
