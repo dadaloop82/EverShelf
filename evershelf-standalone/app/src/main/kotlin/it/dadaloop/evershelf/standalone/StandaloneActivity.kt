@@ -1285,6 +1285,11 @@ class StandaloneActivity : Activity() {
             stepAppUpdate.failed(getString(R.string.update_failed, refused))
             return getString(R.string.update_failed, refused)
         }
+        // v2.8.1: the installer owns the app from here and replaces this process without any
+        // callback. Without this line the next boot reads the silence as `system` and tells the
+        // household «il sistema ha chiuso l'app (memoria o permessi)» — the false alarm reported
+        // right after the 2.8.0 upgrade, on a phone that had only updated itself.
+        RestartLedger.end(applicationContext, "update", "v$version", durable = true)
         stepAppUpdate.note(getString(R.string.splash_update_available, version))
         return null
     }
