@@ -2194,7 +2194,6 @@
       "by_action": "Breakdown by function",
       "by_model": "Breakdown by model",
       "pricing_note": "Gemini reference pricing: 2.5-flash $0.15/M in · $0.60/M out — 2.0-flash $0.10/M in · $0.40/M out.",
-      "cost_local": "Free",
       "pricing_note_local": "The model runs on this device (local AI): no cost, no data leaves the house.",
       "ai_title_local": "Local AI — Token usage",
       "system_title": "System",
@@ -3602,7 +3601,8 @@
     "retry_voice": "Try again by voice",
     "add_missing": "Add «{name}» to the pantry",
     "empty_pantry": "Your pantry is still empty: add a product first.",
-    "add_not_found": "«{name}» isn't in the pantry yet: create it?"
+    "add_not_found": "«{name}» isn't in the pantry yet: create it?",
+    "ask_again": "Ask me something else: SHELFY is listening."
   },
   "diag": {
     "lead": "Technical reason:",

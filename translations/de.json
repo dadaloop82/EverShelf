@@ -2150,7 +2150,6 @@
       "by_action": "Aufschlüsselung nach Funktion",
       "by_model": "Aufschlüsselung nach Modell",
       "pricing_note": "Gemini Referenzpreise: 2.5-flash $0.15/M in · $0.60/M out — 2.0-flash $0.10/M in · $0.40/M out.",
-      "cost_local": "Kostenlos",
       "pricing_note_local": "Das Modell läuft auf diesem Gerät (lokale KI): keine Kosten, keine Daten verlassen das Haus.",
       "ai_title_local": "Lokale KI — Token-Nutzung",
       "system_title": "System",
@@ -3602,7 +3601,8 @@
     "retry_voice": "Noch einmal sprechen",
     "add_missing": "«{name}» zur Speisekammer hinzufügen",
     "empty_pantry": "Deine Speisekammer ist noch leer: füge zuerst ein Produkt hinzu.",
-    "add_not_found": "«{name}» ist noch nicht in der Speisekammer: anlegen?"
+    "add_not_found": "«{name}» ist noch nicht in der Speisekammer: anlegen?",
+    "ask_again": "Frag mich etwas anderes: SHELFY hört zu."
   },
   "diag": {
     "lead": "Technischer Grund:",

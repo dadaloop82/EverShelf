@@ -15119,11 +15119,21 @@ function geminiChatWithTools(PDO $db, string $apiKey, string $message, array $hi
     // An empty pantry cannot be cooked from, and a 1B model asked for a recipe will still write
     // one: refuse deterministically, before the model gets a chance (same wording the recipe
     // screen uses). Nothing to read, nothing to propose.
-    if (!$pantryItems && $recipeAsk) {
-        EverLog::info('SHELFY chat refused: empty pantry', ['event' => 'chat_empty_pantry_refused', 'path' => 'tools']);
+    //
+    // The other question an empty shelf has one true answer to is «what do I have?»: the phone
+    // answered it with products nobody has («hai i bucatini» on a pantry with nothing in it), so
+    // it is refused here too, with the sentence the prompt pack gives for the empty shelf.
+    if (!$pantryItems && ($recipeAsk || chatIsPantryAsk($message))) {
+        EverLog::info('SHELFY chat refused: empty pantry', [
+            'event' => 'chat_empty_pantry_refused',
+            'path'  => 'tools',
+            'ask'   => $recipeAsk ? 'recipe' : 'pantry',
+        ]);
         echo json_encode([
             'success'   => true,
-            'reply'     => recipeText($lang, 'error_pantry_empty'),
+            'reply'     => $recipeAsk
+                ? recipeText($lang, 'error_pantry_empty')
+                : chatToolsText($lang, 'pantry_empty_reply'),
             'actions'   => [],
             'tool_calls' => 0,
         ]);

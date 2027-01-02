@@ -382,6 +382,7 @@
     "persona": "Eres SHELFY, el asistente de despensa de la casa. Responde en {language}, breve y concreto.",
     "snapshot_header": "DESPENSA ({n} productos, los más urgentes):",
     "snapshot_empty": "DESPENSA: vacía. No hay ningún producto: dilo y propón añadir alguno.",
+    "pantry_empty_reply": "La despensa está vacía: no hay ningún producto.",
     "snapshot_more": "(+{n} más: llama a pantry_list)",
     "tool_header": "HERRAMIENTAS. Para leer o cambiar la casa escribe UNA línea TOOL: {\"name\":\"...\",\"args\":{...}} y espera el RESULTADO:",
     "tool_example": "EJEMPLO: usuario «¿qué caduca antes?» → escribe TOOL: {\"name\":\"pantry_list\",\"args\":{\"days\":3}}, recibes el RESULTADO y luego respondes en prosa. Ante un saludo o una pregunta general responde directo, sin TOOL.",

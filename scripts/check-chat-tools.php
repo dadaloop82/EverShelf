@@ -91,6 +91,25 @@ geminiChatWithTools($db, 'not-a-real-key', 'fammi una ricetta', [], [], 'it', ['
 $emptyJson = json_decode((string)ob_get_clean(), true);
 $check(($emptyJson['reply'] ?? '') === recipeText('it', 'error_pantry_empty'), 'an empty pantry still refuses a real recipe ask before the model');
 
+// ── 1c. «cosa ho nella dispensa?» on an EMPTY pantry is answered, not invented ────────────
+// The phone answered that question with products nobody has («hai i bucatini» on a shelf with
+// nothing on it): the empty-pantry refusal now covers the question about the shelves too.
+$check(chatIsPantryAsk('cosa ho nella dispensa?'), '«cosa ho nella dispensa?» asks about the shelves');
+$check(chatIsPantryAsk('Cosa c\'è in frigo?'), '«cosa c\'è in frigo?» asks about the shelves');
+$check(chatIsPantryAsk('che c\'è in dispensa'), 'the short form asks about the shelves');
+$check(chatIsPantryAsk('what do I have in the pantry?'), 'the English ask asks about the shelves');
+$check(chatIsPantryAsk('was habe ich im Vorrat?'), 'the German ask asks about the shelves');
+$check(chatIsPantryAsk('我有什么'), 'the Chinese ask asks about the shelves');
+$check(!chatIsPantryAsk('ciao come stai'), 'a greeting is not a pantry question');
+$check(!chatIsPantryAsk('metti il latte in dispensa'), 'a write is not a question: it must reach the tool loop');
+$check(!chatIsPantryAsk('cosa scade?'), 'an expiry question is not a pantry listing');
+ob_start();
+geminiChatWithTools($db, 'not-a-real-key', 'cosa ho nella dispensa?', [], [], 'it', ['recipe_ask' => false]);
+$pantryJson = json_decode((string)ob_get_clean(), true);
+$check(($pantryJson['reply'] ?? '') === chatToolsText('it', 'pantry_empty_reply'),
+    'an empty pantry answers «what do I have?» with the prompt-pack sentence, without the model');
+$check(($pantryJson['actions'] ?? null) === [], 'the empty-pantry answer proposes nothing');
+
 // ── 2. read tools print the truth, and no product is invented ────────────────────────────
 $observation = chatToolsPantryList($db, ['days' => 3], 'it');
 $check(str_contains($observation, 'Yogurt greco'), 'pantry_list(days=3) keeps what expires tomorrow');
@@ -141,7 +160,7 @@ $check($out['error'] === 'tool_rounds_exhausted', 'a runaway model is reported, 
 $check($out['reply'] === chatToolsText('it', 'answer_failed'), 'the household reads the prompt-pack sentence');
 
 // ── 5. every locale carries the whole section, every tool has its line ───────────────────
-$keys = ['persona', 'snapshot_header', 'snapshot_empty', 'snapshot_more', 'tool_header', 'tool_line',
+$keys = ['persona', 'snapshot_header', 'snapshot_empty', 'pantry_empty_reply', 'snapshot_more', 'tool_header', 'tool_line',
     'tool_example', 'rules', 'recipe_rules', 'observation_header', 'observation_empty', 'observation_more',
     'observation_unknown_tool', 'observation_not_found', 'observation_proposed', 'observation_stop',
     'answer_failed', 'medicine_open',

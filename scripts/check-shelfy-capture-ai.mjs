@@ -65,7 +65,10 @@ function captureCtx(extra = {}) {
         _captureShowChoices: () => {},
         _captureShowUnderstood: (p) => { calls.understood.push(p && p.product); },
         _captureHideFallback: () => {},
+        _captureHideReply: () => {},
         _captureWatchdogStop: () => {},
+        _captureWatchdogStart: () => {},
+        CAPTURE_AI_TIMEOUT_MS: 60000,
         _closeCaptureSheet: () => {},
         _captureFindProducts: async () => [],
         _capturePantryIsEmpty: async () => false,
@@ -149,7 +152,10 @@ for (const said of ['Ciao come stai', 'Ciao']) {
 {
     const fnSrc = extract(appSrc, '_captureHandOverToAi');
     assert.match(fnSrc, /if \(!said \|\| !_chatAgentAvailable\(\)\) return false;/, 'no AI → no handover');
-    assert.match(fnSrc, /_closeCaptureSheet\(\);/, 'the capture sheet closes before the chat opens');
+    // v2.8.4: the sheet is NOT closed here any more — the answer is read under the question and
+    // the household can ask again. `_shelfyHandOverToChat` steps aside only for the chat.
+    assert.match(fnSrc, /fromCapture: true/, 'the surface travels with the hand-over');
+    assert.doesNotMatch(fnSrc, /_closeCaptureSheet\(\);/, 'the capture sheet stays open for its answer');
     const submitSrc = extract(appSrc, '_captureSubmit');
     assert.match(submitSrc, /if \(parsed\.inferred\) \{[\s\S]{0,200}_captureNotUnderstood\('capture\.not_understood'\)/,
         'the inferred tail falls back to «not understood», never to no_product');

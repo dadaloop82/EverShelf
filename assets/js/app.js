@@ -2768,7 +2768,7 @@ async function discoverScaleGateway() {
 }
 
 // ===== i18n TRANSLATION SYSTEM =====
-const _I18N_VERSION = '20270102e'; // bump when translations change
+const _I18N_VERSION = '20270102f'; // bump when translations change
 let _i18nStrings = null;   // current language translations (flat)
 let _i18nFallback = null;  // English fallback (flat) — never Italian for other locales
 let _i18nLoadedVersion = null;
@@ -7422,13 +7422,14 @@ async function _renderInfoTab() {
             const hintEl = aiEl.closest('.settings-card')?.querySelector('.info-ai-subtitle');
             if (hintEl) hintEl.textContent = t('settings.info.ai_overview');
 
-            // On-device model (Gemma via LocalAi.kt): nobody bills those tokens, so the cost
-            // pill says "free" and the Gemini price list is not shown (v2.8.2).
+            // On-device model (Gemma via LocalAi.kt): nobody bills those tokens, so there is no
+            // cost pill at all — a pill that says «Gratis» is a budget figure for money that is
+            // never spent (v2.8.4) — and the Gemini price list is not shown either.
             const onDevice = !!d.ai_on_device;
             const titleEl = aiEl.closest('.settings-card')?.querySelector('.info-ai-title');
             if (titleEl && onDevice) titleEl.textContent = t('settings.info.ai_title_local');
             const costPill = (usd) => onDevice
-                ? pill(t('settings.info.cost_local'), t('settings.info.est_cost'), '#15803d')
+                ? ''
                 : pill('~' + toCurr(usd), t('settings.info.est_cost'), '#15803d');
 
             const msIn  = ms.input_tokens  || 0;
@@ -10564,9 +10565,16 @@ function _aiCostPillPaint(stats) {
     const costEl = document.getElementById('ai-cost-pill-cost');
     const tokEl = document.getElementById('ai-cost-pill-tokens');
     if (!pill || !costEl) return;
+    // The on-device model bills nobody: there is no budget to show, and a pill whose figure is
+    // always «Gratis» is noise about the household's money (v2.8.4). The token count still
+    // lives in Settings → Info, where the numbers can be read on purpose.
+    if (_aiCostOnDevice) {
+        pill.hidden = true;
+        return;
+    }
     const ms = stats || {};
     const tokens = (Number(ms.input_tokens) || 0) + (Number(ms.output_tokens) || 0);
-    const costLbl = _aiCostOnDevice ? t('settings.info.cost_local') : _aiCostFmtMoney(ms.cost_usd);
+    const costLbl = _aiCostFmtMoney(ms.cost_usd);
     costEl.textContent = costLbl;
     if (tokEl) {
         if (tokens > 0) {
@@ -12531,6 +12539,8 @@ function _openCaptureSheetInner() {
     _shelfyMarkOpen(true);
     // A new sentence replaces a pending confirmation: never two writable actions at once.
     _shelfyClearConfirm();
+    // …and a new open replaces the answer of the last one.
+    _captureHideReply();
     // The sentence is parsed locally, but the rows it is matched against may cost one round
     // trip: warm them NOW — while the household reads the intro or speaks — so the lookup at
     // the end of the turn finds them in memory (`_captureInventoryRows`).
@@ -12874,6 +12884,9 @@ function _closeCaptureSheet() {
     _captureWatchdogStop();
     _shelfyDisarm();
     _captureVoiceStop();
+    // The answer of the last turn does not outlive the sheet: opening SHELFY again starts from
+    // a clean question, not from a sentence of yesterday.
+    _captureHideReply();
 }
 
 /**
@@ -13125,6 +13138,12 @@ function _capturePhase(phase) {
 const CAPTURE_TIMEOUT_MS = 15000;
 const CAPTURE_STEP_2_MS = 4000;
 const CAPTURE_STEP_3_MS = 8000;
+/**
+ * The AI turn is not a lookup: a 1 B model on a phone thinks for tens of seconds and the
+ * 15 s deadline of a pantry lookup would replace an answer that is already on its way with a
+ * «ci ha messo troppo» card (v2.8.4 — the question that now stays in SHELFY's sheet).
+ */
+const CAPTURE_AI_TIMEOUT_MS = 60000;
 let _captureWatchdog = [];
 let _captureTurnId = 0;
 let _captureState = 'idle';
@@ -13134,12 +13153,14 @@ function _captureWatchdogStop() {
     _captureWatchdog = [];
 }
 
-function _captureWatchdogStart() {
+function _captureWatchdogStart(timeoutMs = CAPTURE_TIMEOUT_MS) {
     _captureWatchdogStop();
     const arm = (ms, fn) => _captureWatchdog.push(setTimeout(fn, ms));
     arm(CAPTURE_STEP_2_MS, () => { if (_captureState === 'thinking') _captureStatusStep(2); });
     arm(CAPTURE_STEP_3_MS, () => { if (_captureState === 'thinking') _captureStatusStep(3); });
-    arm(CAPTURE_TIMEOUT_MS, () => _captureTimeout());
+    // A turn with no deadline of its own (the AI one) passes 0: the two step lines still tell
+    // the household that something is happening, without ever declaring it lost.
+    if (timeoutMs > 0) arm(timeoutMs, () => _captureTimeout());
 }
 
 /**
@@ -13290,13 +13311,23 @@ function _chatHideWelcome() {
 }
 
 /**
- * Ask SHELFY outside the open sheet and speak a short reply.
+ * Ask SHELFY outside the open sheet and give the answer back to the house.
  *
- * Returns true when the turn is DONE for the sheet (spoken, or a long answer already painted
- * in the just-opened sheet); false when the caller still has to open the chat and ask again,
- * so a failed call or a card-carrying answer keeps the old behaviour intact.
+ * `surface` says WHERE the answer is read, and the two are not interchangeable:
+ *
+ *   'chat'    — the SHELFY chat is the place: a short reply is spoken and the sheet never opens
+ *               (v2.8.2), anything longer is painted in it from the turn already paid for.
+ *   'capture' — SHELFY's OWN sheet is already open (the household spoke into it): the question
+ *               stays on screen, the answer appears under it in its own bubble, the voice reads
+ *               it, and the sheet is ready for the NEXT question. v2.8.4: closing the sheet after
+ *               the answer left the household with a voice and no sentence to read, and no way
+ *               to ask again — the very same bug as the one v2.8.2 fixed, read backwards.
+ *
+ * Returns true when the turn is DONE for the caller (spoken, or a long answer already painted
+ * in the just-opened chat); false when the caller still has to open the chat and ask again, so
+ * a failed call keeps the old behaviour intact.
  */
-async function _chatAskSpoken(text, fresh) {
+async function _chatAskSpoken(text, fresh, surface) {
     let result = null;
     try {
         if (typeof _householdMembersLoad === 'function') await _householdMembersLoad();
@@ -13305,15 +13336,30 @@ async function _chatAskSpoken(text, fresh) {
         return false;
     }
     if (!result || !result.success) return false;
-    if (_chatReplyFitsSpeech(result.reply, result.actions)) {
+    const actions = Array.isArray(result.actions) ? result.actions : [];
+    // A confirm card is something to TAP and a recipe is something to READ and keep: both live
+    // in the chat sheet, so those two answers go there whatever surface asked.
+    const needsChat = actions.length > 0
+        || (typeof _looksLikeRecipe === 'function' && _looksLikeRecipe(result.reply));
+    if (surface === 'capture' && !needsChat) {
+        chatHistory.push({ role: 'user', text });
+        chatHistory.push({ role: 'gemini', text: result.reply });
+        saveChatHistory();
+        _speakBrowser(result.reply);
+        if (typeof _captureShowReply === 'function') _captureShowReply(result.reply);
+        return true;
+    }
+    if (surface !== 'capture' && _chatReplyFitsSpeech(result.reply, actions)) {
         chatHistory.push({ role: 'user', text });
         chatHistory.push({ role: 'gemini', text: result.reply });
         saveChatHistory();
         _speakBrowser(result.reply);
         return true;
     }
-    // Too long for a spoken answer: keep the turn we already paid for and show it in the sheet
-    // instead of asking the server the same question twice.
+    // Too long for a spoken answer: keep the turn we already paid for and show it in the chat
+    // instead of asking the server the same question twice. Only one sheet at a time: the
+    // capture sheet steps aside before the chat opens over it.
+    if (surface === 'capture') _closeCaptureSheet();
     _openChatSheet({ fresh });
     _chatHideWelcome();
     chatHistory.push({ role: 'user', text });
@@ -13326,11 +13372,16 @@ async function _chatAskSpoken(text, fresh) {
 async function _shelfyHandOverToChat(text, opts = {}) {
     const said = String(text || '').trim();
     const fresh = opts.fresh !== false;
+    // `fromCapture`: the household is still in SHELFY's sheet, so the answer is read THERE
+    // (v2.8.4). Every other caller (the cooking voice, «Continua nella Chat») wants the chat.
+    const surface = opts.fromCapture ? 'capture' : 'chat';
     if (fresh) {
         await _chatStartFresh();
     }
     // A short answer never opens the sheet: ask here, read it aloud, stay on the page.
-    if (said && _chatVoiceAvailable() && await _chatAskSpoken(said, fresh)) return;
+    if (said && _chatVoiceAvailable() && await _chatAskSpoken(said, fresh, surface)) return;
+    // The chat is the answer now: the capture sheet must not sit behind it.
+    if (opts.fromCapture) _closeCaptureSheet();
     _openChatSheet({ fresh });
     if (!said) return;
     setTimeout(() => {
@@ -13529,6 +13580,56 @@ function _captureShowUnderstood(parsed) {
     }
     el.innerHTML = `<span class="cu-label">${escapeHtml(t('capture.understood'))}</span>${bits.join('')}`;
     el.hidden = false;
+}
+
+/**
+ * SHELFY's answer, in the sheet that asked the question (v2.8.4).
+ *
+ * The reply is READ here (its own bubble, under the sentence SHELFY heard), it is already being
+ * spoken by `_chatAskSpoken`, and the sheet goes back to `idle` with the microphone ready: the
+ * household asked a question, gets the answer in words and voice, and can ask the next one
+ * without reopening anything.
+ *
+ * The text goes through `formatChatReply` (it escapes first, then decorates): a model's `**…**`
+ * and line breaks read like they do in the chat, and no HTML of the answer is ever trusted.
+ */
+function _captureShowReply(text) {
+    const box = document.getElementById('capture-reply');
+    const el = document.getElementById('capture-reply-text');
+    const value = String(text || '').trim();
+    if (!box || !el || !value) return;
+    el.innerHTML = typeof formatChatReply === 'function' ? formatChatReply(value) : escapeHtml(value);
+    box.hidden = false;
+    const understood = document.getElementById('capture-understood');
+    if (understood) { understood.hidden = true; understood.innerHTML = ''; }
+    _captureShowChoices(null);
+    _captureHideFallback();
+    _captureSetState('idle');
+    _captureStatus('capture.ask_again');
+    try { box.scrollIntoView({ block: 'nearest' }); } catch (e) { /* an old WebView has no options */ }
+}
+
+/** The answer belongs to the turn that asked: a new sentence, a tap, a closed sheet drops it. */
+function _captureHideReply() {
+    const box = document.getElementById('capture-reply');
+    const el = document.getElementById('capture-reply-text');
+    if (el) el.textContent = '';
+    if (box) box.hidden = true;
+}
+
+/**
+ * Silence SHELFY's own voice before the microphone opens: the sentence that just answered
+ * would otherwise be transcribed as the next question.
+ */
+function _ttsStop() {
+    const bridge = _nativeTtsBridge();
+    if (bridge) {
+        try { if (typeof bridge.stop === 'function') bridge.stop(); } catch (_e) { /* optional */ }
+        return;
+    }
+    try {
+        if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch (_e) { /* optional */ }
 }
 
 /**
@@ -14296,6 +14397,10 @@ async function _captureStartVoice() {
     // bridge answers that (`_kioskVoiceShimClass`); when the APK is too old to have it, `Ctor`
     // is null and the message above is the truth.
     _captureVoiceStop();          // a tap restarts the sentence, it does not stack sessions
+    // The microphone is about to open: the answer of the turn before stops talking and leaves
+    // the sheet (a new question replaces it), otherwise SHELFY would hear its own voice.
+    _ttsStop();
+    _captureHideReply();
     _captureShowChoices(null);
     const tr = document.getElementById('capture-transcript');
     if (tr) { tr.hidden = true; tr.textContent = ''; }
@@ -14947,6 +15052,8 @@ async function _captureSubmit(raw, opts) {
     _captureShowTranscript(text, true);
     _captureShowChoices(null);
     _captureHideFallback();
+    // A new sentence is a new turn: the answer of the previous one leaves the sheet.
+    _captureHideReply();
     // This turn owns the sheet from here on: if the deadline fires (or the household closes
     // it) while the lookup runs, the answer that arrives late is dropped instead of opening a
     // sheet nobody asked for.
@@ -15072,10 +15179,14 @@ function _captureHandOverToAi(text) {
     const said = String(text || '').trim();
     if (!said || !_chatAgentAvailable()) return false;
     _captureTrace('handover-ai', { text: said });
-    _captureWatchdogStop();
+    // The clock of the turn is re-armed for a MODEL, not for a lookup: the two "sto lavorando"
+    // lines keep coming, and the deadline is the long one (`CAPTURE_AI_TIMEOUT_MS`).
+    _captureWatchdogStart(CAPTURE_AI_TIMEOUT_MS);
     _captureHideFallback();
-    _closeCaptureSheet();
-    _shelfyHandOverToChat(said, { fresh: true });
+    // The sheet STAYS (v2.8.4): the answer is read under the question, spoken aloud, and the
+    // house can ask again without reopening SHELFY. `_shelfyHandOverToChat` closes this sheet
+    // only when the answer needs the chat (a confirm card, a recipe) or this device has no voice.
+    _shelfyHandOverToChat(said, { fresh: true, fromCapture: true });
     return true;
 }
 
@@ -24457,7 +24568,7 @@ function _loadZbarVendor() {
         };
         const loadPoly = () => {
             const s2 = document.createElement('script');
-            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270102e';
+            s2.src = 'assets/vendor/zbar/polyfill.js?v=20270102f';
             s2.onload = done;
             s2.onerror = () => reject(new Error('ZBar polyfill load failed'));
             document.head.appendChild(s2);
@@ -24467,7 +24578,7 @@ function _loadZbarVendor() {
             return;
         }
         const s1 = document.createElement('script');
-        s1.src = 'assets/vendor/zbar/index.js?v=20270102e';
+        s1.src = 'assets/vendor/zbar/index.js?v=20270102f';
         s1.onload = () => {
             if (window.zbarWasm && zbarWasm.setModuleArgs) {
                 zbarWasm.setModuleArgs({ locateFile: (file) => 'assets/vendor/zbar/' + file });

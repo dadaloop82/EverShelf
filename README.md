@@ -6,7 +6,7 @@
 
 **[Website](https://evershelf.site/)** · **[Demo](https://evershelf.site/demo)** · **[Wiki](https://github.com/dadaloop82/EverShelf/wiki)** · **[Changelog](CHANGELOG.md)**
 
-[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.8.3-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![PHP 8+](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://www.php.net/) [![Version](https://img.shields.io/badge/version-2.8.4-brightgreen.svg)](CHANGELOG.md) [![CI](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/dadaloop82/EverShelf/actions/workflows/ci.yml)
 
 </div>
 
@@ -234,6 +234,15 @@ the gate this release was developed against.
 
 <details open>
 <summary><b>Recent releases</b></summary>
+
+**v2.8.4 — SHELFY answers where you asked, and an empty shelf says it is empty.** Speaking a
+question into SHELFY closed the sheet and only then read the reply aloud, so the household heard
+a sentence it could not read and could not ask a second one: the answer now appears in SHELFY's
+own sheet, under the question, the voice reads it, and the sheet goes back to listening — the
+chat takes over only for a confirm card or a recipe. «Gratis» is no longer a budget: with the
+on-device model the cost pill is hidden instead of showing a zero. And an empty pantry no longer
+answers with invented products («hai i bucatini» on nothing): `chatIsPantryAsk()` refuses the
+question about the shelves before the 1 B model gets a turn.
 
 **v2.8.3 — the offline boot answers again, the APK builds again, every contract check runs on
 CI.** The offline shell is precached without the `?v=` stamp while the page asks for it with one,
