@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.8.3] - 2027-01-03
+
+### The offline boot answers again, and every contract check runs on CI
+
+Two things left out of 2.8.2 because they were judged cosmetic. Neither was.
+
+- **The offline shell answered the page and then nothing it referenced.** `SHELL` is precached
+  **without** the `?v=` stamp (the stamp is an `index.html` detail, and it moves on every
+  release) while the page asks for `app.js?v=20270103a`: an exact `caches.match()` therefore
+  missed the precache for *every* file, so after any release an offline boot painted a cached
+  `index.html` and a blank frame behind it. `matchOffline()` now falls back to the same path with
+  the query stripped, which can only resolve to what the current cache precached — an older
+  version carries a different query and its cache is deleted by `activate` anyway. Two real gaps
+  went with it: `assets/js/core/local_ai.js` and `assets/js/core/local_notify.js` are loaded
+  before `app.js` and were not in the shell, and neither were the two logos the splash paints
+  before any fetch.
+- **`scripts/check-sw-shell.mjs` (new).** It checks the shell entry by entry — every asset
+  `index.html` asks for is in it, every entry exists on disk (one 404 rejects `cache.addAll()`
+  as a whole and leaves the shell EMPTY, which `sw.js` swallows), no duplicates, no `?v=` in the
+  list — and then runs the real `sw.js` in a sandbox with a fake Cache API: install, go offline,
+  and assert the stamped requests are answered by the precached file.
+- **The contract checks now run on every push.** `.github/workflows/ci.yml` gains a
+  `contract-checks` job that executes **all** of `scripts/check-*.mjs` and `scripts/check-*.php`
+  (the glob, so a new script is covered the day it lands and no workflow edit is needed) and
+  `auto-merge-to-main` waits for it. Until now a check could exist for months without ever
+  running: `check-chat-spoken.mjs` and `check-standalone-notify.mjs` were written the day the
+  feature was and nobody would have noticed a regression in them.
+
 ## [2.8.2] - 2027-01-02
 
 ### The phone speaks, the books say zero, and the digest arrives on its own
